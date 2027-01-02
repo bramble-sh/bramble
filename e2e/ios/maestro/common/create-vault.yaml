@@ -5,9 +5,10 @@ appId: app.bramble.mobile
 - launchApp
 # A first start on a busy Mac can outlast Maestro's own wait.
 - extendedWaitUntil:
-    visible: "Create your vault"
+    visible: "Welcome to Bramble"
     timeout: 60000
-- tapOn: "Create your vault"
+- tapOn: "Add a vault"
+- tapOn: "Create a new vault Starts empty"
 - tapOn: "Master password"
 - inputText: ${PASSWORD}
 - tapOn: "Confirm master password"

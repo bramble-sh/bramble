@@ -12,14 +12,16 @@ import {
 	type EntriesPayload,
 	emptyEntriesPayload,
 	type HybridClock,
+	keepOpenable,
 	mergeEntriesPayload,
 } from "../sync";
+import { sealOf } from "../sync/entry-version";
 import { UserFacingError } from "../util/user-facing-error";
 import { decodeVaultBlob, type EncryptedEntry, type VaultBlob } from "../vault-format";
 import { createEntriesBlobStore } from "./entries-blob";
 import { normalizeEntryData } from "./entry-normalize";
 import { quarantineEntries } from "./quarantine";
-import { decryptEntriesOrRecover } from "./recover-entries";
+import { decryptEntriesOrRecover, type KeyFromSlot } from "./recover-entries";
 import { OlderVaultFileError, type SlotGuard } from "./slot-mark";
 import { vaultWriteLockHeldHere, withVaultWriteLock } from "./write-lock";
 
@@ -94,6 +96,9 @@ export interface OpenedEntries {
 	decrypted: Entry[];
 }
 
+/** Far more than one key change needs: past this, something else is wrong. */
+const MAX_READS = 5;
+
 /**
  * Decrypt a vault's entries: recover a file that decodes but won't decrypt, combine versions that
  * changed different parts (and write that back), advance the clock, decrypt in one call, and set
@@ -103,8 +108,22 @@ export async function openEntries(
 	deps: OpenEntriesDeps,
 	targetId: string | null | undefined,
 	superseded?: () => boolean,
-	keyFromSlot = false,
+	keyFromSlot: KeyFromSlot = false,
 ): Promise<OpenedEntries | null> {
+	for (let read = 0; read < MAX_READS; read++) {
+		const opened = await readOnce(deps, targetId, superseded, keyFromSlot);
+		if (opened !== "changed") return opened;
+	}
+	throw new Error("the vault kept changing while it was being opened");
+}
+
+/** One read of the file. "changed": its key changed meanwhile, so what it read is out of date. */
+async function readOnce(
+	deps: OpenEntriesDeps,
+	targetId: string | null | undefined,
+	superseded: (() => boolean) | undefined,
+	keyFromSlot: KeyFromSlot,
+): Promise<OpenedEntries | null | "changed"> {
 	const { crypto, storage, readDecodedBlob } = deps;
 	const ensureClock = deps.clock;
 	const sawRestoredCopy = deps.onRestored;
@@ -136,6 +155,8 @@ export async function openEntries(
 	// Siblings that changed different parts open as one version, written back so peers
 	// converge on it. A failure leaves them a conflict, as before combining.
 	if (COMBINE_CONCURRENT_EDITS) {
+		const opens = async (entries: EncryptedEntry[]) =>
+			(await crypto.decryptEntries(entries.map(sealOf))).map((p) => p != null);
 		try {
 			const combined = await combinePayload(payload, crypto);
 			if (combined.stamps.length > 0) {
@@ -143,12 +164,15 @@ export async function openEntries(
 					crypto,
 					storage,
 					readDecodedBlob,
-					verifyVekBeforeWrite: true,
 				});
 				// Into what's on disk now, under the vault write lock: another context may have
 				// saved while this combined, and none can save between this read and the write.
 				payload = await withVaultWriteLock(async () => {
-					const current = mergeEntriesPayload(await store.readEntriesPayload(), combined.payload);
+					const disk = await store.readEntriesPayload();
+					const current = mergeEntriesPayload(
+						disk,
+						await keepOpenable(combined.payload, disk, opens),
+					);
 					await store.writeEntriesBlob(current);
 					return current;
 				});
@@ -168,14 +192,7 @@ export async function openEntries(
 	// One decrypt call for the whole vault: on the extension that is a single
 	// offscreen round-trip instead of one per entry (~1s -> a fraction on large
 	// vaults). Plaintexts come back in the same order as the entries.
-	const plaintexts = await crypto.decryptEntries(
-		payload.entries.map((enc) => ({
-			ciphertext: enc.ciphertext,
-			iv: enc.iv,
-			wrappedDek: enc.wrappedDek,
-			dekIv: enc.dekIv,
-		})),
-	);
+	const plaintexts = await crypto.decryptEntries(payload.entries.map(sealOf));
 	if (superseded?.()) return null;
 	// Decode everything readable BEFORE any write: a failed open must leave the vault as it was.
 	const unreadable: EncryptedEntry[] = [];
@@ -189,29 +206,27 @@ export async function openEntries(
 		decrypted.push({ id: enc.id, ...normalizeEntryData(JSON.parse(plaintext)) });
 	});
 	if (unreadable.length > 0) {
-		// The outer layer opened under this key, so failures are stray entries unless this
-		// device can't decrypt entries at all: a fresh probe tells the two apart.
-		const probe = await crypto.encryptEntry("{}");
-		const [probed] = await crypto.decryptEntries([probe]);
-		if (probed == null) throw new Error("entry decryption is failing on this device");
 		const { readQuarantine, writeQuarantine } = storage;
 		if (!targetId || !readQuarantine || !writeQuarantine) {
 			throw new Error("no quarantine store for this vault");
 		}
-		console.warn(`[vault] setting aside ${unreadable.length} entries this vault can't decrypt`);
-		await quarantineEntries(
+		const setAside = await quarantineEntries(
 			{
+				crypto,
 				storage: { readQuarantine, writeQuarantine },
 				store: createEntriesBlobStore({
 					crypto,
 					storage,
 					readDecodedBlob,
-					verifyVekBeforeWrite: true,
 				}),
 				vaultId: targetId,
 			},
 			unreadable,
 		);
+		if (setAside > 0) {
+			console.warn(`[vault] set aside ${setAside} entries this vault can't decrypt`);
+		}
+		if (setAside < unreadable.length) return "changed";
 	}
 	return { diskSeen, payload, decrypted };
 }

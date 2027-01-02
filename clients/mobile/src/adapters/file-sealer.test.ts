@@ -73,12 +73,15 @@ const record = (): FileRecord => ({
 	...sealed,
 });
 
+const VAULT = "11111111-2222-4333-8444-555555555555";
+
 describe("createMobileFileSealer", () => {
 	it("seals into a reserved path, then adopts it under the hash that came back", async () => {
 		const { blobs, calls } = fakeBlobs();
 		let sawDst = "";
 		let sawMeta = "";
 		const sealer = createMobileFileSealer({
+			vaultId: VAULT,
 			blobs,
 			native: {
 				sealFile: async ({ dstPath, metaJson }) => {
@@ -112,6 +115,7 @@ describe("createMobileFileSealer", () => {
 	it("discards the reservation when sealing fails, and never adopts", async () => {
 		const { blobs, calls } = fakeBlobs();
 		const sealer = createMobileFileSealer({
+			vaultId: VAULT,
 			blobs,
 			native: {
 				sealFile: async () => {
@@ -138,6 +142,7 @@ describe("createMobileFileSealer", () => {
 		let sawSrc = "";
 		let fail = false;
 		const sealer = createMobileFileSealer({
+			vaultId: VAULT,
 			blobs,
 			native: {
 				sealFile: async ({ srcPath }) => {
@@ -165,6 +170,7 @@ describe("createMobileFileSealer", () => {
 	it("refuses a source it cannot seal from, before reserving anything", async () => {
 		const { blobs, calls } = fakeBlobs();
 		const sealer = createMobileFileSealer({
+			vaultId: VAULT,
 			blobs,
 			native: {
 				sealFile: async () => sealed,
@@ -183,6 +189,7 @@ describe("createMobileFileSealer", () => {
 		const { blobs, calls } = fakeBlobs();
 		let sawMeta = "";
 		const sealer = createMobileFileSealer({
+			vaultId: VAULT,
 			blobs,
 			native: {
 				sealFile: async () => sealed,
@@ -206,6 +213,7 @@ describe("createMobileFileSealer", () => {
 		const { blobs } = fakeBlobs();
 		const make = (value: string) =>
 			createMobileFileSealer({
+				vaultId: VAULT,
 				blobs,
 				native: {
 					sealFile: async () => sealed,
@@ -246,6 +254,7 @@ describe("sweepSealSpools", () => {
 			const { blobs } = fakeBlobs();
 			const seen = { scrubbed: [] as { srcPath: string; dstPath: string }[], sealedFrom: "" };
 			const sealer = createMobileFileSealer({
+				vaultId: VAULT,
 				blobs,
 				native: {
 					scrubFile: async (o) => {

@@ -147,6 +147,7 @@ describe("shopify checkout - card fields in a cross-origin iframe", () => {
 		expect(seen).toHaveBeenCalledTimes(1);
 		expect(seen.mock.calls[0]![0]).toEqual({
 			relayId: "relay-1",
+			frame: frameEl,
 			rect: {
 				x: FRAME_LEFT + INPUT_RECT.x,
 				y: FRAME_TOP + INPUT_RECT.y,

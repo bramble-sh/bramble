@@ -1,7 +1,7 @@
 // Follows a desktop release AND the sign-windows.yml run it starts, a line per change, and, when
 // SignPath is the signer, says when to go and approve there. `gh run watch` sees only the first
-// run, so it would sit silent through the one step that waits on you outside GitHub. Azure needs
-// no approval and its job never matches SIGN_JOB. See docs/release-signing.md.
+// run, so it would sit silent through the approvals the second one asks for. See
+// docs/release-signing.md.
 
 export interface Job {
 	name: string;
@@ -21,14 +21,20 @@ function describe(job: Job): string {
 	return job.status.replace("_", " ");
 }
 
-/** One line per job whose state moved since `seen`, which is updated to match. */
-export function jobChanges(jobs: Job[], seen: Map<string, string>, prefix = ""): string[] {
+/** One line per job whose state moved since `seen`, which is updated to match. `url` is the run's. */
+export function jobChanges(
+	jobs: Job[],
+	seen: Map<string, string>,
+	prefix = "",
+	url?: string,
+): string[] {
 	const lines: string[] = [];
 	for (const job of jobs) {
 		const now = describe(job);
 		if (seen.get(job.name) === now) continue;
 		seen.set(job.name, now);
-		lines.push(`  ${prefix}${job.name}: ${now}`);
+		const where = url && job.status === "waiting" ? ` in ${url}` : "";
+		lines.push(`  ${prefix}${job.name}: ${now}${where}`);
 	}
 	return lines;
 }
@@ -66,6 +72,34 @@ export interface WatchDeps {
 	gh: Gh;
 	sleep(ms: number): void;
 	log(line: string): void;
+}
+
+const runUrl = (repo: string, id: string) => `https://github.com/${repo}/actions/runs/${id}`;
+
+/** Wait for one run to finish, approvals included, and return its conclusion. */
+export function waitForRun(
+	o: { repo: string; runId: string; pollMs?: number },
+	deps: WatchDeps,
+): string {
+	const args = ["run", "view", o.runId, "--repo", o.repo, "--json", "status,conclusion,jobs"];
+	const seen = new Map<string, string>();
+	let failures = 0;
+	for (;;) {
+		try {
+			const run = JSON.parse(deps.gh(args)) as {
+				status: string;
+				conclusion: string | null;
+				jobs: Job[];
+			};
+			failures = 0;
+			for (const line of jobChanges(run.jobs, seen, "", runUrl(o.repo, o.runId))) deps.log(line);
+			if (run.status === "completed") return run.conclusion ?? "unknown";
+		} catch (e) {
+			// A dropped connection is ordinary over hours; only a run of them gives up.
+			if (++failures >= 10) throw e;
+		}
+		deps.sleep(o.pollMs ?? 60_000);
+	}
 }
 
 /** Follow the release until it finishes, and return its conclusion. */
@@ -120,7 +154,7 @@ export function watchDesktopRelease(o: WatchOptions, deps: WatchDeps): string {
 						.sort((a, b) => b.databaseId - a.databaseId)[0];
 					if (mine) {
 						signRun = String(mine.databaseId);
-						deps.log(`  windows: building in https://github.com/${o.repo}/actions/runs/${signRun}`);
+						deps.log(`  windows: building in ${runUrl(o.repo, signRun)}`);
 					}
 				}
 				if (signRun) {
@@ -133,7 +167,8 @@ export function watchDesktopRelease(o: WatchOptions, deps: WatchDeps): string {
 						"--json",
 						"status,jobs",
 					]);
-					for (const line of jobChanges(sign.jobs, seenWindows, "windows: ")) deps.log(line);
+					const url = runUrl(o.repo, signRun);
+					for (const line of jobChanges(sign.jobs, seenWindows, "windows: ", url)) deps.log(line);
 					const prompt = prompted ? null : approvalPrompt(sign.jobs, o.signpathRequests);
 					if (prompt) {
 						deps.log(prompt);

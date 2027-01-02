@@ -1,4 +1,8 @@
-import type { BackupTargetConfig, PendingSignIn } from "@core/backup/config";
+import {
+	type BackupTargetConfig,
+	FOREIGN_CREDS_ERROR,
+	type PendingSignIn,
+} from "@core/backup/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MessageEnvelope, MessageHandler } from "./router";
 
@@ -14,6 +18,8 @@ const h = vi.hoisted(() => ({
 	/** With `hold`, each sign-in waits here until the test lets it finish. */
 	hold: false,
 	waiting: [] as (() => void)[],
+	/** What the vault's key makes of a sign-in's credentials. */
+	opens: "yes" as "yes" | "no" | "locked",
 }));
 
 vi.mock("../platform-api", () => ({
@@ -44,6 +50,10 @@ vi.mock("../storage", () => ({
 }));
 vi.mock("./backup", () => ({
 	sealCreds: async (_vaultId: string, plaintext: string) => ({ iv: "IV", ciphertext: plaintext }),
+	openCreds: async (_vaultId: string, creds: { ciphertext: string }) => {
+		if (h.opens === "no") throw new Error(FOREIGN_CREDS_ERROR);
+		return h.opens === "locked" ? null : { plaintext: creds.ciphertext };
+	},
 }));
 vi.mock("./router", () => ({
 	on: (type: string, handler: MessageHandler) => h.handlers.set(type, handler),
@@ -87,6 +97,7 @@ beforeEach(() => {
 	h.accounts = [];
 	h.hold = false;
 	h.waiting = [];
+	h.opens = "yes";
 });
 
 describe("one-click sign-in (extension background)", () => {
@@ -110,6 +121,24 @@ describe("one-click sign-in (extension background)", () => {
 		expect(await settle(undefined, true)).toMatchObject({ ok: false });
 		expect(targets()).toEqual([]);
 		expect(await shown()).toMatchObject({ account: "mallory@example.com" });
+	});
+
+	it("asks to connect again when the vault's key changed before the approval", async () => {
+		signingInAs("alice@example.com");
+		const target = { id: "t1", provider: "dropbox", creds: { iv: "own", ciphertext: "good" } };
+		h.meta.set("backup.targets:v1", [target]);
+		await send("BACKUP_OAUTH_CONNECT", { providerId: "dropbox", targetId: "t1" });
+		const { id } = (await shown())!;
+		h.opens = "locked";
+		expect(await settle(id, true)).toMatchObject({ ok: false });
+		expect(await shown()).toMatchObject({ id });
+		h.opens = "no";
+		expect(await settle(id, true)).toMatchObject({
+			ok: false,
+			error: expect.stringMatching(/connect again/i),
+		});
+		expect(targets()).toEqual([target]);
+		expect(await shown()).toBeNull();
 	});
 
 	it("keeps nothing from a sign-in a newer one replaced, however late it finishes", async () => {

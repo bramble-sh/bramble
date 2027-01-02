@@ -1,6 +1,6 @@
 //! `bramble` as people run it: sends one request to the agent (starting it if it isn't running),
 //! answers its questions on the terminal, and prints the result. Writes nothing in the data dir;
-//! reads one setting there, the language (`crate::i18n`).
+//! reads two settings there, the language (`crate::i18n`) and what a password shows as (`prompt`).
 
 pub mod menu;
 pub mod picker;
@@ -130,7 +130,7 @@ async fn converse(stream: UnixStream, request: &Request) -> Result<Option<Outcom
         line
     };
     if write
-        .write_all(send(&ToAgent::Request(request.clone())).as_bytes())
+        .write_all(send(&ToAgent::Request(Box::new(request.clone()))).as_bytes())
         .await
         .is_err()
     {

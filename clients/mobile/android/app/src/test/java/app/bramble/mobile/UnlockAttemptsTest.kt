@@ -65,6 +65,20 @@ class UnlockAttemptsTest {
         assertEquals(UnlockAttempts.Try.Wait(30_000), UnlockAttempts.attempt(f, 0) { true })
     }
 
+    // A vault several people open: one typed password is tried on each one's slot.
+    @Test
+    fun theSamePasswordOnAnotherSlotIsOneTry() {
+        val f = file()
+        fail(f, 4, now = 0)
+        assertEquals(UnlockAttempts.Try.Done(false), UnlockAttempts.attempt(f, 0) { false })
+        repeat(3) {
+            assertEquals(UnlockAttempts.Try.Done(false), UnlockAttempts.attempt(f, 0, sameTry = true) { false })
+        }
+        assertEquals("5 0", f.readText())
+        assertEquals(UnlockAttempts.Try.Done(true), UnlockAttempts.attempt(f, 0, sameTry = true) { true })
+        fail(f, 5, now = 0)
+    }
+
     // While waiting, no password is checked at all, not even the right one.
     @Test
     fun noCheckRunsWhileATryMustWait() {

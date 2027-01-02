@@ -1,16 +1,15 @@
 // Security keys that unlock on every device of a sync group. Each travels as a record in the vault's
 // synced settings, and each device writes the records into its own file's slots itself, so every
-// change to a file's slots is still made by the device holding its slot mark (vault/slot-mark).
-// See docs/security-key-sync.md.
+// change to a file's slots is still made by the device holding its slot mark (vault/slot-mark). A
+// slot opens one vault key only, so its record is sealed under that key (vault/sealed-setting): what
+// a vault can't open is no key of its. See docs/security-key-sync.md.
 
-export { REMOVED, unlockKeySetting } from "../sync/unlock-key-merge";
+export { isRemovedUnlockKey, REMOVED, unlockKeySetting } from "../sync/unlock-key-merge";
 
 import type { SyncedSettings } from "../sync/entries-payload";
-import type { Hlc } from "../sync/hlc";
 import {
 	isRemovedUnlockKey,
 	isUnlockKeySetting,
-	REMOVED,
 	unlockKeySetting,
 	unlockKeySlotId,
 } from "../sync/unlock-key-merge";
@@ -25,12 +24,14 @@ import {
 	type WebauthnSlot,
 } from "../vault-format";
 import { z } from "../zod";
-import { UNLOCK_RP_ID } from "./reserved-rp";
+import { isUnlockRpId, OLD_UNLOCK_RP_ID } from "./reserved-rp";
+import { type Open, openSetting, type Seal, sealSetting } from "./sealed-setting";
 import {
 	hasTriedWayIn,
 	isHeldByBramble,
 	removeWebauthnSlot,
 	type StoredKeyLabel,
+	takesLoneKeys,
 	type WebauthnKeyMeta,
 } from "./slot-policy";
 import { backendReachesOnlySecurityKeys, slotRpId } from "./webauthn-ceremony";
@@ -51,30 +52,58 @@ const AddedSchema = z.object({
 });
 export type UnlockKeyRecord = z.infer<typeof AddedSchema>;
 
-interface ParsedRecords {
-	added: Map<string, { record: UnlockKeyRecord; slot: WebauthnSlot }>;
+interface AddedKey {
+	record: UnlockKeyRecord;
+	slot: WebauthnSlot;
+}
+
+/** A vault's records of its security keys, by slot id. */
+export interface KeyRecords {
+	/** The keys that travel now. */
+	added: Map<string, AddedKey>;
+	/** Written before records were sealed, so nothing says whether the key opens this vault. Its slot
+	 * stays where it is and goes nowhere new, until a device it has unlocked writes the record again. */
+	unsealed: Map<string, UnlockKeyRecord>;
 	removed: Set<string>;
 }
 
-/** The records in a settings map, by slot id. A record whose slot doesn't decode, or names another
- * slot than its key, is ignored. */
-function parseRecords(settings: SyncedSettings | undefined): ParsedRecords {
-	const added: ParsedRecords["added"] = new Map();
-	const removed = new Set<string>();
-	for (const [key, rec] of Object.entries(settings ?? {})) {
-		if (!isUnlockKeySetting(key)) continue;
-		const slotIdB64 = unlockKeySlotId(key);
-		if (isRemovedUnlockKey(rec.value)) {
-			removed.add(slotIdB64);
+export const NO_KEY_RECORDS: KeyRecords = {
+	added: new Map(),
+	unsealed: new Map(),
+	removed: new Set(),
+};
+
+/** Null for a record whose slot doesn't decode, or isn't the one its setting names. */
+function parseAdded(slotIdB64: string, value: unknown): AddedKey | null {
+	const record = AddedSchema.safeParse(value).data;
+	const slot = record && slotFromRecord(record);
+	return slot && bytesToBase64(slot.slotId) === slotIdB64 ? { record, slot } : null;
+}
+
+/** The records in a settings map, read under the vault's key, which has to be loaded. */
+export async function readKeyRecords(
+	crypto: Open,
+	settings: SyncedSettings | undefined,
+): Promise<KeyRecords> {
+	const names = Object.keys(settings ?? {}).filter(isUnlockKeySetting);
+	if (names.length === 0) return NO_KEY_RECORDS;
+	const records: KeyRecords = { added: new Map(), unsealed: new Map(), removed: new Set() };
+	for (const name of names) {
+		const id = unlockKeySlotId(name);
+		const { value } = settings![name]!;
+		if (isRemovedUnlockKey(value)) {
+			records.removed.add(id);
 			continue;
 		}
-		const parsed = AddedSchema.safeParse(rec.value);
-		if (!parsed.success) continue;
-		const slot = slotFromRecord(parsed.data);
-		if (!slot || bytesToBase64(slot.slotId) !== slotIdB64) continue;
-		added.set(slotIdB64, { record: parsed.data, slot });
+		const added = parseAdded(id, await openSetting(crypto, name, value));
+		if (added) {
+			records.added.set(id, added);
+			continue;
+		}
+		const unsealed = parseAdded(id, value);
+		if (unsealed) records.unsealed.set(id, unsealed.record);
 	}
-	return { added, removed };
+	return records;
 }
 
 function slotFromRecord(record: UnlockKeyRecord): WebauthnSlot | null {
@@ -85,18 +114,13 @@ function slotFromRecord(record: UnlockKeyRecord): WebauthnSlot | null {
 	}
 }
 
-/** The keys that travel now, by slot id. */
-export function travellingKeys(settings: SyncedSettings | undefined): Map<string, UnlockKeyRecord> {
-	return new Map([...parseRecords(settings).added].map(([id, { record }]) => [id, record]));
-}
-
 export function recordFor(
 	slot: WebauthnSlot,
-	meta: Omit<UnlockKeyRecord, "slot" | "rpId">,
+	meta: Omit<UnlockKeyRecord, "slot">,
 ): UnlockKeyRecord {
 	return {
 		slot: bytesToBase64(encodeWebauthnPayload(slot)),
-		rpId: UNLOCK_RP_ID,
+		rpId: meta.rpId,
 		label: meta.label,
 		addedAt: meta.addedAt,
 		...(meta.addedBy ? { addedBy: meta.addedBy } : {}),
@@ -104,38 +128,74 @@ export function recordFor(
 	};
 }
 
+/** The value of a key's setting. The key loaded now has to be the one the slot opens. */
+export const sealKeyRecord = (
+	crypto: Seal,
+	slot: WebauthnSlot,
+	meta: Omit<UnlockKeyRecord, "slot">,
+) => sealSetting(crypto, unlockKeySetting(bytesToBase64(slot.slotId)), recordFor(slot, meta));
+
 /**
  * Whether a slot of this device's may travel: a security key a roaming authenticator answered,
- * under the shared rpID, read with its PIN, not one Bramble Desktop holds. A label that never
+ * under a shared rpID, read with its PIN, not one Bramble Desktop holds. A label that never
  * recorded what answered counts as roaming only where the backend reaches nothing else.
  */
 export function keyTravels(slot: WebauthnSlot, label: StoredKeyLabel | undefined): boolean {
 	if (label?.kind !== "securityKey" || label.uv !== true) return false;
 	if (isHeldByBramble(slot.credentialId)) return false;
-	if (slotRpId(label) !== UNLOCK_RP_ID) return false;
+	if (!isUnlockRpId(slotRpId(label))) return false;
 	return label.roaming ?? backendReachesOnlySecurityKeys();
 }
 
-/** This device's slots that may travel and have no record yet, oldest first, as many as fit. */
+/** This device's slots that may travel and have no record yet, oldest first, as many as fit. Those with
+ * one to seal have their place already. A key from another device that never unlocked here isn't
+ * this one's to vouch for. */
 export function keysToPublish(
 	slots: WebauthnSlot[],
 	labels: Record<string, StoredKeyLabel>,
-	settings: SyncedSettings | undefined,
+	{ added, unsealed, removed }: KeyRecords,
 ): WebauthnSlot[] {
-	const { added, removed } = parseRecords(settings);
-	const room = MAX_TRAVELLING_KEYS - added.size;
-	if (room <= 0) return [];
-	return slots
+	const room = MAX_TRAVELLING_KEYS - added.size - unsealed.size;
+	const ours = slots
 		.filter((slot) => {
 			const id = bytesToBase64(slot.slotId);
-			return !added.has(id) && !removed.has(id) && keyTravels(slot, labels[id]);
+			if (added.has(id) || removed.has(id) || labels[id]?.untried) return false;
+			return keyTravels(slot, labels[id]);
 		})
 		.sort(
 			(a, b) =>
 				(labels[bytesToBase64(a.slotId)]?.addedAt ?? 0) -
 				(labels[bytesToBase64(b.slotId)]?.addedAt ?? 0),
-		)
-		.slice(0, room);
+		);
+	const known = (slot: WebauthnSlot) => unsealed.has(bytesToBase64(slot.slotId));
+	return [
+		...ours.filter(known),
+		...ours.filter((slot) => !known(slot)).slice(0, Math.max(room, 0)),
+	];
+}
+
+/** The settings to write for `keysToPublish`, by name. A key that travels already keeps where and when
+ * it was added; `here` is this device. */
+export async function recordsToPublish(
+	crypto: Seal,
+	slots: WebauthnSlot[],
+	labels: Record<string, StoredKeyLabel>,
+	records: KeyRecords,
+	here: Pick<UnlockKeyRecord, "addedBy" | "addedOn">,
+): Promise<Map<string, unknown>> {
+	const out = new Map<string, unknown>();
+	for (const slot of keysToPublish(slots, labels, records)) {
+		const id = bytesToBase64(slot.slotId);
+		const { label, addedAt } = labels[id]!;
+		const meta = records.unsealed.get(id) ?? {
+			rpId: slotRpId(labels[id])!,
+			label,
+			addedAt,
+			...here,
+		};
+		out.set(unlockKeySetting(id), await sealKeyRecord(crypto, slot, meta));
+	}
+	return out;
 }
 
 /** The label a device keeps for a key that came from another device: unlock reads labels before
@@ -172,14 +232,14 @@ export interface ReconciledKeys {
  * emergency code, platform keys, keys that don't travel) is never touched. A removal that would
  * leave the device no way in but its emergency code, only a key Bramble Desktop holds, or only keys
  * from other devices that have never unlocked here, is not applied: the key stays until another way
- * in exists (`removeWebauthnSlot`'s refusals, and `hasTriedWayIn`).
+ * in exists (`removeWebauthnSlot`'s refusals, and `hasTriedWayIn`). Nothing is added to a file with a
+ * slot kind this build doesn't know (`takesLoneKeys`).
  */
 export function reconcileUnlockKeys(
 	blob: VaultBlob,
-	settings: SyncedSettings | undefined,
+	{ added, unsealed, removed }: KeyRecords,
 	labels: Record<string, StoredKeyLabel>,
 ): ReconciledKeys {
-	const { added, removed } = parseRecords(settings);
 	const out: ReconciledKeys = {
 		blob,
 		added: [],
@@ -212,6 +272,10 @@ export function reconcileUnlockKeys(
 		out.removed.push(id);
 	}
 
+	for (const [id, record] of unsealed) {
+		if (inFile().has(id) && !labels[id]) out.labels[id] = labelForRecord(record);
+	}
+	if (!takesLoneKeys(out.blob)) return out;
 	const adds = [...added].sort(([, a], [, b]) => a.record.addedAt - b.record.addedAt);
 	for (const [id, { record, slot }] of adds) {
 		if (inFile().has(id)) {
@@ -231,9 +295,9 @@ export function reconcileUnlockKeys(
 
 /** A joining device's slots: its own, then every key the vault's records say travels, as the
  * first open's reconcile would add them. The labels follow at that open, with no second write. */
-export function withTravellingKeys(own: Slot[], settings: SyncedSettings | undefined): Slot[] {
+export function withTravellingKeys(own: Slot[], records: KeyRecords): Slot[] {
 	const blob = { slots: own, entriesIv: new Uint8Array(0), entriesCiphertext: new Uint8Array(0) };
-	return reconcileUnlockKeys(blob, settings, {}).blob.slots;
+	return reconcileUnlockKeys(blob, records, {}).blob.slots;
 }
 
 /** Whether `reconcileUnlockKeys` or `keysToPublish` has anything to do, without reading the file:
@@ -241,13 +305,13 @@ export function withTravellingKeys(own: Slot[], settings: SyncedSettings | undef
 export function unlockKeysPending(
 	slots: WebauthnSlot[],
 	labels: Record<string, StoredKeyLabel>,
-	settings: SyncedSettings | undefined,
+	records: KeyRecords,
 ): boolean {
-	const { added, removed } = parseRecords(settings);
 	const here = new Set(slots.map((s) => bytesToBase64(s.slotId)));
-	for (const id of added.keys()) if (!here.has(id) || !labels[id]) return true;
-	for (const id of removed) if (here.has(id)) return true;
-	return keysToPublish(slots, labels, settings).length > 0;
+	for (const id of records.added.keys()) if (!here.has(id) || !labels[id]) return true;
+	for (const id of records.unsealed.keys()) if (here.has(id) && !labels[id]) return true;
+	for (const id of records.removed) if (here.has(id)) return true;
+	return keysToPublish(slots, labels, records).length > 0;
 }
 
 /** What `unlockKeysPending` looked at, as one string: the slots, the labels, the key records, and
@@ -271,30 +335,31 @@ export function unlockKeysState(
 	]);
 }
 
-/** Removals for every key that travels, each stamped by `stamp` from the stamp of the add it
- * replaces: Rotate secret drops the slots that wrap the old key, and without these its next
- * reconcile would put them back. */
-export function withUnlockKeysRemoved(
+/** The settings under a vault key just loaded: without the keys whose slots open the one before, and
+ * with what the user removed. */
+export async function withKeysThatOpen(
+	crypto: Open,
 	settings: SyncedSettings | undefined,
-	stamp: (replaced: Hlc) => Hlc,
-): SyncedSettings | undefined {
-	const { added } = parseRecords(settings);
-	if (added.size === 0 || !settings) return settings;
-	const next: SyncedSettings = { ...settings };
-	for (const id of [...added.keys()].sort()) {
-		const key = unlockKeySetting(id);
-		next[key] = { hlc: stamp(settings[key]!.hlc), value: REMOVED };
-	}
-	return next;
+): Promise<SyncedSettings | undefined> {
+	if (!settings) return settings;
+	const { added, removed } = await readKeyRecords(crypto, settings);
+	return Object.fromEntries(
+		Object.entries(settings).filter(([name]) => {
+			const id = unlockKeySlotId(name);
+			return !isUnlockKeySetting(name) || added.has(id) || removed.has(id);
+		}),
+	);
 }
 
-/** The settings without any key record: Pair again takes keys from the vault it joins only, since
- * the device left behind may have added keys that wrap the key the group no longer uses. */
-export function withoutUnlockKeys(
-	settings: SyncedSettings | undefined,
-): SyncedSettings | undefined {
-	if (!settings) return settings;
-	return Object.fromEntries(Object.entries(settings).filter(([key]) => !isUnlockKeySetting(key)));
+/** The key list, with those to add again marked: the ones under the rpID from before the unlock keys
+ * had their own. */
+export function markOldKeys(
+	keys: WebauthnKeyMeta[],
+	labels: Record<string, StoredKeyLabel>,
+): WebauthnKeyMeta[] {
+	return keys.map((key) =>
+		slotRpId(labels[key.slotIdB64]) === OLD_UNLOCK_RP_ID ? { ...key, olderKey: true } : key,
+	);
 }
 
 /**
@@ -303,20 +368,19 @@ export function withoutUnlockKeys(
  */
 export function describeTravel(
 	keys: WebauthnKeyMeta[],
-	settings: SyncedSettings | undefined,
+	{ added, unsealed, removed }: KeyRecords,
 	labels: Record<string, StoredKeyLabel>,
 	ownDeviceId: string | undefined,
 ): WebauthnKeyMeta[] {
-	const { added, removed } = parseRecords(settings);
 	return keys.map((key) => {
-		const entry = added.get(key.slotIdB64);
-		if (entry) {
-			const from = entry.record.addedBy !== ownDeviceId;
+		const record = added.get(key.slotIdB64)?.record ?? unsealed.get(key.slotIdB64);
+		if (record) {
+			const from = record.addedBy !== ownDeviceId;
 			return {
 				...key,
 				travels: true,
-				...(from && entry.record.addedBy ? { addedBy: entry.record.addedBy } : {}),
-				...(from && entry.record.addedOn ? { addedOn: entry.record.addedOn } : {}),
+				...(from && record.addedBy ? { addedBy: record.addedBy } : {}),
+				...(from && record.addedOn ? { addedOn: record.addedOn } : {}),
 			};
 		}
 		if (removed.has(key.slotIdB64)) return { ...key, keptHere: true };

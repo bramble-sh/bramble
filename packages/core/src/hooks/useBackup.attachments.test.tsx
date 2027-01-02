@@ -5,7 +5,9 @@ import { runBackup } from "../backup";
 import { backupFingerprint, openBackup, restoreAttachments } from "../backup/archive";
 import { type BackupTargetConfig, backupTargetsKeyFor, sealedSecrets } from "../backup/config";
 import { savedAtKeyFor } from "../backup/on-save";
+import { keptSlotsKeyFor } from "../backup/two-factor";
 import type { Platform } from "../context/PlatformContext";
+import { clearOverrides, setOverride } from "../dev-flags";
 import { memoryBlobStore, sha256Hex } from "../test/memory-blob-store";
 import { fileRecord, fill, testVaultBytes } from "../test/vault-fixtures";
 import { mountBackup } from "../test/vault-harness";
@@ -153,6 +155,21 @@ it("dates a manual backup from its start", async () => {
 	expect(saved?.lastBackupAt).toBe(1000);
 });
 
+// The desktop's shell rejects with a plain string, which has no message to read.
+it("records a manual backup rejected with a plain string as failed", async () => {
+	const { platform, store } = await makePlatform();
+	const last = { lastBackupAt: 111, lastVaultHash: "OLD" };
+	store.set(backupTargetsKeyFor(VAULT), [{ ...TARGET, ...last }]);
+	const hook = mountBackup(platform);
+	await act(async () => {});
+	vi.mocked(runBackup).mockRejectedValueOnce("request failed: dns error");
+	await act(async () => {
+		await hook.current?.backupNow();
+	});
+	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
+	expect(saved).toMatchObject({ ...last, lastError: "request failed: dns error", failures: 1 });
+});
+
 it("turning on backups after a save counts as one", async () => {
 	const { platform, store } = await makePlatform();
 	const hook = mountBackup(platform);
@@ -163,4 +180,19 @@ it("turning on backups after a save counts as one", async () => {
 	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
 	expect(saved).toMatchObject({ onSave: true, frequency: "daily" });
 	expect(store.get(savedAtKeyFor(VAULT))).toBeTypeOf("number");
+});
+
+it("makes no manual backup without the second factor this device was told it needs", async () => {
+	const { platform, store } = await makePlatform();
+	store.set(keptSlotsKeyFor(VAULT), {});
+	const hook = mountBackup(platform);
+	await act(async () => {});
+	setOverride("twoFactor", true);
+	await act(async () => {
+		await hook.current?.backupNow();
+	});
+	clearOverrides();
+	expect(uploaded).toEqual([]);
+	const saved = (store.get(backupTargetsKeyFor(VAULT)) as BackupTargetConfig[])[0];
+	expect(saved?.waiting).toEqual({ reason: "two-factor", need: "factor" });
 });

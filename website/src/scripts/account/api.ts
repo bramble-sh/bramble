@@ -57,6 +57,24 @@ export interface Purchase {
 	currency: string;
 }
 
+/** A purchase billing still has, refundable or not. Cents; `amount` includes `tax`. */
+export interface PastPurchase {
+	id: string;
+	day: string;
+	days: number;
+	amount: number;
+	tax: number;
+	currency: string;
+	renewal: boolean;
+	refunded: boolean;
+}
+
+/** That the account's holder agreed to the mailbox's terms: which version, and the day. */
+export interface Agreement {
+	version: string;
+	day: string;
+}
+
 /** What a Monero order would cost: US cents with the tax on top, and about that much in XMR at
  * today's rate, or null when there's no rate. */
 export interface MoneroQuote {
@@ -111,8 +129,12 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 
 	return {
 		challenge: async () => (await call(`${opts.billing}/v1/challenge`)) as Challenge,
-		openAccount: async (altcha: string) =>
-			field(await post("/v1/accounts", { altcha }), "number", isString),
+		/** `terms` is the version agreed to; without it, the account is asked later. */
+		openAccount: async (altcha: string, terms?: string) =>
+			field(await post("/v1/accounts", { altcha, terms }), "number", isString),
+		agree: async (number: string, terms: string): Promise<void> => {
+			await post("/v1/terms/agree", { number, terms });
+		},
 		/** `renew` saves the card with the purchase, for auto-renew; absent where it isn't offered. */
 		checkout: async (number: string, months: number, altcha: string, renew?: boolean) =>
 			field(
@@ -138,8 +160,20 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 		/** A code from a Monero payment by hand: its days land on the account. */
 		redeem: async (number: string, code: string, altcha: string) =>
 			field(await post("/v1/redeem", { number, code, altcha }), "days", isNumber),
-		purchases: async (number: string) =>
-			field(await post("/v1/purchases", { number }), "purchases", Array.isArray) as Purchase[],
+		purchases: async (
+			number: string,
+		): Promise<{
+			refundable: Purchase[];
+			history: PastPurchase[];
+			agreement: Agreement | null;
+		}> => {
+			const body = await post("/v1/purchases", { number });
+			return {
+				refundable: field(body, "purchases", Array.isArray),
+				history: field(body, "history", Array.isArray),
+				agreement: (body as { agreement: Agreement | null }).agreement,
+			};
+		},
 		refund: async (number: string, purchase: string): Promise<Refunded> => {
 			const body = await post("/v1/refunds", { number, purchase });
 			return {

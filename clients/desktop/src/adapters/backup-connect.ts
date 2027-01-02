@@ -7,14 +7,16 @@
 
 import {
 	applySignIn,
-	type BackupTargetConfig,
-	backupTargetsKeyFor,
+	credsAreOsHeld,
 	type PendingSignIn,
 	sealedSecrets,
 	type TargetCreds,
 } from "@core/backup/config";
+import { openCredsWith } from "@core/backup/run";
+import { changeTargets } from "@core/backup/target-list";
+import { withVaultWriteLock } from "@core/vault/write-lock";
 import { invoke } from "@tauri-apps/api/core";
-import { desktopCrypto } from "./crypto";
+import { cryptoFor } from "./crypto";
 import { desktopStorage } from "./storage";
 
 type SignedIn = { id: string; account: string; held: boolean; refreshToken?: string };
@@ -23,6 +25,7 @@ type SignedIn = { id: string; account: string; held: boolean; refreshToken?: str
 let pending: (PendingSignIn & { vaultId: string; creds: TargetCreds }) | null = null;
 /** Sign-ins begun. One a newer one replaced keeps nothing, even if it finishes last. */
 let begun = 0;
+const GONE = "That sign-in is gone. Connect again.";
 
 export async function connectBackupOAuth(
 	providerId: string,
@@ -37,7 +40,7 @@ export async function connectBackupOAuth(
 	let creds: TargetCreds = { wrap: "os" };
 	if (!signedIn.held) {
 		if (!signedIn.refreshToken) throw new Error("Sign-in failed: no token came back.");
-		const sealed = await desktopCrypto.encryptWithVek(
+		const sealed = await cryptoFor(vaultId).encryptWithVek(
 			sealedSecrets({ refreshToken: signedIn.refreshToken }, { provider }),
 		);
 		creds = { iv: sealed.iv, ciphertext: sealed.ciphertext };
@@ -68,20 +71,29 @@ export async function settleBackupSignIn(
 	vaultId?: string,
 ): Promise<void> {
 	// Only the sign-in the user was shown: a newer one that took its place waits for its own say.
-	if (!pending || !vaultId || pending.vaultId !== vaultId || pending.id !== signInId) {
-		if (use) throw new Error("That sign-in is gone. Connect again.");
-		return;
-	}
 	const signIn = pending;
-	pending = null;
-	const held = "wrap" in signIn.creds;
-	if (!use) {
-		if (held) await invoke("backup_oauth_drop", { signIn: signIn.id });
+	if (!signIn || !vaultId || signIn.vaultId !== vaultId || signIn.id !== signInId) {
+		if (use) throw new Error(GONE);
 		return;
 	}
-	const key = backupTargetsKeyFor(vaultId);
-	const list = (await desktopStorage.getMeta<BackupTargetConfig[]>(key)) ?? [];
+	const { creds } = signIn;
+	pending = null;
+	if (!use) {
+		if (credsAreOsHeld(creds)) await invoke("backup_oauth_drop", { signIn: signIn.id });
+		return;
+	}
 	const id = signIn.targetId ?? globalThis.crypto.randomUUID();
-	if (held) await invoke("backup_oauth_approve", { vaultId, signIn: signIn.id, targetId: id });
-	await desktopStorage.setMeta(key, applySignIn(list, id, signIn));
+	const keep = () =>
+		changeTargets(desktopStorage, vaultId, (list) => applySignIn(list, id, signIn));
+	if (credsAreOsHeld(creds)) {
+		await invoke("backup_oauth_approve", { vaultId, signIn: signIn.id, targetId: id });
+		await keep();
+		return;
+	}
+	// In turn with a change of the vault's key. Sealed before one, they would take the place of
+	// credentials that open.
+	await withVaultWriteLock(async () => {
+		if (!(await openCredsWith(cryptoFor(vaultId), creds).catch(() => null))) throw new Error(GONE);
+		await keep();
+	});
 }

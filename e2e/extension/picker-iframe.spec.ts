@@ -1,6 +1,7 @@
 import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+	coverPage,
 	createVault,
 	enableIdentities,
 	extensionSees,
@@ -449,12 +450,13 @@ test("a page cannot drive the picker: it shares the window, not the port", async
 	expect(await fills()).toBe(1);
 });
 
-test("a click through a pointer-events: none decoy does not fill; the keyboard still does", async ({
+test("neither a click nor Enter fills from a menu the page keeps covered", async ({
 	context,
 	extensionId,
 }) => {
-	// The decoy is painted over the picker, so the user aims at it, and clicks pass straight
-	// through it to the row. No hit test sees it; Chromium's IntersectionObserver v2 does.
+	// The sheet is painted over the picker, so the user aims at it, and clicks pass straight
+	// through it to the row. No hit test sees it; Chromium's IntersectionObserver v2 does. The menu
+	// goes back on top when it is covered, and this page covers it again each time.
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
@@ -468,26 +470,29 @@ test("a click through a pointer-events: none decoy does not fill; the keyboard s
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
 	const host = page.locator('div[id^="tp-"]');
-	// Up long enough that only the decoy can refuse the click.
+	// Up long enough that only the sheet can refuse the pick.
 	await waitOutPickerClickGuard(page, frame);
-	await page.evaluate(() => {
-		const decoy = document.createElement("div");
-		decoy.style.cssText =
-			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
-		document.body.appendChild(decoy);
-	});
+	const fills = await countFills(page, "#user");
+	const uncover = await coverPage(page);
 	await extensionSees(frame, false);
 
-	// Handled by the time the click returns: refused as covered, it says to use the keyboard and
-	// the menu stays up.
-	await row.click();
-	await expect(frame.locator(".tp-hint")).toBeVisible();
-	expect(await pickerStillUp(host)).toBe(true);
-	await expect(page.locator("#user")).toHaveValue("");
+	// Refused as covered, each says so and the menu stays up.
+	const hint = frame.locator(".tp-hint");
+	for (const pick of [() => row.click(), () => page.keyboard.press("Enter")]) {
+		await page.keyboard.press("ArrowDown");
+		await pick();
+		await expect(hint).toBeVisible();
+		await hint.evaluate((el) => el.remove());
+		expect(await pickerStillUp(host)).toBe(true);
+		await expect(page.locator("#user")).toHaveValue("");
+	}
 
-	await page.keyboard.press("ArrowDown");
+	// Uncovered for a moment, the same key fills, and that is the only fill.
+	await uncover();
+	await waitOutPickerClickGuard(page, frame);
 	await page.keyboard.press("Enter");
 	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 10_000 });
+	expect(await fills()).toBe(1);
 });
 
 test("tabbing off the field re-anchors the picker, then takes it down", async ({
@@ -644,17 +649,30 @@ test("click-to-unlock from the iframe: the pop-out closes and the match replaces
 	await page.goto("https://example.com/");
 
 	const frame = await openPickerIframe(page, "#user");
-	await expect(frame.locator("[data-tp-popout]")).toBeVisible({ timeout: 10_000 });
+	const locked = frame.locator("[data-tp-popout]");
+	await expect(locked).toBeVisible({ timeout: 10_000 });
+	const popouts = () => context.pages().filter((p) => p.url().includes("detached=1"));
 
-	// Clicking the locked row hides the picker and opens the unlock pop-out window.
-	await frame.locator("[data-tp-popout]").click();
+	// Under a sheet the page keeps over the menu, a click or Enter opens nothing and says so.
+	await waitOutPickerClickGuard(page, frame);
+	const uncover = await coverPage(page);
+	await extensionSees(frame, false);
+	const hint = frame.locator(".tp-hint");
+	for (const pick of [() => locked.click(), () => page.keyboard.press("Enter")]) {
+		await page.keyboard.press("ArrowDown");
+		await pick();
+		await expect(hint).toBeVisible();
+		await hint.evaluate((el) => el.remove());
+		expect(await hostDisplay(page)).not.toBe("none");
+	}
+	await uncover();
+
+	// Clicking the locked row hides the picker and opens the unlock pop-out window, the only one.
+	await waitOutPickerClickGuard(page, frame);
+	await locked.click();
 	await expect.poll(() => hostDisplay(page)).toBe("none");
-	await expect
-		.poll(() => context.pages().filter((p) => p.url().includes("detached=1")).length, {
-			timeout: 20_000,
-		})
-		.toBe(1);
-	const popout = context.pages().find((p) => p.url().includes("detached=1"))!;
+	await expect.poll(() => popouts().length, { timeout: 20_000 }).toBe(1);
+	const popout = popouts()[0]!;
 
 	await expect(popout.getByLabel("Master password", { exact: true })).toBeVisible({
 		timeout: 20_000,
@@ -711,7 +729,7 @@ test("a page cannot drive an identity menu or make up a pick", async ({ context,
 	expect(await fills()).toBe(1);
 });
 
-test("a click through a decoy fills no identity; the keyboard still does", async ({
+test("neither a click nor Enter fills an identity from a covered menu", async ({
 	context,
 	extensionId,
 }) => {
@@ -727,27 +745,30 @@ test("a click through a decoy fills no identity; the keyboard still does", async
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
 	const host = page.locator('div[id^="tp-"]');
-	// Up long enough that only the decoy can refuse the click.
+	// Up long enough that only the sheet can refuse the pick.
 	await waitOutPickerClickGuard(page, frame);
-	await page.evaluate(() => {
-		const decoy = document.createElement("div");
-		decoy.style.cssText =
-			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
-		document.body.appendChild(decoy);
-	});
+	const fills = await countFills(page, "#e");
+	const uncover = await coverPage(page);
 	await extensionSees(frame, false);
 
-	// Handled by the time the click returns: refused as covered, it says to use the keyboard and
-	// the menu stays up.
-	await row.click();
-	await expect(frame.locator(".tp-hint")).toBeVisible();
-	expect(await pickerStillUp(host)).toBe(true);
-	await expect(page.locator("#f")).toHaveValue("");
+	// Refused as covered, each says so and the menu stays up.
+	const hint = frame.locator(".tp-hint");
+	for (const pick of [() => row.click(), () => page.keyboard.press("Enter")]) {
+		await page.keyboard.press("ArrowDown");
+		await pick();
+		await expect(hint).toBeVisible();
+		await hint.evaluate((el) => el.remove());
+		expect(await pickerStillUp(host)).toBe(true);
+		await expect(page.locator("#f")).toHaveValue("");
+	}
 
-	await page.keyboard.press("ArrowDown");
+	// Uncovered for a moment, the same key fills, and that is the only fill.
+	await uncover();
+	await waitOutPickerClickGuard(page, frame);
 	await page.keyboard.press("Enter");
 	await expect(page.locator("#e")).toHaveValue("jane@example.com", { timeout: 10_000 });
 	await expect(page.locator("#f")).toHaveValue("Jane");
+	expect(await fills()).toBe(1);
 });
 
 // A card account's password change, the boxes stacked as most sites stack them: each one's menu

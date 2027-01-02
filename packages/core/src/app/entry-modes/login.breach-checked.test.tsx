@@ -4,7 +4,7 @@ import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BreachStatus, Entry } from "../../hooks/useVault";
-import { passwordStrength } from "../../util/password-strength";
+import { loadPasswordScorer } from "../../util/password-strength";
 import { loginMode } from "./login";
 import type { PasswordReport } from "./types";
 
@@ -13,7 +13,7 @@ beforeAll(async () => {
 	i18n.load("en", {});
 	i18n.activate("en");
 	// Loaded up front, so a score is one tick away and "says nothing" waits for something real.
-	await passwordStrength("warm");
+	await loadPasswordScorer();
 });
 
 /** Lets the strength estimate land. */

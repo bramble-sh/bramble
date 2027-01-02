@@ -62,6 +62,9 @@ export interface Platform {
 	/** Where the mark of each vault's unlock methods is kept, outside its file (vault/slot-mark).
 	 * Desktop and mobile; the extension has no store a process writing its vault couldn't write too. */
 	slotMarks?: SlotMarkAdapter;
+	/** A key per vault that tags the slots its two-factor backups are made with (backup/two-factor).
+	 * Desktop only, which backs up while locked; elsewhere they are sealed under the vault key. */
+	backupSlotKeys?: SlotMarkAdapter;
 }
 
 const PlatformContext = createContext<Platform | null>(null);

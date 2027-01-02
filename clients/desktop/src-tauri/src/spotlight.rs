@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut};
 
-use crate::{lifetime, storage, storage::ops};
+use crate::{index_store, lifetime, storage, storage::ops};
 
 /// Where the panel's top-left was placed when it opened. The panel grows downward as results
 /// appear, so the anchor has to survive a resize: macOS measures a window from its bottom-left
@@ -35,14 +35,16 @@ static COLLAPSED: Mutex<f64> = Mutex::new(COLLAPSED_HEIGHT);
 /// the smallest text size.
 const MIN_HEIGHT: f64 = 40.0;
 
-/// Never let the panel outgrow this, however many results match.
-const MAX_HEIGHT: f64 = 460.0;
+/// Never let the panel outgrow this, however many results match. The panel keeps within it itself
+/// (`max-h` in spotlight.tsx), so its results scroll and its hints aren't cut off.
+const MAX_HEIGHT: f64 = 560.0;
 
 /// Must match the window label in tauri.conf.json.
 pub const LABEL: &str = "spotlight";
 
-/// Sent to the panel each time it opens, so it starts with an empty field and focus in it.
-const SHOWN_EVENT: &str = "spotlight://shown";
+/// Run in the panel each time it opens, so it starts with an empty field and focus in it. A DOM
+/// event of the page's own: the panel may not listen to Tauri's, which reach every listener.
+const ANNOUNCE_SHOWN: &str = r#"window.dispatchEvent(new Event("bramble:panel-shown"))"#;
 
 /// Toggled with Cmd+Shift+Space on macOS, Ctrl+Shift+Space elsewhere. Deliberately not
 /// Cmd+Space, which is Spotlight's; this is the binding 1Password's quick access uses.
@@ -186,11 +188,11 @@ pub fn toggle(app: &AppHandle) {
         let _ = window.hide();
         return;
     }
-    // A locked vault has no index: it is cleared on lock, so the panel would open, accept
+    // With every vault locked there is no index to search, so the panel would open, accept
     // typing, and answer "No matches" to everything — which is not what is happening. Send the
     // user where they can actually do something instead, since unlocking is the only next step
     // from here anyway.
-    if vault_crypto::is_locked() {
+    if crate::open_vaults::none() {
         crate::lifetime::show_main(app);
         return;
     }
@@ -208,7 +210,7 @@ pub fn toggle(app: &AppHandle) {
     let _ = window.set_focus();
     // Told rather than left to the webview's focus event, which did not fire again after Cmd+O
     // raised the vault window from the panel: the next open kept the old search.
-    let _ = app.emit_to(LABEL, SHOWN_EVENT, ());
+    let _ = window.eval(ANNOUNCE_SHOWN);
 }
 
 /// Place the panel on the display the user is actually looking at, a little above centre.
@@ -279,13 +281,22 @@ pub fn spotlight_open_main(app: AppHandle) {
 
 /// Dismiss the panel, raise the vault window, and send it to one entry.
 ///
-/// The route is asked for, not enforced: it goes through the app's own router, so a request made
-/// while the vault is locked lands on the unlock screen instead of past it.
+/// The route is asked for, not enforced: it goes through the app's own router, whose guards still
+/// run.
 #[tauri::command]
-pub fn spotlight_open_entry(app: AppHandle, id: String) {
+pub fn spotlight_open_entry(app: AppHandle, vault_id: String, id: String) {
     hide(&app);
     crate::lifetime::show_main(&app);
-    let _ = app.emit("navigate", serde_json::json!({ "href": format!("/vault/{id}") }));
+    if let Some(route) = entry_route(&vault_id, &id) {
+        let _ = app.emit("navigate", route);
+    }
+}
+
+/// Where the vault window goes for an entry the panel can list. None for any other id, so what
+/// goes into the route is always an entry's.
+fn entry_route(vault_id: &str, id: &str) -> Option<Value> {
+    index_store::has(vault_id, id)
+        .then(|| json!({ "href": format!("/vault/{id}"), "vaultId": vault_id }))
 }
 
 #[tauri::command]
@@ -320,6 +331,32 @@ pub fn spotlight_set_height(app: AppHandle, height: f64, collapsed: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_vault_window_is_sent_only_to_entries_the_panel_can_list() {
+        let _g = crate::pairing::test_lock();
+        crate::open_vaults::close_all();
+        crate::open_vaults::testing::open("personal");
+        let entry = serde_json::from_value(json!({ "id": "e1" })).unwrap();
+        index_store::set("personal", vec![entry]);
+
+        assert_eq!(
+            entry_route("personal", "e1"),
+            Some(json!({ "href": "/vault/e1", "vaultId": "personal" }))
+        );
+        for id in [
+            "e2",
+            "",
+            "e1/../../settings",
+            "../settings?tab=sync",
+            "new/login",
+        ] {
+            assert_eq!(entry_route("personal", id), None, "{id:?}");
+        }
+        assert_eq!(entry_route("family", "e1"), None);
+        crate::open_vaults::close_all();
+        assert_eq!(entry_route("personal", "e1"), None);
+    }
 
     #[test]
     fn the_shortcut_defaults_turns_off_and_follows_a_choice() {

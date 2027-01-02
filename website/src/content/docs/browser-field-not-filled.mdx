@@ -29,6 +29,7 @@ keywords:
   - card not filled
   - checkout
   - Use ↓ and Enter to fill on this page
+  - The page covered this menu. Try again.
   - click doesn't fill
   - Dark Reader
   - Vault locked
@@ -56,13 +57,13 @@ updatedDate: 2026-12-12
   | **This domain and its subdomains** | That address and the addresses under it |
 
 - **It's a sign-up form.** On sign-up and change-password forms, Bramble offers a new password instead of your saved logins.
-- **You typed in the username field.** The list narrows to logins whose username matches. Clear the field to see them all.<Since commit="722a5d8e" on="chromium firefox"> Typing in a password or PIN box closes the list.</Since>
+- **You typed in the username field.** The list narrows to logins whose username matches. Clear the field to see them all.<Since commit="722a5d8e" on="chromium firefox"> Typing in a password or PIN box closes the list.</Since><Since commit="fef43330" on="chromium firefox"> So does typing in a 2FA code box.</Since>
 - **The login is archived.** Archived entries are never offered.
 - **The browser blocks extensions on this page.** Browsers don't let extensions run on their own pages, such as settings and extension stores. If you limited Bramble's site access in your browser's extension settings, allow it on this site.
 
 ## The 2FA code isn't offered
 
-- **The login has no authenticator key.** Bramble fills codes only from logins with an **Authenticator key (TOTP)**.
+- **The login has no authenticator key.** Bramble fills codes only from logins with an **Authenticator key (TOTP)**.<Since commit="fef43330" on="chromium firefox"> The list marks the others **No 2FA code**: pick one to open it and add a key.</Since>
 - **The 2FA page is on another domain.** Bramble offers codes from logins that match the page. If a site asks for the code on a different domain than the sign-in page, add that domain to the login's **Websites**.
 - **Bramble didn't recognize the field.** Bramble finds code fields from how the page describes them. Recent versions recognize more, including the code field on Google's 2-Step Verification page, so update the extension first. Until a field is recognized, open the login in Bramble and copy the code under **Verification code**.
 
@@ -83,7 +84,7 @@ The desktop app's quick panel fills the main page only, not forms inside frames.
 
 ## Clicking a login does nothing
 
-If Bramble can't confirm its list is visible, it shows **Use ↓ and Enter to fill on this page**. Press ↓ to highlight a login, then Enter. If a click doesn't fill, wait a moment and click again.
+<Until commit="78332535" on="chromium firefox">If Bramble can't confirm its list is visible, it shows **Use ↓ and Enter to fill on this page**. Press ↓ to highlight a login, then Enter. If a click doesn't fill, wait a moment and click again.</Until><Since commit="78332535" on="chromium firefox">Bramble fills in a login only while its list is in view, whether you click or press Enter. If something on the page covers the list, Bramble brings it back to the top. If you see **The page covered this menu. Try again.**, close what is over the list, such as a cookie banner or a chat window, and pick the login again.</Since>
 
 ## The form didn't submit
 

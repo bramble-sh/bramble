@@ -188,7 +188,7 @@ pub fn dispatch(host: &Host, name: &str, raw: Value, bytes: Option<Vec<u8>>) -> 
             let a: SaveKdbx = args(raw)?;
             let path = granted(host, &a.path, Use::Write)?;
             refuse_existing(path, a.replace)?;
-            let size = vault_crypto::save_to_path(&a.entries, &a.password, &[], path)?;
+            let size = vault_crypto::save_to_path(None, &a.entries, &a.password, &[], path)?;
             Ok(Reply::Json(json!({ "size": size })))
         }
         other => Err(format!("unknown command fs_{other}")),

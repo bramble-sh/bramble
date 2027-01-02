@@ -14,7 +14,7 @@ import { desktopAddLogin } from "./steps";
 //   docker compose up -d minio minio-init
 //   cargo build --manifest-path clients/desktop/src-tauri/Cargo.toml
 //   BRAMBLE_IT=1 pnpm exec playwright test -c playwright.desktop-link.config.ts backup-on-save-minio
-test.use({ ownApp: true });
+test.use({ ownApp: "backup-on-save-minio" });
 test.skip(
 	!process.env.BRAMBLE_IT,
 	"needs MinIO: `docker compose up -d minio minio-init`, then BRAMBLE_IT=1",
@@ -87,7 +87,7 @@ test("a save goes up by itself, and one the app was locked over goes up locked, 
 		await click(/^Attach a file$/);
 		await waitFor(() => document.querySelector("[data-attachment-row]"));
 		await click(/^(Back|Go back)/).catch(() => {});
-		await click(/^Lock vault$/);
+		await click(/^Lock (vault|all vaults)$/);
 		await waitFor(() => find(/^Unlock Vault$/));
 	`);
 	expect(s3Keys(folder)).toHaveLength(2);

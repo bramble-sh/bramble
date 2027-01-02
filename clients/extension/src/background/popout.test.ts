@@ -23,7 +23,7 @@ describe("POPOUT_OPEN", () => {
 		const bg = await loadBackground();
 		const { resp } = await bg.send(
 			{ type: "POPOUT_OPEN", payload: { handoff: { draft: "x" } } },
-			pageSender("example.com", 4),
+			extensionSender,
 		);
 		expect(resp).toEqual({ ok: true });
 		expect(bg.state.session[HANDOFF_KEY]).toEqual({ draft: "x" });
@@ -77,11 +77,23 @@ describe("POPOUT_OPEN", () => {
 				type: "POPOUT_OPEN",
 				payload: { handoff: { path: "/vault/new", draft: { pw: "s3cret" } } },
 			},
-			pageSender("example.com", 4),
+			extensionSender,
 		);
 		expect(resp).toEqual({ ok: true });
 		expect(bg.state.windowsCreated).toHaveLength(2);
 		expect(bg.state.session[HANDOFF_KEY]).toEqual({ path: "/vault/new", draft: { pw: "s3cret" } });
+	});
+
+	it("takes no route, draft or vault from a page", async () => {
+		const bg = await loadBackground();
+		const handoff = { path: "/settings/danger", draft: { pw: "x" }, vaultId: "v2" };
+		const { resp } = await bg.send(
+			{ type: "POPOUT_OPEN", payload: { handoff } },
+			pageSender("example.com", 4),
+		);
+		expect(resp).toEqual({ ok: true });
+		expect(bg.state.windowsCreated).toHaveLength(1);
+		expect(bg.state.session[HANDOFF_KEY]).toBeUndefined();
 	});
 
 	// #213: the page dropdown's "new login" row names a reason, and the background picks the route.
@@ -238,7 +250,7 @@ describe("POPOUT_OPEN", () => {
 			const bg = await loadBackground();
 			await bg.send(
 				{ type: "POPOUT_OPEN", payload: { handoff: { path: "/vault/e1" } } },
-				pageSender("example.com", 4),
+				extensionSender,
 			);
 			const send = bg.chrome.runtime.sendMessage;
 			const asked = vi.fn();
@@ -249,7 +261,7 @@ describe("POPOUT_OPEN", () => {
 			});
 			await bg.send(
 				{ type: "POPOUT_OPEN", payload: { handoff: { path: "/settings?tab=backups" } } },
-				pageSender("example.com", 4),
+				extensionSender,
 			);
 			return { bg, asked };
 		}
@@ -313,12 +325,30 @@ describe("the unlock pop-out closes itself once the vault opens", () => {
 		expect(bg.state.windowsRemoved).toEqual([]);
 	});
 
+	it("goes by the timeout of the vault it was opened to unlock", async () => {
+		const own = "pref.autoLockMinutes:v1";
+		const stays = await loadBackground({ localSeed: { [own]: -1 } });
+		await unlockViaPopout(stays);
+		expect(stays.state.windowsRemoved).toEqual([]);
+		const closes = await loadBackground({ localSeed: { "pref.autoLockMinutes": -1, [own]: 5 } });
+		await unlockViaPopout(closes);
+		expect(closes.state.windowsRemoved).toHaveLength(1);
+	});
+
 	it("stays open while a corner capture is parked, so the view can still flush it", async () => {
 		const bg = await loadBackground({
-			sessionSeed: { [CORNER_HANDOFF_KEY]: { intent: "save" } },
+			sessionSeed: { [CORNER_HANDOFF_KEY]: { vaultId: "v1" } },
 		});
 		await unlockViaPopout(bg);
 		expect(bg.state.windowsRemoved).toEqual([]);
+	});
+
+	it("closes when the capture parked is for another vault, still locked", async () => {
+		const bg = await loadBackground({
+			sessionSeed: { [CORNER_HANDOFF_KEY]: { vaultId: "v2" } },
+		});
+		await unlockViaPopout(bg);
+		expect(bg.state.windowsRemoved).toHaveLength(1);
 	});
 
 	it("does not close anything on a lock", async () => {
@@ -496,6 +526,31 @@ describe("a window Firefox opens at the pop-out's size (#225)", () => {
 		await bg.flush();
 		expect(bg.chrome.windows.update).not.toHaveBeenCalled();
 		expect(bg.state.local[RESTORE_KEY]).toEqual(noted());
+	});
+
+	it("takes the four bounds from the stored record and nothing else it holds", async () => {
+		const stored = noted();
+		const extra = { state: "minimized", focused: true, drawAttention: true };
+		const bg = await loadFirefox({
+			localSeed: { [RESTORE_KEY]: { ...stored, normal: { ...stored.normal, ...extra } } },
+		});
+		bg.fireWindowCreated(atPopoutSize);
+		await bg.flush();
+		expect(bg.chrome.windows.update).toHaveBeenCalledExactlyOnceWith(8, MAIN_BOUNDS);
+	});
+
+	it.each([
+		["no bounds", { popout: SIZE }],
+		["not a record", "1000x760"],
+		["a size that isn't a number", { ...noted(), normal: { ...MAIN_BOUNDS, width: "1000" } }],
+		["no position", { ...noted(), normal: { width: 1000, height: 760, maximized: false } }],
+		["a window too small to use", { ...noted(), normal: { ...MAIN_BOUNDS, height: 1 } }],
+		["a window far off any screen", { ...noted(), normal: { ...MAIN_BOUNDS, left: 1e6 } }],
+	])("leaves the window alone when the stored record holds %s", async (_what, stored) => {
+		const bg = await loadFirefox({ localSeed: { [RESTORE_KEY]: stored } });
+		bg.fireWindowCreated(atPopoutSize);
+		await bg.flush();
+		expect(bg.chrome.windows.update).not.toHaveBeenCalled();
 	});
 
 	it("does nothing until a pop-out has reported", async () => {

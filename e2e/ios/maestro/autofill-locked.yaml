@@ -1,0 +1,76 @@
+# AutoFill asks for an unlock whenever Bramble is locked by choice: on every fill with Auto-lock timeout
+# at Immediate, which a new install starts with, and after Lock vault with "Until app closes", whose
+# unlock otherwise lasts (autofill-keep-unlocked.yaml). localhost and 127.0.0.1 are the two sites, served
+# by the same server.
+#
+# Needs the pages in site/ served, Bramble turned on for AutoFill, and an app with no vault yet:
+# e2e/README.md says how. It deletes the vault it made at the end.
+#
+# Maestro can't see inside Bramble's sheet over Safari: common/sheet-asks.yaml says how it tells.
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+  SITE: "http://localhost:8770"
+  OTHER_SITE: "http://127.0.0.1:8770"
+---
+- runFlow: common/create-vault.yaml
+- runFlow:
+    file: common/add-login.yaml
+    env:
+      NAME: "First"
+      URL: ${SITE}
+      USERNAME: "ada@example.com"
+      LOGIN_PASSWORD: "first-c0rrect-h0rse"
+- runFlow:
+    file: common/add-login.yaml
+    env:
+      NAME: "Second"
+      URL: ${OTHER_SITE}
+      USERNAME: "grace@example.com"
+      LOGIN_PASSWORD: "second-c0rrect-h0rse"
+- assertVisible: "2 items"
+
+# Immediate: the first fill and the next one both ask. Picked here, since the setting is the device's and
+# outlives the vault an earlier flow set it in.
+- tapOn: "Settings"
+- tapOn: "General"
+- tapOn: "Timeout"
+- tapOn: "Immediate"
+- assertVisible: "Lock the vault and require autofill auth after inactivity"
+- runFlow:
+    file: common/sheet-asks.yaml
+    env:
+      URL: ${SITE}/signin.html
+      USERNAME: "ada@example.com"
+- runFlow:
+    file: common/sheet-asks.yaml
+    env:
+      URL: ${OTHER_SITE}/signin.html
+      USERNAME: "grace@example.com"
+
+# Until app closes: unlocked for a fill, then locked in the app.
+- runFlow: common/unlock-app.yaml
+- tapOn: "Settings"
+- tapOn: "General"
+- tapOn: "Timeout"
+- tapOn: "Until app closes"
+- assertVisible: "Stays unlocked until you lock it or the app is closed."
+- runFlow:
+    file: common/sheet-asks.yaml
+    env:
+      URL: ${SITE}/signin.html
+      USERNAME: "ada@example.com"
+- launchApp:
+    stopApp: false
+- tapOn: "Lock vault"
+- extendedWaitUntil:
+    visible: "Locked"
+    timeout: 15000
+- runFlow:
+    file: common/sheet-asks.yaml
+    env:
+      URL: ${OTHER_SITE}/signin.html
+      USERNAME: "grace@example.com"
+
+- runFlow: common/unlock-app.yaml
+- runFlow: common/delete-vault.yaml

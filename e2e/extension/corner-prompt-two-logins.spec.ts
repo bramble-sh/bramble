@@ -11,6 +11,7 @@ import {
 	createVault,
 	lock,
 	openPopup,
+	savedToList,
 	unlock,
 } from "./helpers";
 
@@ -43,6 +44,7 @@ async function addLogin(popup: Page, name: string, username: string, password: s
 	await popup.getByLabel("Username or email", { exact: true }).fill(username);
 	await popup.getByLabel("Password", { exact: true }).fill(password);
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText(name, { exact: true })).toBeVisible();
 }
 

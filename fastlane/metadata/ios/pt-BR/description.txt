@@ -18,3 +18,9 @@ RECURSOS
 
 PRIVACIDADE
 O Bramble é gratuito e de código aberto (GPLv3) e não possui telemetria. Você não precisa de uma conta, toda a criptografia acontece no seu dispositivo e apenas seus dispositivos podem ler seu cofre. A única solicitação que o Bramble faz por conta própria é uma verificação diária de atualizações, que você pode desativar nos Ajustes.
+
+ASSINATURA
+A caixa de correio é uma assinatura opcional de 6 meses ou 1 ano, que se renova automaticamente até que você cancele. Todo o resto do app é gratuito.
+
+Termos de Uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Política de Privacidade: https://bramble.sh/privacy

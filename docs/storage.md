@@ -1,7 +1,8 @@
 # Storage and persistence
 
 Where the vault bytes live, how writes survive a crash, and how a legacy
-file-backed vault is migrated. Code: `clients/extension/src/storage.ts`.
+file-backed vault is migrated. Code: `clients/extension/src/storage.ts`. The desktop app's folder,
+and why it stays in Roaming on Windows, is at the end.
 
 ## One backend: chrome.storage.local
 
@@ -14,6 +15,23 @@ lifts the quota, so vault size is not a concern.
 The **format is location-independent**: the exact same VLT1 bytes were previously
 written to a File System Access file; only *where* they are stored changed. See
 `vault-format.md` for the layout.
+
+### Only the extension's own pages read it
+
+The background limits `chrome.storage.local` to trusted contexts each time it starts
+(`setAccessLevel`, `background/page-settings.ts`): the background and the extension's own pages,
+including the menu and the Username box framed in web pages. A page's content script gets neither
+the vault file nor the settings. It needs three values for what it draws there (the text size, the
+colours, and whether an identity has reached this device's autofill), so it asks the background for
+them with `PAGE_SETTINGS`, and the background pushes the same message to every tab when one changes.
+
+It asks before anything is drawn: in a top frame as the page loads, which wakes the background
+anyway for the save card, and in any other frame once it finds a field Bramble fills. A new value the
+content script needs goes through `PAGE_SETTINGS` too, never `storage.local`.
+
+`setAccessLevel` covers `storage.local` from Chrome and Edge 140 and Safari 27.2 (looked up
+2026-12-29). Older versions refuse the call, which is ignored, and Firefox has no such limit. The
+content script works the same way in all of them.
 
 ### Why not a real file (File System Access)
 
@@ -102,3 +120,62 @@ browser:
 clears data (the browser asks first). The real backstops against loss are **P2P sync**
 (other devices hold a copy) and **export** (a `.bramble` backup the user saves): the
 vault is not pinned to one browser profile.
+
+## The desktop app's folder
+
+The desktop app keeps its files in Tauri's `app_data_dir` for `app.bramble.desktop`, through
+`packages/vault-store`:
+
+- `vaults/`: each vault's file and its backup copy, encrypted.
+- `blobs/`: attachments, encrypted.
+- `meta.json`: settings and everything readable while locked. Vault names and colors, backup
+  targets (address, account name, last error), and each vault's sync group: its key, and its
+  devices' names and public keys.
+- `pairing.json`: the linked browsers' names and public keys.
+- The native messaging manifests and lock files.
+
+What has to work before a vault is open and isn't for other programs to read or change is in the OS
+credential store instead: the private sync keys, the browser link's private key, backup credentials,
+the auto-lock settings and the biometric unlock's record. Logs, the webview's own profile and
+attachments opened in another app are in the local and cache folders.
+
+### On Windows it stays in Roaming AppData
+
+`app_data_dir` is `%APPDATA%\app.bramble.desktop` there, the Roaming half of AppData. The Local half
+would fit better: a vault reaches another computer through sync, not through the Windows profile.
+Decided 2026-12-29: the folder doesn't move.
+
+**What roams.** On most computers nothing does: Windows copies Roaming AppData only for an account
+whose administrator set up roaming profiles or redirected the folder. There the whole folder above
+goes to the server that holds the profiles, and to each computer the person signs in on. The
+credential store's entries go with the profile too: the library saves them with Windows' "enterprise"
+persistence.
+
+**What that exposes** to whoever runs that server: what is readable in `meta.json` and `pairing.json`.
+The group key alone gets a stranger onto the waiting list and nothing more
+([sync-keys-at-rest.md](sync-keys-at-rest.md), "Left plain on purpose").
+
+**What it doesn't.** No entry, attachment, master password or vault key is in the folder in the
+clear. A copy of a vault file is as hard to open as its master password is to guess, like a backup in
+someone's cloud storage ([cryptography.md](cryptography.md)). Windows encrypts the credential store's
+entries for the account, and the Windows Hello record opens nothing without that computer's Hello
+key. Linked browsers can't be added by editing `pairing.json`, which is sealed. An administrator of
+the computer itself could run programs as the person anyway, wherever the folder is.
+
+**Why not move it.** The gain is small, and a mistake costs someone their vault:
+
+- Every install would need a one-time move of the only copy on that computer, right through a crash,
+  a full disk, a file another program holds open, and an older version put back afterwards.
+- The path is worked out in several places that have to agree in every version installed: the app, the
+  browser proxy (the pipe between them is named after the path), the browsers' manifests, the
+  command-line app, which writes to the same vaults, and the uninstaller. An older command-line app
+  would go on using the old folder, and the vault would split in two.
+- The uninstaller deletes both folders when asked to, and one from an older version, run on the way to
+  a newer one, asks too (#397). A move would put a second folder in reach of versions that don't know
+  why it is there.
+- Where profiles do roam, a move would take the vault away from the person's other computers.
+
+**Limits.** Computers that share a roaming profile share this device's sync keys, so the others see
+them as one device, and Windows copies whole files, so an edit made on one can replace an edit made on
+another. Bramble isn't tested there. If the folder ever has to move for another reason, the credential
+store's entries should stop roaming in the same change.

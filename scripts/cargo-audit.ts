@@ -30,7 +30,23 @@ export interface Accepted {
 }
 
 /** Advisories looked at and left for now. Each goes once a lockfile no longer has it. */
-export const ACCEPTED: Accepted[] = [];
+export const ACCEPTED: Accepted[] = [
+	{
+		id: "RUSTSEC-2026-0724",
+		locks: ["store"],
+		why: "zbus 4 comes only with keyring 3, a dev-dependency for the compatibility tests, so no app ships it. Clears when keyring 3 goes.",
+	},
+	{
+		id: "RUSTSEC-2026-0740",
+		locks: ["store"],
+		why: "zbus 4 comes only with keyring 3, a dev-dependency for the compatibility tests, so no app ships it. Clears when keyring 3 goes.",
+	},
+	{
+		id: "RUSTSEC-2026-0741",
+		locks: ["store"],
+		why: "zvariant 4 comes only with zbus 4, from keyring 3, a dev-dependency for the compatibility tests, so no app ships it. Clears when keyring 3 goes.",
+	},
+];
 
 interface Advisory {
 	id: string;

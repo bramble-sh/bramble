@@ -11,9 +11,9 @@ import uniffi.vault_crypto.encryptWithVek
 // through AutofillBridgePlugin. Every step runs under LockedFile, so an append racing another
 // append or a drain is never lost. The Android peer of the iOS App Group handoff.
 object EncryptedHandoff {
-    /** Encrypt `json` with the loaded VEK and append it. The caller MUST have the VEK loaded. */
-    fun append(context: Context, name: String, json: String) {
-        val enc = encryptWithVek(json)
+    /** Encrypt `json` for `vaultId` and append it. The caller MUST have that vault open. */
+    fun append(context: Context, name: String, json: String, vaultId: String?) {
+        val enc = encryptWithVek(json, vaultId)
         val record = JSONObject().put("iv", enc.iv).put("ciphertext", enc.ciphertext)
         LockedFile.update(file(context, name)) { current -> records(current).put(record).toString() }
     }

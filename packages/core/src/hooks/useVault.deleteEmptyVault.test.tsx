@@ -2,6 +2,7 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
+import type { SyncedSettings } from "../sync/entries-payload";
 import { mountVaultActions } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 
@@ -40,12 +41,18 @@ function makePlatform(meta: Record<string, unknown> = {}) {
 	return { platform, storage, registry: () => registry };
 }
 
-async function deleteEmpty(platform: Platform, id: string, count = 0, files = 0) {
+async function deleteEmpty(
+	platform: Platform,
+	id: string,
+	count = 0,
+	files = 0,
+	settings?: SyncedSettings,
+) {
 	const getActions = mountVaultActions(platform);
 	await act(async () => {});
 	let ok: boolean | undefined;
 	await act(async () => {
-		ok = await getActions().deleteEmptyVault(id, count, files);
+		ok = await getActions().deleteEmptyVault(id, count, files, undefined, settings);
 	});
 	return ok;
 }
@@ -73,6 +80,21 @@ describe("deleteEmptyVault", () => {
 	it("refuses a vault with an alias provider", async () => {
 		const { platform, storage } = makePlatform({ "alias.configured:old": true });
 		expect(await deleteEmpty(platform, "old")).toBe(false);
+		expect(storage.deleteVaultBlob).not.toHaveBeenCalled();
+	});
+
+	it("refuses a vault with a backup target", async () => {
+		const { platform, storage } = makePlatform({ "backup.targets:old": [{ id: "t1" }] });
+		expect(await deleteEmpty(platform, "old")).toBe(false);
+		expect(storage.deleteVaultBlob).not.toHaveBeenCalled();
+	});
+
+	it("refuses a vault with a mailbox account", async () => {
+		const { platform, storage } = makePlatform();
+		const settings = {
+			"pref.mailboxAccount": { hlc: { wall: 1, counter: 0, node: "n" }, value: "1234" },
+		};
+		expect(await deleteEmpty(platform, "old", 0, 0, settings)).toBe(false);
 		expect(storage.deleteVaultBlob).not.toHaveBeenCalled();
 	});
 

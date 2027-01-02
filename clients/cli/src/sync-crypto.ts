@@ -35,6 +35,7 @@ const cryptoSlice = {
 		magicVersion: Uint8Array,
 	) => cliCrypto.wrapVekPassword({ password, saltB64, slotIdB64, magicVersion }),
 	encrypt_with_vek: (plaintext: string) => cliCrypto.encryptWithVek(plaintext),
+	decrypt_with_vek: (iv: string, ciphertext: string) => cliCrypto.decryptWithVek(iv, ciphertext),
 	verify_password_slot: (
 		password: string,
 		saltB64: string,

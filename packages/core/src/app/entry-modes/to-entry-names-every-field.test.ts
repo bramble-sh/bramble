@@ -29,6 +29,7 @@ const FULL: Record<string, EntryData> = {
 		name: "Bank",
 		notes: "n",
 		urls: ["https://bank.example"],
+		urlMatches: { "https://bank.example": "host" },
 		username: "u",
 		password: "p",
 		totp: "JBSWY3DPEHPK3PXP",

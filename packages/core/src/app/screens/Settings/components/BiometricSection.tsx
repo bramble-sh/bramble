@@ -5,6 +5,7 @@ import type { BiometryType } from "../../../../adapters/biometric";
 import { useCan } from "../../../../context/PlatformContext";
 import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault } from "../../../../hooks/useVault";
+import { errorMessage } from "../../../../util/error-message";
 import { effectiveAllowPasscode } from "../../../../vault/biometric-unlock";
 import { BiometryIcon } from "../../../components/BiometryIcon";
 import { ReauthField } from "../../../components/ReauthField";
@@ -104,7 +105,7 @@ export function BiometricSection() {
 			if (biometricSessionOnly) await update("biometricSessionGate", false);
 			await disableBiometric();
 		} catch (e) {
-			setError((e as Error).message);
+			setError(errorMessage(e));
 		} finally {
 			setBusy(false);
 		}
@@ -125,7 +126,7 @@ export function BiometricSection() {
 			if (biometricEnabled) await enableBiometric(effectiveAllowPasscode(biometryEnrolled, next));
 		} catch (e) {
 			await update("biometricPasscodeFallback", !next).catch(() => {});
-			setError((e as Error).message);
+			setError(errorMessage(e));
 		} finally {
 			setBusy(false);
 		}
@@ -144,7 +145,7 @@ export function BiometricSection() {
 			reauth.reset();
 		} catch (err) {
 			if (pending.fallback) await update("biometricPasscodeFallback", false).catch(() => {});
-			if (!reauth.takeError(err)) setError((err as Error).message);
+			if (!reauth.takeError(err)) setError(errorMessage(err));
 		} finally {
 			setBusy(false);
 		}

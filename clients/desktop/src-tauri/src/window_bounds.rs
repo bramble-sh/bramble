@@ -135,9 +135,9 @@ pub fn to_keep(vault_shown: bool, seen: Seen, kept: Bounds) -> Option<Bounds> {
 
 /// Build the window config at the saved bounds, if there are any that still make sense.
 pub fn apply(app: &AppHandle, config: &mut WindowConfig) {
-    // A window rebuilt after a close (Wayland) while the vault is locked opens on the lock screen,
-    // whatever the last one showed.
-    if vault_crypto::is_locked() {
+    // A window rebuilt after a close (Wayland) opens on the lock screen when the vault it showed
+    // has locked since.
+    if !crate::autolock::vault_on_screen() {
         VAULT_SHOWN.store(false, Ordering::SeqCst);
     }
     let Some(saved) = load(app) else { return };

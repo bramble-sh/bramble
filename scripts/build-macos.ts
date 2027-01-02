@@ -42,6 +42,7 @@ import { fileURLToPath } from "node:url";
 import { makeAppImagePortable, sourceDateEpoch } from "./appimage-portability.ts";
 import { ensureTools } from "./appimage-tools.ts";
 import { type AscApiKey, ascApiKey } from "./asc-api-key.ts";
+import { compileEnv, SECRET_FILES } from "./build-tree.ts";
 import { CANONICAL_MACOS } from "./canonical-path.ts";
 import { normalizeDebs } from "./deb-reproducible.ts";
 import { KEY_AGE, signingKey } from "./desktop-signing-key.ts";
@@ -443,8 +444,8 @@ if (passed.includes("--canonical") && ROOT !== CANONICAL) {
 		[
 			"-a",
 			"--delete",
-			...[".git", ".claude", "dist-linux", ".env*", "*.age", "*.p8", "*.p12", "*.provisionprofile"]
-				.concat(["fastlane", "clients/desktop/src-tauri/target", "packages/core-rust/target"])
+			...[".git", ".claude", "dist-linux", "dist-cli", "docs/private", "fastlane"]
+				.concat(["clients/desktop/src-tauri/target", "packages/core-rust/target"], SECRET_FILES)
 				.flatMap((p) => ["--exclude", p]),
 			`${ROOT}/`,
 			`${CANONICAL}/`,
@@ -455,6 +456,7 @@ if (passed.includes("--canonical") && ROOT !== CANONICAL) {
 	execFileSync(process.execPath, [join(CANONICAL, "scripts/build-macos.ts"), ...passed], {
 		cwd: CANONICAL,
 		stdio: "inherit",
+		env: compileEnv(ROOT, process.env),
 	});
 	const crate = "clients/desktop/src-tauri";
 	const release = `target/${hostOnly ? "" : "universal-apple-darwin/"}release`;
@@ -539,24 +541,11 @@ const universalEnv =
  */
 const envNow = () => ({ ...process.env, ...universalEnv, ...smoke.env });
 
-/** Signing material the compile step never sees, wherever it came from (.env.local, CI). */
-const SIGNING_ENV = [
-	"TAURI_SIGNING_PRIVATE_KEY",
-	"TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
-	"APPLE_CERTIFICATE",
-	"APPLE_CERTIFICATE_PASSWORD",
-	"APPLE_PASSWORD",
-	"APPLE_API_KEY_PATH",
-	"ASC_KEY_CONTENT",
-];
-
 // Before the compile and before any YubiKey prompt, so a dead certificate costs neither.
 if (!compileOnly) checkSigningExpiry();
 
 if (!bundleOnly) {
-	const env = reproduciblePaths(ROOT, envNow());
-	for (const name of SIGNING_ENV) delete env[name];
-	tauri("build", ["--no-bundle"], env);
+	tauri("build", ["--no-bundle"], reproduciblePaths(ROOT, compileEnv(ROOT, envNow())));
 }
 
 if (!compileOnly) {

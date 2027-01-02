@@ -6,6 +6,7 @@ import type {
 	LoginIndexEntry,
 	MatchSummary,
 	QueryResult,
+	VaultLabel,
 } from "@core/adapters/autofill";
 
 /** The browser never serves the extension's own unlock key; only the macOS AutoFill extension does. */
@@ -25,7 +26,11 @@ import { decodeEntriesPayload } from "@core/sync";
 import { type AutofillDensity, isAutofillDensity } from "@core/util/autofill-density";
 import { type AutofillTrigger, isAutofillTrigger } from "@core/util/autofill-trigger";
 import { parseTotp, totpAt } from "@core/util/totp";
-import { autofillCustomFields, identityIndexEntry, loginHosts } from "@core/vault/autofill-index";
+import {
+	autofillCustomFields,
+	identityIndexEntry,
+	loginUriProjection,
+} from "@core/vault/autofill-index";
 import { fillUsername } from "@core/vault/custom-fields";
 import { normalizeEntryData } from "@core/vault/entry-normalize";
 import { IDENTITY_AUTOFILL_SEEN, reconcileDefaultPasswordManager } from "../browser-saving";
@@ -48,9 +53,15 @@ import {
 	onDesktopFillRequest,
 	reportActiveTab,
 } from "./desktop-link";
-import { shortcutGrantLive, spendShortcutGrant } from "./fill-shortcut";
+import {
+	noteShortcutLogin,
+	shortcutGrantLive,
+	shortcutLogin,
+	spendShortcutGrant,
+} from "./fill-shortcut";
 import {
 	armLaunchGrant,
+	grantCovers,
 	LAUNCH_VIEW_GRACE_MS,
 	type LaunchGrant,
 	liveLaunchGrant,
@@ -66,38 +77,49 @@ import {
 	markAutofillIconHintSeen,
 } from "./prefs";
 import { extensionOnly, type MessageEnvelope, on } from "./router";
+import { noteFilledFrom } from "./save-vault";
 import {
-	type AutofillSessionCapability,
 	type AutofillSessionOwner,
-	autofillSessionCapabilityIsCurrent,
+	anyVaultOpen,
 	autofillSessionIsCurrent,
 	autofillSessionIsStable,
 	autofillSessionOwner,
 	autofillSessionOwnerIsCurrent,
 	autofillSessionSnapshot,
+	getActiveVaultId,
 	scheduleAutoLock,
 	vaultLocked,
 } from "./session";
 import { bytesToBase64, readAndDecodeVault } from "./vault-io";
+import {
+	type EntryRef,
+	listedVaultLabels,
+	splitRowId,
+	vaultRowId,
+	vaultsForPages,
+} from "./vault-rows";
+import { openVaultIds } from "./vek-store";
 import { armViewGrace } from "./view-lock";
 
-// In-memory caches. The decrypted autofill index is never persisted (plaintext
-// secrets); it stays null after a SW restart until the popup re-pushes it via
+// In-memory caches, one per open vault. A decrypted autofill index is never persisted (plaintext
+// secrets); there is none after a SW restart until the popup re-pushes it via
 // AUTOFILL_SET_INDEX or it is rebuilt from disk while the VEK is cached. Its
 // owner is as important as its contents: an older async rebuild must never be
-// usable (or publishable) after a lock/unlock or active-vault replacement.
+// usable (or publishable) after its vault locked, unlocked or changed key.
 type AutofillIndexCache = Readonly<{
 	owner: AutofillSessionOwner;
 	entries: Map<string, BrowserIndexEntry>;
 }>;
 
-let autofillIndex: AutofillIndexCache | null = null;
-let cacheRevision = 0;
-let hydrationInFlight: Readonly<{
-	owner: AutofillSessionOwner;
-	revision: number;
-	promise: Promise<boolean>;
-}> | null = null;
+const indexes = new Map<string, AutofillIndexCache>();
+// Moves on when a vault's index is replaced or dropped, so a rebuild that began before can't land
+// after. Never reset, or a dropped vault's old rebuild would match again.
+const revisions = new Map<string, number>();
+const revisionOf = (vaultId: string): number => revisions.get(vaultId) ?? 0;
+const hydrations = new Map<
+	string,
+	Readonly<{ owner: AutofillSessionOwner; revision: number; promise: Promise<boolean> }>
+>();
 
 /**
  * The card last filled in a tab, so the rest of that page's card boxes default to it.
@@ -109,8 +131,8 @@ let hydrationInFlight: Readonly<{
  *
  * An ID only, in memory, tab-scoped, and never pushed: it rides the frame's own query response
  * (the same one already carrying that id in `cards`), so no frame learns anything by not asking
- * and the "results are never tab-addressed" rule stands. Bound to the unlocked session that
- * created it, so a lock, a vault switch, or a navigation ends it.
+ * and the "results are never tab-addressed" rule stands. Bound to the unlocked session of the
+ * card's vault, so that vault's lock or a navigation ends it.
  */
 const CARD_CARRY_TTL_MS = 5 * 60_000;
 type CardCarry = Readonly<{
@@ -122,21 +144,22 @@ type CardCarry = Readonly<{
 let cardCarry: CardCarry | null = null;
 
 /** Remember a card fill so the tab's other frames can default to it. */
-function rememberCardCarry(kind: FillPayload["kind"], entryId: string, tabId?: number): void {
-	if (kind !== "card" || tabId === undefined) return;
-	const owner = autofillSessionOwner();
+function rememberCardCarry({ vaultId, entryId }: EntryRef, tabId?: number): void {
+	if (tabId === undefined) return;
+	const owner = autofillSessionOwner(vaultId);
 	if (!owner) return;
 	cardCarry = { owner, tabId, entryId, expiresAt: Date.now() + CARD_CARRY_TTL_MS };
 }
 
 /** The carried card for `tabId`, dropping a carry that has expired or outlived its session. */
-function carriedCardId(tabId?: number): string | null {
+function carriedCard(tabId?: number): EntryRef | null {
 	if (!cardCarry) return null;
 	if (Date.now() > cardCarry.expiresAt || !autofillSessionOwnerIsCurrent(cardCarry.owner)) {
 		cardCarry = null;
 		return null;
 	}
-	return tabId !== undefined && cardCarry.tabId === tabId ? cardCarry.entryId : null;
+	if (tabId === undefined || cardCarry.tabId !== tabId) return null;
+	return { vaultId: cardCarry.owner.vaultId, entryId: cardCarry.entryId };
 }
 
 /** A carry belongs to one page in one tab: a navigation or a closed tab ends it. */
@@ -153,13 +176,9 @@ function watchCardCarry(): void {
 watchCardCarry();
 
 /** The entry last filled on a site (its registrable domain), so the next visit's list leads with
- *  it. Opaque ids only, kept for the browser session, scoped to the vault that wrote them, cleared
- *  on lock. One for logins and one for identities. */
-type SiteCarryRecord = Readonly<{
-	vaultId: string;
-	entryId: string;
-	at: number;
-}>;
+ *  it. Opaque ids only, kept for the browser session and dropped when their vault locks. One for
+ *  logins and one for identities. */
+type SiteCarryRecord = EntryRef & Readonly<{ at: number }>;
 const SITE_CARRY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_SITE_CARRIES = 100;
 
@@ -198,14 +217,12 @@ function siteCarry(storageKey: string) {
 	};
 	return {
 		/** Remember a fill for its registrable domain, evicting the least recently written site. */
-		remember(entryId: string, hostname: string): void {
-			const owner = autofillSessionOwner();
-			if (!owner) return;
+		remember({ vaultId, entryId }: EntryRef, hostname: string): void {
 			const site = registrableDomain(hostname);
 			if (!site) return;
 			// Delete-then-set moves the site to the tail, so the cap evicts the site written longest ago.
 			carries.delete(site);
-			carries.set(site, { vaultId: owner.vaultId, entryId, at: Date.now() });
+			carries.set(site, { vaultId, entryId, at: Date.now() });
 			while (carries.size > MAX_SITE_CARRIES) {
 				const oldest = carries.keys().next().value;
 				if (oldest === undefined) break;
@@ -213,19 +230,24 @@ function siteCarry(storageKey: string) {
 			}
 			void persist();
 		},
-		/** The carried entry for `hostname`, dropping one from another vault or past its TTL. */
-		async carried(hostname: string): Promise<string | null> {
+		/** The carried entry for `hostname`, dropping one whose vault has closed or past its TTL. */
+		async carried(hostname: string): Promise<EntryRef | null> {
 			await hydrate();
 			const site = registrableDomain(hostname);
 			if (!site) return null;
 			const carry = carries.get(site);
 			if (!carry) return null;
-			const owner = autofillSessionOwner();
-			if (!owner || owner.vaultId !== carry.vaultId || Date.now() - carry.at > SITE_CARRY_TTL_MS) {
+			if (!autofillSessionOwner(carry.vaultId) || Date.now() - carry.at > SITE_CARRY_TTL_MS) {
 				carries.delete(site);
 				return null;
 			}
-			return carry.entryId;
+			return carry;
+		},
+		/** One vault closed, and the others are still open. */
+		async forget(vaultId: string): Promise<void> {
+			await hydrate();
+			for (const [site, carry] of carries) if (carry.vaultId === vaultId) carries.delete(site);
+			await persist();
 		},
 		clear(): void {
 			carries.clear();
@@ -249,18 +271,20 @@ type PickToken = Readonly<{
 	owner: AutofillSessionOwner;
 	tabId: number;
 	frameId: number;
-	entryId: string;
+	/** The entry as the page's row named it. */
+	rowId: string;
 	kinds: ReadonlySet<DetailKind>;
 	expiresAt: number;
 }>;
 const pickTokens = new Map<string, PickToken>();
 
 function issuePickToken(
-	entryId: string,
+	vaultId: string,
+	rowId: string,
 	slots: readonly IdentitySlot[],
 	sender: chrome.runtime.MessageSender,
 ): string | undefined {
-	const owner = autofillSessionOwner();
+	const owner = autofillSessionOwner(vaultId);
 	const tabId = sender.tab?.id;
 	if (!owner || tabId === undefined) return undefined;
 	const now = Date.now();
@@ -278,7 +302,7 @@ function issuePickToken(
 		owner,
 		tabId,
 		frameId: sender.frameId ?? 0,
-		entryId,
+		rowId,
 		kinds: new Set(slots.map(detailKind)),
 		expiresAt: now + PICK_TOKEN_TTL_MS,
 	});
@@ -288,7 +312,7 @@ function issuePickToken(
 /** The pick `token` stands for, while it holds for this sender and entry. */
 function heldPick(
 	token: string,
-	entryId: string,
+	rowId: string,
 	sender: chrome.runtime.MessageSender,
 ): PickToken | null {
 	const pick = pickTokens.get(token);
@@ -300,7 +324,7 @@ function heldPick(
 	if (
 		pick.tabId !== sender.tab?.id ||
 		pick.frameId !== (sender.frameId ?? 0) ||
-		pick.entryId !== entryId
+		pick.rowId !== rowId
 	) {
 		return null;
 	}
@@ -311,32 +335,23 @@ function heldPick(
  *  hold for this sender and entry. */
 function followUpSlots(
 	token: string,
-	entryId: string,
+	rowId: string,
 	slots: readonly IdentitySlot[],
 	sender: chrome.runtime.MessageSender,
 ): IdentitySlot[] | null {
-	const pick = heldPick(token, entryId, sender);
+	const pick = heldPick(token, rowId, sender);
 	return pick ? slots.filter((slot) => pick.kinds.has(detailKind(slot))) : null;
 }
 
-function sameOwner(left: AutofillSessionOwner, right: AutofillSessionOwner): boolean {
-	return (
-		left.vaultId === right.vaultId &&
-		left.generation === right.generation &&
-		left.token === right.token
-	);
-}
-
-/** The live index only if it belongs to the current unlocked vault/key session. */
-function currentIndex(): Map<string, BrowserIndexEntry> | null {
-	const owner = autofillSessionOwner();
-	if (owner && autofillIndex && sameOwner(autofillIndex.owner, owner)) return autofillIndex.entries;
-	// Drop stale plaintext as soon as it is observed. Incrementing revision also prevents an
-	// older hydration from publishing after a clear or active-vault transition.
-	if (autofillIndex) {
-		autofillIndex = null;
-		cacheRevision++;
-	}
+/** A vault's live index (the active one's by default), only if it belongs to its current session. */
+function currentIndex(
+	vaultId: string | null = getActiveVaultId(),
+): Map<string, BrowserIndexEntry> | null {
+	const cached = vaultId === null ? undefined : indexes.get(vaultId);
+	if (!cached) return null;
+	if (autofillSessionOwnerIsCurrent(cached.owner)) return cached.entries;
+	// Drop stale plaintext as soon as it is observed.
+	dropIndex(cached.owner.vaultId);
 	return null;
 }
 
@@ -345,8 +360,8 @@ function publishIndex(
 	revision: number,
 	entries: Map<string, BrowserIndexEntry>,
 ): boolean {
-	if (cacheRevision !== revision || !autofillSessionOwnerIsCurrent(owner)) return false;
-	autofillIndex = { owner, entries };
+	if (revisionOf(owner.vaultId) !== revision || !autofillSessionOwnerIsCurrent(owner)) return false;
+	indexes.set(owner.vaultId, { owner, entries });
 	return true;
 }
 
@@ -368,43 +383,88 @@ async function noteIdentities(entries: Iterable<{ type: string }>): Promise<void
 	} catch {}
 }
 
-/** Drop the in-memory index (called on lock). */
+function dropIndex(vaultId: string): void {
+	indexes.delete(vaultId);
+	revisions.set(vaultId, revisionOf(vaultId) + 1);
+}
+
+/** One vault closed: its index goes, and what pages were to be offered from it. */
+export function forgetVault(vaultId: string): void {
+	dropIndex(vaultId);
+	if (cardCarry?.owner.vaultId === vaultId) cardCarry = null;
+	void loginCarry.forget(vaultId);
+	void identityCarry.forget(vaultId);
+	for (const [token, pick] of pickTokens) {
+		if (pick.owner.vaultId === vaultId) pickTokens.delete(token);
+	}
+}
+
+/** Drop every index (called on lock). */
 export function clearIndex(): void {
-	autofillIndex = null;
-	cacheRevision++;
+	// A rebuild under way has no index yet, and must not land one after this.
+	for (const vaultId of [...indexes.keys(), ...hydrations.keys()]) dropIndex(vaultId);
 	cardCarry = null;
 	loginCarry.clear();
 	identityCarry.clear();
 	pickTokens.clear();
 }
 
-/** The index entry for `id`, or undefined when the index is absent/missing it. */
-export function getIndexEntry(id: string): BrowserIndexEntry | undefined {
-	return currentIndex()?.get(id);
+/** An entry in its vault's index, or undefined when either isn't there. */
+export function getIndexEntry({ vaultId, entryId }: EntryRef): BrowserIndexEntry | undefined {
+	return currentIndex(vaultId)?.get(entryId);
 }
 
-/** Insert a freshly-saved login into the live index. */
-export async function addLoginEntry(entry: LoginIndexEntry): Promise<void> {
-	currentIndex()?.set(entry.id, entry);
+/** Insert a freshly-saved login into its vault's live index. */
+export function addLoginEntry(vaultId: string, entry: LoginIndexEntry): void {
+	currentIndex(vaultId)?.set(entry.id, entry);
 }
 
 /** Overwrite a login's cached username/password after a corner-prompt update. */
-export function updateLoginCredentials(id: string, username: string, password: string): void {
-	const index = currentIndex();
-	const entry = index?.get(id);
+export function updateLoginCredentials(
+	{ vaultId, entryId }: EntryRef,
+	username: string,
+	password: string,
+): void {
+	const index = currentIndex(vaultId);
+	const entry = index?.get(entryId);
 	if (entry && entry.type === "login") {
-		index?.set(id, { ...entry, username, password });
+		index?.set(entryId, { ...entry, username, password });
 	}
 }
 
-/** Classify a captured credential against the live index (null index degrades to save). */
+/** Classify a captured credential against these vaults' live indexes (none degrades to save). The
+ * logins it names have row ids. */
 export function dedupeCapture(
+	vaultIds: readonly string[],
 	hostname: string,
 	username: string,
 	password: string,
 	port?: string,
+	pageUrl?: string,
 ): DedupeOutcome {
-	return dedupeCaptureFn(currentIndex(), hostname, username, password, port);
+	const logins = new Map<string, LoginIndexEntry>();
+	for (const vaultId of vaultIds) {
+		for (const entry of currentIndex(vaultId)?.values() ?? []) {
+			if (entry.type !== "login") continue;
+			const id = vaultRowId({ vaultId, entryId: entry.id });
+			logins.set(id, { ...entry, id });
+		}
+	}
+	return dedupeCaptureFn(logins, hostname, username, password, port, pageUrl);
+}
+
+/** Which of `vaultIds` hold a login for the site. */
+export function vaultsWithLoginFor(
+	vaultIds: readonly string[],
+	hostname: string,
+	port?: string,
+	pageUrl?: string,
+): string[] {
+	return vaultIds.filter((vaultId) =>
+		[...(currentIndex(vaultId)?.values() ?? [])].some(
+			(entry) => entry.type === "login" && hostnameMatches(entry, hostname, port, pageUrl),
+		),
+	);
 }
 
 /** Masked card label for the dropdown, e.g. "Visa •••• 1234". */
@@ -445,18 +505,24 @@ function disabledResult(trigger: AutofillTrigger, density: AutofillDensity): Que
 	};
 }
 
-/** Build the autofill match list for a hostname, or a locked result if no VEK. */
+type FieldKinds = {
+	hasLogin: boolean;
+	hasCard: boolean;
+	hasOtp: boolean;
+	hasIdentity?: boolean;
+};
+
+/** Build the autofill match list for a hostname from one vault, or a locked result if no VEK. */
 function queryResult(
 	hostname: string,
 	port: string | undefined,
-	hasLogin: boolean,
-	hasCard: boolean,
-	hasOtp: boolean,
-	hasIdentity = false,
+	{ hasLogin, hasCard, hasOtp, hasIdentity = false }: FieldKinds,
+	vaultId: string | null = getActiveVaultId(),
+	pageUrl?: string,
 ): QueryResult {
-	const index = currentIndex();
+	const index = currentIndex(vaultId);
 	// Locked, every site gets the same answer: nothing about what the vault holds.
-	if (!index || vaultLocked()) return { logins: [], cards: [], otps: [], locked: true };
+	if (!index) return { logins: [], cards: [], otps: [], locked: true };
 	const logins: MatchSummary[] = [];
 	const cards: MatchSummary[] = [];
 	const otps: MatchSummary[] = [];
@@ -464,7 +530,7 @@ function queryResult(
 	const rank = new Map<string, number>();
 	for (const entry of index.values()) {
 		if (entry.type === "login") {
-			if (!hostnameMatches(entry, hostname, port)) continue;
+			if (!hostnameMatches(entry, hostname, port, pageUrl)) continue;
 			rank.set(entry.id, hostSpecificity(entry.hostnames, hostname));
 			if (hasLogin) {
 				logins.push({
@@ -476,12 +542,13 @@ function queryResult(
 					...menuIcon(loginSite(entry)),
 				});
 			}
-			if (hasOtp && entry.totp) {
+			if (hasOtp) {
 				otps.push({
 					id: entry.id,
 					name: entry.name,
 					secondary: entry.username,
 					autofillEnabled: entry.autofillEnabled,
+					...(entry.totp ? {} : { noCode: true }),
 					...menuIcon(loginSite(entry)),
 				});
 			}
@@ -506,7 +573,7 @@ function queryResult(
 	const closest = (a: MatchSummary, b: MatchSummary) =>
 		(rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0);
 	logins.sort(closest);
-	otps.sort(closest);
+	otps.sort((a, b) => Number(!!a.noCode) - Number(!!b.noCode) || closest(a, b));
 	const result: QueryResult = {
 		logins,
 		cards,
@@ -515,6 +582,54 @@ function queryResult(
 	};
 	if (hasIdentity) result.identities = identities.sort((a, b) => a.name.localeCompare(b.name));
 	return result;
+}
+
+/** The match lists of several open vaults as one: a group per vault, in the order given, each row
+ * naming its vault. With one vault it is that vault's own list. A vault with nothing for the page
+ * isn't named to it. */
+function mergedResult(
+	hostname: string,
+	port: string | undefined,
+	kinds: FieldKinds,
+	vaultIds: readonly string[],
+	labels: ReadonlyMap<string, VaultLabel>,
+	pageUrl?: string,
+): QueryResult {
+	if (vaultIds.length < 2) {
+		return queryResult(hostname, port, kinds, vaultIds[0] ?? null, pageUrl);
+	}
+	const parts = vaultIds
+		.map((vaultId) => ({ vaultId, of: queryResult(hostname, port, kinds, vaultId, pageUrl) }))
+		.filter(({ of }) =>
+			[of.logins, of.cards, of.otps, of.identities].some((rows) => rows && rows.length > 0),
+		);
+	const rows = (list: (part: QueryResult) => MatchSummary[] | undefined): MatchSummary[] =>
+		parts.flatMap(({ vaultId, of }, vault) =>
+			(list(of) ?? []).map((row) => ({
+				...row,
+				id: vaultRowId({ vaultId, entryId: row.id }),
+				vault,
+			})),
+		);
+	return {
+		logins: rows((part) => part.logins),
+		cards: rows((part) => part.cards),
+		otps: rows((part) => part.otps),
+		...(kinds.hasIdentity ? { identities: rows((part) => part.identities) } : {}),
+		vaults: parts.map(({ vaultId }) => labels.get(vaultId) ?? { name: "" }),
+		locked: false,
+	};
+}
+
+/** What a list drawn from `vaultIds` calls an entry, when it is one of `rows`. */
+function rowFor(
+	vaultIds: readonly string[],
+	rows: readonly MatchSummary[],
+	ref: EntryRef | null,
+): string | null {
+	if (!ref || !vaultIds.includes(ref.vaultId)) return null;
+	const id = vaultIds.length > 1 ? vaultRowId(ref) : ref.entryId;
+	return rows.some((row) => row.id === id) ? id : null;
 }
 
 /**
@@ -527,10 +642,8 @@ function liveTotpCode(key: string | null | undefined): string | undefined {
 	return parsed ? totpAt(parsed.totp).code : undefined;
 }
 
-/** Resolve an entry to its fill payload. TOTP is computed live; the seed never ships. */
-function fetchFill(entryId: string): FillPayload {
-	const entry = currentIndex()?.get(entryId);
-	if (!entry) throw new Error(`entry not found: ${entryId}`);
+/** An entry's fill payload. TOTP is computed live; the seed never ships. */
+function fillOf(entry: BrowserIndexEntry): FillPayload {
 	if (entry.type === "login") {
 		return {
 			kind: "login",
@@ -541,7 +654,7 @@ function fetchFill(entryId: string): FillPayload {
 			customFields: entry.customFields,
 		};
 	}
-	if (entry.type !== "card") throw new Error(`entry not fillable here: ${entryId}`);
+	if (entry.type !== "card") throw new Error(`entry not fillable here: ${entry.id}`);
 	return {
 		kind: "card",
 		cardholderName: entry.cardholderName,
@@ -551,6 +664,19 @@ function fetchFill(entryId: string): FillPayload {
 		cvv: entry.cvv,
 		customFields: entry.customFields,
 	};
+}
+
+type Chosen = EntryRef & Readonly<{ entry: BrowserIndexEntry }>;
+
+/** The entry a row names, in the vault it names. A row from when one vault was open names none: then
+ * it is looked for in the vault on screen first. */
+function entryForRow(rowId: string): Chosen | null {
+	const { vaultId, entryId } = splitRowId(rowId);
+	for (const id of vaultId === null ? openVaultIds() : [vaultId]) {
+		const entry = currentIndex(id)?.get(entryId);
+		if (entry) return { vaultId: id, entryId, entry };
+	}
+	return null;
 }
 
 /** Verified page URL for a content-script sender, or null when none can be derived. */
@@ -598,6 +724,9 @@ function validQueryFlags(message: any): boolean {
 	);
 }
 
+/** A vault's id, an entry's, and the slash between them. */
+const MAX_ROW_ID = 513;
+
 function validSelectPayload(payload: unknown): payload is {
 	entryId: string;
 	isAuto?: boolean;
@@ -615,7 +744,7 @@ function validSelectPayload(payload: unknown): payload is {
 	return (
 		typeof p.entryId === "string" &&
 		p.entryId.length > 0 &&
-		p.entryId.length <= 256 &&
+		p.entryId.length <= MAX_ROW_ID &&
 		(p.isAuto === undefined || typeof p.isAuto === "boolean") &&
 		(p.otpOnly === undefined || typeof p.otpOnly === "boolean") &&
 		(p.shortcut === undefined || typeof p.shortcut === "boolean") &&
@@ -633,7 +762,7 @@ function validSelectPayload(payload: unknown): payload is {
 	);
 }
 
-function validSessionCapability(value: unknown): value is AutofillSessionCapability {
+function validSessionCapability(value: unknown): value is AutofillSessionOwner {
 	if (!value || typeof value !== "object") return false;
 	const capability = value as Record<string, unknown>;
 	return (
@@ -648,25 +777,42 @@ function validSessionCapability(value: unknown): value is AutofillSessionCapabil
 
 function validSetIndexPayload(payload: unknown): payload is {
 	entries: IndexEntry[];
-	owner: AutofillSessionCapability;
+	owner: AutofillSessionOwner;
 } {
 	if (!payload || typeof payload !== "object") return false;
 	const value = payload as Record<string, unknown>;
 	return Array.isArray(value.entries) && validSessionCapability(value.owner);
 }
 
-function validClearIndexPayload(payload: unknown): payload is { owner: AutofillSessionCapability } {
+function validClearIndexPayload(payload: unknown): payload is { owner: AutofillSessionOwner } {
 	if (!payload || typeof payload !== "object") return false;
 	return validSessionCapability((payload as Record<string, unknown>).owner);
 }
 
-/** A login may be filled only on a page its hostname matches; cards and identities are site-agnostic.
- *  See docs/autofill.md. */
-function authorizeFill(entryId: string, pageHostname: string, pagePort: string): void {
-	const entry = currentIndex()?.get(entryId);
-	if (entry?.type === "login" && !hostnameMatches(entry, pageHostname, pagePort)) {
+function senderPageUrl(sender: chrome.runtime.MessageSender, originUrl: URL): string | undefined {
+	try {
+		const raw = sender.frameId === 0 ? (sender.tab?.url ?? sender.url) : sender.url;
+		if (!raw) return undefined;
+		const parsed = new URL(raw);
+		return parsed.origin === originUrl.origin ? parsed.href : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The entry a page picked. A login may be filled only on a page its hostname matches; cards and
+ *  identities are site-agnostic. See docs/autofill.md. */
+function authorizeFill(rowId: string, page: URL, pageUrl?: string): Chosen {
+	const chosen = entryForRow(rowId);
+	if (!chosen) throw new Error(`entry not found: ${rowId}`);
+	const { entry } = chosen;
+	if (
+		entry.type === "login" &&
+		!hostnameMatches(entry, page.hostname, effectivePort(page), pageUrl)
+	) {
 		throw new Error("entry is not offered on this origin");
 	}
+	return chosen;
 }
 
 /** Build and publish one index only if its vault/key session still owns the cache. */
@@ -726,15 +872,16 @@ async function hydrateIndexForOwner(
 			if (data.archivedAt !== undefined) continue;
 			const projectedCustomFields = autofillCustomFields(data.customFields);
 			if (data.type === "login") {
-				// Shares loginHosts with the popup's projection so the two can't
-				// drift; in particular both must drop app URIs rather than index a
-				// package name as a hostname.
-				const { hostnames, ports } = loginHosts(data.urls.filter((u): u is string => !!u));
+				const { hostnames, ports, uris } = loginUriProjection({
+					urls: data.urls.filter((u): u is string => !!u),
+					urlMatches: data.urlMatches,
+				});
 				newIndex.set(enc.id, {
 					type: "login",
 					id: enc.id,
 					hostnames,
 					ports,
+					uris,
 					name: data.name,
 					username: fillUsername(data),
 					password: data.password,
@@ -774,24 +921,27 @@ async function hydrateIndexForOwner(
 	}
 }
 
-/** Rebuild the current session's index after an SW restart. Concurrent readers share one build. */
-export async function hydrateAutofillIndexFromDisk(): Promise<boolean> {
-	const owner = autofillSessionOwner();
+/** Rebuild an open vault's index after an SW restart (the active one's by default). Concurrent
+ * readers share one build. */
+export async function hydrateAutofillIndexFromDisk(vaultId?: string): Promise<boolean> {
+	const owner = autofillSessionOwner(vaultId);
 	if (!owner) return false;
-	if (currentIndex() !== null) return true;
-	const revision = cacheRevision;
-	if (
-		hydrationInFlight &&
-		hydrationInFlight.revision === revision &&
-		sameOwner(hydrationInFlight.owner, owner)
-	) {
-		return hydrationInFlight.promise;
+	if (currentIndex(owner.vaultId) !== null) return true;
+	const revision = revisionOf(owner.vaultId);
+	const running = hydrations.get(owner.vaultId);
+	if (running && running.revision === revision && running.owner.token === owner.token) {
+		return running.promise;
 	}
 	const promise = hydrateIndexForOwner(owner, revision).finally(() => {
-		if (hydrationInFlight?.promise === promise) hydrationInFlight = null;
+		if (hydrations.get(owner.vaultId)?.promise === promise) hydrations.delete(owner.vaultId);
 	});
-	hydrationInFlight = { owner, revision, promise };
+	hydrations.set(owner.vaultId, { owner, revision, promise });
 	return promise;
+}
+
+/** Bring up every open vault's index, for a page that may draw on any of them. */
+export async function hydrateOpenIndexes(): Promise<void> {
+	await Promise.all(openVaultIds().map((vaultId) => hydrateAutofillIndexFromDisk(vaultId)));
 }
 
 // --- Handlers ---
@@ -802,24 +952,18 @@ async function autofillSetIndex(
 ): Promise<MessageEnvelope> {
 	if (!isExtensionSender(sender)) return { ok: false, error: "forbidden" };
 	if (!validSetIndexPayload(message.payload)) return { ok: false, error: "invalid_request" };
-	const { entries, owner: capability } = message.payload;
-	if (!autofillSessionCapabilityIsCurrent(capability)) {
-		return { ok: false, error: "unavailable" };
-	}
-	const owner = autofillSessionOwner();
-	if (!owner || owner.vaultId !== capability.vaultId || owner.token !== capability.token) {
-		return { ok: false, error: "unavailable" };
-	}
+	const { entries, owner } = message.payload;
+	if (!autofillSessionOwnerIsCurrent(owner)) return { ok: false, error: "unavailable" };
 	const index = new Map<string, BrowserIndexEntry>();
 	for (const entry of entries) {
 		if (entry.type === "unlock-key") continue;
 		index.set(entry.id, entry);
 	}
-	cacheRevision++;
-	autofillIndex = { owner, entries: index };
+	dropIndex(owner.vaultId);
+	indexes.set(owner.vaultId, { owner, entries: index });
 	await noteIdentities(index.values());
-	await scheduleAutoLock();
-	return autofillSessionOwnerIsCurrent(owner) && autofillSessionCapabilityIsCurrent(capability)
+	await scheduleAutoLock(owner.vaultId);
+	return autofillSessionOwnerIsCurrent(owner)
 		? { ok: true, data: null }
 		: { ok: false, error: "unavailable" };
 }
@@ -833,14 +977,15 @@ async function autofillClearIndex(
 	// acquire a capability for its follow-up cache cleanup. An ownerless clear is safe only then;
 	// while unlocked every clear remains capability-bound to reject stale ABA messages.
 	if (message.payload === undefined && vaultLocked()) {
-		clearIndex();
+		// Closed by its own timer, its index is gone already, and the other vaults keep theirs.
+		if (!anyVaultOpen()) clearIndex();
 		return { ok: true, data: null };
 	}
 	if (!validClearIndexPayload(message.payload)) return { ok: false, error: "invalid_request" };
-	if (!autofillSessionCapabilityIsCurrent(message.payload.owner)) {
+	if (!autofillSessionOwnerIsCurrent(message.payload.owner)) {
 		return { ok: false, error: "unavailable" };
 	}
-	clearIndex();
+	dropIndex(message.payload.owner.vaultId);
 	return { ok: true, data: null };
 }
 
@@ -850,47 +995,34 @@ async function autofillFind(
 ): Promise<MessageEnvelope> {
 	// Adapter path trusts the body's hostname; restrict to extension pages.
 	if (!isExtensionSender(sender)) return { ok: false, error: "forbidden" };
-	const owner = autofillSessionOwner();
-	// A locked view may receive only the non-secret locked-state hint. It must not become an
-	// unlocked summary request if an unlock races its hydration await.
-	if (!owner) {
-		return vaultLocked()
-			? {
-					ok: true,
-					data: queryResult(
-						(message.payload as { hostname: string }).hostname,
-						undefined,
-						(message.payload as { hasLogin?: boolean }).hasLogin !== false,
-						(message.payload as { hasCard?: boolean }).hasCard === true,
-						(message.payload as { hasOtp?: boolean }).hasOtp === true,
-					),
-				}
-			: { ok: false, error: "unavailable" };
-	}
-	await hydrateAutofillIndexFromDisk();
 	const { hostname, hasLogin, hasCard, hasOtp } = message.payload as {
 		hostname: string;
 		hasLogin?: boolean;
 		hasCard?: boolean;
 		hasOtp?: boolean;
 	};
+	const kinds = {
+		hasLogin: hasLogin !== false,
+		hasCard: hasCard === true,
+		hasOtp: hasOtp === true,
+	};
+	const owner = autofillSessionOwner();
+	// A locked view may receive only the non-secret locked-state hint. It must not become an
+	// unlocked summary request if an unlock races its hydration await.
+	if (!owner) {
+		return vaultLocked()
+			? { ok: true, data: { logins: [], cards: [], otps: [], locked: true } satisfies QueryResult }
+			: { ok: false, error: "unavailable" };
+	}
+	await hydrateAutofillIndexFromDisk();
 	if (!autofillSessionOwnerIsCurrent(owner)) return { ok: false, error: "unavailable" };
 	// The body names no port, so a port-pinned "exact" login is not offered here.
-	const result = queryResult(
-		hostname,
-		undefined,
-		hasLogin !== false,
-		hasCard === true,
-		hasOtp === true,
-	);
+	const result = queryResult(hostname, undefined, kinds);
 	if (result.locked) return { ok: true, data: result };
 	await scheduleAutoLock();
 	if (!autofillSessionOwnerIsCurrent(owner)) return { ok: false, error: "unavailable" };
 	// Construct the summary after the final await/check, matching the secret-fetch ordering.
-	return {
-		ok: true,
-		data: queryResult(hostname, undefined, hasLogin !== false, hasCard === true, hasOtp === true),
-	};
+	return { ok: true, data: queryResult(hostname, undefined, kinds) };
 }
 
 async function autofillFetch(
@@ -906,7 +1038,9 @@ async function autofillFetch(
 	if (!autofillSessionOwnerIsCurrent(owner)) return { ok: false, error: "unavailable" };
 	// Build plaintext only after every await and the final session-ownership check.
 	const { entryId } = message.payload as { entryId: string };
-	return { ok: true, data: fetchFill(entryId) };
+	const entry = currentIndex()?.get(entryId);
+	if (!entry) throw new Error(`entry not found: ${entryId}`);
+	return { ok: true, data: fillOf(entry) };
 }
 
 async function autofillQuery(
@@ -931,18 +1065,20 @@ async function autofillQuery(
 		if (!enabled && !shortcutGrantLive(sender.tab?.id)) {
 			return { ok: true, data: disabledResult(trigger, density) };
 		}
-		await hydrateAutofillIndexFromDisk();
+		await hydrateOpenIndexes();
+		const labels = await listedVaultLabels();
+		const vaultIds = vaultsForPages(labels).filter((id) => currentIndex(id) !== null);
 		const hasLogin = message.hasLogin !== false;
 		const hasCard = message.hasCard === true;
 		const hasOtp = message.hasOtp === true;
 		const hasIdentity = message.hasIdentity === true;
-		const result = queryResult(
+		const result = mergedResult(
 			page.hostname,
 			effectivePort(page),
-			hasLogin,
-			hasCard,
-			hasOtp,
-			hasIdentity,
+			{ hasLogin, hasCard, hasOtp, hasIdentity },
+			vaultIds,
+			labels,
+			senderPageUrl(sender, page),
 		);
 		result.sameSiteAsTop = sameSiteAsTop(sender);
 		if (hasLogin && !result.locked && launchGrantFor(sender, page)) result.launch = true;
@@ -954,27 +1090,37 @@ async function autofillQuery(
 		if (hasCard && !result.locked) {
 			// Only ever an id this very response already carries, so the page learns nothing it
 			// could not read off `cards` itself.
-			const carried = carriedCardId(sender.tab?.id);
-			if (carried && result.cards.some((c) => c.id === carried)) result.carriedCardId = carried;
+			const carried = rowFor(vaultIds, result.cards, carriedCard(sender.tab?.id));
+			if (carried) result.carriedCardId = carried;
 		}
-		// The login last used on this site leads its list, under the same "already in the response"
-		// rule as the card carry. Keyed by registrable domain, so a login used on login.example.com
-		// is still the default on www.example.com when it matches both.
-		// The identity last used on this site leads its list, by the same rule.
+		// The login last used on this site leads its vault's rows, under the same "already in the
+		// response" rule as the card carry. Keyed by registrable domain, so a login used on
+		// login.example.com is still the default on www.example.com when it matches both.
+		// The identity last used on this site leads its vault's rows, by the same rule.
 		if (result.identities && !result.locked) {
-			const carried = await identityCarry.carried(page.hostname);
-			const at = carried ? result.identities.findIndex((i) => i.id === carried) : -1;
-			if (carried && at >= 0) {
+			const { identities } = result;
+			const carried = rowFor(vaultIds, identities, await identityCarry.carried(page.hostname));
+			if (carried) {
 				result.carriedIdentityId = carried;
-				result.identities.unshift(...result.identities.splice(at, 1));
+				const [row] = identities.splice(
+					identities.findIndex((i) => i.id === carried),
+					1,
+				);
+				const first = identities.findIndex((i) => i.vault === row!.vault);
+				identities.splice(first < 0 ? identities.length : first, 0, row!);
 			}
 		}
 		if (hasLogin && !result.locked) {
-			const carried = await loginCarry.carried(page.hostname);
-			if (carried && result.logins.some((l) => l.id === carried)) {
-				result.carriedLoginId = carried;
-			}
+			const carried = rowFor(vaultIds, result.logins, await loginCarry.carried(page.hostname));
+			if (carried) result.carriedLoginId = carried;
 		}
+		// The login the shortcut last filled in this tab, by the same rule.
+		const last = rowFor(
+			vaultIds,
+			[...result.logins, ...result.otps],
+			shortcutLogin(sender.tab?.id),
+		);
+		if (last) result.shortcutLoginId = last;
 		// Ride along on the query the page already makes: the signup suggestion is drawn the
 		// moment this response lands, so a separate request for it would race the paint and lose.
 		// Offered locked as well as unlocked, since generating needs no vault.
@@ -1002,6 +1148,7 @@ async function autofillSelect(
 		return { ok: false, error: "invalid_request" };
 	}
 	if (!page) return { ok: false, error: "forbidden" };
+	const pageUrl = senderPageUrl(sender, page);
 	const generation = autofillSessionSnapshot();
 	// A request that began while locked (or a transition was already underway) must
 	// never become eligible merely because an unlock completes during its await. Nothing may
@@ -1011,29 +1158,29 @@ async function autofillSelect(
 	// script, must not be able to fill. Nothing here says why - a page learns no more than
 	// "unavailable" from any other refusal. A follow-up belongs to a pick that already passed
 	// this, on the switch or on the shortcut's one fill, which the pick spent.
-	const { followUp } = message.payload;
-	const pickHeld =
-		typeof followUp === "string" && heldPick(followUp, message.payload.entryId, sender) !== null;
+	const { entryId: rowId, followUp } = message.payload;
+	const pickHeld = typeof followUp === "string" && heldPick(followUp, rowId, sender) !== null;
 	const switchOn = pickHeld || (await getAutofillEnabled());
 	// With the switch off, only the shortcut's grant opens a fill, and the shortcut chose the login.
 	const shortcut = message.payload.shortcut === true || !switchOn;
 	if (!switchOn && !shortcutGrantLive(sender.tab?.id)) return { ok: false, error: "unavailable" };
 	try {
-		await hydrateAutofillIndexFromDisk();
-		await scheduleAutoLock();
+		await hydrateOpenIndexes();
+		// The vault the entry is in was just used, and no other: each runs on its own timer.
+		await scheduleAutoLock(authorizeFill(rowId, page, pageUrl).vaultId);
 		// Do every authorization and plaintext operation synchronously after the last await.
 		if (!autofillSessionIsCurrent(generation)) return { ok: false, error: "unavailable" };
-		authorizeFill(message.payload.entryId, page.hostname, effectivePort(page));
-		const entry = currentIndex()?.get(message.payload.entryId);
+		const chosen = authorizeFill(rowId, page, pageUrl);
+		const { entry } = chosen;
 		// A login whose own autofill is off is filled only when the user picks it.
-		if (shortcut && entry?.type === "login" && entry.autofillEnabled === false) {
+		if (shortcut && entry.type === "login" && entry.autofillEnabled === false) {
 			return { ok: false, error: "unavailable" };
 		}
-		if (entry?.type === "identity") {
+		if (entry.type === "identity") {
 			const { slots, langs = [] } = message.payload;
 			if (!slots) throw new Error("an identity pick names its slots");
 			const allowed =
-				followUp === undefined ? slots : followUpSlots(followUp, entry.id, slots, sender);
+				followUp === undefined ? slots : followUpSlots(followUp, rowId, slots, sender);
 			if (!allowed) throw new Error("no such pick");
 			const data: Record<string, unknown> = {
 				payload: {
@@ -1045,19 +1192,22 @@ async function autofillSelect(
 				sessionGeneration: generation,
 			};
 			if (followUp === undefined) {
-				identityCarry.remember(entry.id, page.hostname);
+				identityCarry.remember(chosen, page.hostname);
+				void noteFilledFrom(sender.tab?.id, chosen.vaultId);
 				spendShortcutGrant(sender.tab?.id);
-				const token = issuePickToken(entry.id, slots, sender);
+				const token = issuePickToken(chosen.vaultId, rowId, slots, sender);
 				if (token) data.pickToken = token;
 			}
 			return { ok: true, data };
 		}
-		const payload = fetchFill(message.payload.entryId);
-		rememberCardCarry(payload.kind, message.payload.entryId, sender.tab?.id);
-		if (payload.kind === "login") loginCarry.remember(message.payload.entryId, page.hostname);
+		const payload = fillOf(entry);
+		if (payload.kind === "card") rememberCardCarry(chosen, sender.tab?.id);
+		if (payload.kind === "login") loginCarry.remember(chosen, page.hostname);
+		void noteFilledFrom(sender.tab?.id, chosen.vaultId);
 		spendShortcutGrant(sender.tab?.id);
-		// The user chose for this tab, so a launch must not fill over it later.
 		if (payload.kind === "login" && !message.payload.otpOnly && sender.tab?.id !== undefined) {
+			noteShortcutLogin(sender.tab.id, shortcut ? chosen : null);
+			// The user chose for this tab, so a launch must not fill over it later.
 			spendLaunchGrant(sender.tab.id);
 		}
 		return {
@@ -1089,22 +1239,25 @@ function validLaunchPayload(payload: unknown): { entryId: string; url: URL } | n
 	}
 }
 
-/** Whether this login may be filled in the tab about to open on `url`. */
-async function launchQualifies(
-	owner: AutofillSessionOwner,
+/** The login to fill in the tab about to open on `url`, and the session of the vault it is in. */
+async function launchable(
 	entryId: string,
 	url: URL,
-): Promise<boolean> {
-	if (!(await getAutofillEnabled())) return false;
-	await hydrateAutofillIndexFromDisk();
-	if (!autofillSessionOwnerIsCurrent(owner)) return false;
-	const entry = currentIndex()?.get(entryId);
-	return (
-		entry?.type === "login" &&
+): Promise<{ owner: AutofillSessionOwner; entryId: string } | null> {
+	if (!(await getAutofillEnabled())) return null;
+	// `https://bank.example@evil.test` reads as the bank and opens evil.test, so it waits for a pick.
+	if (url.username || url.password) return null;
+	await hydrateOpenIndexes();
+	const chosen = entryForRow(entryId);
+	if (chosen?.entry.type !== "login") return null;
+	const { entry, vaultId } = chosen;
+	const owner = autofillSessionOwner(vaultId);
+	return owner &&
 		entry.autofillEnabled !== false &&
-		!!entry.password &&
-		hostnameMatches(entry, url.hostname, effectivePort(url))
-	);
+		entry.password &&
+		hostnameMatches(entry, url.hostname, effectivePort(url), url.href)
+		? { owner, entryId: entry.id }
+		: null;
 }
 
 /** A new tab in the last focused normal window, or a new window when there is none. */
@@ -1120,40 +1273,52 @@ async function openInNormalWindow(url: string): Promise<number | undefined> {
 async function autofillLaunch(message: any): Promise<MessageEnvelope> {
 	const launch = validLaunchPayload(message.payload);
 	if (!launch) return { ok: false, error: "invalid_request" };
-	const owner = autofillSessionOwner();
-	const qualifies = !!owner && (await launchQualifies(owner, launch.entryId, launch.url));
+	const fill = await launchable(launch.entryId, launch.url);
 	// Opening a tab closes the popup, which "Immediate" would take for the last view going away.
-	if (qualifies) armViewGrace(LAUNCH_VIEW_GRACE_MS);
+	if (fill) armViewGrace(LAUNCH_VIEW_GRACE_MS);
 	const tabId = await openInNormalWindow(launch.url.href);
-	if (owner && qualifies && tabId !== undefined) {
-		armLaunchGrant(tabId, launch.entryId, owner, launch.url.protocol);
+	if (fill && tabId !== undefined) {
+		armLaunchGrant(tabId, fill.entryId, fill.owner, launch.url);
 	}
 	return { ok: true, data: null };
 }
 
 /** A frame's rules on top of the page rules: the page around it has to be the login's too. */
-function frameMayClaim(entry: LoginIndexEntry, sender: chrome.runtime.MessageSender): boolean {
+function frameMayClaim(
+	grant: LaunchGrant,
+	entry: LoginIndexEntry,
+	sender: chrome.runtime.MessageSender,
+): boolean {
 	if (!sameSiteAsTop(sender)) return false;
 	try {
 		const top = new URL(sender.tab?.url ?? "");
-		return hostnameMatches(entry, top.hostname, effectivePort(top));
+		return (
+			grantCovers(grant, entry.hostnames, top.hostname) &&
+			hostnameMatches(entry, top.hostname, effectivePort(top), top.href)
+		);
 	} catch {
 		return false;
 	}
 }
 
-/** The live grant this sender could spend. Decides from the verified sender alone. */
-function launchGrantFor(sender: chrome.runtime.MessageSender, page: URL): LaunchGrant | null {
+/** The live grant this sender could spend, and its login. Decides from the verified sender alone. */
+function launchGrantFor(
+	sender: chrome.runtime.MessageSender,
+	page: URL,
+): { grant: LaunchGrant; entry: LoginIndexEntry } | null {
 	const tabId = sender.tab?.id;
 	if (tabId === undefined) return null;
 	const grant = liveLaunchGrant(tabId);
 	if (!grant) return null;
 	// Hostname matching ignores the scheme, and a password must not go out over a downgrade.
 	if (page.protocol === "http:" && grant.protocol !== "http:") return null;
-	const entry = currentIndex()?.get(grant.entryId);
+	const entry = currentIndex(grant.owner.vaultId)?.get(grant.entryId);
 	if (entry?.type !== "login" || entry.autofillEnabled === false) return null;
-	if (!hostnameMatches(entry, page.hostname, effectivePort(page))) return null;
-	return sender.frameId === 0 || frameMayClaim(entry, sender) ? grant : null;
+	if (!grantCovers(grant, entry.hostnames, page.hostname)) return null;
+	if (!hostnameMatches(entry, page.hostname, effectivePort(page), senderPageUrl(sender, page))) {
+		return null;
+	}
+	return sender.frameId === 0 || frameMayClaim(grant, entry, sender) ? { grant, entry } : null;
 }
 
 type FrameSize = { frameWidth: number; frameHeight: number };
@@ -1190,19 +1355,20 @@ async function autofillLaunchClaim(
 	if (!autofillSessionIsCurrent(generation)) return { ok: false, error: "unavailable" };
 	if (!(await getAutofillEnabled())) return { ok: false, error: "unavailable" };
 	try {
-		await hydrateAutofillIndexFromDisk();
-		if (!launchGrantFor(sender, page)) return { ok: false, error: "unavailable" };
-		await scheduleAutoLock();
+		await hydrateOpenIndexes();
+		const held = launchGrantFor(sender, page);
+		if (!held) return { ok: false, error: "unavailable" };
+		await scheduleAutoLock(held.grant.owner.vaultId);
 		if (isFrame && !(await topFrameYields(tabId, message.payload))) {
 			return { ok: false, error: "unavailable" };
 		}
 		// Every check below runs synchronously after the last await, so two claims can't both spend.
 		if (!autofillSessionIsCurrent(generation)) return { ok: false, error: "unavailable" };
-		const grant = launchGrantFor(sender, page);
-		if (!grant) return { ok: false, error: "unavailable" };
-		authorizeFill(grant.entryId, page.hostname, effectivePort(page));
-		const payload = fetchFill(grant.entryId);
+		const claimed = launchGrantFor(sender, page);
+		if (!claimed) return { ok: false, error: "unavailable" };
+		const payload = fillOf(claimed.entry);
 		spendLaunchGrant(tabId);
+		void noteFilledFrom(tabId, claimed.grant.owner.vaultId);
 		return {
 			ok: true,
 			data: { payload, isAuto: true, otpOnly: false, sessionGeneration: generation },
@@ -1331,7 +1497,10 @@ watchActiveTab();
  */
 /** Push a message to every tab, best-effort: a tab that is gone or errors is skipped, never a
  *  failure. The switch, the trigger and the row density are the same push, so they share this. */
-async function broadcastToTabs(type: string, payload: Record<string, unknown>): Promise<void> {
+export async function broadcastToTabs(
+	type: string,
+	payload: Record<string, unknown>,
+): Promise<void> {
 	try {
 		const tabs = await api.tabs.query({});
 		for (const tab of tabs) {
@@ -1392,8 +1561,8 @@ on(
 	}),
 );
 
-// The one-time hint was shown on a page. Stored here rather than read by the content script so
-// the pref has one writer, and a page that never shows the hint cannot make it vanish elsewhere.
+// The one-time hint was seen on a page. Stored here rather than read by the content script so the
+// pref has one writer, and a page that keeps the hint out of sight cannot make it vanish elsewhere.
 on("AUTOFILL_HINT_SEEN", async (_message, sender) => {
 	if (!pageSenderHostname(sender)) return { ok: false, error: "forbidden" };
 	await markAutofillIconHintSeen();

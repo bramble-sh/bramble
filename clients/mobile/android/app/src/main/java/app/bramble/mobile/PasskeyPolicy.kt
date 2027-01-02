@@ -26,11 +26,12 @@ object PasskeyPolicy {
         return secure && id.isNotEmpty() && (host == id || host.endsWith(".$id"))
     }
 
-    /** The browser extension unlocks under this rpID, so Bramble never holds or answers one (core-rust's rule). */
+    /** Bramble's own unlock keys are under these, so it never holds or answers a passkey for one (@core's vault/reserved-rp.ts). */
     fun isReservedRpId(rpId: String): Boolean =
-        rpId.removeSuffix(".").equals(UNLOCK_RP_ID, ignoreCase = true)
+        rpId.removeSuffix(".").lowercase() in UNLOCK_RP_IDS
 
-    private const val UNLOCK_RP_ID = "bramble.sh"
+    /** Today's, and the one before it, whose keys still unlock. */
+    private val UNLOCK_RP_IDS = setOf("unlock.bramble.sh", "bramble.sh")
 
     /** A keep-unlocked session isn't a user verification: UV "required" and PRF need a fresh unlock. */
     fun needsVerification(userVerification: String?, wantsPrf: Boolean): Boolean =

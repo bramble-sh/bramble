@@ -1,0 +1,15 @@
+# Picks USERNAME in Bramble's list and checks that the page got it, with LOGIN_PASSWORD.
+appId: com.android.chrome
+---
+- extendedWaitUntil:
+    visible: "Search logins"
+    timeout: 15000
+- tapOn: ${USERNAME}
+- extendedWaitUntil:
+    visible:
+      id: "email"
+      text: ${USERNAME}
+    timeout: 10000
+- assertVisible:
+    id: "password"
+    text: ${LOGIN_PASSWORD}

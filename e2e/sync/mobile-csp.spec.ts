@@ -72,7 +72,6 @@ async function openBuiltApp(browser: Browser): Promise<Page> {
 
 test("an icon picked from the photo library is read under the policy", async ({ browser }) => {
 	const page = await openBuiltApp(browser);
-	await page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(page);
 	await addLogin(page, "GitHub");
 	await openEntry(page, "GitHub");
@@ -98,7 +97,6 @@ test("the built phone app runs under its policy, which stops injected scripts", 
 	browser,
 }) => {
 	const page = await openBuiltApp(browser);
-	await page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(page);
 	const lock = page.getByRole("button", { name: "Lock vault", exact: true });
 	await expect(lock).toBeVisible();

@@ -30,7 +30,8 @@ function isStructural(segment: string): boolean {
 }
 
 // The server's own explanation for a failed request, appended to the thrown error.
-// Sabre-based servers (Nextcloud, ownCloud) put it in <d:error><s:message>.
+// Sabre-based servers (Nextcloud, ownCloud) put it in <d:error><s:message>. One line, cut like
+// Drive's: it is shown in Settings and ends up in logs.
 function reason(res: BackupHttpResponse): string {
 	// Nextcloud throttles an account after repeated failed sign-ins, so a 429 outlives
 	// the bad credentials that caused it: correcting them still fails until it expires.
@@ -38,7 +39,8 @@ function reason(res: BackupHttpResponse): string {
 		return ": rate-limited by the server, which throttles after failed sign-ins. Check the address and credentials, then wait a few minutes and retry";
 	try {
 		const msg = xml.parse(responseText(res))?.error?.message;
-		return typeof msg === "string" && msg.trim() ? `: ${msg.trim()}` : "";
+		const line = typeof msg === "string" ? msg.replace(/[\s\p{Cc}]+/gu, " ").trim() : "";
+		return line && `: ${line.slice(0, 200)}`;
 	} catch {
 		return "";
 	}

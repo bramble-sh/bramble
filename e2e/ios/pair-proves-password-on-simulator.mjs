@@ -17,7 +17,7 @@
 //     node e2e/ios/pair-proves-password-on-simulator.mjs
 
 import { rmSync } from "node:fs";
-import { connectApp, fullCode, launchExtension, shortCode } from "./simulator.mjs";
+import { connectApp, createVault, fullCode, launchExtension, shortCode } from "./simulator.mjs";
 
 const PW = "Zx9-mQ2-vLp7-wK4-tR8";
 const WRONG_PW = "Not-the-same-password-9!";
@@ -34,11 +34,7 @@ const log = (m) => console.log(`[ios ${CASE}] ${m}`);
 async function extensionInvites(ext, short = false) {
 	const page = await ext.context.newPage();
 	await page.goto(`chrome-extension://${ext.id}/options.html`);
-	const pw = page.locator('input[type="password"]');
-	await pw.nth(0).fill(PW);
-	await pw.nth(1).fill(PW);
-	await page.getByRole("button", { name: "Create vault" }).click();
-	await page.getByRole("button", { name: /I've saved it/i }).click();
+	await createVault(page, PW);
 	await page.goto(`chrome-extension://${ext.id}/popup.html`);
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
@@ -52,7 +48,7 @@ async function extensionInvites(ext, short = false) {
 }
 
 async function appJoins(app, code, password) {
-	if (await app.call("has", "Create your vault")) await app.call("click", "Create your vault");
+	await app.clickWhenThere("^Add a vault$");
 	await app.clickWhenThere("^Join a device");
 	if (await app.call("has", "Enter code instead")) await app.call("click", "Enter code instead");
 	await app.until("the code field", () => app.call("fill", "Type the 16-digit code", code));
@@ -68,8 +64,8 @@ try {
 	if (CASE === "join" || CASE === "short-join") {
 		const { page, code } = await extensionInvites(ext, CASE === "short-join");
 		await appJoins(app, code, PW);
-		await page.getByText(/Is this your device\?/i).waitFor({ timeout: 120_000 });
-		await page.getByRole("button", { name: /They match, approve/i }).click();
+		await page.getByText("Does the other device show these?").waitFor({ timeout: 120_000 });
+		await page.getByRole("button", { name: "Yes, approve" }).click();
 		await app.until("the joined vault", () => app.call("has", "^Lock vault"), 120_000);
 	} else if (CASE === "wrong") {
 		const { page, code } = await extensionInvites(ext);
@@ -82,10 +78,11 @@ try {
 			appSays(app, "That doesn't match your other device's master password."),
 			60_000,
 		);
-		if (await page.getByText(/Is this your device\?/i).count()) throw new Error("the inviter asked");
+		if (await page.getByText("Does the other device show these?").count()) throw new Error("the inviter asked");
 	} else {
 		// The app makes a vault, then invites over the hosted relay it uses by default.
-		await app.clickWhenThere("Create your vault");
+		await app.clickWhenThere("^Add a vault$");
+		await app.clickWhenThere("^Create a new vault");
 		await app.until("the password fields", () => app.call("fill", "^Master password", PW));
 		await app.call("fill", "Confirm master password", PW);
 		await app.clickWhenThere("^Create vault");
@@ -98,7 +95,7 @@ try {
 		await app.until("the invite password", () => app.call("fillPassword", PW));
 		await app.clickWhenThere("^Continue$");
 		let code = null;
-		const read = CASE === "short-invite" ? "shortCode" : "readonly";
+		const read = CASE === "short-invite" ? "shortCode" : "fullCode";
 		await app.until("the code", async () => Boolean((code = await app.call(read))), 60_000);
 		if (CASE === "short-invite" && !SHORT.test(code)) throw new Error(`not a short code: ${code}`);
 
@@ -112,8 +109,8 @@ try {
 		await page.getByRole("button", { name: /Join vault/i }).click();
 
 		// The app answers the exchange in its native core and checks the confirmation before asking.
-		await app.until("the confirm prompt", appSays(app, "Is this your device?"), 120_000);
-		await app.clickWhenThere("They match, approve");
+		await app.until("the confirm prompt", appSays(app, "Does the other device show these?"), 120_000);
+		await app.clickWhenThere("^Yes, approve$");
 		const popup = await ext.context.newPage();
 		await popup.goto(`chrome-extension://${ext.id}/popup.html`);
 		await popup.getByRole("button", { name: "Lock vault", exact: true }).waitFor({ timeout: 120_000 });

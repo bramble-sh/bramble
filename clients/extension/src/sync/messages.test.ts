@@ -164,6 +164,11 @@ describe("ApplyRemoteMsgSchema", () => {
 });
 
 describe("SyncEventMsgSchema", () => {
+	it("keeps whether a device used the short code", () => {
+		const ended = { kind: "short-code-ended", claimed: true };
+		expect(SyncEventMsgSchema.parse(ended)).toEqual(ended);
+	});
+
 	it("keeps how many wrong short codes are left", () => {
 		expect(SyncEventMsgSchema.parse({ kind: "short-code-wrong-try", triesLeft: 3 }).triesLeft).toBe(
 			3,

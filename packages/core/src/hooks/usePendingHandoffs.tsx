@@ -23,13 +23,18 @@ export function usePendingHandoffs(): void {
 	latest.current = { addEntry, updateEntry, readEntries, activeId, show, isLocked, ready };
 	const draining = useRef(false);
 
-	const drainNow = useCallback(async () => {
-		const drainPasskeys = shell.consumePendingPasskeys;
-		const { ready, isLocked } = latest.current;
-		if (!drainPasskeys || !ready || isLocked || draining.current) return;
-		draining.current = true;
-		try {
-			for (const pk of (await drainPasskeys()) ?? []) {
+	const drainFor = useCallback(
+		async (vaultId: string) => {
+			const drainPasskeys = shell.consumePendingPasskeys;
+			if (!drainPasskeys) return;
+			// Another vault can take the screen partway, and what was sealed for this one isn't its.
+			const onScreen = () => latest.current.activeId === vaultId && !latest.current.isLocked;
+			const passkeys = (await drainPasskeys(vaultId)) ?? [];
+			for (const [i, pk] of passkeys.entries()) {
+				if (!onScreen()) {
+					await shell.returnPendingPasskeys?.(vaultId, passkeys.slice(i));
+					return;
+				}
 				const { addEntry, updateEntry, readEntries, show } = latest.current;
 				try {
 					const placement = planPasskeyPlacement(readEntries(), pk.rpId, pk.rpName, pk);
@@ -55,14 +60,16 @@ export function usePendingHandoffs(): void {
 						icon: KeyRound,
 					});
 				} catch {
-					// One bad passkey shouldn't drop the rest of the drained batch.
+					// Queued again for the next drain: the site already has it as the way in.
+					await shell.returnPendingPasskeys?.(vaultId, [pk]).catch(() => {});
 				}
 			}
 
 			const drainAssociations = shell.consumePendingAssociations;
-			if (drainAssociations) {
-				const { updateEntry, readEntries, activeId, show } = latest.current;
-				const updates = planAssociationUpdates(readEntries(), activeId, await drainAssociations());
+			if (drainAssociations && onScreen()) {
+				const drained = await drainAssociations(vaultId);
+				const { updateEntry, readEntries, show } = latest.current;
+				const updates = onScreen() ? planAssociationUpdates(readEntries(), vaultId, drained) : [];
 				for (const u of updates) {
 					try {
 						await updateEntry(u.entryId, u.data);
@@ -79,9 +86,12 @@ export function usePendingHandoffs(): void {
 
 			const peekLogins = shell.peekPendingLogins;
 			const removeLogins = shell.removePendingLogins;
-			if (peekLogins && removeLogins) {
-				const plan = planPendingLogins(latest.current.readEntries(), await peekLogins());
+			if (peekLogins && removeLogins && onScreen()) {
+				const logins = await peekLogins(vaultId);
+				if (!onScreen()) return;
+				const plan = planPendingLogins(latest.current.readEntries(), logins);
 				for (const { key, data } of plan.add) {
+					if (!onScreen()) return;
 					const { addEntry, show } = latest.current;
 					try {
 						await addEntry(data);
@@ -98,6 +108,7 @@ export function usePendingHandoffs(): void {
 					});
 				}
 				for (const { key, entryId, password } of plan.update) {
+					if (!onScreen()) return;
 					const { updateEntry, readEntries, show } = latest.current;
 					const entry = readEntries().find((e) => e.id === entryId);
 					// Deleted since the plan: the next drain saves it as a new login.
@@ -118,15 +129,29 @@ export function usePendingHandoffs(): void {
 				}
 				if (plan.done.length > 0) await removeLogins(plan.done).catch(() => {});
 			}
+		},
+		[shell],
+	);
+
+	const drainNow = useCallback(async () => {
+		if (draining.current) return;
+		draining.current = true;
+		try {
+			let vaultId: string | undefined;
+			// Again for a vault that took the screen meanwhile.
+			while (latest.current.activeId !== vaultId) {
+				vaultId = latest.current.activeId;
+				if (vaultId && latest.current.ready && !latest.current.isLocked) await drainFor(vaultId);
+			}
 		} finally {
 			draining.current = false;
 		}
-	}, [shell]);
+	}, [drainFor]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: ready/isLocked are the unlock trigger
+	// biome-ignore lint/correctness/useExhaustiveDependencies: ready/isLocked/activeId are the trigger: an unlock or a switch
 	useEffect(() => {
 		void drainNow();
-	}, [drainNow, ready, isLocked]);
+	}, [drainNow, ready, isLocked, activeId]);
 
 	useEffect(() => {
 		const onVisible = () => {

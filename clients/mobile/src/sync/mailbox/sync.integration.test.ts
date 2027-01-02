@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { buildCryptoAdapter } from "@core/adapters/crypto-wasm";
 import type { MailboxSigner } from "@core/sync/mailbox/api";
+import { MAILBOX_PREF_KEY, readMailboxSettings } from "@core/sync/mailbox/config";
+import { createMailboxDriver } from "@core/sync/mailbox/driver";
 import { openMessage } from "@core/sync/mailbox/envelope";
 import { decodePlaintext } from "@core/sync/mailbox/plaintext";
 import { accountKeyOf } from "@core/sync/mailbox/protocol";
@@ -24,6 +26,7 @@ import {
 	type GroupKeys,
 	inboxKinds,
 	names,
+	swapServer,
 	type TestDevice,
 	testGroup,
 	useAccount,
@@ -101,6 +104,68 @@ describe("mailbox sync end to end", () => {
 		expect(await names(a)).toEqual(["Bank", "Passport"]);
 	});
 
+	it("is caught up once another device's changes have come through, not before", async () => {
+		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
+		const [A, B] = [engine(a), engine(b)];
+		await addLogin(a, "One");
+		// Nobody else collects here yet, and then b has asked for what it missed and not got it.
+		expect(await A.sync()).toBe("synced");
+		expect(A.caughtUp()).toBe(false);
+		expect(await B.sync()).toBe("synced");
+		expect(B.caughtUp()).toBe(false);
+		await rounds(1, A, B);
+		expect([A.caughtUp(), B.caughtUp()]).toEqual([true, true]);
+		// With nothing new to send or collect, it still is.
+		await A.sync();
+		expect(A.caughtUp()).toBe(true);
+	});
+
+	it("isn't caught up while the only other device is off the mailbox", async () => {
+		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
+		const [A, B] = [engine(a), engine(b)];
+		await rounds(2, A, B);
+		await B.switchOff();
+		await addLogin(a, "One");
+		expect(await A.sync()).toBe("synced");
+		expect(A.caughtUp()).toBe(false);
+		await B.sync();
+		// Back, but what it missed is still to come.
+		expect(B.caughtUp()).toBe(false);
+		await rounds(1, A, B);
+		expect(await names(b)).toEqual(["One"]);
+		expect([A.caughtUp(), B.caughtUp()]).toEqual([true, true]);
+	});
+
+	it("a device gets what was waiting for it when it left, within the hour", async () => {
+		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
+		const [A, B] = [engine(a), engine(b)];
+		await rounds(2, A, B);
+		await addLogin(a, "One");
+		await A.sync();
+		// Sent to b, and dropped by the server as b goes: a can't tell b never had it.
+		await B.switchOff();
+		await rounds(2, B, A);
+		expect(await names(b)).toEqual([]);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(Date.now() + hour);
+			await rounds(1, A, B);
+		} finally {
+			vi.useRealTimers();
+		}
+		expect(await names(b)).toEqual(["One"]);
+	});
+
+	it("learns from the day's look at the members that no other device is on the mailbox", async () => {
+		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
+		const [A, B] = [engine(a), engine(b)];
+		await rounds(2, A, B);
+		await B.switchOff();
+		a.state.reconciled = null;
+		expect(await A.sync()).toBe("synced");
+		expect(A.caughtUp()).toBe(false);
+	});
+
 	it("a late activation catches up from the others' snapshots", async () => {
 		const [a, b, c] = (await testGroup(box, ["a", "b", "c"])) as [
 			TestDevice,
@@ -166,7 +231,7 @@ describe("mailbox sync end to end", () => {
 		expect(await names(b)).toEqual(["Three"]);
 	});
 
-	it("a catch-up answered within the hour is not sent twice", async () => {
+	it("a member this device learns of and that asks too is sent one snapshot", async () => {
 		const [b, c] = (await activeGroup(box, ["b", "c"])) as [TestDevice, TestDevice];
 		const joined = without(b, "c");
 		b.state.reconciled = { roster: b.sigKey, at: Date.now() };
@@ -177,6 +242,13 @@ describe("mailbox sync end to end", () => {
 		c.state.catchUp = true;
 		await C.sync();
 		await rounds(2, B);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(Date.now() + hour);
+			await rounds(2, B);
+		} finally {
+			vi.useRealTimers();
+		}
 		expect((await inboxKinds(c)).filter((k) => k === "snapshot")).toHaveLength(1);
 	});
 
@@ -189,6 +261,7 @@ describe("mailbox sync end to end", () => {
 		await addLogin(a, "Passport");
 		await rounds(2, A, B);
 		expect(await names(b)).toEqual([]);
+		expect(B.caughtUp()).toBe(false);
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			vi.setSystemTime(Date.now() + 2 * hour);
@@ -222,8 +295,11 @@ describe("mailbox sync end to end", () => {
 				await b.ctx.api.ack({ messages: [m.id] });
 			}
 		}
-		await rounds(2, B, A);
 		await B.sync();
+		expect(B.caughtUp()).toBe(false);
+		await rounds(1, A, B, A);
+		await B.sync();
+		expect(B.caughtUp()).toBe(true);
 		expect(await names(b)).toEqual(["One", "Three", "Two"]);
 		expect(b.state.senders[a.sigKey]?.above).toEqual([]);
 	});
@@ -249,6 +325,55 @@ describe("mailbox sync end to end", () => {
 		expect(c.sigKey in (await statuses(a))).toBe(false);
 	});
 
+	it("a removal, then stopping the mailbox, both reach a device that only meets through it", async () => {
+		const [a, b, c] = (await testGroup(box, ["a", "b", "c"])) as [
+			TestDevice,
+			TestDevice,
+			TestDevice,
+		];
+		const driver = (d: TestDevice) =>
+			createMailboxDriver({
+				build: async () => ({ sync: engine(d), api: d.ctx.api }),
+				identity: async () => d.name,
+				readSettings: async () => readMailboxSettings((await d.entries()).settings),
+				offHere: async () => false,
+				writeStatus: async () => {},
+				writeLastSynced: async () => {},
+				alarms: { create: () => {}, clear: () => {} },
+				keepAlive: (run) => run(),
+				now: Date.now,
+				hosted: false,
+			});
+		const setMailbox = async (d: TestDevice, value: unknown) =>
+			d.vault.mutations.setSetting(await d.entries(), MAILBOX_PREF_KEY, value);
+		await setMailbox(a, { kind: "custom", url: box.url });
+		await rounds(3, engine(a), engine(b), engine(c));
+		const [A, B] = [driver(a), driver(b)];
+		for (const d of [A, B]) {
+			d.retarget("v");
+			await d.settled();
+		}
+
+		await addLogin(b, "Waiting on the server");
+		expect(await B.syncNow()).toBe("synced");
+		await addLogin(a, "Not sent yet");
+		a.roster.current = revokeDevice(a.roster.current, "c", {
+			wall: Date.now(),
+			counter: 0,
+			node: "a",
+		});
+		await setMailbox(a, null);
+		expect(await A.syncNow()).toBe("off");
+		expect(await names(a)).toEqual(["Not sent yet", "Waiting on the server"]);
+
+		// b hears of both in one round, and is off the mailbox from the next.
+		await B.syncNow();
+		expect(b.roster.current.devices.map((d) => d.id)).toEqual(["a", "b"]);
+		expect(await names(b)).toEqual(["Not sent yet", "Waiting on the server"]);
+		expect(readMailboxSettings((await b.entries()).settings).config).toBeNull();
+		expect(await B.syncNow()).toBe("off");
+	});
+
 	it("a full quota and collect-only keep collecting", async () => {
 		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
 		const [A, B] = [engine(a), engine(b)];
@@ -259,6 +384,7 @@ describe("mailbox sync end to end", () => {
 		await box.setCanPost(false);
 		try {
 			expect(await B.sync()).toBe("collect_only");
+			expect(B.caughtUp()).toBe(false);
 			expect(await names(b)).toEqual(["Bank", "Passport"]);
 		} finally {
 			await box.setCanPost(true);
@@ -334,6 +460,15 @@ describe("mailbox sync end to end", () => {
 		await engine(b).sync();
 		expect(calls.indexOf("members:-1")).toBeGreaterThanOrEqual(0);
 		expect(calls.indexOf("members:-1")).toBeLessThan(calls.indexOf("post"));
+	});
+
+	it("a state saved by a build that didn't name the server goes on as it was", async () => {
+		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
+		await rounds(3, engine(a), engine(b));
+		a.state.server = null;
+		expect(await engine(a).sync()).toBe("synced");
+		expect(await inboxKinds(b)).toEqual([]);
+		expect(a.state.server).toBe(box.url);
 	});
 
 	it("a replayed deactivation is undone on the next sync", async () => {
@@ -487,6 +622,126 @@ describe("a group on the hosted mailbox", () => {
 		expect(await engine(b).sync()).toBe("synced");
 		expect(b.state.active).toBe(true);
 	});
+
+	it.each([
+		["", true],
+		[", also with a state saved by a build that didn't name the server", false],
+	])("a group on its own server moves here%s", async (_, named) => {
+		const [a, b] = (await testGroup(box, ["a", "b"])) as [TestDevice, TestDevice];
+		await rounds(2, engine(a), engine(b));
+		await addLogin(a, "FromA");
+		await engine(a).sync();
+		await addLogin(b, "FromB");
+		if (!named) for (const d of [a, b]) d.state.server = null;
+		useAccount(a, hosted, A);
+		useAccount(b, hosted, A);
+		expect(await engine(a).sync()).toBe("synced");
+		expect(await engine(b).sync()).toBe("synced");
+		expect(await hosted.accountOf(a.ctx.api.mailboxId)).toBe(idOf(A));
+		// What still waited on the old server arrives too, and then nobody sends anything more.
+		await rounds(2, engine(a), engine(b));
+		for (const d of [a, b]) {
+			expect(await names(d)).toEqual(["FromA", "FromB"]);
+			expect(await inboxKinds(d)).toEqual([]);
+		}
+	});
+
+	it("a group back from its own server lists who joined since, not who left", async () => {
+		const [a, b, c] = (await testGroup(hosted, ["a", "b", "c"], { account: A })) as [
+			TestDevice,
+			TestDevice,
+			TestDevice,
+		];
+		const joined = without(a, "b");
+		without(c, "b");
+		await rounds(2, engine(a), engine(c));
+		useAccount(a, box);
+		a.roster.current = revokeDevice(addDevice(a.roster.current, joined), "c", {
+			wall: Date.now(),
+			counter: 0,
+			node: "a",
+		});
+		useAccount(b, box);
+		await rounds(2, engine(a), engine(b));
+		useAccount(a, hosted, A);
+		useAccount(b, hosted, A);
+		expect(await engine(b).sync()).toBe("waiting");
+		expect(await engine(a).sync()).toBe("synced");
+		expect(await engine(b).sync()).toBe("synced");
+		expect(await statuses(a)).toEqual({ [a.sigKey]: "active", [b.sigKey]: "active" });
+	});
+
+	it("what a device posted while its group was away reaches one that never went", async () => {
+		const [a, b] = (await testGroup(hosted, ["a", "b"], { account: A })) as [
+			TestDevice,
+			TestDevice,
+		];
+		await rounds(2, engine(a), engine(b));
+		useAccount(a, box);
+		await addLogin(a, "Away");
+		await engine(a).sync();
+		useAccount(a, hosted, A);
+		await rounds(1, engine(a), engine(b));
+		expect(await names(b)).toEqual(["Away"]);
+	});
+
+	it("the last device to move gets what it missed as soon as it asks", async () => {
+		const [a, b, c] = (await testGroup(box, ["a", "b", "c"])) as [
+			TestDevice,
+			TestDevice,
+			TestDevice,
+		];
+		await rounds(3, engine(a), engine(b), engine(c));
+		await addLogin(b, "FromB");
+		await engine(b).sync();
+		// c hasn't collected it when a and b move, and a goes offline once it has.
+		useAccount(a, hosted, A);
+		useAccount(b, hosted, A);
+		await rounds(1, engine(a), engine(b));
+		useAccount(c, hosted, A);
+		await rounds(1, engine(c), engine(b), engine(c));
+		expect(await names(c)).toEqual(["FromB"]);
+		// Answered once: nobody sends anything more.
+		await rounds(2, engine(b), engine(c));
+		for (const d of [b, c]) expect(await inboxKinds(d)).toEqual([]);
+	});
+
+	it("once an account is gone with its mailbox, a new number starts it again", async () => {
+		const [a, b] = (await testGroup(hosted, ["a", "b"], { account: A })) as [
+			TestDevice,
+			TestDevice,
+		];
+		await rounds(2, engine(a), engine(b));
+		const after = await startTestMailbox({
+			ACCOUNTS: JSON.stringify({ [B.replace(/ /g, "")]: paid }),
+		});
+		try {
+			for (const d of [a, b]) swapServer(d, after, B);
+			expect(await engine(a).sync()).toBe("synced");
+			expect(await engine(b).sync()).toBe("synced");
+			expect(await after.accountOf(a.ctx.api.mailboxId)).toBe(idOf(B));
+		} finally {
+			await after.close();
+		}
+	});
+
+	it("a device taken off the list under an unknown number comes back once it's listed", async () => {
+		const [a, b] = (await testGroup(hosted, ["a", "b"], { account: A })) as [
+			TestDevice,
+			TestDevice,
+		];
+		await rounds(2, engine(a), engine(b));
+		useAccount(b, hosted, "12345 12345 12345 12345 12345");
+		expect(await engine(b).sync()).toBe("account_unknown");
+		await a.ctx.api.changeMembers({ add: [], remove: [b.sigKey] });
+		expect(await engine(b).sync()).toBe("waiting");
+		await addLogin(a, "Missed");
+		await engine(a).sync();
+		await a.ctx.api.changeMembers({ add: [b.sigKey], remove: [] });
+		await rounds(2, engine(b), engine(a));
+		await engine(b).sync();
+		expect(await names(b)).toEqual(["Missed"]);
+	});
 });
 
 describe("a group on a private server", () => {
@@ -530,9 +785,7 @@ describe("a server that lost its data", () => {
 		// The same address with nothing behind it, as a container restarted without its /data. An
 		// engine keeps the API it was built with, so the engines are built after this.
 		const empty = await startTestMailbox();
-		useAccount(a, empty);
-		useAccount(b, empty);
-		useAccount(c, empty);
+		for (const d of [a, b, c]) swapServer(d, empty);
 		try {
 			const [A, B, C] = [engine(a), engine(b), engine(c)];
 			await rounds(4, C, A, B);
@@ -560,9 +813,7 @@ describe("a server that lost its data", () => {
 		// The same address with nothing behind it, as a container restarted without its /data. An
 		// engine keeps the API it was built with, so the engines are built after this.
 		const empty = await startTestMailbox();
-		useAccount(a, empty);
-		useAccount(b, empty);
-		useAccount(c, empty);
+		for (const d of [a, b, c]) swapServer(d, empty);
 		try {
 			const [A, B, C] = [engine(a), engine(b), engine(c)];
 			await rounds(3, A, C);
@@ -571,6 +822,49 @@ describe("a server that lost its data", () => {
 			expect(await names(c)).toEqual(["OnlyB"]);
 		} finally {
 			await empty.close();
+		}
+	});
+
+	it("a device that hadn't asked for what it missed yet still asks", async () => {
+		const old = await startTestMailbox();
+		const empty = await startTestMailbox();
+		try {
+			const [a, b] = (await testGroup(old, ["a", "b"])) as [TestDevice, TestDevice];
+			await addLogin(a, "One");
+			await engine(a).sync();
+			await old.setCanPost(false);
+			expect(await engine(b).sync()).toBe("collect_only");
+			for (const d of [a, b]) swapServer(d, empty);
+			await rounds(3, engine(b), engine(a));
+			expect(await names(b)).toEqual(["One"]);
+		} finally {
+			await old.close();
+			await empty.close();
+		}
+	});
+
+	it.each([
+		["", swapServer],
+		[", and so on another server", useAccount],
+	])("a file a device was still waiting for is asked for again%s", async (_, change) => {
+		const old = await startTestMailbox();
+		const next = await startTestMailbox();
+		try {
+			const [a, b] = (await testGroup(old, ["a", "b"])) as [TestDevice, TestDevice];
+			await rounds(2, engine(a), engine(b));
+			const bytes = new Uint8Array([4, 5, 6]);
+			const hash = await attachFile(a, await addLogin(a, "Passport"), bytes);
+			// a's copy is away while the entry travels, so b only learns that it lacks the file.
+			await a.blobs.delete(hash);
+			await rounds(2, engine(a), engine(b));
+			expect(b.state.wants).toEqual([hash]);
+			await a.blobs.put(hash, bytes);
+			for (const d of [a, b]) change(d, next);
+			await rounds(3, engine(a), engine(b));
+			expect(await b.blobs.has(hash)).toBe(true);
+		} finally {
+			await old.close();
+			await next.close();
 		}
 	});
 });

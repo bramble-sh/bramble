@@ -22,7 +22,7 @@ pub struct Choice {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ToAgent {
-    Request(Request),
+    Request(Box<Request>),
     Answer { answer: String },
 }
 
@@ -40,6 +40,9 @@ pub struct Request {
     /// `--master-password`, or the same from standard input or the environment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
+    /// The key file of the vault or backup this opens, also in `grants`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_file: Option<PathBuf>,
     /// Absolute paths named on this command, the only files it may read.
     #[serde(default)]
     pub grants: Vec<PathBuf>,

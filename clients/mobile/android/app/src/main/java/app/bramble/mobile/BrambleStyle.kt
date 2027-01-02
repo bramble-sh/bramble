@@ -68,7 +68,7 @@ internal object EntryTile {
     }
 }
 
-/** The tint: a vault's colour as a pastel, for words that act. The same table as the
+/** The tint: a vault's colour as a pastel, for words that act and behind its rows. The same table as the
  * app's theme.css (`[data-tint]`) and AutofillTheme.swift's `Tint`. */
 internal object Tint {
     private val pastels = mapOf(
@@ -89,6 +89,19 @@ internal object Tint {
         val (l, c, h) = pastels[color] ?: oldRose
         return if (dark) Oklch.argb(l, c, h) else Oklch.argb(0.43, c * 1.45, h)
     }
+
+    /** What a vault's rows sit on where several vaults are listed: see-through, over the page. Black
+     * and white gets a grey, a field's fill. */
+    fun wash(color: String?, dark: Boolean): Int {
+        if (color == "mono") return if (dark) 0x33959FAE else 0x21687380
+        val (l, c, h) = pastels[color] ?: oldRose
+        val alpha = ((if (dark) 0.14 else 0.34) * 255).roundToInt()
+        return (Oklch.argb(l, c, h) and 0xFFFFFF) or (alpha shl 24)
+    }
+
+    /** The quiet text on a wash, where the page's own is too pale: the browser menu's mix, two parts
+     * the text's colour to three of the muted one. */
+    fun quiet(dark: Boolean): Int = if (dark) Oklch.argb(0.844, 0.01344, 255.0) else Oklch.argb(0.396, 0.01728, 255.0)
 }
 
 /** OKLCH to sRGB, as CSS Color 4 converts it (and AutofillTheme.swift's RGBA.oklch). */

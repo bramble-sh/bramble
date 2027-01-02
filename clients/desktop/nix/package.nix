@@ -59,7 +59,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 5;
-    hash = "sha256-diksq+x/5Erz06Y7Nbe92L62M9cRQD7gJ1KRRJQbwqg=";
+    hash = "sha256-ytCzK3SAyE7OWGnxLEQXSw7Cj89sfunlUmYxcv/ugWY=";
   };
 
   postPatch = ''
@@ -68,6 +68,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # archive is worse than none.
     substituteInPlace clients/desktop/src-tauri/tauri.conf.json \
       --replace-fail '"createUpdaterArtifacts": true' '"createUpdaterArtifacts": false'
+
+    # The tray crate opens this library by bare name, which finds nothing on NixOS.
+    substituteInPlace $cargoDepsCopy/libappindicator-sys-*/src/lib.rs \
+      --replace-fail '"libayatana-appindicator3.so.1"' \
+        '"${libayatana-appindicator}/lib/libayatana-appindicator3.so.1"'
   '';
 
   nativeBuildInputs = [
@@ -92,6 +97,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
     udev # security keys: authenticator-rs finds them through libudev
   ];
 
+  # nixpkgs' cargo hook demands a system AWS-LC. Build the crate's own copy, as every other target does.
+  preBuild = ''
+    unset AWS_LC_SYS_USE_SYSTEM
+  '';
+
   # The proxy ships as the staged sidecar (stage-proxy.mjs, run by beforeBuildCommand). If staging
   # did not run, build.rs's empty placeholder is what lands here: a browser link that does nothing.
   postInstall = ''
@@ -105,16 +115,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # the environment set here.
   preFixup = ''
     gappsWrapperArgs+=(--set BRAMBLE_LAUNCHER "$out/bin/bramble-desktop")
-  '';
-
-  postFixup = ''
-    # libappindicator-sys loads AppIndicator dynamically with dlopen(),
-    # so add it to the binary's RUNPATH.
-    patchelf --add-rpath "${
-      lib.makeLibraryPath [
-        libayatana-appindicator
-      ]
-    }" "$out/bin/.bramble-desktop-wrapped"
   '';
 
   # The crate's own tests need no display and are worth running here, but they are the shell's,

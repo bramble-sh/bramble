@@ -12,12 +12,20 @@ import {
 	MOVED_CREDS_ERROR,
 	normalizeS3,
 	type PendingSignIn,
+	sendsInTheClear,
 } from "../../../../backup/config";
 import { isOAuthConfigured, OAUTH_PROVIDERS, type OAuthProviderId } from "../../../../backup/oauth";
+import { passwordOnlyToOffer } from "../../../../backup/orchestrator";
 import { isAutomatic, retryDelayMs } from "../../../../backup/schedule";
 import { useAutostart } from "../../../../hooks/useAutostart";
-import { type SaveTargetInput, useBackup } from "../../../../hooks/useBackup";
+import {
+	BackupsNotDeletedError,
+	type SaveTargetInput,
+	useBackup,
+} from "../../../../hooks/useBackup";
+import { useFlag } from "../../../../hooks/useFlag";
 import { usePrefs } from "../../../../hooks/usePrefs";
+import { errorMessage } from "../../../../util/error-message";
 import { formatDateTime, formatIn } from "../../../../util/format-date";
 import { blockedMessage } from "../../../components/backup-blocked";
 import { Backblaze } from "../../../components/icons/Backblaze";
@@ -30,6 +38,7 @@ import { AdvancedDisclosure } from "../../../components/ui/advanced-disclosure";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
 import { Modal } from "../../../components/ui/modal";
+import { Notice } from "../../../components/ui/notice";
 import { PasswordField } from "../../../components/ui/password-field";
 import { SelectField } from "../../../components/ui/select-field";
 import { TextField } from "../../../components/ui/text-field";
@@ -173,7 +182,8 @@ const PROVIDERS: ProviderDef[] = [
 		kind: "webdav",
 		Icon: Mail,
 		accent: "text-indigo-500",
-		serverUrl: "https://webdav.fastmail.com",
+		// Not webdav.fastmail.com: that opens above the account's own files, where a backup gets a 409.
+		serverUrl: "https://myfiles.fastmail.com",
 	},
 	{
 		id: "webdav",
@@ -330,7 +340,7 @@ function OneClickPanel({
 			await onConnect();
 			onClose();
 		} catch (e) {
-			setError((e as Error).message);
+			setError(errorMessage(e));
 		} finally {
 			setConnecting(false);
 		}
@@ -382,7 +392,7 @@ function SignInApproval({
 		try {
 			await onSettle(signIn.id, use);
 		} catch (e) {
-			setError((e as Error).message);
+			setError(errorMessage(e));
 		} finally {
 			setBusy(false);
 		}
@@ -408,6 +418,59 @@ function SignInApproval({
 	);
 }
 
+/** Backups made before they needed a second factor, once a newer one does. */
+function PasswordOnlyNotice({
+	count,
+	onDelete,
+	onKeep,
+}: {
+	count: number;
+	onDelete: () => Promise<void>;
+	onKeep: () => Promise<void>;
+}) {
+	const [asking, setAsking] = useState(false);
+	const remove = () =>
+		onDelete().catch((e: unknown) => {
+			if (!(e instanceof BackupsNotDeletedError)) throw e;
+			throw new Error(
+				plural(e.left, {
+					one: "# backup couldn't be deleted.",
+					other: "# backups couldn't be deleted.",
+				}),
+			);
+		});
+	return (
+		<Notice>
+			<p>
+				{plural(count, {
+					one: "# older backup here still opens with your master password only.",
+					other: "# older backups here still open with your master password only.",
+				})}
+			</p>
+			<div className="mt-2 flex flex-wrap gap-2">
+				<InlineConfirm
+					align="start"
+					armed={asking}
+					onArmedChange={setAsking}
+					confirmLabel={plural(count, { one: "Delete # backup", other: "Delete # backups" })}
+					busyLabel={<Trans>Deleting…</Trans>}
+					onConfirm={remove}
+					trigger={(arm) => (
+						<Button variant="destructiveOutline" size="sm" onClick={arm}>
+							{plural(count, { one: "Delete it", other: "Delete them" })}
+						</Button>
+					)}
+				/>
+				{!asking && (
+					<Button variant="secondary" size="sm" onClick={() => void onKeep()}>
+						<Trans>Keep</Trans>
+					</Button>
+				)}
+			</div>
+		</Notice>
+	);
+}
+
 /** One configured target: icon + name + status, its frequency, and edit/remove. */
 function TargetCard({
 	target,
@@ -420,6 +483,8 @@ function TargetCard({
 	onEdit,
 	onReconnect,
 	onRemove,
+	onDeletePasswordOnly,
+	onKeepPasswordOnly,
 }: {
 	target: BackupTargetConfig;
 	def: ProviderDef;
@@ -436,8 +501,11 @@ function TargetCard({
 	// Present for OAuth targets: re-run sign-in in place instead of editing credential fields.
 	onReconnect?: () => void;
 	onRemove: () => Promise<void>;
+	onDeletePasswordOnly: () => Promise<void>;
+	onKeepPasswordOnly: () => Promise<void>;
 }) {
 	const { t } = useLingui();
+	const passwordOnly = useFlag("twoFactor") ? passwordOnlyToOffer(target).length : 0;
 	const Icon = def.Icon;
 	const { keep } = target;
 	// Where it backs up to, under the name: two targets of one kind read alike without it.
@@ -505,10 +573,14 @@ function TargetCard({
 							<>
 								<p className="text-xs text-destructive break-words" title={target.lastError}>
 									{target.lastError === FOREIGN_CREDS_ERROR ? (
-										<Trans>
-											Its credentials were entered in another vault, so this one cannot open them.
-											Edit the target and enter them again to back up now.
-										</Trans>
+										onReconnect ? (
+											<Trans>This vault can't open its saved sign-in. Reconnect the account.</Trans>
+										) : (
+											<Trans>
+												This vault can't open its saved credentials. Edit the target and enter them
+												again.
+											</Trans>
+										)
 									) : target.lastError === MOVED_CREDS_ERROR ? (
 										<Trans>
 											Its address changed since its credentials were saved. Edit the target and
@@ -577,6 +649,13 @@ function TargetCard({
 					</SelectField>
 				</div>
 			</div>
+			{passwordOnly > 0 && (
+				<PasswordOnlyNotice
+					count={passwordOnly}
+					onDelete={onDeletePasswordOnly}
+					onKeep={onKeepPasswordOnly}
+				/>
+			)}
 			<ToggleRow
 				title={t`Back up after each save`}
 				// Said before it is turned on: with a backup per save, the count is what limits how far
@@ -644,7 +723,7 @@ export function BackupSection() {
 	const [actionError, setActionError] = useState<string | null>(null);
 	const surface = (action: Promise<unknown>) => {
 		setActionError(null);
-		action.catch((e) => setActionError((e as Error).message));
+		action.catch((e) => setActionError(errorMessage(e)));
 	};
 
 	// Form fields for the add/edit modal.
@@ -661,6 +740,8 @@ export function BackupSection() {
 	const [keep, setKeep] = useState(30);
 	const [name, setName] = useState("");
 	const [advancedOpen, setAdvancedOpen] = useState(false);
+	// The address Save stopped at to say it isn't encrypted. Another one is asked about again.
+	const [askedAbout, setAskedAbout] = useState<string | null>(null);
 
 	const modalDef = modal?.step === "form" ? providerById(modal.providerId) : null;
 	const editing = modal?.step === "form" && Boolean(modal.editingId);
@@ -681,6 +762,7 @@ export function BackupSection() {
 		setName("");
 		setKeep(30);
 		setAdvancedOpen(def.kind === "s3" ? !def.endpoint : Boolean(def.needsServerUrl));
+		setAskedAbout(null);
 		setModal({ step: "form", providerId: def.id });
 	};
 
@@ -702,6 +784,7 @@ export function BackupSection() {
 		setName(target.name ?? "");
 		setKeep(target.keep ?? 30);
 		setAdvancedOpen(false);
+		setAskedAbout(null);
 		setModal({ step: "form", providerId: def.id, editingId: target.id });
 	};
 
@@ -721,14 +804,15 @@ export function BackupSection() {
 	// entered again.
 	const editedTarget =
 		modal?.step === "form" ? targets?.find((t) => t.id === modal.editingId) : undefined;
+	const address = isS3
+		? ({ provider: "s3", endpoint: s3Fields.endpoint } as const)
+		: ({ provider: "webdav", serverUrl: serverUrl.trim() } as const);
 	const addressChanged =
-		editedTarget !== undefined &&
-		credsOriginOf(editedTarget) !==
-			credsOriginOf(
-				isS3
-					? { provider: "s3", endpoint: s3Fields.endpoint }
-					: { provider: "webdav", serverUrl: serverUrl.trim() },
-			);
+		editedTarget !== undefined && credsOriginOf(editedTarget) !== credsOriginOf(address);
+	// Asked about where a sign-in is entered for it: a target there already keeps working as it is.
+	const inTheClear = credsFilled && sendsInTheClear(address);
+	const typedAddress = isS3 ? s3Fields.endpoint : serverUrl.trim();
+	const askingInTheClear = inTheClear && askedAbout === typedAddress;
 	const canSave = Boolean(
 		modalDef &&
 			modalDef.kind !== "oauth" &&
@@ -859,6 +943,8 @@ export function BackupSection() {
 											: undefined
 									}
 									onRemove={() => backup.removeTarget(target.id)}
+									onDeletePasswordOnly={() => backup.deletePasswordOnly(target.id)}
+									onKeepPasswordOnly={() => backup.keepPasswordOnly(target.id)}
 								/>
 							);
 						})}
@@ -940,7 +1026,8 @@ export function BackupSection() {
 							className="p-5 space-y-4"
 							onSubmit={(e) => {
 								e.preventDefault();
-								void doSave();
+								if (!inTheClear) void doSave();
+								else if (canSave) setAskedAbout(typedAddress);
 							}}
 						>
 							<ProviderModalHeader def={modalDef} onClose={() => setModal(null)} />
@@ -1061,13 +1148,45 @@ export function BackupSection() {
 								)}
 							</AdvancedDisclosure>
 
+							{askingInTheClear && (
+								<Notice>
+									{isS3 ? (
+										<Trans>
+											http:// isn't encrypted. Anyone on the network can see and change what is
+											sent.
+										</Trans>
+									) : (
+										<Trans>
+											http:// isn't encrypted. Anyone on the network can read this password.
+										</Trans>
+									)}
+								</Notice>
+							)}
 							<div className="flex justify-end gap-2 pt-1">
-								<Button variant="secondary" size="sm" onClick={() => setModal(null)}>
-									<Trans>Cancel</Trans>
-								</Button>
-								<Button type="submit" variant="secondary" size="sm" disabled={!canSave || saving}>
-									<Trans>Save</Trans>
-								</Button>
+								<InlineConfirm
+									variant="destructiveOutline"
+									armed={askingInTheClear}
+									onArmedChange={(armed) => {
+										if (!armed) setAskedAbout(null);
+									}}
+									confirmLabel={<Trans>Save anyway</Trans>}
+									onConfirm={doSave}
+									trigger={() => (
+										<>
+											<Button variant="secondary" size="sm" onClick={() => setModal(null)}>
+												<Trans>Cancel</Trans>
+											</Button>
+											<Button
+												type="submit"
+												variant="secondary"
+												size="sm"
+												disabled={!canSave || saving}
+											>
+												<Trans>Save</Trans>
+											</Button>
+										</>
+									)}
+								/>
 							</div>
 						</form>
 					)

@@ -20,7 +20,7 @@ import {
 	setup,
 	type TestServer,
 } from "../test/harness.ts";
-import { ROW_BYTES } from "./messages.ts";
+import { DELIVERY_BYTES, ROW_BYTES } from "./quota.ts";
 import { blobs, deliveries, messages } from "./schema.ts";
 import { chunk } from "./sql.ts";
 import { DAY_MS } from "./time.ts";
@@ -89,8 +89,8 @@ describe("posting", () => {
 		expect(await res.json()).toEqual({ error: "quota_exceeded" });
 	});
 
-	it("each message costs at least ROW_BYTES", async () => {
-		const { a, id } = await trio({ quotaBytes: 2 * ROW_BYTES });
+	it("each message costs at least ROW_BYTES, and DELIVERY_BYTES a recipient", async () => {
+		const { a, id } = await trio({ quotaBytes: 2 * ROW_BYTES + 4 * DELIVERY_BYTES });
 		const empty = { bytes: new Uint8Array(0) };
 		expect((await postMessage(a, id, empty)).res.status).toBe(200);
 		expect((await postMessage(a, id, empty)).res.status).toBe(200);

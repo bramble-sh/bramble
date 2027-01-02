@@ -15,6 +15,7 @@ import {
 	useExchangeAvailability,
 } from "../../../../hooks/useExchangeAvailability";
 import { useVault } from "../../../../hooks/useVault";
+import { errorMessage } from "../../../../util/error-message";
 import { blockedMessage } from "../../../components/backup-blocked";
 import { ReauthField } from "../../../components/ReauthField";
 import { Button } from "../../../components/ui/button";
@@ -58,7 +59,7 @@ export function DataSection() {
 				message:
 					e instanceof BackupIncompleteError
 						? blockedMessage(e.blocked)
-						: t`Couldn't export the backup: ${(e as Error).message}`,
+						: t`Couldn't export the backup: ${errorMessage(e)}`,
 				variant: "error",
 				icon: Download,
 			});

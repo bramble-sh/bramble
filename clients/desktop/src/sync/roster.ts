@@ -10,7 +10,7 @@ import { desktopCrypto } from "../adapters/crypto";
 import { desktopFiles } from "../adapters/files";
 import { desktopSlotMarks } from "../adapters/slot-marks";
 import { desktopStorage } from "../adapters/storage";
-import { notifyExternalChange } from "../adapters/vault-session";
+import { changed, onVaultClosed } from "../adapters/vault-session";
 import { desktopSyncCrypto } from "../sync-crypto";
 import { emit, report } from "./bus";
 import { syncGate } from "./gate";
@@ -38,7 +38,8 @@ const host = createRosterHost({
 	deviceKeypair: () => deviceKeypair(),
 	onVaultStateChange: (cb) => syncGate.onVaultStateChange(cb),
 	isLocked: () => syncGate.isLocked(),
-	notifyExternalChange: () => notifyExternalChange(),
+	onVaultClosed,
+	notifyExternalChange: changed,
 	bus: { report: (s) => report(s), emit: (e) => emit(e) },
 	onUnlocked: () => void publishSyncIdentity(),
 	beforeStart: async (vaultId) => {

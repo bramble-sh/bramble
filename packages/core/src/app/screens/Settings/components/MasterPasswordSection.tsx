@@ -6,6 +6,7 @@ import { useCan } from "../../../../context/PlatformContext";
 import { useCryptoErrorMessage } from "../../../../hooks/useCryptoErrorMessage";
 import { useWeakPassword } from "../../../../hooks/usePasswordStrength";
 import { useVault } from "../../../../hooks/useVault";
+import { askedAfterCodeUnlock } from "../../../code-unlock-mark";
 import { ReauthField } from "../../../components/ReauthField";
 import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
@@ -42,7 +43,7 @@ export function MasterPasswordSection() {
 	const { t } = useLingui();
 	const cryptoError = useCryptoErrorMessage();
 	// Setting a password on a vault without one is a new way in: a tap of one of its keys first, or
-	// its emergency code where the keys are gone.
+	// its emergency code where the keys are gone. Turning one off asks for it.
 	const reauth = useReauth();
 	const hasWebauthnKey = webauthnKeys.length > 0;
 	// A key Bramble Desktop holds needs Bramble unlocked first, so it can't replace the password, and
@@ -99,7 +100,9 @@ export function MasterPasswordSection() {
 	}, [formError]);
 
 	useEffect(() => {
-		if (highlighted) highlightRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+		if (!highlighted) return;
+		highlightRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+		askedAfterCodeUnlock();
 	}, [highlighted]);
 
 	const closeForm = () => {
@@ -168,14 +171,19 @@ export function MasterPasswordSection() {
 		}
 	};
 
+	const closeDisable = () => {
+		setConfirmingDisable(false);
+		reauth.reset();
+	};
+
 	const confirmDisable = async () => {
 		setDisableError(null);
 		setDisabling(true);
 		try {
-			await disableMasterPassword();
-			setConfirmingDisable(false);
+			await disableMasterPassword(reauth.auth());
+			closeDisable();
 		} catch (e) {
-			setDisableError(cryptoError(e));
+			if (!reauth.takeError(e)) setDisableError(cryptoError(e));
 		} finally {
 			setDisabling(false);
 		}
@@ -238,7 +246,9 @@ export function MasterPasswordSection() {
 
 			{explainsOff && !hasWebauthnKey && (
 				<p className="-mt-2 text-xs text-muted-foreground">
-					<Trans>Add a key under Tap to unlock before you can turn off the master password.</Trans>
+					<Trans>
+						Add a key under Additional unlock methods before you can turn off the master password.
+					</Trans>
 				</p>
 			)}
 			{explainsOff && hasWebauthnKey && !onlyHeldByBramble && !hasTriedKey && !inSyncGroup && (
@@ -372,8 +382,15 @@ export function MasterPasswordSection() {
 				</form>
 			)}
 
-			<Modal open={confirmingDisable} onClose={() => setConfirmingDisable(false)}>
-				<div className="p-6 space-y-4">
+			<Modal open={confirmingDisable} onClose={closeDisable}>
+				<form
+					className="p-6 space-y-4"
+					noValidate
+					onSubmit={(e) => {
+						e.preventDefault();
+						void confirmDisable();
+					}}
+				>
 					<div className="flex items-start gap-3">
 						<div className="icon-sized inline-flex items-center justify-center w-10 h-10 rounded-lg bg-destructive/15 shrink-0">
 							<AlertTriangle className="w-5 h-5 text-destructive" />
@@ -390,27 +407,28 @@ export function MasterPasswordSection() {
 							</p>
 						</div>
 					</div>
+					<ReauthField reauth={reauth} autoFocus disabled={disabling} />
 					{disableError && <p className="text-xs text-destructive">{disableError}</p>}
 					<div className="flex items-center justify-end gap-2">
 						<Button
 							variant="secondary"
 							size="sm"
-							onClick={() => setConfirmingDisable(false)}
+							onClick={closeDisable}
 							disabled={disabling}
 							className="hover:bg-background/50"
 						>
 							<Trans>Cancel</Trans>
 						</Button>
 						<Button
+							type="submit"
 							variant="destructive"
 							size="sm"
-							onClick={() => void confirmDisable()}
-							disabled={disabling}
+							disabled={disabling || !reauth.ready}
 						>
 							{disabling ? t`Disabling…` : t`Disable master password`}
 						</Button>
 					</div>
-				</div>
+				</form>
 			</Modal>
 		</div>
 	);

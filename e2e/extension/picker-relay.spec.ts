@@ -2,6 +2,7 @@ import type { Frame, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	browserSees,
+	coverPage,
 	createVault,
 	enableIdentities,
 	extensionSees,
@@ -590,12 +591,12 @@ test("a card frame with room is hosted by the top frame too", async ({ context, 
 	});
 });
 
-test("a click through a decoy over the relayed picker does not fill; the keyboard still does", async ({
+test("neither a click nor Enter fills from a relayed picker the page keeps covered", async ({
 	context,
 	extensionId,
 }) => {
-	// The merchant page hosts the relayed picker, so it can paint a pointer-events: none decoy over
-	// it. The host's hit test can't see that; only the browser's visibility check in the picker can.
+	// The merchant page hosts the relayed picker, so it can paint a sheet over it that clicks pass
+	// through. The host's hit test can't see that; the browser's visibility check in the picker can.
 	await setUp(context, extensionId);
 	const page = await context.newPage();
 	await serve(page);
@@ -603,28 +604,29 @@ test("a click through a decoy over the relayed picker does not fill; the keyboar
 
 	const ui = await openPicker(page);
 	const fills = await countFills(page);
-	// Up long enough that only the decoy can refuse the click.
+	// Up long enough that only the sheet can refuse the pick.
 	await waitOutPickerClickGuard(page, ui);
-	await page.evaluate(() => {
-		const decoy = document.createElement("div");
-		decoy.id = "decoy";
-		decoy.style.cssText =
-			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
-		document.body.appendChild(decoy);
-	});
+	const uncover = await coverPage(page);
 	await extensionSees(ui, false);
 
-	// Handled by the time the click returns: refused as covered, it says to use the keyboard.
-	await ui.locator("[data-entry-id]").click();
-	await expect(ui.locator(".tp-hint")).toBeVisible();
+	// Refused as covered, each says so.
+	const hint = ui.locator(".tp-hint");
+	const row = ui.locator("[data-entry-id]");
+	for (const pick of [() => row.click(), () => page.keyboard.press("Enter")]) {
+		await page.keyboard.press("ArrowDown");
+		await expect(row).toHaveClass(/tp-active/);
+		await pick();
+		await expect(hint).toBeVisible();
+		await hint.evaluate((el) => el.remove());
+	}
 
-	// Lifted just before a click: the user aimed at what the decoy showed.
-	await page.evaluate(() => document.getElementById("decoy")?.remove());
+	// Lifted just before a click: the user aimed at what the sheet showed.
+	await uncover();
 	await browserSees(ui, true);
-	await ui.locator("[data-entry-id]").click();
+	await row.click();
 
-	// Neither click filled: the keyboard's fill is the only one.
-	await page.keyboard.press("ArrowDown");
+	// None of those filled: this fill is the only one.
+	await waitOutPickerClickGuard(page, ui);
 	await page.keyboard.press("Enter");
 	await expect(cardFrame(page).locator("#number")).toHaveValue("4242424242424242", {
 		timeout: 15_000,

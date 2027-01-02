@@ -61,6 +61,26 @@ describe("the port a view holds open", () => {
 		expect(ports[1]?.posted).toEqual(["finished"]);
 	});
 
+	// A view that closes before it is back closes unheard.
+	it("connects again at once when the background stops after a while", async () => {
+		const { connectViewPort } = await load();
+		connectViewPort();
+		await vi.advanceTimersByTimeAsync(30_000);
+		ports[0]?.drop();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(ports).toHaveLength(2);
+	});
+
+	it("waits a moment before trying a background that dropped it straight away", async () => {
+		const { connectViewPort } = await load();
+		connectViewPort();
+		ports[0]?.drop();
+		await vi.advanceTimersByTimeAsync(499);
+		expect(ports).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(ports).toHaveLength(2);
+	});
+
 	it("says so on reconnecting when it finished while the background was away", async () => {
 		const { connectViewPort, finishView } = await load();
 		connectViewPort();

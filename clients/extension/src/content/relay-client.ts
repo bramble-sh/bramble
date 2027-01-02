@@ -22,7 +22,7 @@ import { isExtensionOrigin } from "./ext-origin";
 import type { FrameRelay, RelayRect } from "./frame-relay";
 import type { AliasRowState } from "./html/dropdown-alias";
 import type { MenuScheme } from "./menu-scheme";
-import type { MatchSummary } from "./types";
+import type { MatchSummary, VaultLabel } from "./types";
 
 // The UI announces itself; this frame cannot go looking for it. `window.frames`
 // exposes only DOCUMENT-TREE child browsing contexts, and the host parks the UI
@@ -36,6 +36,8 @@ export type RelayRender =
 	| {
 			kind: "matches";
 			matches: MatchSummary[];
+			// The vaults the rows are grouped under, when more than one is open.
+			vaults?: VaultLabel[];
 			otpOnly: boolean;
 			suggest?: SuggestOpt;
 			alias?: AliasRowState;
@@ -128,6 +130,7 @@ function flush(): void {
 	post({
 		type: "RENDER_MATCHES",
 		matches: render.matches,
+		vaults: render.vaults,
 		otpOnly: render.otpOnly,
 		suggest: render.suggest,
 		alias: render.alias,

@@ -511,6 +511,8 @@ describe("the open vault changing under an unlocked view", () => {
 });
 
 describe("another window saving under an open one", () => {
+	/** Every save opens the file and what it sealed, to see that one key opens both. */
+	const KEY_CHECK = 2;
 	const seenLogin = (name: string) => JSON.stringify({ ...JSON.parse(LOGIN), name });
 	const otherWindowSaves = (p: ReturnType<typeof makePlatform>, payload: EntriesPayload) => {
 		p.setDisk(payload);
@@ -633,7 +635,7 @@ describe("another window saving under an open one", () => {
 		await act(async () => {
 			await seen.actions?.addEntry(newLogin);
 		});
-		expect(p.payloadReads()).toBe(reads);
+		expect(p.payloadReads()).toBe(reads + KEY_CHECK);
 	});
 
 	it("merges with a background write on any platform, not only where there are windows", async () => {
@@ -644,7 +646,7 @@ describe("another window saving under an open one", () => {
 		await act(async () => {
 			await seen.actions?.addEntry(newLogin);
 		});
-		expect(p.payloadReads()).toBeGreaterThan(reads);
+		expect(p.payloadReads()).toBeGreaterThan(reads + KEY_CHECK);
 	});
 
 	it("drops a reload under way when the vault locks, leaving nothing decrypted", async () => {
@@ -659,7 +661,7 @@ describe("another window saving under an open one", () => {
 		expect(seen.synced?.settings).toBeUndefined();
 	});
 
-	it("writes as before with nothing else having written, and reads nothing back", async () => {
+	it("writes as before with nothing else having written, and merges nothing", async () => {
 		const { p, seen } = await openOne();
 		const before = seen.state?.entries.length ?? 0;
 		const reads = p.payloadReads();
@@ -672,12 +674,12 @@ describe("another window saving under an open one", () => {
 			await seen.actions?.addEntry({ ...newLogin, name: "Saved here too" });
 		});
 		expect(p.writes.at(-1)?.entries).toHaveLength(before + 2);
-		expect(p.payloadReads()).toBe(reads);
+		expect(p.payloadReads()).toBe(reads + 2 * KEY_CHECK);
 		await act(async () => {
 			await new Promise((r) => setTimeout(r, 20));
 		});
 		expect(seen.state?.entries).toHaveLength(before + 2);
-		expect(p.payloadReads()).toBe(reads);
+		expect(p.payloadReads()).toBe(reads + 2 * KEY_CHECK);
 	});
 
 	it("tells other windows it saved", async () => {

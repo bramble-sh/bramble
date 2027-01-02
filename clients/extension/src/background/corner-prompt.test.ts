@@ -339,7 +339,7 @@ describe("CORNER_PROMPT_RESPONSE (non-committing actions)", () => {
 			pageSender("newsite.com", 5),
 		);
 		expect(resp).toEqual({ ok: true, data: null });
-		expect(bg.state.session["cornerPrompt.handoff"]).toMatchObject({ intent: "save" });
+		expect(bg.state.session["cornerPrompt.handoff"]).toMatchObject({ vaultId: "v2" });
 		expect(bg.chrome.action.openPopup).toHaveBeenCalled();
 		expect(bg.state.session["vault.activeId"]).toBe("v2");
 	});
@@ -356,7 +356,7 @@ describe("CORNER_FLUSH_HANDOFF", () => {
 		const bg = await loadBackground({
 			sessionSeed: {
 				"cornerPrompt.handoff": {
-					intent: "save",
+					vaultId: "v1",
 					capture: { etld1: "n.com", hostname: "n.com", username: "b", password: "p" },
 				},
 			},

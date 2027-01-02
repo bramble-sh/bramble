@@ -8,8 +8,9 @@
 // state: the logs are small, and nothing stored between runs can be tampered with. For each log it
 // checks the tree head against the log's key and a quorum of witnesses (the view an installed app
 // accepts), recomputes the Merkle root from all the entries (so the log cannot have hidden one),
-// then matches every entry under Bramble's keys against the SHA256SUMS of the desktop and
-// command-line releases, and the few a failed release logged but never published.
+// then matches every entry under Bramble's keys against the files on the desktop and command-line
+// releases, by the SHA-256 GitHub took of each, and the few a failed release logged but never
+// published.
 
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -219,29 +220,39 @@ export function isLoggedRelease(tag: string): boolean {
 	return /^\d+\.\d+\.\d+-(desktop|cli)$/.test(tag);
 }
 
-/** The checksums of every artifact of every published desktop and command-line release. */
+export interface Release {
+	tag_name: string;
+	draft: boolean;
+	assets: { name: string; digest?: string | null }[];
+}
+
+/**
+ * The checksum of every file people can download from these releases, to the file: the digest
+ * GitHub computes from the file itself, not what SHA256SUMS says.
+ */
+export function publishedFiles(releases: Release[]): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const r of releases.filter((r) => isLoggedRelease(r.tag_name) && !r.draft))
+		for (const { name, digest } of r.assets) {
+			const sha256 = /^sha256:([0-9a-f]{64})$/.exec(digest ?? "")?.[1];
+			if (!sha256) throw new Error(`GitHub gives no SHA-256 for ${r.tag_name}/${name}`);
+			out.set(checksumOf(sha256), `${r.tag_name}/${name}`);
+		}
+	return out;
+}
+
+/** The checksums of every file on every published desktop and command-line release. */
 async function publishedChecksums(): Promise<Map<string, string>> {
 	const auth: Record<string, string> = process.env.GH_TOKEN
 		? { authorization: `Bearer ${process.env.GH_TOKEN}` }
 		: {};
-	const out = new Map<string, string>();
+	const all: Release[] = [];
 	for (let page = 1; ; page++) {
 		const releases = JSON.parse(
 			await get(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, auth),
-		) as { tag_name: string; draft: boolean }[];
-		for (const r of releases.filter((r) => isLoggedRelease(r.tag_name) && !r.draft)) {
-			let sums: string;
-			try {
-				sums = await get(`https://github.com/${REPO}/releases/download/${r.tag_name}/SHA256SUMS`);
-			} catch {
-				continue;
-			}
-			for (const line of sums.split("\n")) {
-				const [hash, name] = line.trim().split(/\s+/);
-				if (hash && name) out.set(checksumOf(hash), `${r.tag_name}/${name}`);
-			}
-		}
-		if (releases.length < 100) return out;
+		) as Release[];
+		all.push(...releases);
+		if (releases.length < 100) return publishedFiles(all);
 	}
 }
 

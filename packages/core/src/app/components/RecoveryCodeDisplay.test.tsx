@@ -142,3 +142,13 @@ it("says so when a plain download can't start either", async () => {
 	expect((await screen.findByRole("alert")).textContent).toBe("Couldn't write the file.");
 	expect(screen.getByText("ABCD-EFGH-IJKL")).toBeTruthy();
 });
+
+// It opens the vault on its own, so it is copied like a password: cleared once the time is up.
+it("copies the code through the shell's clipboard, which clears it later", async () => {
+	const copy = vi.fn(async () => {});
+	mount({ ...platform, clipboard: { copy } } as unknown as Platform);
+	fireEvent.click(screen.getByRole("button", { name: /copy/i }));
+
+	expect(await screen.findByRole("button", { name: /copied/i })).toBeTruthy();
+	expect(copy).toHaveBeenCalledWith("ABCD-EFGH-IJKL");
+});

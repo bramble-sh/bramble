@@ -50,6 +50,15 @@ export function defaultDeviceLabel(
 	return browser === "Browser" ? "This device" : browser;
 }
 
+/** Whether this is a Mac, where shortcuts take Cmd. */
+export function isMac(ua: string = navigatorUa()): boolean {
+	return ua.includes("Macintosh");
+}
+
+export function isWindows(ua: string = navigatorUa()): boolean {
+	return ua.includes("Windows");
+}
+
 function navigatorUa(): string {
 	return typeof navigator !== "undefined" ? navigator.userAgent : "";
 }

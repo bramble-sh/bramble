@@ -4,7 +4,7 @@
 
 import type { CryptoAdapter } from "../adapters/crypto";
 import type { VaultFiles } from "../adapters/files";
-import { type BackupTargetConfig, credsAreOsHeld } from "../backup/config";
+import { type BackupTargetConfig, credsAreOsHeld, openSealedSecrets } from "../backup/config";
 import type { Entry, EntryData } from "../hooks/useVault";
 import type { PlacedAttachment } from "../import/types";
 import type { FileRecord } from "../sync/entries-payload";
@@ -174,7 +174,8 @@ export interface CarriedTarget {
  * the new vault and pruning can't reach the old one's. `unreadable` counts the ones this can't
  * carry: a target from the old device-global list can be sealed under a sibling vault's key and
  * still work there, and a timeout looks the same as a wrong key, so these are said, never dropped
- * quietly.
+ * quietly. So are credentials this vault refuses: sealed again for the next one, a copy put back
+ * would no longer be known as one (backup/old-form-creds.ts).
  */
 export async function readCarriedTargets(
 	list: readonly BackupTargetConfig[] | null | undefined,
@@ -190,6 +191,7 @@ export async function readCarriedTargets(
 			sharedFolder: _sharedFolder,
 			snapshots: _snapshots,
 			olderSnapshots: _olderSnapshots,
+			passwordOnly: _passwordOnly,
 			...target
 		} = rest;
 		if (credsAreOsHeld(creds)) {
@@ -197,7 +199,9 @@ export async function readCarriedTargets(
 			continue;
 		}
 		try {
-			targets.push({ target, secrets: await crypto.decryptWithVek(creds.iv, creds.ciphertext) });
+			const secrets = await crypto.decryptWithVek(creds.iv, creds.ciphertext);
+			if (openSealedSecrets(secrets, entry).legacy) unreadable++;
+			else targets.push({ target, secrets });
 		} catch {
 			unreadable++;
 		}

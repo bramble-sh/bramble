@@ -5,6 +5,7 @@ import type { Channel } from "./channel";
 import type { MeshOptions, PeerSession } from "./mesh";
 import type { NostrWasm } from "./nostr-signer";
 import { type Stoppable, setDeviceRelayOnly, startMeshSession } from "./peer-session";
+import { LEGACY_HOSTED_RELAY } from "./relay-url";
 
 // makeNostr only touches these three; the values are placeholder base64.
 const fakeWasm: NostrWasm = {
@@ -70,6 +71,27 @@ describe("startMeshSession", () => {
 		expect(opts?.roomLabel).toBe("test/room");
 		expect(opts?.groupKey).toBeInstanceOf(Uint8Array);
 		expect(typeof opts?.signer.pubkeyHex).toBe("string");
+	});
+
+	// Pairing on an earlier version saved the hosted relay's old addresses. They still work, through
+	// a forwarder on Cloudflare; the new ones skip it, and only the relay's own ICE takes its ticket.
+	it("takes a device paired on an older version to the hosted relay's new addresses", async () => {
+		const j = fakeJoin();
+		const asked: [string, string | null | undefined][] = [];
+		await startMeshSession({
+			...base,
+			relayUrl: LEGACY_HOSTED_RELAY,
+			iceUrl: "https://bramble-relay.flythenimbus.workers.dev/ice-servers",
+			fetchIce: async (url, ticket) => {
+				asked.push([url, ticket]);
+				return { servers: [], ttlSeconds: null };
+			},
+			join: j.join,
+		});
+
+		expect(j.opts()?.relayUrl).toBe("wss://relay.bramble.sh");
+		await j.opts()?.getIceServers?.("ticket", "peer");
+		expect(asked).toEqual([["https://relay.bramble.sh/ice-servers", "ticket"]]);
 	});
 
 	it("a relay-only session joins relay-only and never fetches ICE", async () => {

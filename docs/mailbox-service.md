@@ -79,7 +79,7 @@ Any of these is a failure even if everything else works:
 | File bytes travel through the mailbox too (data integrity) | owner |
 | Retention ceiling 365 days by default, configurable | owner |
 | Self-hostable, split so self-hosters run only what they need | owner |
-| Hosted on a Cloudflare Worker with D1 and Drizzle | owner |
+| Hosted on a Cloudflare Worker with D1 and Drizzle; on our own server, with Node and SQLite, since 2026-12-24 | owner |
 | Mullvad-style random account number as the only customer identifier | owner |
 | Cards through Stripe directly, not a merchant of record; tax handled with an accountant | owner |
 | Crypto payments accepted: Bitcoin on-chain and Monero; no Lightning (2026-11-24) | owner, replaced 2026-12-22 |
@@ -175,12 +175,16 @@ would never acknowledge, and everything addressed to it would sit against the qu
 activated, and enrollment gave it only the inviter's state at that moment. So activating sends a
 snapshot request (see "Gaps and self-healing"), and it merges the snapshots that answer it.
 
-**Rejoining is an exchange.** A device whose inbox says it is not active, not a member or not
-found (removed and added back, or a server that lost its data) may have posted messages that were
-never delivered, and nobody can tell which: the server's record of deliveries is what went. So on
-rejoining it also queues one snapshot for every member, and forgets when it last asked or
-answered, so the hourly limit doesn't hold the exchange back. A group already in step sends one
-snapshot per device and goes quiet, since merging what a device already has posts nothing.
+**Rejoining is an exchange.** A device its server no longer lists as active (removed and added
+back, or a server that lost its data), or whose group moved to another server, may have posted
+messages that were never delivered, and nobody can tell which: the server's record of deliveries is
+what went. So on rejoining, in the same round, it also queues one snapshot for every member. It
+forgets when it last asked or answered, so the hourly limit doesn't hold the exchange back, which
+files it asked for, and when it last checked the list. The device that creates the mailbox queues
+none, since every other one asks for a catch-up as it activates. The state names the server it was
+last active on, so a move is noticed even where the new server still lists the device. A group
+already in step sends one snapshot per device and goes quiet, since merging what a device already
+has posts nothing.
 
 ### Messages
 
@@ -293,7 +297,10 @@ As built (`sync/mailbox/receive.ts`, `sequence.ts`):
   its `covers` reaches. A gap no answer reaches stays open and is asked about once a day, until the
   sender comes back or leaves the roster; a server can't close one by inventing an answer.
 - **Rate limits.** At most one request per sender, and one answer per requester and sender asked
-  about, per hour.
+  about, per hour. A request that comes sooner waits for the hour rather than being dropped. A
+  device that switches the mailbox back on asks at once, and is answered at once if a change went
+  out that some member didn't get. A snapshot that didn't reach the device it was for isn't an
+  answer, so the last device to move to another server is answered at once too.
 - **Who gets an answer.** A snapshot request is answered only for a sender active in the
   answering device's roster.
 
@@ -589,24 +596,31 @@ node      self-host: Node + SQLite + disk or S3, Docker; Entitlement = none or a
 - **100 bound parameters per query.** D1's cap, so every multi-row insert and `IN` list in the
   shared core is chunked (`services/mailbox/src/core/sql.ts`), and the same code runs on both.
 - **Expiry.** A cron trigger runs the same sweep the Node server runs hourly: expired rows, then
-  their R2 objects, then any R2 object with no row that is over an hour old.
+  their R2 objects, then any R2 object with no row that is over an hour old. On the Node server's
+  disk, a temp file a crash left half-written goes at the same age.
 
 The tables, as built (`services/mailbox/src/core/schema.ts`; the hosted plan adds `account_id`
 and `accounts`):
 
 ```
-mailboxes        id, retention_days, created_at
+mailboxes        id, retention_days, created_at, held_bytes
 members          mailbox_id, sig_key, status (eligible|active), added_at, last_checked_day
 messages         mailbox_id, id, sender, size, created_at, expires_at
-deliveries       mailbox_id, message_id, member          (a row per pending delivery; ack deletes it)
+deliveries       mailbox_id, message_id, member, created_at   (a row per pending delivery; ack deletes it)
 blobs            mailbox_id, hash, size, uploader, created_at, expires_at
-blob_deliveries  mailbox_id, hash, member
+blob_deliveries  mailbox_id, hash, member, created_at
 blob_wants       mailbox_id, member, hash, created_at
 expiry_markers   id, mailbox_id, member, sender, count, expired_at
 ```
 
 Foreign keys cascade: removing a member, message, blob or mailbox takes its deliveries, wants and
 markers in the same statement. Bodies are keyed `m/<mailbox>/<id>` and `b/<mailbox>/<hash>`.
+
+Reading an inbox costs the same however much waits in it, since one Node process answers every
+mailbox. A delivery repeats its message's `created_at`, so an index holds each member's inbox in the
+order it's read and a page stops at its last row, and `held_bytes` is what the mailbox counts against
+its quota, kept by triggers on the five tables that count, so nothing adds rows up. A want for a blob
+already waiting for its wanter isn't recorded.
 
 `last_checked_day` is coarse on purpose: the device list needs "checked in 40 days ago", not a
 timestamp.
@@ -679,7 +693,8 @@ The account number travels in a request header, never a URL, so it cannot land i
 - **Rate limits** per mailbox and per account, and per salted address hash on the unauthenticated
   endpoints (new account, checkout). Hosted, every mailbox request is also limited per salted
   address hash before its signature is checked or anything is read, so naming made-up mailbox ids
-  can't get around the per-mailbox limit.
+  can't get around the per-mailbox limit. An IPv6 address counts as its /64, as on the relay.
+  Reading a mailbox's inbox, the costliest request, has a lower limit of its own on the Node server.
 - **ALTCHA** proof of work on new account and checkout: self-hosted, no cookies, no tracking, and
   verified in the Worker with spent challenges remembered in D1. Proof of work only raises a
   bot's cost, so it is paired with the rate limits, never relied on alone.
@@ -713,9 +728,15 @@ new account is collect-only until its first payment lands.
 
 **Price and quota.** $2 per month. Each account may hold 1 GB at once, across all its mailboxes:
 pending messages, snapshots and blobs, each blob counted once per mailbox however many devices
-still need it. Every stored message, blob and want also counts 4 KiB on top of its size, so
-metadata can't grow for free; a mailbox that may not post can't add wants either. Since everything is deleted on delivery, steady use sits far below that; the
+still need it. Every stored message, blob and want also counts 4 KiB on top of its size, and 512
+bytes for each device a message or blob still waits for, so metadata can't grow for free; a mailbox that may not post can't add wants either. Since everything is deleted on delivery, steady use sits far below that; the
 quota is what bounds a long-absent device or a burst of large attachments.
+
+An upload counts from the moment it's allowed, not once it has landed, so uploads in flight together
+can't pass the quota between them; one that fails gives its bytes back. A mailbox moved to another
+account takes what it holds along: the account needs room for it, and paid time unless the mailbox is
+empty. Otherwise the move is refused as `quota_exceeded` and the mailbox stays where it was, which
+the apps ask about again on the next sync.
 
 **Sizes** (designed 2026-12-18, not built). Two sizes: 1 GB at $2 a month and 5 GB at $4 a month.
 The bigger one is for families ([family-permissions.md](family-permissions.md)), whose devices are
@@ -953,8 +974,11 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
     full and used only once the visitor says it's theirs, since anyone can send a link. No page
     of the site may be framed (`website/public/_headers`).
   - The page shows the account's paid time and storage from the mailbox, starts a Stripe checkout
-    for 6 to 36 months, and lists the purchases still refundable, refunding the one chosen after
-    asking.
+    for 6 to 36 months, and lists the card purchases of the last 120 days: each downloads a
+    confirmation, and those still refundable are refunded after asking.
+  - Creating an account means agreeing to the terms (`/terms`); billing records their version and the
+    day (`agreements`). An account with none is asked once on the page. Nothing is refused without
+    it, and only the number can agree.
   - "Delete account" asks first, warning about any purchase still refundable, since deleting refunds
     nothing. It removes the account, its mailboxes and all they hold, and billing's links to its
     payments; the ledger stays, holding no account. A later dispute on it is absorbed. Devices on it
@@ -992,6 +1016,10 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
   receives the account number and the rest through the mailbox itself.
 - **Switching it off on one device** is a device-scoped override for that vault. The device
   deactivates, stays eligible, and nothing piles up for it.
+- **Last synced.** A round stamps the vault's `sync.lastSyncedAt`, as a direct merge does, when it
+  leaves the device up to date with another one: nothing held or missing, and something has come
+  from another device since this one joined or the server last said no other uses the mailbox. A
+  round alone in the mailbox reads "synced" on the Mailbox card and stamps nothing (#446).
 - **Settings UI.** The choice above, the account number, retention (at most the server's
   ceiling), each device's last mailbox check-in in the devices list, and a status line with
   paid-through and quota used. New strings go through Lingui and `pnpm i18n:extract`.
@@ -1012,6 +1040,8 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
 - **Settings.**
   - The choice is the synced setting `pref.mailbox` (`{ kind: "hosted" }` or
     `{ kind: "custom", url, token? }`), and the per-device opt-out is `pref.mailboxOff:<vaultId>`.
+  - Removing a device offers to stop using a server of one's own, mailbox or email aliases, in case
+    its owner runs it. The removal is written first, so the last round on that server carries both.
   - The status of the last round is `mailbox.status:<vaultId>`, which the Sync tab's Mailbox card
     and the devices list's check-ins read.
   - A round a private server refuses for its token records `token_required`, so the card names
@@ -1134,7 +1164,8 @@ The Node server (built; `pnpm --filter bramble-mailbox-server start`, see
 - `STORAGE=s3`, with its S3 settings, is still to come (Plan 4). The Docker image
   (`services/mailbox/Dockerfile`) stores on disk.
 
-There is no `TRUST_PROXY`: the server never reads a client address. It contains no billing code,
+A self-hosted server never reads a client address. In hosted mode it limits by address, and takes
+the one a reverse proxy names only from the proxies in `TRUST_PROXY` (its README). It contains no billing code,
 no account numbers and no ALTCHA (the token or a private network is the gate).
 
 ## Phasing (design call)

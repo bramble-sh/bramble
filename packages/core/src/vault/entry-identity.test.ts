@@ -271,6 +271,14 @@ describe("splitAlreadyImported: the same login from another manager", () => {
 		expect(likelyDuplicates).toHaveLength(1);
 	});
 
+	it("matches a login on the same app, whether or not the link names its certificate", () => {
+		const existing = [stored(login({ urls: ["android://AAbb==@com.github.android"] }))];
+		const { likelyDuplicates } = splitAlreadyImported(existing, [
+			login({ urls: ["androidapp://com.github.android"] }),
+		]);
+		expect(likelyDuplicates).toHaveLength(1);
+	});
+
 	it("does not take an app link for a website", () => {
 		const existing = [stored(login({ urls: ["androidapp://com.github.android"] }))];
 		const { fresh } = splitAlreadyImported(existing, [

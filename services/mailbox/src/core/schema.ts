@@ -2,6 +2,8 @@
 // epoch milliseconds; `lastCheckedDay` is whole days since the epoch, coarse on purpose.
 // Cascades keep cleanup to one statement: deleting a member, message, blob or mailbox takes its
 // deliveries, wants and markers with it.
+// Triggers keep `mailboxes.held_bytes` (drizzle/0005_inbox_order.sql). Drizzle doesn't know them: a
+// migration that rebuilds one of their tables has to create them again.
 
 import { foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -36,6 +38,9 @@ export const mailboxes = sqliteTable(
 		createdAt: integer("created_at").notNull(),
 		/** Hosted only; null on a self-hosted server. */
 		accountId: text("account_id").references(() => accounts.id),
+		/** What it counts against its quota (quota.ts), kept by the triggers so that reading it never
+		 * means adding up every row. */
+		heldBytes: integer("held_bytes").notNull().default(0),
 	},
 	(t) => [index("mailboxes_account").on(t.accountId)],
 );
@@ -78,10 +83,12 @@ export const deliveries = sqliteTable(
 		mailboxId: text("mailbox_id").notNull(),
 		messageId: text("message_id").notNull(),
 		member: text("member").notNull(),
+		/** The message's own, so an index holds a member's inbox in the order it's read. */
+		createdAt: integer("created_at").notNull().default(0),
 	},
 	(t) => [
 		primaryKey({ columns: [t.mailboxId, t.messageId, t.member] }),
-		index("deliveries_member").on(t.mailboxId, t.member),
+		index("deliveries_inbox").on(t.mailboxId, t.member, t.createdAt, t.messageId),
 		foreignKey({
 			columns: [t.mailboxId, t.messageId],
 			foreignColumns: [messages.mailboxId, messages.id],
@@ -117,10 +124,12 @@ export const blobDeliveries = sqliteTable(
 		mailboxId: text("mailbox_id").notNull(),
 		hash: text("hash").notNull(),
 		member: text("member").notNull(),
+		/** The blob's own, as for `deliveries`. */
+		createdAt: integer("created_at").notNull().default(0),
 	},
 	(t) => [
 		primaryKey({ columns: [t.mailboxId, t.hash, t.member] }),
-		index("blob_deliveries_member").on(t.mailboxId, t.member),
+		index("blob_deliveries_inbox").on(t.mailboxId, t.member, t.createdAt, t.hash),
 		foreignKey({
 			columns: [t.mailboxId, t.hash],
 			foreignColumns: [blobs.mailboxId, blobs.hash],
@@ -142,6 +151,7 @@ export const blobWants = sqliteTable(
 	},
 	(t) => [
 		primaryKey({ columns: [t.mailboxId, t.member, t.hash] }),
+		index("blob_wants_hash").on(t.mailboxId, t.hash, t.member),
 		foreignKey({
 			columns: [t.mailboxId, t.member],
 			foreignColumns: [members.mailboxId, members.sigKey],

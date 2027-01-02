@@ -2,6 +2,7 @@
 <resources>
     <string name="af_unlock_subtitle">افتح خزنتك للمتابعة</string>
     <string name="af_vault_switch">%1$s، اختر خزنة أخرى</string>
+    <string name="af_unlock_named">فتح قفل %1$s</string>
     <string name="af_vault_label">الخزنة: %1$s</string>
     <string name="af_unlock_biometrics">فتح بالقياسات الحيوية</string>
     <string name="af_master_password">كلمة المرور الرئيسية</string>
@@ -9,7 +10,7 @@
     <string name="af_biometric_prompt_title">فتح Bramble</string>
     <string name="af_err_enter_password">أدخل كلمة المرور الرئيسية.</string>
     <string name="af_err_biometrics_changed">تغيّرت القياسات الحيوية. استخدم كلمة المرور الرئيسية.</string>
-    <string name="af_err_no_password">لا توجد كلمة مرور رئيسية لهذه الخزنة.</string>
+    <string name="af_err_no_password">لا يمكن فتح هذه الخزنة هنا بكلمة المرور الرئيسية وحدها. استخدم الفتح بالقياسات الحيوية، ويمكنك تفعيله في Bramble.</string>
     <string name="af_err_incorrect_password">كلمة المرور الرئيسية غير صحيحة</string>
     <string name="af_err_unlock_failed">تعذّر الفتح</string>
     <string name="af_err_wait">محاولات كثيرة جدًا. أعد المحاولة بعد %s.</string>

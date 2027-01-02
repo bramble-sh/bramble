@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
 		shortCode?: unknown;
 		onShortCodeWrongTry?: (triesLeft: number) => void;
 		onShortCodeWithdrawn?: () => void;
-		onShortCodeEnded?: () => void;
+		onShortCodeEnded?: (claimed: boolean) => void;
 	} | null,
 	/** Every enroll session started, newest last, and how often each was stopped. */
 	sessions: [] as { role: string; stopped: number }[],
@@ -41,7 +41,8 @@ vi.mock("../adapters/storage", () => ({ mobileStorage: { getMeta: async () => un
 vi.mock("../adapters/crypto", () => ({ mobileCrypto: {} }));
 vi.mock("../adapters/files", () => ({ mobileFiles: {} }));
 vi.mock("../adapters/vault-session", () => ({
-	notifyExternalChange: () => {},
+	changed: () => {},
+	onVaultClosed: () => () => {},
 	onVaultStateChange: (cb: (locked: boolean) => void) => {
 		h.onLockChange = cb;
 		return () => {};
@@ -204,12 +205,12 @@ describe("a short code", () => {
 		await inviteWithShortCode();
 		h.enrollOpts?.onShortCodeWrongTry?.(3);
 		h.enrollOpts?.onShortCodeWithdrawn?.();
-		h.enrollOpts?.onShortCodeEnded?.();
+		h.enrollOpts?.onShortCodeEnded?.(true);
 		unsubscribe();
 		expect(events).toEqual([
 			{ kind: "short-code-wrong-try", triesLeft: 3 },
 			{ kind: "short-code-withdrawn" },
-			{ kind: "short-code-ended" },
+			{ kind: "short-code-ended", claimed: true },
 		]);
 	});
 

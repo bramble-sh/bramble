@@ -16,6 +16,7 @@ import { passwordGroups } from "../../vault/password-reuse";
 import { allTags } from "../../vault/tags";
 import { useToast } from "../components/ui/toast";
 import { VaultListCard } from "../components/VaultListCard";
+import { leaveVault } from "../entry-save";
 import { useAppStoreTransactions } from "../hooks/useAppStore";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useCardSlot } from "../hooks/useCardSlot";
@@ -96,8 +97,10 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 		hasPasswordSlot,
 		olderVaultFile,
 		restoredCopy,
+		slotChanges,
 		lock,
 		dismissRestoredCopy,
+		dismissSlotChanges,
 	} = useVault();
 	// Read when the list unmounts: true only if leaving the app locked it, the one lock whose
 	// unlock comes back here.
@@ -118,7 +121,12 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 		const logins = entries
 			.filter(isLogin)
 			.filter((e) => e.archivedAt === undefined)
-			.map((e) => ({ id: e.id, urls: e.urls, subdomainMatch: e.subdomainMatch }));
+			.map((e) => ({
+				id: e.id,
+				urls: e.urls,
+				urlMatches: e.urlMatches,
+				subdomainMatch: e.subdomainMatch,
+			}));
 		if (logins.length === 0) {
 			setMatchedIds((prev) => (prev.size === 0 ? prev : new Set()));
 			return;
@@ -296,8 +304,9 @@ export function VaultHomeRoute({ currentId }: { currentId?: string } = {}) {
 			nudge={
 				<VaultListCard
 					cards={{
-						olderFile: olderVaultFile ? { onLock: () => void lock() } : null,
+						olderFile: olderVaultFile ? { onLock: () => void leaveVault(lock) } : null,
 						restoredCopy: restoredCopy ? { onClose: dismissRestoredCopy } : null,
+						slotChanges: slotChanges ? { changes: slotChanges, onClose: dismissSlotChanges } : null,
 						appUpdate,
 						whatsNew,
 						mailboxExpiry,

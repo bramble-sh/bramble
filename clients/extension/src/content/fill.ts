@@ -10,6 +10,7 @@ import {
 	splitOtpFields,
 } from "./detection";
 import { getPageFields } from "./field-model";
+import { isInReach } from "./in-reach";
 import type { CustomFieldData, FillPayload } from "./types";
 
 const BUBBLES = { bubbles: true, composed: true } as const;
@@ -71,7 +72,7 @@ const autoFilledFields = new WeakSet<Element>();
  * land. A value the USER typed is never clobbered here.
  */
 function isReserved(el: HTMLInputElement, isAuto: boolean): boolean {
-	if (!isRendered(el)) return true;
+	if (!isInReach(el)) return true;
 	if (autoFilledFields.has(el)) return isAuto;
 	return el.value !== "";
 }
@@ -208,12 +209,10 @@ export function fillCustomFields(fields: CustomFieldData[] | undefined, isAuto: 
 		const matcher = deriveMatcher(field.key);
 		if (!matcher) continue;
 		for (const el of inputs) {
-			if (isReserved(el, isAuto)) continue;
-			if (matchesField(el, matcher)) {
-				fillField(el, field.value);
-				autoFilledFields.add(el);
-				break;
-			}
+			if (!matchesField(el, matcher) || isReserved(el, isAuto)) continue;
+			fillField(el, field.value);
+			autoFilledFields.add(el);
+			break;
 		}
 	}
 }
@@ -236,8 +235,8 @@ function expYearFor(field: HTMLInputElement, year: string): string {
  * used to prevent -- every field bailed and the previous card's expiry and CVV
  * stayed put, so the pick looked like it had chosen the wrong entry.
  *
- * Invisible fields are never written: a form that hides a box has taken it out of
- * the flow. See docs/autofill.md.
+ * Fields `isRendered` rejects are never written: a form that hides a box has taken it
+ * out of the flow. One parked off the page still is. See docs/autofill.md.
  */
 export function fillCard(card: Extract<FillPayload, { kind: "card" }>, isAuto: boolean): boolean {
 	const c = getPageFields().card;

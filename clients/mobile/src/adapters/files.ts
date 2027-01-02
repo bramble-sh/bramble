@@ -22,7 +22,7 @@ export const mobileFiles: FileAdapter = {
 				backend: createMobileBlobBackend(vaultId),
 				createHasher: createBlobHasher,
 			});
-			const sealer = createMobileFileSealer({ blobs });
+			const sealer = createMobileFileSealer({ vaultId, blobs });
 			const save = createMobileSaver(vaultId, sealer);
 			files = {
 				blobs,

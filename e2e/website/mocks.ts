@@ -36,6 +36,7 @@ export interface Services {
 	status: () => Reply | Promise<Reply>;
 	checkout: () => Reply | Promise<Reply>;
 	purchases: () => Reply | Promise<Reply>;
+	agree: () => Reply | Promise<Reply>;
 	refund: () => Reply | Promise<Reply>;
 	remove: () => Reply | Promise<Reply>;
 	/** A code from a Monero payment made by hand, and what one would cost. */
@@ -48,6 +49,9 @@ export interface Services {
 	renewalStop: () => Reply | Promise<Reply>;
 }
 
+/** What billing says of an account that agreed to the terms. */
+export const AGREED = { version: "2026-10-01", day: "2026-10-01" };
+
 const STRIPE = "https://checkout.stripe.com/c/pay/test";
 
 export async function mockServices(context: BrowserContext, number: string): Promise<Services> {
@@ -57,7 +61,8 @@ export async function mockServices(context: BrowserContext, number: string): Pro
 		account: () => ({ code: 200, body: { number } }),
 		status: () => ({ code: 403, body: { error: "account_unknown" } }),
 		checkout: () => ({ code: 200, body: { url: STRIPE } }),
-		purchases: () => ({ code: 200, body: { purchases: [] } }),
+		purchases: () => ({ code: 200, body: { purchases: [], history: [], agreement: AGREED } }),
+		agree: () => ({ code: 200, body: { agreed: true } }),
 		refund: () => ({ code: 404, body: { error: "nothing_to_refund" } }),
 		remove: () => ({ code: 200, body: { deleted: true } }),
 		redeem: () => ({ code: 404, body: { error: "code_unknown" } }),
@@ -111,17 +116,19 @@ export async function mockServices(context: BrowserContext, number: string): Pro
 									? await services.moneroQuote()
 									: pathname === "/v1/purchases"
 										? await services.purchases()
-										: pathname === "/v1/refunds"
-											? await services.refund()
-											: pathname === "/v1/renewal"
-												? await services.renewal()
-												: pathname === "/v1/renewal/start"
-													? await services.renewalStart()
-													: pathname === "/v1/renewal/months"
-														? await services.renewalMonths()
-														: pathname === "/v1/renewal/stop"
-															? await services.renewalStop()
-															: { code: 404, body: { error: "not_found" } };
+										: pathname === "/v1/terms/agree"
+											? await services.agree()
+											: pathname === "/v1/refunds"
+												? await services.refund()
+												: pathname === "/v1/renewal"
+													? await services.renewal()
+													: pathname === "/v1/renewal/start"
+														? await services.renewalStart()
+														: pathname === "/v1/renewal/months"
+															? await services.renewalMonths()
+															: pathname === "/v1/renewal/stop"
+																? await services.renewalStop()
+																: { code: 404, body: { error: "not_found" } };
 		await reply(route, req, out);
 	});
 	await context.route("https://mailbox-sandbox.bramble.sh/**", async (route, req) =>

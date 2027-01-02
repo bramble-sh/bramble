@@ -8,14 +8,14 @@ import type {
 	IndexEntry,
 	QueryResult,
 } from "@core/adapters/autofill";
-import { PREF_AUTOFILL_QUICKTYPE } from "@core/hooks/usePrefs";
+import { anySwitchOn, PREF_AUTOFILL_QUICKTYPE, readSwitch } from "@core/vault/own-switches";
 import { buildProviderMirror, passwordSlotPayload } from "@core/vault/provider-mirror";
 import type { SshKeyForAgent } from "@core/vault/ssh-keys";
 import { parseRegistry, providerVault, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { decodeVaultBlob } from "@core/vault-format";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { desktopCrypto } from "./crypto";
+import { cryptoFor } from "./crypto";
 import { desktopStorage } from "./storage";
 
 const onMac = () =>
@@ -32,10 +32,11 @@ async function pickerView(vaultId: string) {
  * the OS lists. See docs/macos-credential-provider.md.
  */
 async function mirrorForProvider(entries: IndexEntry[], vaultId: string): Promise<void> {
-	const quickType = (await desktopStorage.getMeta<boolean>(PREF_AUTOFILL_QUICKTYPE)) === true;
+	const quickType = await readSwitch(desktopStorage, PREF_AUTOFILL_QUICKTYPE, vaultId);
 	const m = buildProviderMirror(entries, { quickType, includeUnlockKeys: true });
-	const enc = await desktopCrypto.encryptWithVek(JSON.stringify(m.credentials));
-	const encPk = await desktopCrypto.encryptWithVek(JSON.stringify(m.passkeys));
+	const crypto = cryptoFor(vaultId);
+	const enc = await crypto.encryptWithVek(JSON.stringify(m.credentials));
+	const encPk = await crypto.encryptWithVek(JSON.stringify(m.passkeys));
 	const picker = await pickerView(vaultId);
 	const slot = await desktopStorage
 		.readVaultBlob(vaultId)
@@ -49,8 +50,8 @@ async function mirrorForProvider(entries: IndexEntry[], vaultId: string): Promis
 			vaultName: picker.name,
 			// The sheet draws in the vault's tint, as the app does; none is Bramble's own.
 			vaultColor: picker.color,
-			// Off, every vault's login and code suggestions leave macOS, not only this vault's.
-			suggestLogins: quickType,
+			// Off in every vault, every vault's login and code suggestions leave macOS.
+			suggestLogins: quickType || (await anySwitchOn(desktopStorage, PREF_AUTOFILL_QUICKTYPE)),
 			listedVaultIds: picker.listed,
 			slot,
 			passkeyIv: encPk.iv,
@@ -62,7 +63,7 @@ async function mirrorForProvider(entries: IndexEntry[], vaultId: string): Promis
 	});
 }
 
-/** The adapter, for `vaultId` when there is one: only then does the AutoFill extension get a copy. */
+/** The adapter for one vault's entries. Without an id there is nothing to file them under. */
 function desktopAutofillFor(vaultId?: string): AutofillAdapter {
 	return {
 		// @core already pushes on unlock and clears on lock, which is exactly when the browser
@@ -71,12 +72,14 @@ function desktopAutofillFor(vaultId?: string): AutofillAdapter {
 		// window: the socket is served there, and a window the user closed must not take the
 		// browser link down with it.
 		setIndex: async (entries) => {
+			if (!vaultId) return;
 			// The browser link never sees the unlock key; the AutoFill extension below does.
 			await invoke<void>("link_set_index", {
+				vaultId,
 				entries: entries.filter((e) => e.type !== "unlock-key"),
 			});
 			// A failed mirror must not take the browser link with it; the next change retries.
-			if (vaultId && onMac())
+			if (onMac())
 				await mirrorForProvider(entries, vaultId).catch((e) =>
 					console.warn("[autofill] mirror:", e),
 				);
@@ -111,7 +114,9 @@ function desktopAutofillFor(vaultId?: string): AutofillAdapter {
 			};
 		},
 		// The mirror stays on lock, as on iOS: it is VEK-encrypted, and the extension unlocks on its own.
-		clearIndex: () => invoke<void>("link_clear_index"),
+		clearIndex: async () => {
+			if (vaultId) await invoke<void>("link_clear_index", { vaultId });
+		},
 		clearProviderData: async () => {
 			if (!vaultId) return;
 			await invoke<void>("autofill_provider_clear", { vaultId });

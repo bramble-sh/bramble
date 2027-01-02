@@ -4,13 +4,13 @@ import type {
 	CornerPromptPayload,
 	CornerPromptResponse,
 	LoginIndexEntry,
-	SaveLoginPrompt,
-	UpdateLoginPrompt,
+	PromptLogin,
+	VaultLabel,
 } from "@core/adapters/autofill";
 import { queueIconFetch, savedWantsIcon } from "@core/entry-icons/fetch-queue";
 import type { Entry, EntryData, LoginEntryData } from "@core/hooks/useVault";
 import { heldVersions, nextCausal, nextVersion } from "@core/sync";
-import { loginHosts, pinPortedLogin } from "@core/vault/autofill-index";
+import { loginUriProjection, pinPortedLogin } from "@core/vault/autofill-index";
 import { loginIdOf } from "@core/vault/custom-fields";
 import { normalizeEntryData } from "@core/vault/entry-normalize";
 import { stampedPlaintext } from "@core/vault/parts";
@@ -26,16 +26,20 @@ import {
 	dedupeCapture,
 	getIndexEntry,
 	hydrateAutofillIndexFromDisk,
+	hydrateOpenIndexes,
 	sameSiteAsTop,
 	updateLoginCredentials,
+	vaultsWithLoginFor,
 } from "./autofill-index";
 import { sendToOffscreen } from "./offscreen-client";
 import { openUnlockView } from "./popout";
 import { appendNeverSaveSite, getNeverSaveSites, getOfferToSavePref, isMutedSite } from "./prefs";
-import { type MessageEnvelope, on } from "./router";
-import { refreshActiveVaultId, requireActiveVaultId, vaultLocked } from "./session";
+import { extensionOnly, type MessageEnvelope, on } from "./router";
+import { vaultChoice, vaultForNew } from "./save-vault";
+import { scheduleAutoLock, vaultIsOpen } from "./session";
 import { nextStamp } from "./sync-clock";
 import { broadcastVaultChanged, changeVaultEntries } from "./vault-io";
+import { type EntryRef, listedVaultLabels, splitRowId, vaultsForPages } from "./vault-rows";
 
 // Session stash for an in-flight capture, keyed one per eTLD+1.
 export const CAPTURE_KEY_PREFIX = "capture.pending.";
@@ -50,6 +54,7 @@ interface PendingCapture {
 	origin: string;
 	/** The page's effective port, for the "exact" policy's port pin. */
 	port?: string;
+	pageUrl?: string;
 	username: string;
 	password: string;
 	capturedAt: number;
@@ -61,10 +66,14 @@ interface PendingCapture {
 	generated?: boolean;
 }
 
+/** An answered card: what to write, and the vault it goes in. Parked while that vault is locked. */
 interface CornerHandoff {
-	intent: "save" | "update";
 	capture: PendingCapture;
-	chosenEntryId?: string;
+	vaultId: string;
+	/** The login picked to update. */
+	entryId?: string;
+	/** "Save as new": the user overruled dedupe. */
+	asNew?: boolean;
 }
 
 // A parked capture is for the tab that made it, on the same registrable domain (a sign-in on
@@ -116,10 +125,18 @@ async function clearPendingCapture(tabId: number, etld1: string): Promise<void> 
 	await api.storage.session.remove(captureStashKey(tabId, etld1));
 }
 
-/** Dedupe outcome for a capture. A signup forces a fresh save unless its suggestion is already saved. */
-function captureOutcome(capture: PendingCapture): DedupeOutcome {
+/** Dedupe outcome for a capture against these vaults. A signup forces a fresh save unless its
+ * suggestion is already saved. */
+function captureOutcome(capture: PendingCapture, vaultIds: readonly string[]): DedupeOutcome {
 	if (capture.newLogin && !capture.generated) return { kind: "save" };
-	const outcome = dedupeCapture(capture.hostname, capture.username, capture.password, capture.port);
+	const outcome = dedupeCapture(
+		vaultIds,
+		capture.hostname,
+		capture.username,
+		capture.password,
+		capture.port,
+		capture.pageUrl,
+	);
 	if (!capture.generated) return outcome;
 	if (outcome.kind === "exact") return outcome;
 	if (outcome.kind === "update") {
@@ -132,60 +149,81 @@ function captureOutcome(capture: PendingCapture): DedupeOutcome {
 	return capture.newLogin ? { kind: "save" } : outcome;
 }
 
-function buildCornerPayload(
-	capture: PendingCapture,
-	outcome: DedupeOutcome,
-	locked: boolean,
-): CornerPromptPayload | null {
+/** The card for a capture, or null when an open vault has it already. */
+async function cornerPayload(capture: PendingCapture): Promise<CornerPromptPayload | null> {
+	await hydrateOpenIndexes();
+	const labels = await listedVaultLabels();
+	const open = vaultsForPages(labels);
+	const outcome = captureOutcome(capture, open);
 	if (outcome.kind === "exact") return null;
-	const choices = (logins: LoginIndexEntry[]) =>
-		logins.map((c) => ({ id: c.id, name: c.name, username: c.username }));
-	if (outcome.kind === "save") {
-		const payload: SaveLoginPrompt = {
-			kind: "save-login",
+	const several = labels.size > 1;
+	const choices = (logins: LoginIndexEntry[]): PromptLogin[] =>
+		logins.map((login) => {
+			const { vaultId, entryId } = splitRowId(login.id, open);
+			const vault = several && vaultId !== null ? labels.get(vaultId) : undefined;
+			return {
+				id: several ? login.id : entryId,
+				name: login.name,
+				username: login.username,
+				...(vault ? { vault } : {}),
+			};
+		});
+	if (outcome.kind === "update") {
+		return {
+			kind: "update-login",
 			promptId: capture.promptId,
 			hostname: capture.hostname,
-			locked,
-			username: capture.username,
-			password: capture.password,
-			...(outcome.others?.length ? { others: choices(outcome.others) } : {}),
+			// Its logins were read from open vaults.
+			locked: false,
+			candidates: choices(outcome.candidates),
+			newPassword: capture.password,
+			newUsername: capture.username,
 		};
-		return payload;
 	}
-	const payload: UpdateLoginPrompt = {
-		kind: "update-login",
+	const vaultId = await vaultForCapture(capture, labels);
+	return {
+		kind: "save-login",
 		promptId: capture.promptId,
 		hostname: capture.hostname,
-		locked,
-		candidates: choices(outcome.candidates),
-		newPassword: capture.password,
-		newUsername: capture.username,
+		locked: vaultId === null || !vaultIsOpen(vaultId),
+		username: capture.username,
+		password: capture.password,
+		...vaultChoice(labels, vaultId),
+		...(outcome.others?.length ? { others: choices(outcome.others) } : {}),
 	};
-	return payload;
 }
 
-function newLoginData(capture: PendingCapture, editedUsername?: string): LoginEntryData {
+/** The vault a capture's new login is suggested for. */
+function vaultForCapture(
+	capture: PendingCapture,
+	labels: ReadonlyMap<string, VaultLabel>,
+): Promise<string | null> {
+	const holding = vaultsWithLoginFor(
+		vaultsForPages(labels),
+		capture.hostname,
+		capture.port,
+		capture.pageUrl,
+	);
+	return vaultForNew(labels, capture.tabId, holding);
+}
+
+function newLoginData(capture: PendingCapture): LoginEntryData {
 	return pinPortedLogin({
 		type: "login",
 		name: capture.hostname,
 		urls: [capture.origin],
-		username: editedUsername ?? capture.username,
+		username: capture.username,
 		password: capture.password,
 	});
 }
 
 /** Encrypt and append a new login from a corner-prompt capture, updating index and disk. */
-async function commitCornerSave(
-	capture: PendingCapture,
-	editedUsername: string | undefined,
-): Promise<void> {
-	// The active vault: read/write ITS blob and tag every crypto op with it, so a save while the
-	// active vault isn't the primary can't seal an entry under the active VEK into the primary's
-	// blob. See docs/multiple-vaults.md "Latent cross-vault callers".
-	const vaultId = requireActiveVaultId();
+async function commitCornerSave(capture: PendingCapture, vaultId: string): Promise<void> {
+	// Read/write THIS vault's blob and tag every crypto op with it, so an entry is never sealed under
+	// one vault's key into another's file. See docs/multiple-vaults.md "Latent cross-vault callers".
 	const id = globalThis.crypto.randomUUID();
 	const hlc = await nextStamp();
-	const login = newLoginData(capture, editedUsername);
+	const login = newLoginData(capture);
 	const plaintext = stampedPlaintext(id, login, undefined, hlc);
 	// Sealed inside the write lock, under the key the vault has when it is written: sealed before it,
 	// a key change landing meanwhile (Rotate secret, Pair again) would leave the login unreadable.
@@ -202,10 +240,10 @@ async function commitCornerSave(
 		return [...entries, { id, ...encEntry, hlc, ...nextCausal({ hlc, bases: [], held: [] }) }];
 	});
 
-	await addLoginEntry({
+	addLoginEntry(vaultId, {
 		type: "login",
 		id,
-		...loginHosts(login.urls),
+		...loginUriProjection(login),
 		name: login.name,
 		username: login.username,
 		password: login.password,
@@ -213,28 +251,27 @@ async function commitCornerSave(
 	} satisfies LoginIndexEntry);
 	// The vault fetches its icon the next time it is open, where fetching is on.
 	if (savedWantsIcon(login)) await queueIconFetch(extensionStorage, [id]).catch(() => {});
-	await broadcastVaultChanged();
+	await broadcastVaultChanged(vaultId);
 }
 
 /** Overwrite an existing login's password (and username, when the capture has one) with a captured credential. */
-async function commitCornerUpdate(capture: PendingCapture, chosenEntryId: string): Promise<void> {
-	const indexEntry = getIndexEntry(chosenEntryId);
-	if (indexEntry?.type !== "login") {
-		throw new Error(`update target not in index: ${chosenEntryId}`);
-	}
+async function commitCornerUpdate(
+	capture: PendingCapture,
+	{ vaultId, entryId }: EntryRef,
+	indexEntry: LoginIndexEntry,
+): Promise<void> {
 	// A password-change form has no username field, so the capture's username is empty; keep the
 	// entry's existing username in that case rather than blanking it (only the password rotates).
 	const username = capture.username || indexEntry.username;
 	// Parity with authorizeFill: only overwrite a login the captured hostname matches, so a
 	// capture on site A can never be written into site B's entry. See docs/sec-audit-7726.md (A4).
-	if (!hostnameMatches(indexEntry, capture.hostname, capture.port)) {
+	if (!hostnameMatches(indexEntry, capture.hostname, capture.port, capture.pageUrl)) {
 		throw new Error("update target is not offered on this origin");
 	}
-	const vaultId = requireActiveVaultId();
 	await changeVaultEntries(vaultId, async (entries, payload) => {
 		const next: EncryptedEntry[] = [];
 		for (const enc of entries) {
-			if (enc.id !== chosenEntryId) {
+			if (enc.id !== entryId) {
 				next.push(enc);
 				continue;
 			}
@@ -288,8 +325,35 @@ async function commitCornerUpdate(capture: PendingCapture, chosenEntryId: string
 		}
 		return next;
 	});
-	updateLoginCredentials(chosenEntryId, username, capture.password);
-	await broadcastVaultChanged();
+	updateLoginCredentials({ vaultId, entryId }, username, capture.password);
+	await broadcastVaultChanged(vaultId);
+}
+
+/** Write an answered card into its vault, which is open. Says what it did, if anything. */
+async function commitCapture({
+	capture,
+	vaultId,
+	entryId,
+	asNew,
+}: CornerHandoff): Promise<"save" | "update" | null> {
+	await hydrateAutofillIndexFromDisk(vaultId);
+	let target = entryId;
+	if (target === undefined && !asNew) {
+		// Again now: the username may have been edited, or the vault just unlocked.
+		const outcome = captureOutcome(capture, [vaultId]);
+		if (outcome.kind === "exact") return null;
+		// Several logins and none picked: guessing one overwrites another account's password.
+		if (outcome.kind === "update" && outcome.candidates.length === 1) {
+			target = splitRowId(outcome.candidates[0]!.id, [vaultId]).entryId;
+		}
+	}
+	const login = target === undefined ? undefined : getIndexEntry({ vaultId, entryId: target });
+	// A login picked and gone since is saved as a new one, over losing the password.
+	const update = target !== undefined && login?.type === "login";
+	if (update) await commitCornerUpdate(capture, { vaultId, entryId: target! }, login);
+	else await commitCornerSave(capture, vaultId);
+	await scheduleAutoLock(vaultId);
+	return update ? "update" : "save";
 }
 
 /** Dedupe a capture and, if it warrants a prompt, stash it and show the corner card. The card is
@@ -304,10 +368,7 @@ async function dispatchCornerPromptForCapture(
 	if (!offerToSave) return null;
 	if (isMutedSite(capture.hostname, await getNeverSaveSites())) return null;
 
-	await hydrateAutofillIndexFromDisk();
-	const locked = vaultLocked();
-	const outcome = captureOutcome(capture);
-	const payload = buildCornerPayload(capture, outcome, locked);
+	const payload = await cornerPayload(capture);
 	if (!payload) {
 		await clearPendingCapture(capture.tabId, capture.etld1);
 		return null;
@@ -333,6 +394,7 @@ async function cornerPromptCapture(
 	let hostname = "";
 	let origin = "";
 	let port = "";
+	let pageUrl: string | undefined;
 	try {
 		const src = sender.origin ?? sender.url ?? sender.tab?.url ?? "";
 		if (src) {
@@ -340,6 +402,11 @@ async function cornerPromptCapture(
 			hostname = url.hostname;
 			origin = url.origin;
 			port = effectivePort(url);
+			const rawPage = sender.frameId === 0 ? (sender.tab?.url ?? sender.url) : sender.url;
+			if (rawPage) {
+				const parsedPage = new URL(rawPage);
+				if (parsedPage.origin === url.origin) pageUrl = parsedPage.href;
+			}
 		}
 	} catch {}
 	if (!hostname) return { ok: false, error: "no verifiable origin on sender" };
@@ -360,6 +427,7 @@ async function cornerPromptCapture(
 		hostname,
 		origin,
 		port,
+		pageUrl,
 		username,
 		password,
 		capturedAt: Date.now(),
@@ -382,17 +450,39 @@ async function cornerPromptQuery(
 	const { tabId, etld1 } = scope;
 	const capture = await readPendingCapture(tabId, etld1);
 	if (!capture) return { ok: true, data: null };
-	// Re-run dedupe against the current index (hydrate first, else every
-	// recurring entry would mis-label as a fresh save).
-	await hydrateAutofillIndexFromDisk();
-	const locked = vaultLocked();
-	const outcome = captureOutcome(capture);
-	const payload = buildCornerPayload(capture, outcome, locked);
+	const payload = await cornerPayload(capture);
 	if (!payload) {
 		await clearPendingCapture(tabId, etld1);
 		return { ok: true, data: null };
 	}
 	return { ok: true, data: payload };
+}
+
+const COMMITS = new Set<string>(["save", "save-new", "update", "save-unlock-first"]);
+
+/** What an answered card asks for: the login it picked in its own vault, or a new one in the vault
+ * picked for it. */
+async function answeredCard(
+	capture: PendingCapture,
+	response: CornerPromptResponse,
+): Promise<CornerHandoff> {
+	const labels = await listedVaultLabels();
+	const picked = response.chosenEntryId
+		? splitRowId(response.chosenEntryId, [...labels.keys()])
+		: null;
+	if (response.vaultId !== undefined && !labels.has(response.vaultId)) {
+		throw new Error("no such vault");
+	}
+	const vaultId = picked?.vaultId ?? response.vaultId ?? (await vaultForCapture(capture, labels));
+	if (vaultId === null) throw new Error("no vault to save to");
+	const asNew = response.action === "save-new";
+	return {
+		// The username stays editable on the card, so honor an edit on every path.
+		capture: response.editedUsername ? { ...capture, username: response.editedUsername } : capture,
+		vaultId,
+		...(picked && !asNew && response.action !== "save" ? { entryId: picked.entryId } : {}),
+		...(asNew ? { asNew } : {}),
+	};
 }
 
 async function cornerPromptResponse(
@@ -423,88 +513,26 @@ async function cornerPromptResponse(
 			await clearPendingCapture(tabId, etld1);
 			return { ok: true, data: null };
 		}
-		if (response.action === "save-unlock-first") {
-			// The username stays editable on the locked card, so honor an edit on both paths.
-			const unlockCapture: PendingCapture = response.editedUsername
-				? { ...capture, username: response.editedUsername }
-				: capture;
-			// Fast path: if already unlocked, commit directly instead of routing through the popup.
-			if (!vaultLocked()) {
-				await hydrateAutofillIndexFromDisk();
-				const outcome = captureOutcome(unlockCapture);
-				try {
-					if (outcome.kind === "exact") {
-						// no-op
-					} else if (
-						outcome.kind === "update" &&
-						(response.chosenEntryId || outcome.candidates.length === 1)
-					) {
-						const targetId = response.chosenEntryId ?? outcome.candidates[0]!.id;
-						await commitCornerUpdate(unlockCapture, targetId);
-					} else {
-						await commitCornerSave(unlockCapture, undefined);
-					}
-				} finally {
-					await clearPendingCapture(tabId, etld1);
-				}
-				return { ok: true, data: null };
-			}
-			const handoff: CornerHandoff = {
-				intent: response.chosenEntryId ? "update" : "save",
-				capture: unlockCapture,
-				chosenEntryId: response.chosenEntryId,
-			};
-			await api.storage.session.set({ [CORNER_HANDOFF_KEY]: handoff });
-			await openUnlockView();
-			return { ok: true, data: null };
+		if (!COMMITS.has(response.action)) {
+			return { ok: false, error: `unknown action: ${response.action}` };
 		}
-		if (response.action === "save") {
-			await hydrateAutofillIndexFromDisk();
-			const editedCapture: PendingCapture = response.editedUsername
-				? { ...capture, username: response.editedUsername }
-				: capture;
-			const outcome = captureOutcome(editedCapture);
+		if (response.action === "update" && !response.chosenEntryId) {
+			return { ok: false, error: "update missing chosenEntryId" };
+		}
+		const answer = await answeredCard(capture, response);
+		if (vaultIsOpen(answer.vaultId)) {
 			try {
-				if (outcome.kind === "exact") {
-					// no-op
-				} else if (outcome.kind === "update" && outcome.candidates.length === 1) {
-					// Unambiguous match upgrades to update; multiple candidates means user chose Save.
-					await commitCornerUpdate(editedCapture, outcome.candidates[0]!.id);
-				} else {
-					await commitCornerSave(editedCapture, undefined);
-				}
+				await commitCapture(answer);
 			} finally {
 				// Always clear, else a lingering stash re-surfaces the card on every reload.
 				await clearPendingCapture(tabId, etld1);
 			}
-			return { ok: true, data: null };
+		} else {
+			// Locked, or it has locked since the card came up. Unlocking it picks this up again.
+			await api.storage.session.set({ [CORNER_HANDOFF_KEY]: answer });
+			await openUnlockView(answer.vaultId);
 		}
-		if (response.action === "save-new") {
-			// "Save as new" on the update card: the user overruled dedupe, so don't re-run it.
-			await hydrateAutofillIndexFromDisk();
-			try {
-				await commitCornerSave(capture, response.editedUsername || undefined);
-			} finally {
-				await clearPendingCapture(tabId, etld1);
-			}
-			return { ok: true, data: null };
-		}
-		if (response.action === "update") {
-			if (!response.chosenEntryId) {
-				return { ok: false, error: "update missing chosenEntryId" };
-			}
-			await hydrateAutofillIndexFromDisk();
-			try {
-				await commitCornerUpdate(
-					response.editedUsername ? { ...capture, username: response.editedUsername } : capture,
-					response.chosenEntryId,
-				);
-			} finally {
-				await clearPendingCapture(tabId, etld1);
-			}
-			return { ok: true, data: null };
-		}
-		return { ok: false, error: `unknown action: ${response.action}` };
+		return { ok: true, data: null };
 	} catch (err) {
 		console.error("[bramble:bg] CORNER_PROMPT_RESPONSE failed", err);
 		return { ok: false, error: String(err) };
@@ -520,35 +548,16 @@ async function cornerFlushHandoff(): Promise<MessageEnvelope> {
 		if (!handoff) {
 			return { ok: true, data: false };
 		}
-		// The popup fires this the moment its unwrap resolves, but the background mirrors the
-		// active vault id from a storage event, which can still be in flight. Re-read it so a
-		// freshly-unlocked vault isn't misread as locked.
-		await refreshActiveVaultId();
-		await hydrateAutofillIndexFromDisk();
-		// Check BEFORE consuming: a flush that lands early must leave the handoff parked for the
-		// next one (unlock / popup reopen), never destroy the only copy of the capture.
-		if (vaultLocked()) {
+		// Check BEFORE consuming: a flush for another vault's unlock must leave the handoff parked for
+		// its own, never destroy the only copy of the capture.
+		if (!vaultIsOpen(handoff.vaultId)) {
 			return { ok: false, error: "vault still locked" };
 		}
 		// Committing now: clear first so a racing duplicate flush cannot double-write.
 		await api.storage.session.remove(CORNER_HANDOFF_KEY);
-		const outcome = captureOutcome(handoff.capture);
 		let saved: "save" | "update" | null = null;
 		try {
-			if (outcome.kind === "exact") {
-				// no-op
-			} else if (
-				outcome.kind === "update" &&
-				(handoff.chosenEntryId || outcome.candidates.length === 1)
-			) {
-				// Several logins and none picked: guessing one overwrites another account's password.
-				const targetId = handoff.chosenEntryId ?? outcome.candidates[0]!.id;
-				await commitCornerUpdate(handoff.capture, targetId);
-				saved = "update";
-			} else {
-				await commitCornerSave(handoff.capture, undefined);
-				saved = "save";
-			}
+			saved = await commitCapture(handoff);
 		} finally {
 			await clearPendingCapture(handoff.capture.tabId, handoff.capture.etld1);
 		}
@@ -596,5 +605,5 @@ async function cornerFieldRelay(
 on("CORNER_PROMPT_CAPTURE", cornerPromptCapture);
 on("CORNER_PROMPT_QUERY", cornerPromptQuery);
 on("CORNER_PROMPT_RESPONSE", cornerPromptResponse);
-on("CORNER_FLUSH_HANDOFF", cornerFlushHandoff);
+on("CORNER_FLUSH_HANDOFF", extensionOnly(cornerFlushHandoff));
 on("CORNER_FIELD", cornerFieldRelay);

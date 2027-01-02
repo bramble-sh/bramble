@@ -29,16 +29,20 @@ import {
 import { createSaveTrigger, onSaveNoted, readSavedAt, timerWake } from "@core/backup/on-save";
 import {
 	backupPlanner,
+	openCredsWith,
 	runScheduledBackups,
 	type ScheduledBackupResult,
 	type VaultBackup,
 } from "@core/backup/run";
+import { backupProtection } from "@core/backup/two-factor";
 import { onBlobArrived } from "@core/sync/blob-arrivals";
+import { errorMessage } from "@core/util/error-message";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { desktopBackupCreds } from "./adapters/backup-creds";
-import { desktopCrypto } from "./adapters/crypto";
+import { desktopBackupSlotKeys } from "./adapters/backup-slot-keys";
+import { cryptoFor } from "./adapters/crypto";
 import { desktopFiles } from "./adapters/files";
 import { desktopStorage, onVaultWritten } from "./adapters/storage";
 
@@ -53,8 +57,18 @@ async function registeredVaults(): Promise<{ id: string; isDefault: boolean }[]>
 	return reg.vaults.map((v) => ({ id: v.id, isDefault: v.id === reg.vaults[0]?.id }));
 }
 
+/** A backup that couldn't be sent used to be recorded as made. No snapshot is on record for it, so
+ * it counts as never made and the vault goes up again, changed or not. Where every snapshot is kept
+ * none is on record, and nothing can be told. */
+function withoutUnsent(t: BackupTargetConfig): BackupTargetConfig {
+	if (!t.lastVaultHash || t.keep <= 0) return t;
+	if (t.snapshots?.[0]?.includes(`-${t.lastVaultHash.slice(0, 8)}`)) return t;
+	return { ...t, lastBackupAt: undefined, lastVaultHash: undefined };
+}
+
 async function loadTargets(vaultId: string): Promise<BackupTargetConfig[]> {
-	return (await desktopStorage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? [];
+	const key = backupTargetsKeyFor(vaultId);
+	return ((await desktopStorage.getMeta<BackupTargetConfig[]>(key)) ?? []).map(withoutUnsent);
 }
 
 /** Every vault's sealed blob. Reading one needs no key, so a locked vault still has bytes. */
@@ -103,10 +117,14 @@ const planVault = (vault: Pick<VaultBackup, "id" | "blob">) =>
 	planBackup({
 		vault: vault.blob,
 		blobs: desktopFiles.forVault(vault.id).blobs,
-		// One VEK in the shell, the active vault's; any other vault's list cannot be read, and
-		// is the one cached at its last unlock, valid only while its bytes are unchanged.
-		decryptWithVek: (iv, ct) => desktopCrypto.decryptWithVek(iv, ct),
+		// Its own key, so only while it's open. A locked vault's list is the one cached at its last
+		// unlock, valid only while its bytes are unchanged.
+		decryptWithVek: (iv, ct) => cryptoFor(vault.id).decryptWithVek(iv, ct),
 		listCache: metaListCache(desktopStorage, vault.id, listTagKey),
+		protection: backupProtection(
+			{ meta: desktopStorage, crypto: cryptoFor(vault.id), keys: desktopBackupSlotKeys },
+			vault.id,
+		),
 	});
 
 /** Planning caches the attachment list for the bytes just written, while the key is here: a save
@@ -137,17 +155,9 @@ export async function runDueBackups(): Promise<void> {
 				// waits, rather than going up without attachments its sealed list may name.
 				blocked: planner.blocked,
 				// Only reached for a VEK-wrapped target (the OS-held ones never come through here).
-				// The Rust side holds one VEK for the active vault, so a locked vault yields null,
-				// which the runner treats as "not yet" rather than as a failure.
-				openCreds: async (_vaultId, creds) => {
-					try {
-						return {
-							plaintext: await desktopCrypto.decryptWithVek(creds.iv, creds.ciphertext),
-						};
-					} catch {
-						return null;
-					}
-				},
+				// A locked vault has no key in the shell and yields null, which the runner treats as
+				// "not yet" rather than as a failure.
+				openCreds: (vaultId, creds) => openCredsWith(cryptoFor(vaultId), creds),
 				upload: async (vaultId, t, secrets, vault) => {
 					// Both paths go through the shell, because this window cannot reach a provider
 					// either way. Stored credentials stay in the shell; a vault-wrapped one (no
@@ -166,6 +176,7 @@ export async function runDueBackups(): Promise<void> {
 						keep: t.keep,
 						vaultId: keyVaultIdFor(t, vault.id),
 						record: t,
+						twoFactor: await planner.twoFactor(vault),
 					});
 					return done.record;
 				},
@@ -179,7 +190,7 @@ export async function runDueBackups(): Promise<void> {
 		// error list never sees. Silent before; it was the case with the least evidence and the
 		// most consequence.
 		await invoke("backup_run_report", {
-			summary: `run failed: ${(e as Error).message}`,
+			summary: `run failed: ${errorMessage(e)}`,
 			failed: true,
 		}).catch(() => {});
 		throw e;

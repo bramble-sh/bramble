@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, openPopup, seedExampleCard } from "./helpers";
+import { createVault, openPopup, savedToList, seedExampleCard } from "./helpers";
 
 // The vault list's copy menu for a card row. The projection that builds these items is unit-tested
 // in list-item.test.ts; this covers the seam through to what a user actually sees, which is where
@@ -54,6 +54,7 @@ test("omits the rows a card has no value for", async ({ context, extensionId }) 
 	await popup.getByLabel("Name", { exact: true }).fill("Number only");
 	await popup.getByLabel("Card number", { exact: true }).fill("4242424242424242");
 	await popup.getByRole("button", { name: /^Save/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Number only")).toBeVisible();
 
 	const row = await cardRow(popup, "Number only");

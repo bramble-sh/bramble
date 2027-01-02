@@ -80,10 +80,8 @@ test("the app follows the phone's display settings and stays unlocked", async ()
 		if (await lockButton.isVisible().catch(() => false)) await lockButton.click();
 		const switchLink = page.getByRole("button", { name: /Choose a different vault/i });
 		if (await switchLink.isVisible().catch(() => false)) await switchLink.click();
-		await page
-			.getByRole("button", { name: /Create (new|another) vault/i })
-			.first()
-			.click();
+		await page.getByRole("button", { name: "Add a vault", exact: true }).click();
+		await page.getByRole("button", { name: /^Create a new vault/ }).click();
 		await page.getByLabel("Vault name").fill(label);
 		await page.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
 		await page.getByLabel("Confirm master password").fill(STRONG_PW);

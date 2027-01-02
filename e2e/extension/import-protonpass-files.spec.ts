@@ -26,7 +26,6 @@ test("imports a Proton Pass export's files and every website", async ({ context,
 		.first();
 	await card.locator('input[type="file"]').setInputFiles(FIXTURE);
 	await expect(page.getByText(/· 2 attachments$/)).toBeVisible();
-	await expect(page.getByText(/1 website\(s\) were set to never autofill/i)).toBeVisible();
 	await page.getByRole("button", { name: /Import 2 items/i }).click();
 	await expect(page.getByText(/2 attachments came with them/i)).toBeVisible();
 
@@ -38,4 +37,16 @@ test("imports a Proton Pass export's files and every website", async ({ context,
 		"fake sample pdf",
 	);
 	expect((await downloadAttachment(popup, "youtube.com", "README")).toString()).toBe("fake readme");
+
+	// Each website keeps the rule it had: never autofill on the first, that host only on the second.
+	await popup.getByText("youtube.com", { exact: true }).click();
+	await popup.getByRole("button", { name: "Edit entry" }).click();
+	const websites = popup.getByLabel("Website URL", { exact: true });
+	await expect(websites.first()).toHaveValue("https://youtube.com/");
+	const gears = popup.getByRole("button", { name: "Match detection" });
+	await gears.first().click();
+	await expect(popup.getByRole("radio", { name: /^Never/ })).toBeChecked();
+	await gears.first().click();
+	await gears.nth(1).click();
+	await expect(popup.getByRole("radio", { name: /^On this host only/ })).toBeChecked();
 });

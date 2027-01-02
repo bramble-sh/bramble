@@ -109,6 +109,9 @@ async function addEntry(popup, kind, fields, save) {
 		await firefox.type(popup, value);
 	}
 	await clickInView(popup, button(save));
+	// The new entry opens; back is the list.
+	await waitFor(() => firefox.evaluate(popup, `!!${button("/^Go back$/")}`), "Go back");
+	await clickInView(popup, button("/^Go back$/"));
 	const name = fields[0][1];
 	await waitFor(
 		() => firefox.evaluate(popup, `document.body.innerText.includes(${JSON.stringify(name)}) && !document.querySelector("form")`),

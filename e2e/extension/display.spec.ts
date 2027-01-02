@@ -2,7 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, launchExtensionContext, test } from "./fixtures";
-import { createVault, entryRow, expectUnlocked, openPopup, seedExampleLogin } from "./helpers";
+import {
+	createVault,
+	entryRow,
+	expectUnlocked,
+	openPopup,
+	savedToList,
+	seedExampleLogin,
+} from "./helpers";
 import { rootFontAt, setTextSize, walkScreensAtEverySize } from "./text-size-walk";
 
 // Display settings (docs/display-accessibility.md) in the extension popup: Text size, and the OS's
@@ -44,7 +51,7 @@ test("the popup reflows at every text size, with entry names in full", async ({
 	expect(await walkScreensAtEverySize(page)).toEqual([]);
 });
 
-test("a long website stays on one line, cut short, at every text size", async ({
+test("a long website shows its site whole and its path cut short, at every text size", async ({
 	context,
 	extensionId,
 }) => {
@@ -57,26 +64,30 @@ test("a long website stays on one line, cut short, at every text size", async ({
 	await seedExampleLogin(page, url);
 	await entryRow(page, "Example Login").click();
 	const field = page.locator("span", { hasText: url }).last();
+	const [site, path] = [field.locator("span").first(), field.locator("span").last()];
 	const subtitle = page.locator("p", { hasText: url }).first();
+	const linesOf = (el: Element) => {
+		const text = document.createRange();
+		text.selectNodeContents(el);
+		return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size;
+	};
 	const copy = page.getByRole("button", { name: "Copy website" });
 	for (const size of [1, 3.1]) {
 		// The root font changes first, and the screen lays itself out for the new size a render
 		// after it, so the layout is read as it settles.
 		await setTextSize(page, size);
-		for (const line of [field, subtitle]) {
+		for (const line of [path, subtitle]) {
 			await expect
-				.poll(
-					async () => {
-						const lineHeight = await line.evaluate((el) =>
-							Number.parseFloat(getComputedStyle(el).lineHeight),
-						);
-						return ((await line.boundingBox())?.height ?? Infinity) < lineHeight * 1.5;
-					},
-					{ message: `one line at ${size * 100}%` },
-				)
-				.toBe(true);
-			await expect(line).toHaveAttribute("title", url);
+				.poll(() => line.evaluate(linesOf), { message: `one line at ${size * 100}%` })
+				.toBe(1);
 		}
+		for (const whole of [field, subtitle]) await expect(whole).toHaveAttribute("title", url);
+		await expect(site).toHaveText("https://www.example.com");
+		await expect
+			.poll(() => site.evaluate((el) => el.scrollWidth <= el.clientWidth), {
+				message: `the site whole at ${size * 100}%`,
+			})
+			.toBe(true);
 		// The buttons stay beside it rather than going under it.
 		await expect
 			.poll(
@@ -186,7 +197,8 @@ test("Reduce Motion ends transitions as they start", async ({ context, extension
 			.evaluate((el) => getComputedStyle(el).transitionDuration);
 	expect(await duration()).not.toBe("1e-05s");
 	await page.emulateMedia({ reducedMotion: "reduce" });
-	expect(await duration()).toBe("1e-05s");
+	// Polled: Settings can redraw the button as it's read, and a removed one has no style.
+	await expect.poll(duration).toBe("1e-05s");
 });
 
 test("the picker on a page draws at the Text size chosen in Settings", async ({
@@ -242,6 +254,7 @@ test("the picker grows with the Text size, its bottom edge inside its frame", as
 		await popup.getByLabel("Username or email", { exact: true }).fill(`user${i}@example.com`);
 		await popup.getByLabel("Password", { exact: true }).fill(`s3cr3t-pw-0${i}`);
 		await popup.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(popup);
 		await expect(entryRow(popup, name)).toBeVisible();
 	}
 

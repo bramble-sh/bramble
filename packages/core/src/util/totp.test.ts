@@ -1,6 +1,7 @@
 import * as OTPAuth from "otpauth";
 import { describe, expect, it } from "vitest";
 import { parseTotp, totpAt } from "./totp";
+import vectors from "./totp.vectors.json";
 
 // RFC 6238 Appendix B uses the ASCII seed "12345678901234567890" (= this base32)
 // with SHA-1, 8 digits, a 30s step, and these (time, code) pairs.
@@ -12,6 +13,15 @@ const RFC_VECTORS: ReadonlyArray<readonly [number, string]> = [
 	[1234567890, "89005924"],
 	[2000000000, "69279037"],
 ];
+
+// core-rust's totp.rs, which makes the codes in the apps' native code, runs these same cases. A
+// `native` entry under `except` is a key it reads differently from this file.
+describe("totp.vectors.json", () => {
+	it.each(vectors.cases)("$name", ({ key, codes }) => {
+		const p = parseTotp(key);
+		expect(p && vectors.times.map((t) => totpAt(p.totp, t * 1000).code)).toEqual(codes);
+	});
+});
 
 describe("parseTotp", () => {
 	it("parses a bare base32 secret with RFC defaults", () => {
@@ -34,8 +44,8 @@ describe("parseTotp", () => {
 		expect(p?.totp.digits).toBe(8);
 	});
 
-	// Android and iOS AutoFill (Totp.kt, Totp.swift) and the desktop panel (totp.rs) read a key
-	// the same way, so the code they fill is the one shown here.
+	// Autofill and the desktop panel (core-rust's totp.rs) read a key the same way, so the code
+	// they fill is the one shown here.
 	it("takes a repeated parameter's last value, whatever its case", () => {
 		const code = (uri: string) => totpAt(parseTotp(uri)!.totp, 1_111_111_109_000).code;
 		expect(code("otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=60&PERIOD=30")).toBe("071271");

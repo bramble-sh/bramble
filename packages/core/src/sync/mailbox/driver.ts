@@ -40,6 +40,8 @@ export interface MailboxDriverDeps {
 	readSettings(vaultId: string): Promise<MailboxSettings>;
 	offHere(vaultId: string): Promise<boolean>;
 	writeStatus(vaultId: string, record: MailboxStatusRecord): Promise<void>;
+	/** The vault's "last synced", which direct sync stamps too. */
+	writeLastSynced(vaultId: string, at: number): Promise<void>;
 	alarms: { create(name: string, periodInMinutes: number): void; clear(name: string): void };
 	/** Firefox: keep the event page up while a round runs. */
 	keepAlive<T>(run: () => Promise<T>): Promise<T>;
@@ -81,11 +83,14 @@ export function createMailboxDriver(deps: MailboxDriverDeps): MailboxDriver {
 
 	const current = (vaultId: string) => target === vaultId;
 
-	async function record(vaultId: string, status: Status): Promise<Status> {
+	async function record(vaultId: string, status: Status, caughtUp = false): Promise<Status> {
 		const known = account?.vaultId === vaultId ? account.record : undefined;
+		const at = deps.now();
+		// First, so the status is never newer than it: vaultSyncSummary compares the two.
+		if (caughtUp) await deps.writeLastSynced(vaultId, at);
 		await deps.writeStatus(vaultId, {
 			status,
-			at: deps.now(),
+			at,
 			...(known ? { account: known } : {}),
 		});
 		return status;
@@ -193,7 +198,7 @@ export function createMailboxDriver(deps: MailboxDriverDeps): MailboxDriver {
 		deps.alarms.create(MAILBOX_ALARM, ALARM_MINUTES);
 		const status = await deps.keepAlive(() => live.sync.sync());
 		if (server.account) await checkAccount(vaultId, server.account, live.api);
-		return record(vaultId, status);
+		return record(vaultId, status, live.sync.caughtUp());
 	}
 
 	async function safeRound(): Promise<Status> {

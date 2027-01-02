@@ -1,8 +1,16 @@
 // The hosted services' check on app1 (scripts/server-watch.ts): its rules, without the network.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { type Deploy, newest, parseLog, runFindings, versionFindings } from "./server-watch.ts";
+import {
+	type Deploy,
+	IMAGE_EPOCH,
+	newest,
+	parseLog,
+	runFindings,
+	versionFindings,
+} from "./server-watch.ts";
 
 const sha = (c: string) => c.repeat(40);
 const image = (c: string) => `ghcr.io/bramble-sh/mailbox@sha256:${c.repeat(64)}`;
@@ -96,5 +104,23 @@ describe("the run that deployed it", () => {
 		assert.equal(runFindings({ ...good, head_branch: "fork" }, sha("c")).length, 1);
 		assert.equal(runFindings(good, sha("d")).length, 1);
 		assert.equal(runFindings({ ...good, conclusion: "failure" }, sha("c")).length, 1);
+	});
+});
+
+// BuildKit's rewrite-timestamp only lowers a later time to SOURCE_DATE_EPOCH. A commit can be dated
+// after the deploy that builds it, and that build then keeps the times it ran at, which no rebuild
+// can match.
+describe("the timestamps in a published image", () => {
+	const workflow = readFileSync(
+		new URL("../.github/workflows/server-deploy.yml", import.meta.url),
+		"utf8",
+	);
+
+	it("are one time before any build, not the commit's", () => {
+		assert.equal(IMAGE_EPOCH, "0");
+	});
+
+	it("are the ones server-deploy.yml builds a published image with", () => {
+		assert.match(workflow, new RegExp(`echo "SOURCE_DATE_EPOCH=${IMAGE_EPOCH}"`));
 	});
 });

@@ -9,11 +9,12 @@ import {
 	gotoBackups,
 	lock,
 	openExampleLogin,
-	optionsUrl,
+	openSetup,
 	POPOUT_SIZE,
 	pickBackup,
 	popupUrl,
 	STRONG_PW,
+	savedToList,
 	seedExampleLogin,
 	selectVault,
 	unlock,
@@ -136,6 +137,7 @@ test("duplicates a login from the list's menu (#259)", async ({ context, extensi
 	await popup.getByRole("button", { name: "Duplicate" }).click();
 	await expect(popup.getByLabel("Name", { exact: true })).toHaveValue("Example Login (copy)");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(entryRow(popup, "Example Login (copy)")).toBeVisible();
 	await expect(entryRow(popup, "Example Login")).toBeVisible();
 });
@@ -167,7 +169,7 @@ test("an exported backup carries the attachment into the vault it restores", asy
 	).toBe("PK");
 
 	const restore = await context.newPage();
-	await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
+	await openSetup(restore, extensionId, "Restore or import");
 	await pickBackup(restore, backup as string);
 	await expect(restore.getByText(/as a new vault/i)).toBeVisible();
 	await restore.locator('input[type="password"]').first().fill(STRONG_PW);
@@ -212,7 +214,7 @@ test("restoring a backup without the attachments its vault lists says so", async
 
 	const note = "1 attachment isn't in this backup";
 	const restore = await context.newPage();
-	await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
+	await openSetup(restore, extensionId, "Restore or import");
 	await pickBackup(restore, bare);
 	await restore.locator('input[type="password"]').first().fill(STRONG_PW);
 	await restore.getByRole("button", { name: /Restore vault/i }).click();
@@ -221,8 +223,7 @@ test("restoring a backup without the attachments its vault lists says so", async
 
 	// Restoring from Add a vault, which otherwise moves straight on, stops to say so too.
 	const adding = await context.newPage();
-	await adding.goto(optionsUrl(extensionId));
-	await adding.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await openSetup(adding, extensionId, "Restore or import");
 	await pickBackup(adding, bare);
 	await adding.locator('input[type="password"]').first().fill(STRONG_PW);
 	await adding.getByRole("button", { name: /Restore vault/i }).click();

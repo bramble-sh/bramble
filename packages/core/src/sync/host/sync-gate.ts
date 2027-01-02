@@ -1,7 +1,7 @@
 // One app syncs a data folder at a time. The desktop app and the CLI share a folder's vaults, and
 // there they are one device in each vault's group: both syncing at once would number that device's
 // mailbox messages twice. So the sync hosts follow this gate instead of the vault's lock state: it
-// says "unlocked" only while the vault is unlocked and this app holds the folder's sync lease, and
+// says "unlocked" only while a vault is unlocked and this app holds the folder's sync lease, and
 // "locked" before the lease goes, once the work in flight has finished. See docs/cli.md, "Sharing
 // the desktop app's vaults".
 
@@ -12,14 +12,15 @@ export interface SyncLease {
 }
 
 export interface SyncGate {
-	/** For the sync hosts, in place of the vault's own: unlocked only while this app may sync. */
+	/** For the sync hosts, in place of the vault's own: unlocked only while this app may sync. Said
+	 * again for each vault that opens, as the one they follow may be another. */
 	onVaultStateChange(cb: (locked: boolean) => void): () => void;
 	isLocked(): Promise<boolean>;
 	/** Whether this app holds the lease. */
 	holding(): boolean;
 	/** Work to let finish before the lease goes, such as a mailbox round in flight. */
 	settleWith(settle: () => Promise<unknown>): void;
-	/** Follow the vault's lock state. Call once; returns the unsubscribe, which lets the lease go. */
+	/** Follow the vaults' lock state. Call once; returns the unsubscribe, which lets the lease go. */
 	start(): () => void;
 	/** Ask for the lease again, if the vault is unlocked and it isn't held. */
 	retry(): Promise<void>;
@@ -83,7 +84,11 @@ export function createSyncGate(deps: {
 			const off = deps.onVaultStateChange((locked) => {
 				reports++;
 				unlocked = !locked;
-				void serially(locked ? close : openIfFree);
+				void serially(async () => {
+					if (locked) await close();
+					else if (open) tell(false);
+					else await openIfFree();
+				});
 			});
 			void deps.isLocked().then(
 				(locked) => {

@@ -5,6 +5,7 @@
 import type {
 	CryptoAdapter,
 	EncryptedPayload,
+	KeyFile,
 	OpenedVaultBackup,
 	PasskeyImportResult,
 	PasswordSlotBlob,
@@ -90,6 +91,16 @@ export const cliCrypto: CryptoAdapter & { exportVek(): Promise<string> } = {
 	wrapVekWebauthn: () => notHere(NO_SECURITY_KEYS),
 	unwrapVekWebauthn: () => notHere(NO_SECURITY_KEYS),
 	verifyWebauthnSlot: () => notHere(NO_SECURITY_KEYS),
+
+	unwrapVekTwoFactor: ({ password, payloadB64, secretB64 }) =>
+		invoke<boolean>("crypto_unwrap_vek_two_factor", { password, payloadB64, secretB64 }),
+	verifyTwoFactorPassword: (password, payloadB64) =>
+		invoke<boolean | null>("crypto_verify_two_factor_password", { password, payloadB64 }),
+	rewrapTwoFactorSlots: (password, payloadsB64) =>
+		invoke<(string | null)[]>("crypto_rewrap_two_factor_slots", { password, payloadsB64 }),
+	makeTwoFactorSlots: (password, factors) =>
+		invoke<string[]>("crypto_make_two_factor_slots", { password, factors }),
+	readKeyFile: (text) => invoke<KeyFile>("crypto_read_key_file", { text }),
 
 	encryptEntry: (plaintextJson) =>
 		invoke<EncryptedPayload>("crypto_encrypt_entry", { plaintextJson }),

@@ -10,7 +10,7 @@
 import { bytesToBase64 } from "../../util/bytes";
 import type { QuarantinedMessage } from "../../vault/quarantine";
 import { activeSigKeys } from "../roster";
-import { MailboxApiError } from "./api";
+import { isUnlisted } from "./api";
 import { limit, type MailboxContext } from "./context";
 import { MailboxOpenError, openMessage } from "./envelope";
 import { collectBlobs } from "./files";
@@ -154,7 +154,10 @@ async function receive(
 		// Only a member this device still trusts is sent its vault.
 		const { roster } = await ctx.vault.readLocal();
 		if (!ctx.vault.current()) return "stop";
-		if (activeSigKeys(roster).includes(msg.sender)) state.toAnswer[msg.sender] = m.of;
+		if (activeSigKeys(roster).includes(msg.sender)) {
+			state.toAnswer[msg.sender] = m.of;
+			state.alone = false;
+		}
 		return "ack";
 	}
 	// Only a member's roster lets a device in without the user's tap: a sender's own record, in
@@ -170,6 +173,7 @@ async function receive(
 	if (applied === null) return "stop";
 	// Held or not, it arrived: its number is no gap.
 	observed.push({ sender: msg.sender, m });
+	state.alone = false;
 	return applied.setAside ? "hold" : "merged";
 }
 
@@ -189,10 +193,7 @@ export async function drainInbox(ctx: MailboxContext, state: MailboxState): Prom
 		try {
 			page = await ctx.api.inbox(wantedAfter);
 		} catch (err) {
-			if (
-				err instanceof MailboxApiError &&
-				(err.code === "not_active" || err.code === "not_member" || err.code === "not_found")
-			) {
+			if (isUnlisted(err)) {
 				state.active = false;
 				result.deactivated = true;
 				return result;

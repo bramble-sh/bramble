@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePrefs } from "../../hooks/usePrefs";
@@ -6,6 +7,7 @@ import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { checkPasswordBreach, isBreachCheckDue } from "../../util/pwned";
 import { sharingPassword } from "../../vault/password-reuse";
 import { MoveEntriesDialog } from "../components/MoveEntriesDialog";
+import { useToast } from "../components/ui/toast";
 import { useDuplicateEntry } from "../hooks/useDuplicateEntry";
 import { usePopOut } from "../hooks/usePopOut";
 import { useRouteBack } from "../hooks/useRouteBack";
@@ -14,7 +16,9 @@ import { EntryDetail } from "../screens/EntryDetail/EntryDetail";
 
 /** Route for a single entry's detail view; lazily refreshes login breach status. */
 export function EntryDetailRoute() {
+	const { t } = useLingui();
 	const duplicate = useDuplicateEntry();
+	const { show } = useToast();
 	const navigate = useNavigate();
 	const back = useRouteBack();
 	const { popOut, canPopOut } = usePopOut();
@@ -85,7 +89,16 @@ export function EntryDetailRoute() {
 					if (back) back();
 					else navigate({ to: "/vault" });
 				}}
-				onSetArchived={(archived) => setEntriesArchived([entryId], archived)}
+				onSetArchived={(archived) =>
+					setEntriesArchived([entryId], archived).catch(() => {
+						show({
+							message: archived
+								? t`Couldn't archive this entry. Try again.`
+								: t`Couldn't restore this entry. Try again.`,
+							variant: "error",
+						});
+					})
+				}
 				onDuplicate={() => duplicate(entry)}
 				onMove={vaults.length > 1 ? () => setMoving(true) : undefined}
 				// The tag filter lives in `q`, so picking a tag is just a search: one source of

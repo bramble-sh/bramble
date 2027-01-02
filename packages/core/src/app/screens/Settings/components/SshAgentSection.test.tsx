@@ -61,6 +61,7 @@ function adapter(start: SshAgentStatus, after: Partial<SshAgentStatus> = {}) {
 		onDone: () => () => {},
 		answer: async () => {},
 		pending: async () => [],
+		shown: async () => {},
 	} satisfies SshAgentAdapter;
 }
 

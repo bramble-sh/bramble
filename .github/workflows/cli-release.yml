@@ -1,10 +1,9 @@
 name: CLI release
+run-name: Command line ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
 # Builds, signs and publishes the command-line app (docs/cli.md, "Release and signing") for macOS
 # and Linux as one release. Every build is reproducible (docs/reproducible-builds.md,
 # "Command-line app"), and `node scripts/verify-release.ts <version>-cli` checks one.
 #
-# - **gate** runs lint, types and tests with every dependency's code and no token or secret, and
-#   nothing after it reads what it writes.
 # - **bump** commits the version through GitHub's API and names the commit every later job builds.
 #   It holds the token that may commit to main, so it installs nothing and runs first-party actions
 #   and release.ts only.
@@ -81,53 +80,9 @@ jobs:
       contents: read
     uses: ./.github/workflows/release-tested.yml
 
-  gate:
-    name: Gate
-    needs: tested
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Tags, so a version that has already shipped is refused before anything is built.
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          # No dependency cache in a release build: a cache entry is mutable state any run on this
-          # repository can write, and these bytes get signed.
-          package-manager-cache: false
-
-      # The gate's tests load the WASM core.
-      - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-        with:
-          cache: false
-
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@76c2e6406e52637deed7160d77bded76bd83e06e # v2
-        with:
-          tool: wasm-pack@0.13.1
-
-      - name: Install JS deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Gate
-        env:
-          VERSION: ${{ inputs.version }}
-        run: node scripts/release.ts cli "$VERSION" --runner-gate
-
   bump:
     name: Bump
-    needs: gate
+    needs: tested
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the bump commit
@@ -150,7 +105,7 @@ jobs:
       # contents:write and nothing else. docs/ci-releases.md.
       - name: Token that may commit to main
         id: commit-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -464,6 +419,8 @@ jobs:
       id-token: write # the provenance attestations' signing identity
       attestations: write # storing them
     timeout-minutes: 30
+    outputs:
+      debs: ${{ steps.publish.outputs.debs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -496,12 +453,13 @@ jobs:
       # GITHUB_TOKEN; the release app is on its bypass list with contents:write and nothing else.
       - name: Token that may commit to main
         id: commit-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
       - name: Tag and publish
+        id: publish
         env:
           BRAMBLE_RELEASE_NOTES: ${{ inputs.notes }}
           BRAMBLE_TESTED: ${{ needs.tested.outputs.evidence }}
@@ -516,8 +474,8 @@ jobs:
           node scripts/release.ts cli "$VERSION" "${flags[@]}"
 
   # The APT and RPM repositories, once the release they point at exists: their own workflow and
-  # environment, as for the desktop. A failure here leaves a complete release that
-  # `gh workflow run apt-release.yml -f release=<version>-cli` finishes.
+  # environment, as for the desktop. A failure here leaves a complete release that re-running this
+  # job finishes, or the command in the run's summary.
   apt:
     name: APT and RPM repositories
     needs: publish
@@ -527,4 +485,5 @@ jobs:
     uses: ./.github/workflows/apt-release.yml
     with:
       release: ${{ inputs.version }}-cli
+      debs: ${{ needs.publish.outputs.debs }}
     secrets: inherit

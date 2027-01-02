@@ -6,6 +6,7 @@ import { api } from "./content-api";
 import { anchorIsLive, deepActiveElement } from "./detection";
 import { hostOffset } from "./host-offset";
 import { t } from "./i18n";
+import { isLegible } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import {
 	endPaddingInUse,
@@ -17,6 +18,8 @@ import {
 	reservedAtEnd,
 } from "./mark";
 import { styleShadow } from "./shadow-style";
+import { placeHost } from "./top-layer";
+import { type VisibilityVouch, vouchVisibility } from "./visibility-vouch";
 
 /** One field's host and the parts of its closed shadow root, built the first time it is drawn. */
 interface MarkUi {
@@ -64,6 +67,8 @@ let pickAnim: Animation | null = null;
 let pickTimer: ReturnType<typeof setTimeout> | null = null;
 let hintMark: Mark | null = null;
 let hintTimer: ReturnType<typeof setTimeout> | null = null;
+let hintSight: VisibilityVouch | null = null;
+let hintCheck: ReturnType<typeof setInterval> | null = null;
 
 let liveHost: HTMLElement | null = null;
 let liveEl: HTMLElement | null = null;
@@ -75,7 +80,7 @@ let engaged: HTMLInputElement | null = null;
 let expanded: HTMLInputElement | null = null;
 
 let openCb: ((field: HTMLInputElement) => void) | null = null;
-let hintShownCb: (() => void) | null = null;
+let hintSeenCb: (() => void) | null = null;
 let ownUi: ((node: Node) => boolean) | null = null;
 
 // The Bramble app icon (disc, ring, thorns) as a vector, so it can take the field's own ink. The
@@ -281,6 +286,9 @@ const STYLE = `
 		font-family: system-ui, sans-serif;
 		--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 		container-type: inline-size;
+		/* What spreads past the field (the chip, the hint) adds nothing to the page's scroll sizes,
+		   where the page could read a name's width. The host's own \`contain\` is the page's to undo. */
+		contain: layout style;
 	}
 	button { font-family: inherit; }
 	.mark {
@@ -437,6 +445,8 @@ const STYLE = `
 // The live region has a host of its own. Inside a mark's host it would go when that host is
 // hidden, and a region that is not rendered is not read.
 const LIVE_STYLE = `
+	/* The page can restyle the host. Its size, and what overflows it, must not follow the text. */
+	.box { width: 1px; height: 1px; overflow: hidden; contain: strict; }
 	.live { font-family: system-ui, sans-serif; }
 	[data-tp-text]::before { content: attr(data-tp-text); }
 `;
@@ -459,15 +469,17 @@ function addMark(field: HTMLInputElement, wanted: boolean): Mark {
 	return mark;
 }
 
+// One below the menu and the save prompt: an open menu covers the marks under it, whichever host
+// the page added last.
+const MARK_Z = "2147483646";
+const HINT_Z = "2147483647";
+
 function build(mark: Mark): MarkUi {
 	const el = document.createElement("div");
 	// Random id with its own prefix: the picker hosts use `tp-`, and the e2e helpers locate them by
 	// that prefix. A mark host sharing it would shadow the picker in those selectors.
 	el.id = `bmk-${Math.random().toString(36).slice(2, 10)}`;
-	// One below the menu and the save prompt: an open menu covers the marks under it, whichever
-	// host the page added last.
-	el.style.cssText =
-		"position: absolute; top: 0; left: 0; margin: 0; padding: 0; border: 0; pointer-events: none; display: none; z-index: 2147483646;";
+	el.style.cssText = `position: absolute; top: 0; left: 0; margin: 0; padding: 0; border: 0; pointer-events: none; display: none; z-index: ${MARK_Z};`;
 	if (mark.field !== engaged) el.setAttribute("aria-hidden", "true");
 	const root = el.attachShadow({ mode: "closed" });
 	root.innerHTML = `<div class="wrap">
@@ -476,7 +488,7 @@ function build(mark: Mark): MarkUi {
 			<div class="hint" aria-hidden="true">${BERRY_SVG}<span class="hint-text"></span></div>
 		</div>`;
 	styleShadow(root, STYLE);
-	(document.body ?? document.documentElement).appendChild(el);
+	placeHost(el, mark.field, null);
 	const part = <T extends Element>(selector: string): T => root.querySelector<T>(selector)!;
 	const ui: MarkUi = {
 		host: el,
@@ -504,13 +516,27 @@ function build(mark: Mark): MarkUi {
 		e.stopPropagation();
 		mark.field.focus({ preventScroll: true });
 	});
-	ui.button.addEventListener("click", (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		clearHint();
-		openCb?.(mark.field);
-	});
+	ui.button.addEventListener("click", (e) => press(mark.field, e));
 	return ui;
+}
+
+function press(field: HTMLInputElement, e: Event): void {
+	e.preventDefault();
+	e.stopImmediatePropagation();
+	clearHint();
+	openCb?.(field);
+}
+
+/** A dialog's focus trap (the focus-trap library, on Yelp's login) cancels every press outside the
+ *  dialog, at the document, and a mark's host is outside it. So a mark takes its press here, at the
+ *  window, before the document hears it. The host is the page's to click, so only a real press. */
+function onWindowPress(e: Event): void {
+	const target = e.composedPath()[0];
+	const field = e.isTrusted && target instanceof Node ? fieldByHost.get(target) : undefined;
+	if (!field) return;
+	if (e.type === "click") press(field, e);
+	// A trap that cancels the touch leaves no click to come.
+	else e.stopImmediatePropagation();
 }
 
 // Some pages take out every node they did not add. Rebuilding on every frame would fight them
@@ -520,7 +546,11 @@ const MAX_REBUILDS = 2;
 /** The mark's host, built on first draw and again if the page took it out, up to a point. Null
  *  once the page has made clear it does not want it. */
 function ensureUi(mark: Mark): MarkUi | null {
-	if (mark.ui?.host.isConnected) return mark.ui;
+	if (mark.ui?.host.isConnected) {
+		// The page can open a dialog around a field that already has its mark.
+		if (placeHost(mark.ui.host, mark.field, null)) mark.geometry = "";
+		return mark.ui;
+	}
 	if (mark.ui) {
 		if (pickMark === mark) clearPick();
 		if (hintMark === mark) clearHint();
@@ -732,6 +762,8 @@ function listen(): void {
 	listening = true;
 	const active = deepActiveElement();
 	engaged = active instanceof HTMLInputElement ? active : null;
+	window.addEventListener("click", onWindowPress, true);
+	window.addEventListener("touchstart", onWindowPress, QUIET);
 	window.addEventListener("scroll", wake, QUIET);
 	window.addEventListener("resize", wake, QUIET);
 	document.addEventListener("wheel", wake, QUIET);
@@ -750,6 +782,8 @@ function listen(): void {
 function unlisten(): void {
 	if (!listening) return;
 	listening = false;
+	window.removeEventListener("click", onWindowPress, true);
+	window.removeEventListener("touchstart", onWindowPress, QUIET);
 	window.removeEventListener("scroll", wake, QUIET);
 	window.removeEventListener("resize", wake, QUIET);
 	document.removeEventListener("wheel", wake, QUIET);
@@ -796,12 +830,59 @@ function endPick(): void {
 	if (mark && !mark.wanted) drop(mark);
 }
 
+const HINT_MS = 5000;
+/** Long enough in view to have been read. */
+const HINT_SEEN_MS = 2000;
+const HINT_CHECK_MS = 200;
+
+/** Whether the hint can be read where it is drawn: the page can hide, fade, shrink or cover its host. */
+function hintInView({ host, hint }: MarkUi): boolean {
+	if (document.hidden || !isLegible(host)) return false;
+	const rect = hint.getBoundingClientRect();
+	if (rect.width < 60 || rect.height < 14) return false;
+	const root = host.getRootNode() as Node & Partial<DocumentOrShadowRoot>;
+	// The hint takes no clicks, so a hit test only finds it while it is told to.
+	hint.style.pointerEvents = "auto";
+	const top = root.elementFromPoint?.(rect.left + rect.width / 2, rect.top + rect.height / 2);
+	hint.style.pointerEvents = "";
+	return top === host;
+}
+
+function stopHintWatch(): void {
+	if (hintCheck !== null) clearInterval(hintCheck);
+	hintCheck = null;
+	hintSight?.stop();
+	hintSight = null;
+}
+
+/** Report the hint once it has been in view for HINT_SEEN_MS without a break. */
+function watchHint(ui: MarkUi): void {
+	const sight = vouchVisibility(ui.hint);
+	let since: number | null = null;
+	hintSight = sight;
+	hintCheck = setInterval(() => {
+		if (!sight.visible() || !hintInView(ui)) {
+			since = null;
+			return;
+		}
+		since ??= performance.now();
+		if (performance.now() - since < HINT_SEEN_MS) return;
+		stopHintWatch();
+		hintSeenCb?.();
+	}, HINT_CHECK_MS);
+}
+
 function clearHint(): void {
 	if (hintTimer !== null) {
 		clearTimeout(hintTimer);
 		hintTimer = null;
 	}
-	hintMark?.ui?.hint.classList.remove("show");
+	stopHintWatch();
+	const ui = hintMark?.ui;
+	if (ui) {
+		ui.hint.classList.remove("show");
+		ui.host.style.zIndex = MARK_Z;
+	}
 	hintMark = null;
 }
 
@@ -857,21 +938,26 @@ function clear(): void {
 	stop();
 }
 
-/** The one-time introduction, under the mark on `field`. The caller decides when it is due. */
-function showHint(field: HTMLInputElement, text: string): void {
+/** The one-time introduction, under the mark on `field`. The caller decides when it is due. Returns
+ *  whether it was drawn; `onHintSeen` says when it was in view long enough to count. */
+function showHint(field: HTMLInputElement, text: string): boolean {
 	const mark = marks.get(field);
 	const ui = mark?.ui;
-	if (!mark?.wanted || !markAllowed || !mark.shown || !ui) return;
-	if (hintMark === mark && ui.hint.classList.contains("show")) return;
+	if (!mark?.wanted || !markAllowed || !mark.shown || !ui) return false;
+	if (hintMark === mark && ui.hint.classList.contains("show")) return true;
 	clearHint();
 	hintMark = mark;
-	ui.hintText.textContent = text;
+	// Generated content, like the rest: the page's text search must not read what a field would list.
+	ui.hintText.dataset.tpText = text;
 	ui.hint.classList.add("show");
+	// It hangs over the next field, whose own mark would be drawn on top of it.
+	ui.host.style.zIndex = HINT_Z;
 	hintTimer = setTimeout(() => {
 		hintTimer = null;
 		clearHint();
-	}, 5000);
-	hintShownCb?.();
+	}, HINT_MS);
+	watchHint(ui);
+	return true;
 }
 
 /** The badge on the icon: how many entries this field would show, once there is a choice. */
@@ -909,7 +995,10 @@ function setInk(field: HTMLInputElement, host: HTMLElement): void {
 }
 
 function liveRegion(): { el: HTMLElement; fresh: boolean } | null {
-	if (liveHost?.isConnected && liveEl) return { el: liveEl, fresh: false };
+	if (liveHost?.isConnected && liveEl) {
+		// Behind an open modal dialog it is inert, and not read.
+		return { el: liveEl, fresh: placeHost(liveHost, deepActiveElement(), null) };
+	}
 	liveHost?.remove();
 	const host = document.createElement("div");
 	host.id = `bml-${Math.random().toString(36).slice(2, 10)}`;
@@ -917,9 +1006,9 @@ function liveRegion(): { el: HTMLElement; fresh: boolean } | null {
 	host.style.cssText =
 		"position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none;";
 	const root = host.attachShadow({ mode: "closed" });
-	root.innerHTML = `<span class="live" role="status" aria-live="polite" aria-atomic="true"></span>`;
+	root.innerHTML = `<div class="box"><span class="live" role="status" aria-live="polite" aria-atomic="true"></span></div>`;
 	styleShadow(root, LIVE_STYLE);
-	(document.body ?? document.documentElement).appendChild(host);
+	placeHost(host, deepActiveElement(), null);
 	liveHost = host;
 	liveEl = root.querySelector<HTMLElement>(".live");
 	return liveEl ? { el: liveEl, fresh: true } : null;
@@ -979,6 +1068,8 @@ function setExpanded(field: HTMLInputElement | null): void {
 		expanded.setAttribute("aria-expanded", "false");
 	}
 	expanded = field;
+	// The menu opens where the hint is, and says more.
+	if (field) clearHint();
 	if (field && savedAria.has(field)) field.setAttribute("aria-expanded", "true");
 }
 
@@ -1111,7 +1202,11 @@ export const affordance = {
 	/** Every mark, chip and hint off the page: autofill switched off, or the page going away. */
 	clear,
 	hint: showHint,
-	dismissHint: clearHint,
+	/** A press on the page puts the hint away, unless it is in the field the hint is on: that is the
+	 *  user coming to the field, not leaving it. */
+	dismissHint(pressed: EventTarget | null): void {
+		if (!hintMark || hintMark.field !== pressed) clearHint();
+	},
 	flash,
 	dismissPick: endPick,
 	setMarkAllowed,
@@ -1148,8 +1243,8 @@ export const affordance = {
 	onOpen(cb: (field: HTMLInputElement) => void): void {
 		openCb = cb;
 	},
-	onHintShown(cb: () => void): void {
-		hintShownCb = cb;
+	onHintSeen(cb: () => void): void {
+		hintSeenCb = cb;
 	},
 	/** Our own menu over a field, which does not count as covering it. */
 	setOwnUi(test: (node: Node) => boolean): void {

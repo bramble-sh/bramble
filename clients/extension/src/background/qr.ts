@@ -3,7 +3,7 @@
 import { lastNormalWindow } from "../normal-window";
 import { api } from "../platform-api";
 import { sendToOffscreen } from "./offscreen-client";
-import { type MessageEnvelope, on } from "./router";
+import { extensionOnly, type MessageEnvelope, on } from "./router";
 
 async function captureQrScan(): Promise<MessageEnvelope> {
 	// The browsing window, not a detached pop-out in front of it.
@@ -20,4 +20,4 @@ async function captureQrScan(): Promise<MessageEnvelope> {
 	return { ok: true, data: (res.data as string | null) ?? null };
 }
 
-on("CAPTURE_QR_SCAN", captureQrScan);
+on("CAPTURE_QR_SCAN", extensionOnly(captureQrScan));

@@ -10,6 +10,7 @@
 import type {
 	CryptoAdapter,
 	EncryptedPayload,
+	NewFactor,
 	OpenedVaultBackup,
 	PasswordSlotBlob,
 	VekEncrypted,
@@ -64,18 +65,23 @@ import {
 	CryptoMailboxIdSchema,
 	CryptoMailboxOpenSchema,
 	CryptoMailboxSealSchema,
+	CryptoMakeTwoFactorSlotsSchema,
 	CryptoOpenPortableVaultSchema,
 	CryptoOpenVaultBackupSchema,
 	CryptoPasskeyGetSchema,
 	CryptoPasskeyImportPkcs8Schema,
 	CryptoPasskeyMakeSchema,
 	CryptoPasskeyPrfSchema,
+	CryptoReadKeyFileSchema,
+	CryptoRewrapTwoFactorSlotsSchema,
 	CryptoSaveKdbxSchema,
 	CryptoSealPortableVaultSchema,
 	CryptoUnlockWithVekSchema,
 	CryptoUnwrapPasswordSlotSchema,
+	CryptoUnwrapTwoFactorSlotSchema,
 	CryptoUnwrapWebauthnSlotSchema,
 	CryptoVerifyPasswordSlotSchema,
+	CryptoVerifyTwoFactorPasswordSchema,
 	CryptoVerifyWebauthnSlotSchema,
 	CryptoWrapPasswordSlotSchema,
 	CryptoWrapWebauthnSlotSchema,
@@ -121,6 +127,8 @@ import { loadWasm, type VaultCrypto } from "./wasm-loader";
  */
 export interface SyncBridge {
 	fetchLocalPayload: (vaultId: string) => Promise<string>;
+	/** The vault's seal (StorageAdapter.readVaultSeal), null when it has none to go by. */
+	fetchLocalSeal?: (vaultId: string) => Promise<string | null>;
 	pushRemotePayload: (vaultId: string, payloadJson: string) => Promise<void>;
 	fetchLocalRoster: (vaultId: string) => Promise<string>;
 	pushRemoteRoster: (vaultId: string, rosterJson: string) => Promise<void>;
@@ -260,6 +268,7 @@ async function startSyncSessions(opts: RosterSyncMsg, bridge: SyncBridge): Promi
 		report: reportSyncStatus,
 		// Every callback names the vault this session was started for, never "the active one".
 		fetchLocalPayload: () => bridge.fetchLocalPayload(opts.vaultId),
+		fetchLocalSeal: async () => (await bridge.fetchLocalSeal?.(opts.vaultId)) ?? null,
 		// A merge can name attachments this device lacks, so the file session looks again after.
 		pushRemotePayload: async (json: string) => {
 			await bridge.pushRemotePayload(opts.vaultId, json);
@@ -478,6 +487,10 @@ type SyncVek = {
 		wrappedVekB64: string,
 		magicVersion: Uint8Array,
 	): boolean;
+	two_factor_unlock(password: string, payloadB64: string, secretB64: string): boolean;
+	two_factor_password_matches(password: string, payloadB64: string): boolean | undefined;
+	two_factor_rekey(password: string, payloadsB64: string[]): (string | null)[];
+	two_factor_make(password: string, factors: NewFactor[]): string[];
 	encrypt_entry(plaintextJson: string): EncryptedPayload;
 	decrypt_entry(ciphertext: string, iv: string, wrappedDek: string, dekIv: string): string;
 	/** One VEK section for many entries; a failed entry is null. */
@@ -525,6 +538,25 @@ async function dispatchCrypto(a: CryptoAdapter, type: string, payload: unknown):
 			return withVek(w, p.vekB64, (w) =>
 				w.wrap_vek_webauthn(p.hmacSecretB64, p.slotIdB64, new Uint8Array(p.magicVersion)),
 			);
+		}
+		case "CRYPTO_VERIFY_TWO_FACTOR_PASSWORD": {
+			const p = CryptoVerifyTwoFactorPasswordSchema.parse(payload);
+			const w = (await getWasm()) as unknown as SyncVek;
+			return withVek(
+				w,
+				p.vekB64,
+				(w) => w.two_factor_password_matches(p.password, p.payloadB64) ?? null,
+			);
+		}
+		case "CRYPTO_REWRAP_TWO_FACTOR_SLOTS": {
+			const p = CryptoRewrapTwoFactorSlotsSchema.parse(payload);
+			const w = (await getWasm()) as unknown as SyncVek;
+			return withVek(w, p.vekB64, (w) => w.two_factor_rekey(p.password, p.payloadsB64));
+		}
+		case "CRYPTO_MAKE_TWO_FACTOR_SLOTS": {
+			const p = CryptoMakeTwoFactorSlotsSchema.parse(payload);
+			const w = (await getWasm()) as unknown as SyncVek;
+			return withVek(w, p.vekB64, (w) => w.two_factor_make(p.password, p.factors));
 		}
 		case "CRYPTO_ENCRYPT": {
 			const p = CryptoEncryptSchema.parse(payload);
@@ -678,6 +710,12 @@ async function dispatchCrypto(a: CryptoAdapter, type: string, payload: unknown):
 			);
 			return ok ? { ok: true, vekB64: w.export_vek() } : { ok: false };
 		}
+		case "CRYPTO_UNWRAP_TWO_FACTOR_SLOT": {
+			const p = CryptoUnwrapTwoFactorSlotSchema.parse(payload);
+			const w = (await getWasm()) as unknown as SyncVek;
+			const ok = w.two_factor_unlock(p.password, p.payloadB64, p.secretB64);
+			return ok ? { ok: true, vekB64: w.export_vek() } : { ok: false };
+		}
 	}
 
 	// VEK-independent ops, plus lock/is-locked/unlock (which the background mostly answers off the
@@ -715,6 +753,9 @@ async function dispatchCrypto(a: CryptoAdapter, type: string, payload: unknown):
 				magicVersion: new Uint8Array(p.magicVersion),
 			});
 		}
+
+		case "CRYPTO_READ_KEY_FILE":
+			return a.readKeyFile(CryptoReadKeyFileSchema.parse(payload).text);
 
 		case "CRYPTO_SAVE_KDBX": {
 			// A foreign KeePass database, under an export password of the user's choosing: the
@@ -799,7 +840,23 @@ export async function clearClipboard(): Promise<boolean> {
 		await navigator.clipboard.writeText("");
 		return true;
 	} catch {
-		return false;
+		// Chrome refuses it in a page without focus, which the offscreen document never has.
+		return copyNothing();
+	}
+}
+
+function copyNothing(): boolean {
+	let set = false;
+	const onCopy = (e: ClipboardEvent) => {
+		e.preventDefault();
+		e.clipboardData?.setData("text/plain", "");
+		set = true;
+	};
+	document.addEventListener("copy", onCopy);
+	try {
+		return document.execCommand("copy") && set;
+	} finally {
+		document.removeEventListener("copy", onCopy);
 	}
 }
 
@@ -1143,7 +1200,7 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 					onShortCodeWrongTry: (triesLeft) =>
 						broadcastSyncEvent({ kind: "short-code-wrong-try", triesLeft }),
 					onShortCodeWithdrawn: () => broadcastSyncEvent({ kind: "short-code-withdrawn" }),
-					onShortCodeEnded: () => broadcastSyncEvent({ kind: "short-code-ended" }),
+					onShortCodeEnded: (claimed) => broadcastSyncEvent({ kind: "short-code-ended", claimed }),
 					onJoined: (result) => broadcastSyncEvent({ kind: "joined", ...result }),
 					onJoinError: (msg) => broadcastSyncEvent({ kind: "join-error", message: msg }),
 					// Add to the roster in the host (reliable), before the vault goes, AND notify the popup

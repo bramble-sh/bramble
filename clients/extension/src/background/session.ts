@@ -1,6 +1,7 @@
 /// <reference types="chrome" />
 
 import { CRYPTO_SESSION_CHANGED } from "@core/adapters/crypto";
+import { ownAutoLockKey, PREF_AUTOLOCK_MINUTES } from "@core/vault/auto-lock-minutes";
 import { clearHandoffs } from "../files/idb";
 import { api } from "../platform-api";
 import { isExtensionSender } from "../sender";
@@ -9,12 +10,14 @@ import {
 	CORNER_HANDOFF_KEY,
 	LAST_OPENED_VAULT_KEY,
 	OPENED_VAULT_KEY,
+	POPUP_ROUTE_KEY,
 } from "../session-keys";
 import { SyncVaultMsgSchema } from "../sync/messages";
-import { clearIndex } from "./autofill-index";
+import { clearIndex, forgetVault } from "./autofill-index";
 import { runDueBackups } from "./backup";
 import { CAPTURE_KEY_PREFIX } from "./corner-prompt";
 import { retargetLink } from "./desktop-link";
+import { flagsHydration } from "./flags";
 import { mailboxDriver, retargetMailboxToOpenVault } from "./mailbox";
 import { sendToOffscreen } from "./offscreen-client";
 import { closeUnlockPopout, POPOUT_HANDOFF_KEY } from "./popout";
@@ -25,13 +28,35 @@ import * as vekStore from "./vek-store";
 
 const LEGACY_AUTOFILL_INDEX_KEY = "autofill.index";
 
-export const AUTOLOCK_ALARM = "vault:autolock";
+// One alarm per open vault, so each closes by its own timer: vault:autolock:<id>.
+const AUTOLOCK_ALARM_PREFIX = "vault:autolock:";
+const autoLockAlarm = (vaultId: string): string => `${AUTOLOCK_ALARM_PREFIX}${vaultId}`;
+
+/** The vault whose auto-lock timer this alarm is, or null for any other alarm. */
+export function autoLockAlarmVault(name: string): string | null {
+	return name.startsWith(AUTOLOCK_ALARM_PREFIX) ? name.slice(AUTOLOCK_ALARM_PREFIX.length) : null;
+}
+
+/** Wakes the worker to look for the views that keep an "Immediate" vault open (view-lock.ts). */
+export const VIEW_CHECK_ALARM = "vault:viewcheck";
+
+/** Set it for a minute from now. A view that is open connects again to each new worker, which sets it
+ * again, so it only goes off soon after the last view is gone. */
+export function armViewCheck(): void {
+	void api.alarms.create(VIEW_CHECK_ALARM, { delayInMinutes: 1 });
+}
+
+/** Longer than any file operation takes, so plaintext parked this long belongs to none. */
+const HANDOFF_STALE_MS = 10 * 60_000;
 
 // Autofill requests must not span a vault-session transition. This state deliberately
 // lives only in the background process: a service-worker restart drops pending response
 // channels, so persisting it would add state without protecting an in-flight request.
 let autofillSessionGeneration = 0;
-let lockTransitions = 0;
+// Locks and key changes under way: one vault's own, or every vault's (EVERY_VAULT).
+const EVERY_VAULT = Symbol("every vault");
+type Transitioning = string | typeof EVERY_VAULT;
+const transitions = new Map<Transitioning, number>();
 let prestartedCryptoLocks = 0;
 let autofillSessionTokenSerial = 0;
 
@@ -43,16 +68,21 @@ function nextAutofillSessionToken(): string {
 	}
 }
 
-let autofillSessionToken = nextAutofillSessionToken();
+// Each open vault's session. Its token goes when that vault locks, unlocks or changes key, so work
+// begun in one session can't land in the next; another vault's changes don't end it.
+const sessionTokens = new Map<string, string>();
+
+function sessionToken(vaultId: string): string {
+	let token = sessionTokens.get(vaultId);
+	if (token === undefined) {
+		token = nextAutofillSessionToken();
+		sessionTokens.set(vaultId, token);
+	}
+	return token;
+}
 
 /** The vault/key session that owns decrypted autofill data. */
 export type AutofillSessionOwner = Readonly<{
-	vaultId: string;
-	generation: number;
-	token: string;
-}>;
-
-export type AutofillSessionCapability = Readonly<{
 	vaultId: string;
 	token: string;
 }>;
@@ -64,55 +94,49 @@ export function autofillSessionSnapshot(): number {
 
 /** True only when no lock transition happened while an autofill request was in flight. */
 export function autofillSessionIsStable(generation: number): boolean {
-	return lockTransitions === 0 && generation === autofillSessionGeneration;
+	return !transitions.has(EVERY_VAULT) && generation === autofillSessionGeneration;
 }
 
-/** The secret-returning path additionally requires an unlocked active vault. */
+/** The secret-returning path additionally requires an open vault: any, since a page may draw on each. */
 export function autofillSessionIsCurrent(generation: number): boolean {
-	return autofillSessionIsStable(generation) && !vaultLocked();
+	return autofillSessionIsStable(generation) && vekStore.openVaultIds().length > 0;
 }
 
 /**
- * Capture the current unlocked vault session for a decrypted cache or async operation.
- * `generation` prevents lock/unlock ABA; `vaultId` prevents an active-vault replacement
- * from reusing a cache that happened to be built under the same process.
+ * Capture an open vault's session (the active one's by default) for a decrypted cache or async
+ * operation. The token prevents lock/unlock ABA; `vaultId` keeps one vault's cache from being
+ * published as another's.
  */
-export function autofillSessionOwner(): AutofillSessionOwner | null {
-	const vaultId = getActiveVaultId();
-	if (vaultId === null || !autofillSessionIsCurrent(autofillSessionGeneration)) return null;
-	return { vaultId, generation: autofillSessionGeneration, token: autofillSessionToken };
+export function autofillSessionOwner(
+	vaultId: string | null = getActiveVaultId(),
+): AutofillSessionOwner | null {
+	if (vaultId === null || !vaultIsOpen(vaultId)) return null;
+	if (transitions.has(EVERY_VAULT) || transitions.has(vaultId)) return null;
+	return { vaultId, token: sessionToken(vaultId) };
 }
 
-/** True only while an owner still names this exact unlocked active-vault session. */
+/** True only while an owner still names this exact open session of its vault. */
 export function autofillSessionOwnerIsCurrent(owner: AutofillSessionOwner): boolean {
-	return (
-		getActiveVaultId() === owner.vaultId &&
-		autofillSessionIsCurrent(owner.generation) &&
-		autofillSessionToken === owner.token
-	);
-}
-
-/** Match an extension view's issued capability to the current active-vault session. */
-export function autofillSessionCapabilityIsCurrent(capability: AutofillSessionCapability): boolean {
-	const owner = autofillSessionOwner();
-	return owner !== null && owner.vaultId === capability.vaultId && owner.token === capability.token;
+	return autofillSessionOwner(owner.vaultId)?.token === owner.token;
 }
 
 /** Begin/end are depth-counted because CRYPTO_LOCK and clearSession can nest. */
-function beginAutofillLockTransition(): void {
-	autofillSessionGeneration++;
-	autofillSessionToken = nextAutofillSessionToken();
-	lockTransitions++;
+function beginAutofillLockTransition(of: Transitioning = EVERY_VAULT): void {
+	advanceAutofillSession(of);
+	transitions.set(of, (transitions.get(of) ?? 0) + 1);
 }
 
-function endAutofillLockTransition(): void {
-	lockTransitions = Math.max(0, lockTransitions - 1);
+function endAutofillLockTransition(of: Transitioning = EVERY_VAULT): void {
+	const left = (transitions.get(of) ?? 0) - 1;
+	if (left > 0) transitions.set(of, left);
+	else transitions.delete(of);
 }
 
-/** A successful unlock or active-vault replacement invalidates old autofill work. */
-function advanceAutofillSession(): void {
+/** A lock, an unlock or a new key ends what autofill had under way for that vault. */
+function advanceAutofillSession(of: Transitioning): void {
 	autofillSessionGeneration++;
-	autofillSessionToken = nextAutofillSessionToken();
+	if (of === EVERY_VAULT) sessionTokens.clear();
+	else sessionTokens.delete(of);
 }
 
 /**
@@ -122,15 +146,20 @@ function advanceAutofillSession(): void {
  */
 function applyActiveVaultTransition(value: unknown): boolean {
 	if (!vekStore.applyActiveVaultId(value)) return false;
-	advanceAutofillSession();
+	// A page's rows start with the active vault's, so a request begun under another is out of date.
+	autofillSessionGeneration++;
+	const vaultId = vekStore.getActiveVaultId();
+	if (vaultId !== null) vekStore.noteUsed(vaultId);
 	retargetSync(vekStore.getActiveVaultId());
 	void retargetMailboxToOpenVault();
 	retargetLink(vekStore.getActiveVaultId());
+	// Open already, so no unlock will say so: a page asks again, for its rows to come first.
+	if (!vaultLocked()) void broadcastLockState(false, autofillSessionGeneration);
 	return true;
 }
 
-function autofillGetSessionOwner(): MessageEnvelope {
-	const owner = autofillSessionOwner();
+function autofillGetSessionOwner(vaultId: unknown): MessageEnvelope {
+	const owner = autofillSessionOwner(typeof vaultId === "string" ? vaultId : undefined);
 	return owner === null
 		? { ok: false, error: "unavailable" }
 		: { ok: true, data: { vaultId: owner.vaultId, token: owner.token } };
@@ -166,17 +195,20 @@ export function vaultLocked(): boolean {
 	return vekStore.activeVaultLocked();
 }
 
+/** Whether this vault's key is held, on screen or not. */
+export function vaultIsOpen(vaultId: string): boolean {
+	return vekStore.unlockedMru().includes(vaultId);
+}
+
+/** Whether any vault is open: what the locks that close every vault ask, since one can be open
+ * behind the vault on screen. */
+export function anyVaultOpen(): boolean {
+	return vekStore.unlockedMru().length > 0;
+}
+
 /** The active/unlocked vault id (most recently unlocked / explicitly selected), or null. */
 export function getActiveVaultId(): string | null {
 	return vekStore.getActiveVaultId();
-}
-
-/** The active vault id, or throw when locked. Background writers (corner-prompt, passkey-store)
- * use it for both blob I/O and crypto, so the two can never disagree on which vault they touch. */
-export function requireActiveVaultId(): string {
-	const id = vekStore.getActiveVaultId();
-	if (id === null) throw new Error("vault locked");
-	return id;
 }
 
 /** Refresh the active-vault mirror from session before a lock check that races an unlock. */
@@ -186,7 +218,7 @@ export async function refreshActiveVaultId(): Promise<string | null> {
 	return vekStore.getActiveVaultId();
 }
 
-/** Every currently-unlocked vault id, most-recently-unlocked first. Used by backup to retry a
+/** Every currently-unlocked vault id, most recently used first. Used by backup to retry a
  * device-global target's VEK-wrapped creds across resident vaults. */
 export function unlockedVaultIds(): string[] {
 	return vekStore.unlockedMru();
@@ -197,26 +229,45 @@ export function unlockedVaultIds(): string[] {
 // build left in session. Awaited (with the index hydration) before any handler runs.
 export const sessionHydration = (async () => {
 	try {
-		await vekStore.vekStoreHydration;
+		await Promise.all([vekStore.vekStoreHydration, flagsHydration]);
 		await api.storage.session.remove([LEGACY_AUTOFILL_INDEX_KEY]).catch(() => {});
 	} catch (e) {
 		console.warn("[bramble:bg] session hydration failed", e);
 	}
 })();
 
-export async function scheduleAutoLock(): Promise<void> {
-	const minutes = await getAutoLockMinutes();
+/** Start an open vault's auto-lock timer again (the active one's by default): it was just used. */
+export async function scheduleAutoLock(vaultId: string | null = getActiveVaultId()): Promise<void> {
+	if (vaultId === null) return;
+	const minutes = await getAutoLockMinutes(vaultId);
+	// Locked meanwhile: nothing left to time.
+	if (!vaultIsOpen(vaultId)) return;
+	vekStore.noteUsed(vaultId);
 	// 0 or absent means never auto-lock.
 	if (minutes <= 0) {
-		void api.alarms.clear(AUTOLOCK_ALARM);
+		if (minutes < 0) armViewCheck();
+		void api.alarms.clear(autoLockAlarm(vaultId));
 		return;
 	}
-	void api.alarms.create(AUTOLOCK_ALARM, { delayInMinutes: minutes });
+	void api.alarms.create(autoLockAlarm(vaultId), { delayInMinutes: minutes });
 }
 
-/** Push the vault's lock state to every tab's content script. Content scripts aren't trusted
- * contexts, so they can't watch storage.session for the VEK; without this push a page's autofill
- * dropdown keeps showing a stale "Vault locked" after an unlock (and stale matches after a lock).
+/** Local storage changed at `keys`. A new timeout starts the timer again of the vault it is for, or
+ * with the device's, of every open one. */
+export async function rescheduleAutoLocks(keys: readonly string[]): Promise<void> {
+	if (!keys.some((key) => key.startsWith(PREF_AUTOLOCK_MINUTES))) return;
+	await sessionHydration;
+	const every = keys.includes(PREF_AUTOLOCK_MINUTES);
+	// Oldest first: each one goes to the front of the list.
+	for (const vaultId of unlockedVaultIds().reverse()) {
+		if (every || keys.includes(ownAutoLockKey(vaultId))) await scheduleAutoLock(vaultId);
+	}
+}
+
+/** Tell every tab's content script that autofill changed: `locked` when no vault is open, else to
+ * ask again. Content scripts aren't trusted contexts, so they can't watch storage.session for the
+ * VEK; without this push a page's autofill dropdown keeps showing a stale "Vault locked" after an
+ * unlock (and stale matches after a lock).
  * Best-effort per tab; tabs with no content script (chrome://, the store) just reject. */
 async function broadcastLockState(
 	locked: boolean,
@@ -234,11 +285,15 @@ async function broadcastLockState(
 	} catch {}
 }
 
+/** What the vault on screen left for the next view: a draft on its way to a pop-out, and the
+ * popup's route, which carries what was typed in the search box. */
+const viewKeys = () => [POPOUT_HANDOFF_KEY, POPUP_ROUTE_KEY];
+
 /** Drop every session item holding a plaintext handoff (corner captures, popout, corner handoff). */
 async function removeHandoffKeys(): Promise<void> {
 	try {
 		const all = await api.storage.session.get(null);
-		const toRemove: string[] = [POPOUT_HANDOFF_KEY, CORNER_HANDOFF_KEY];
+		const toRemove: string[] = [...viewKeys(), CORNER_HANDOFF_KEY];
 		for (const key of Object.keys(all)) {
 			if (key.startsWith(CAPTURE_KEY_PREFIX)) toRemove.push(key);
 		}
@@ -254,6 +309,7 @@ export async function clearSession(): Promise<void> {
 	// already have begun a wider CRYPTO_LOCK transition; the counter keeps that safe.
 	beginAutofillLockTransition();
 	vekStore.beginVekMutation();
+	const open = vekStore.unlockedMru();
 	try {
 		// Content must cancel a pending fill/submit before the VEK/session cleanup awaits.
 		// This remains best-effort, but initiating it here closes the timer race locally.
@@ -274,26 +330,45 @@ export async function clearSession(): Promise<void> {
 		await removeHandoffKeys();
 		// Plaintext parked for an attach or a download in flight: none may outlive the session.
 		void clearHandoffs().catch(() => {});
-		void api.alarms.clear(AUTOLOCK_ALARM);
+		for (const vaultId of open) void api.alarms.clear(autoLockAlarm(vaultId));
 		if (durableCleanupError) throw durableCleanupError;
 	} finally {
 		endAutofillLockTransition();
 	}
 }
 
-/** Per-vault lock (a view's Lock action). One vault is active in the UI at a time (the popup and
- * pop-out share its lock state), so locking it is a CLEAN SLATE: clear every cached vek and return
- * to the picker, exactly like a walk-away lock. A stray non-active vek (e.g. left cached from
- * creating a vault while another was open) is dropped too, so "lock" never leaves a vault openable
- * without re-auth. The per-vault map still holds several veks transiently (during a create), which
- * is what fixes the build-time corruption; it just isn't a persistent multi-view unlocked state. */
+/** Close one vault and leave the others: its auto-lock timer ran out, or it's being deleted. The last
+ * one open closes as any lock does, which also ends what isn't any one vault's. */
+export async function closeVault(vaultId: string): Promise<void> {
+	const open = unlockedVaultIds();
+	if (!open.includes(vaultId)) return;
+	await (open.length > 1 ? lockVault(vaultId) : clearSession());
+	// The crypto host's scratch slot may hold the key of whichever vault it last worked for.
+	await sendToOffscreen({ type: "CRYPTO_LOCK" }).catch(() => {});
+}
+
+/** closeVault, with others open. Whatever the active vault ran (sync, the mailbox) stops with it;
+ * its id stays, so a view opens on its unlock screen. */
 async function lockVault(vaultId: string): Promise<void> {
-	if (vekStore.getActiveVaultId() === vaultId) {
-		await clearSession();
-		return;
+	beginAutofillLockTransition(vaultId);
+	try {
+		forgetVault(vaultId);
+		if (vekStore.getActiveVaultId() === vaultId) {
+			void stopSync();
+			mailboxDriver.retarget(null);
+		}
+		await vekStore.removeVek(vaultId);
+		// A re-unlock must reopen before it syncs again.
+		if (vekStore.getActiveVaultId() === vaultId) {
+			await api.storage.session.remove([OPENED_VAULT_KEY, ...viewKeys()]).catch(() => {});
+		}
+		void clearHandoffs(HANDOFF_STALE_MS).catch(() => {});
+		void api.alarms.clear(autoLockAlarm(vaultId));
+		// The others still fill: pages drop this vault's rows and ask again.
+		void broadcastLockState(false, autofillSessionGeneration);
+	} finally {
+		endAutofillLockTransition(vaultId);
 	}
-	// Defensive: a non-active vault id isn't reachable in today's single-view UX; lock just it.
-	await vekStore.removeVek(vaultId);
 }
 
 /**
@@ -308,19 +383,18 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 		if (prestartedCryptoLocks > 0) prestartedCryptoLocks--;
 		else beginAutofillLockTransition();
 		try {
-			const vaultId =
-				(typeof message.vaultId === "string" ? message.vaultId : null) ??
-				(await vekStore.resolveActiveVaultId());
 			const response = await sendToOffscreen(message); // zeroize the scratch slot
-			// The UI may have selected a vault just before dispatch while its storage event is still
-			// queued. Apply that value before deciding whether this is the active-vault lock.
-			await refreshActiveVaultId();
-			if (vaultId !== null) await lockVault(vaultId);
-			else await clearSession();
+			// Every vault, whichever the view that asked shows: Lock never leaves one open behind it.
+			await clearSession();
 			return response;
 		} finally {
 			endAutofillLockTransition();
 		}
+	}
+	if (type === "CRYPTO_CLOSE_VAULT") {
+		if (typeof message.vaultId !== "string") return { ok: false, error: "no vault to close" };
+		await closeVault(message.vaultId);
+		return { ok: true, data: null };
 	}
 	const installsOrReplacesVek = vekStore.replacesVek(type);
 	// Apply a just-written active id before capturing the install epoch. A storage event may arrive
@@ -330,7 +404,9 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 	// sendToOffscreen installs a recovered/generated VEK before its own storage await completes.
 	// Hold this nested-safe transition across that entire seam.
 	const vekEpoch = installsOrReplacesVek ? vekStore.beginVekMutation() : undefined;
-	if (installsOrReplacesVek) beginAutofillLockTransition();
+	const vaultId = typeof message.vaultId === "string" ? message.vaultId : getActiveVaultId();
+	const changing: Transitioning = vaultId ?? EVERY_VAULT;
+	if (installsOrReplacesVek) beginAutofillLockTransition(changing);
 	try {
 		const response = await sendToOffscreen(message, vekEpoch);
 		if (installsOrReplacesVek && !vekStore.vekMutationIsCurrent(vekEpoch!)) {
@@ -342,8 +418,8 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 				if (!vekStore.vekMutationIsCurrent(vekEpoch!)) {
 					return { ok: false, error: CRYPTO_SESSION_CHANGED };
 				}
-				advanceAutofillSession();
-				await scheduleAutoLock();
+				advanceAutofillSession(changing);
+				await scheduleAutoLock(vaultId);
 				if (!vekStore.vekMutationIsCurrent(vekEpoch!)) {
 					return { ok: false, error: CRYPTO_SESSION_CHANGED };
 				}
@@ -355,10 +431,10 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 				if (!vekStore.vekMutationIsCurrent(vekEpoch!)) {
 					return { ok: false, error: CRYPTO_SESSION_CHANGED };
 				}
-				advanceAutofillSession();
-			} else if (type === "CRYPTO_UNWRAP_PASSWORD_SLOT" || type === "CRYPTO_UNWRAP_WEBAUTHN_SLOT") {
+				advanceAutofillSession(changing);
+			} else if (vekStore.unwrapsSlot(type)) {
 				// The unwrap reply was stripped to a boolean; true means the VEK was recovered and
-				// cached (by sendToOffscreen). Both slot kinds count as an unlock of the active vault.
+				// cached (by sendToOffscreen). Every slot kind counts as an unlock of the active vault.
 				if (response.data === true) {
 					// The UI writes the active vault id to session right before the unwrap, but the
 					// onChanged mirror can still be in flight - and vaultLocked() reads that mirror.
@@ -368,8 +444,8 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 					if (!vekStore.vekMutationIsCurrent(vekEpoch!)) {
 						return { ok: false, error: CRYPTO_SESSION_CHANGED };
 					}
-					advanceAutofillSession();
-					await scheduleAutoLock();
+					advanceAutofillSession(changing);
+					await scheduleAutoLock(vaultId);
 					if (!vekStore.vekMutationIsCurrent(vekEpoch!)) {
 						return { ok: false, error: CRYPTO_SESSION_CHANGED };
 					}
@@ -384,7 +460,7 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 		}
 		return response;
 	} finally {
-		if (installsOrReplacesVek) endAutofillLockTransition();
+		if (installsOrReplacesVek) endAutofillLockTransition(changing);
 	}
 }
 
@@ -409,5 +485,7 @@ on(
 );
 on(
 	"AUTOFILL_GET_SESSION_OWNER",
-	extensionOnly(async () => autofillGetSessionOwner()),
+	extensionOnly(async (message) =>
+		autofillGetSessionOwner((message.payload as { vaultId?: unknown } | undefined)?.vaultId),
+	),
 );

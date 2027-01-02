@@ -37,13 +37,26 @@ export const themeTokens = (box: string): string => `
 				--tp-field-border: oklch(58% 0.0192 255);
 				--tp-ink: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h));
 			}
-			${box}.tp-tint-berry { --tp-tint-h: 325; --tp-tint-c: 0.07; --tp-tint-l: 78%; }
-			${box}.tp-tint-leaf { --tp-tint-h: 135; --tp-tint-c: 0.09; --tp-tint-l: 82%; }
-			${box}.tp-tint-sky { --tp-tint-h: 235; --tp-tint-c: 0.065; --tp-tint-l: 85%; }
-			${box}.tp-tint-honey { --tp-tint-h: 85; --tp-tint-c: 0.12; --tp-tint-l: 85%; }
-			${box}.tp-tint-rust { --tp-tint-h: 50; --tp-tint-c: 0.12; --tp-tint-l: 83%; }
-			${box}.tp-tint-teal { --tp-tint-h: 180; --tp-tint-c: 0.07; --tp-tint-l: 87%; }
-			${box}.tp-tint-rose { --tp-tint-h: 350; --tp-tint-c: 0.11; --tp-tint-l: 82%; }
-			${box}.tp-tint-slate { --tp-tint-h: 240; --tp-tint-c: 0.035; --tp-tint-l: 82%; }
-			${box}.tp-tint-mono { --tp-ink: var(--tp-foreground); }
+			/* A vault named over a page's rows or on a card, in its own tint whatever the shown vault's. */
+			.tp-tinted {
+				--tp-tint-h: 12;
+				--tp-tint-c: 0.075;
+				--tp-tint-l: 82%;
+				--tp-ink: oklch(43% calc(var(--tp-tint-c) * 1.45) var(--tp-tint-h));
+				--tp-wash: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h) / 0.34);
+			}
+			.tp-dark .tp-tinted {
+				--tp-ink: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h));
+				--tp-wash: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h) / 0.14);
+			}
+			:is(${box}, .tp-tinted).tp-tint-berry { --tp-tint-h: 325; --tp-tint-c: 0.07; --tp-tint-l: 78%; }
+			:is(${box}, .tp-tinted).tp-tint-leaf { --tp-tint-h: 135; --tp-tint-c: 0.09; --tp-tint-l: 82%; }
+			:is(${box}, .tp-tinted).tp-tint-sky { --tp-tint-h: 235; --tp-tint-c: 0.065; --tp-tint-l: 85%; }
+			:is(${box}, .tp-tinted).tp-tint-honey { --tp-tint-h: 85; --tp-tint-c: 0.12; --tp-tint-l: 85%; }
+			:is(${box}, .tp-tinted).tp-tint-rust { --tp-tint-h: 50; --tp-tint-c: 0.12; --tp-tint-l: 83%; }
+			:is(${box}, .tp-tinted).tp-tint-teal { --tp-tint-h: 180; --tp-tint-c: 0.07; --tp-tint-l: 87%; }
+			:is(${box}, .tp-tinted).tp-tint-rose { --tp-tint-h: 350; --tp-tint-c: 0.11; --tp-tint-l: 82%; }
+			:is(${box}, .tp-tinted).tp-tint-slate { --tp-tint-h: 240; --tp-tint-c: 0.035; --tp-tint-l: 82%; }
+			:is(${box}, .tp-tinted).tp-tint-mono { --tp-ink: var(--tp-foreground); }
+			.tp-tinted.tp-tint-mono { --tp-wash: var(--tp-fill); }
 `;

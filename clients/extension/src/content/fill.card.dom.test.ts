@@ -207,6 +207,36 @@ describe("fillCustomFields — switching entries", () => {
 		expect(field("billing_zip").value).toBe("");
 	});
 
+	it("passes over a box parked off the page or collapsed, for the one people see", () => {
+		document.body.innerHTML = `
+			<form>
+				<input name="card_number" />
+				<input name="billing_zip" id="left" />
+				<input name="billing_zip" id="right" />
+				<div id="shut" style="overflow: hidden"><input name="billing_zip" id="in" /></div>
+				<input name="billing_zip" id="seen" />
+			</form>`;
+		invalidatePageFields();
+		const at: Record<string, [left: number, top: number, height: number]> = {
+			left: [-9999, 40, 24],
+			right: [9999, 70, 24],
+			shut: [10, 90, 0],
+			in: [10, 100, 24],
+		};
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: Element,
+		) {
+			const [left, top, height] = at[this.id] ?? [10, 10, 24];
+			return new DOMRect(left, top, 200, height);
+		});
+		fillCustomFields([{ key: "billing zip", value: "K1A 0B1" }], false);
+		expect(
+			["left", "right", "in", "seen"].map(
+				(id) => (document.getElementById(id) as HTMLInputElement).value,
+			),
+		).toEqual(["", "", "", "K1A 0B1"]);
+	});
+
 	it("replaces a value it wrote for the previous entry", () => {
 		fillCustomFields([{ key: "billing zip", value: "M5V 2T6" }], false);
 		expect(field("billing_zip").value).toBe("M5V 2T6");

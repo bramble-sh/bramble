@@ -24,6 +24,8 @@ keywords:
   - lock when switching user
   - lock shortcut
   - lock hotkey
+  - Ctrl+L
+  - Cmd+L
   - Lock Bramble
   - Lock vault
   - Lock vault after inactivity
@@ -140,9 +142,9 @@ Autofill on your phone follows the same setting, with its own timer:
 
 - **Immediate**: you unlock for every fill.
 - A timeout: after you unlock once, autofill fills without asking until that long passes without a fill.
-- **Until app closes**: after you unlock once, autofill stops asking.
+- **Until app closes**: after you unlock once, autofill <Until commit="90c6c1cc" on="ios android">stops asking.</Until><Since commit="90c6c1cc" on="ios android">fills without asking until you lock Bramble, open Bramble and it's locked, or restart your phone.</Since>
 
-To make autofill ask every time, choose **Immediate**.
+To make autofill ask every time, choose **Immediate**.<Since commit="90c6c1cc" on="ios android"> Restarting your phone locks autofill, whatever the timeout.</Since>
 
 Some sites ask Bramble to confirm it's you before a passkey sign-in. Those still ask, whatever the timeout.
 
@@ -154,5 +156,5 @@ Hiding the preview doesn't lock your vault. Only your timeout does.
 
 ## Lock it yourself
 
-- Choose the lock button (**Lock vault**) at the top of Bramble.
-- In the browser extension, you can add a keyboard shortcut for **Lock Bramble** on your browser's extension shortcuts page. It has no shortcut until you set one.
+- Choose the lock button (**Lock vault**) at the top of Bramble.<Since commit="c9ace81e" on="chromium firefox desktop"> In the browser extension and the desktop app, you can also press Ctrl+L (⌘L on a Mac) on any screen of your vault. If you're editing an item, save it first: locking drops changes you haven't saved.</Since>
+- In the browser extension, you can add a keyboard shortcut for **Lock Bramble** on your browser's extension shortcuts page<Since commit="c9ace81e" on="chromium firefox">, to lock your vault from any web page</Since>. It has no shortcut until you set one.

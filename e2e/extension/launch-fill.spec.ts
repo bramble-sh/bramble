@@ -23,6 +23,7 @@ let pages: Record<string, string> = {};
 
 const site = () => `http://launch.test:${port}`;
 const sameSite = () => `http://login.launch.test:${port}`;
+const sibling = () => `http://pages.launch.test:${port}`;
 const other = () => `http://other-site.test:${port}`;
 
 test.beforeAll(async () => {
@@ -59,16 +60,18 @@ function framed(src: string, style = "", before = ""): string {
 
 /** A vault holding the example login, then "Open website" on it. Returns the tab it opened and a
  *  count of the fill claims pages have made since. `alsoFor`: a login for another site too, listed
- *  after the one opened, so a page there has something of its own to mark. */
+ *  after the one opened, so a page there has something of its own to mark. `saved`: the address the
+ *  login has, and so the one opened. */
 async function launch(
 	context: BrowserContext,
 	extensionId: string,
 	alsoFor?: string,
+	saved = site(),
 ): Promise<{ tab: Page; claims: () => Promise<number> }> {
 	await createVault(await context.newPage(), extensionId);
 	const popup = await context.newPage();
 	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup, `${site()}/`);
+	await seedExampleLogin(popup, `${saved}/`);
 	if (alsoFor) await seedExampleLogin(popup, alsoFor, "Other site");
 	// The shipped default, where a page draws its marks once it has the background's answer: the
 	// launch fills the same in any mode, and the marks show when a page has decided.
@@ -137,6 +140,25 @@ test("another site in the tab gets nothing", async ({ context, extensionId }) =>
 	await decidedWithoutClaiming(tab.locator("#pass"));
 	await expect(tab.locator("#pass")).toHaveValue("");
 	await grantStillFills(tab);
+});
+
+// The login fits the sibling, so it is offered there. It just isn't filled with no pick.
+test("a sibling subdomain the site redirects to waits for a pick", async ({
+	context,
+	extensionId,
+}) => {
+	pages = {
+		[`${sameSite()}/`]: redirectTo(`${sibling()}/`),
+		[`${sibling()}/`]: LOGIN,
+		[`${sameSite()}/again`]: LOGIN,
+	};
+	const { tab, claims } = await launch(context, extensionId, undefined, sameSite());
+	await tab.waitForURL(`${sibling()}/`);
+	await decidedWithoutClaiming(tab.locator("#pass"));
+	expect(await claims()).toBe(0);
+	await expect(tab.locator("#pass")).toHaveValue("");
+	await tab.goto(`${sameSite()}/again`);
+	await expect(tab.locator("#pass")).toHaveValue(PASSWORD);
 });
 
 test("a same-site frame fills", async ({ context, extensionId }) => {

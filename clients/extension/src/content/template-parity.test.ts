@@ -21,6 +21,7 @@ import itemSource from "./html/dropdown-item.ts?raw";
 import moreSource from "./html/dropdown-more.ts?raw";
 import newLoginSource from "./html/dropdown-new-login.ts?raw";
 import stylesSource from "./html/dropdown-styles.ts?raw";
+import vaultSource from "./html/dropdown-vault.ts?raw";
 import { iconFor, iconTones } from "./html/entry-icon";
 import iconSource from "./html/entry-icon.ts?raw";
 import { themeTokens } from "./html/theme-tokens";
@@ -276,6 +277,29 @@ describe("the shared colours are painted the same way everywhere", () => {
 		for (const src of [uiSource, fieldPage, stylesSource]) {
 			expect(src).not.toContain("@media (prefers-color-scheme");
 		}
+	});
+});
+
+// A vault's name over its rows. In one renderer only, a person on the other can't tell which vault a
+// login comes from.
+describe("rows are grouped by vault the same way in both renderers", () => {
+	const body = (src: string, from: string) => {
+		const at = src.indexOf(from);
+		expect(at).toBeGreaterThan(-1);
+		return src.slice(at + from.length, src.indexOf("\n}\n", at));
+	};
+
+	it("draws a vault's group alike, but for how each writes its name", () => {
+		const shadow = body(vaultSource, "function dropdownVault(");
+		expect(body(uiSource, "function vaultGroup(")).toBe(
+			shadow.replace(/ data-tp-text="([^"]+)"><\/div>/, ">$1</div>"),
+		);
+	});
+
+	it("groups alike", () => {
+		expect(body(uiSource, "function rowsByVault(")).toBe(
+			body(vaultSource, "function rowsByVault(").replace("dropdownVault(", "vaultGroup("),
+		);
 	});
 });
 

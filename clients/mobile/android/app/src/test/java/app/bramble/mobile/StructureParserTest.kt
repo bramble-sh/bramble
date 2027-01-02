@@ -17,18 +17,19 @@ class StructureParserTest {
         val field: FieldSignals? = null,
         val children: List<Node> = emptyList(),
         val webDomain: String? = null,
-        val idPackage: String? = null,
+        val webField: Boolean = false,
+        val focused: Boolean = false,
     )
 
     private class Reader : NodeReader<Node> {
         var visited = 0
 
-        override fun webDomain(node: Node): String? {
+        override fun origin(node: Node): WebOrigin? {
             visited++
-            return node.webDomain
+            return WebOrigin.of(node.webDomain?.let { "https" }, node.webDomain, node.webField)
         }
 
-        override fun idPackage(node: Node): String? = node.idPackage
+        override fun isFocused(node: Node): Boolean = node.focused
 
         override fun field(node: Node): FieldSignals? = node.field
 
@@ -148,19 +149,150 @@ class StructureParserTest {
     }
 
     @Test
-    fun `web domains and the first real id package are collected along the way`() {
+    fun `web domains are collected along the way`() {
         val page = Node(
             "browser",
-            idPackage = "android",
             children = listOf(
-                Node("toolbar", idPackage = "org.example.browser"),
                 Node("web", webDomain = "accounts.example.com", children = listOf(Node("pw", password))),
-                Node("frame", webDomain = "auth.example.net", idPackage = "org.other"),
+                Node("frame", webDomain = "auth.example.net"),
             ),
         )
         val result = scan(page)
         assertEquals(listOf("accounts.example.com", "auth.example.net"), result.webDomains)
-        assertEquals("org.example.browser", result.idPackage)
+    }
+
+    // A page and a frame in it, as Chromium 145 and later send them: one form, each field naming where it is.
+    private fun pageAndFrame(focus: String?, frame: String = "ads.example.net"): Node {
+        fun field(name: String, at: String, signals: FieldSignals) =
+            Node(name, signals, webDomain = at, focused = name == focus)
+        return Node(
+            "form",
+            webDomain = "bank.example",
+            children = listOf(
+                field("user", "bank.example", FieldSignals(autofillHints = listOf("username"))),
+                field("frameUser", frame, FieldSignals(autofillHints = listOf("username"))),
+                field("framePw", frame, password),
+                field("frameCode", frame, FieldSignals(autofillHints = listOf("one-time-code"))),
+                field("pw", "bank.example", password),
+                Node("search", webDomain = "bank.example", focused = focus == "search"),
+            ),
+        )
+    }
+
+    private fun found(result: NodeScan<Node>) = (result.usernames + result.passwords + result.otps).map { it.name }
+
+    @Test
+    fun `only the tapped field's own page or frame is filled, and only its site is matched`() {
+        val page = scan(pageAndFrame(focus = "pw"))
+        assertEquals(listOf("user", "pw"), found(page))
+        assertEquals("bank.example", page.origin?.site)
+
+        val frame = scan(pageAndFrame(focus = "framePw"))
+        assertEquals(listOf("frameUser", "framePw", "frameCode"), found(frame))
+        assertEquals("ads.example.net", frame.origin?.site)
+    }
+
+    @Test
+    fun `a tap on the page outside its login fields still leaves the frame out`() {
+        // The search box isn't a field Bramble reads, but it says where the tap was.
+        assertEquals(listOf("user", "pw"), found(scan(pageAndFrame(focus = "search"))))
+    }
+
+    @Test
+    fun `with no tap to go by, a page and a frame with fields get nothing`() {
+        val result = scan(pageAndFrame(focus = null))
+        assertTrue(found(result).isEmpty())
+        assertNull(result.origin)
+        // All in one place, they are one form.
+        val whole = scan(pageAndFrame(focus = null, frame = "bank.example"))
+        assertEquals(listOf("user", "frameUser", "framePw", "pw", "frameCode"), found(whole))
+    }
+
+    @Test
+    fun `a sandboxed frame has no site, and isn't taken for the page around it`() {
+        val result = scan(pageAndFrame(focus = "framePw", frame = "null"))
+        assertEquals(listOf("frameUser", "framePw", "frameCode"), found(result))
+        assertNull(result.origin?.site)
+        // Still told apart from a screen with no other page on it.
+        assertEquals(listOf("bank.example", "null"), result.webDomains)
+    }
+
+    @Test
+    fun `an engine that names only the page's address gets no site, on any Android version`() {
+        // Chromium before 145, and all of it on Android 8 and 9: a frame's fields look like the page's.
+        val form = Node(
+            "form",
+            webDomain = "bank.example",
+            children = listOf(
+                Node("pw", password, webField = true),
+                Node("framePw", password, webField = true, focused = true),
+            ),
+        )
+        val result = scan(form)
+        assertNull(result.origin?.site)
+        // Still a web page's field, and not one of an app's own.
+        assertEquals(WebOrigin(null, null), result.origin)
+        assertEquals(WebOrigin(null, null), scan(Node(children = listOf(Node("pw", password, webField = true)))).origin)
+    }
+
+    @Test
+    fun `a tap in one window leaves another window's fields out`() {
+        val app = Node("app", children = listOf(Node("appPw", password)))
+        val web = Node("web", webDomain = "example.net", children = listOf(Node("webPw", password, focused = true)))
+        val result = StructureScan.scan(listOf(app, web), Reader())!!
+        assertEquals(listOf("webPw"), found(result))
+        assertEquals("example.net", result.origin?.site)
+    }
+
+    @Test
+    fun `a page cut off before the tapped field never mixes a frame with the page`() {
+        val page = pageAndFrame(focus = "pw")
+        val result = StructureScan.scan(listOf(page), Reader(), maxNodesPerWindow = 4)!!
+        assertTrue(result.truncated)
+        assertTrue(found(result).isEmpty())
+    }
+
+    @Test
+    fun `the text box before a password is not the username when it is in another frame`() {
+        val page = Node(
+            "form",
+            webDomain = "bank.example",
+            children = listOf(
+                Node("frameText", text, webDomain = "ads.example.net"),
+                Node("pw", password, webDomain = "bank.example", focused = true),
+            ),
+        )
+        assertTrue(scan(page).usernames.isEmpty())
+    }
+
+    @Test
+    fun `an app's own fields and a web page in it are separate`() {
+        val app = Node(
+            "app",
+            children = listOf(
+                Node("appPw", password, focused = true),
+                Node("web", webDomain = "example.net", children = listOf(Node("webPw", password))),
+            ),
+        )
+        assertEquals(listOf("appPw"), found(scan(app)))
+        assertNull(scan(app).origin)
+    }
+
+    @Test
+    fun `a field's address is its own, its parent's, or none at all`() {
+        fun of(scheme: String?, host: String?, webField: Boolean = true) = WebOrigin.of(scheme, host, webField)
+        assertEquals(WebOrigin("https", "example.com"), of("https", "example.com"))
+        assertEquals(WebOrigin("https", "example.com"), of("https", "example.com", webField = false))
+        // Android 8 has no scheme.
+        assertEquals(WebOrigin(null, "example.com"), of(null, "example.com"))
+        // No site: a sandboxed frame, one named by scheme alone, and a field the browser names no address for.
+        assertNull(of(null, "null")!!.site)
+        assertNull(of("moz-nullprincipal", "")!!.site)
+        assertNull(of(null, null)!!.site)
+        assertNull(of("", "")!!.site)
+        // The parent's: anything but a web field.
+        assertNull(of(null, null, webField = false))
+        assertNull(of("", "", webField = false))
     }
 
     @Test
@@ -213,6 +345,94 @@ class StructureParserTest {
         val result = scan(Node(webDomain = "www.otto.de", children = listOf(Node("code", code))))
         assertEquals(listOf("code"), result.otps.map { it.name })
         assertTrue(result.usernames.isEmpty() && result.passwords.isEmpty())
+    }
+
+    // One of the code boxes on a UniFi OS console's sign-in, as Chrome sent it (read on device): the
+    // page's inputmode and pattern don't come over, and the label is the text around the row.
+    private fun box(
+        left: Int,
+        top: Int = 406,
+        width: Int = 133,
+        height: Int = 162,
+        name: String = "",
+        id: String = "",
+        label: String = "Two-Factor AuthenticationEnter the 6-digit code from your authenticator app.",
+        maxLength: String = "-1",
+        hint: String = "",
+        type: String = "text",
+    ) = FieldSignals(
+        htmlTag = "input",
+        htmlAttributes = listOf(
+            "name" to name, "type" to type, "label" to label, "ua-autofill-hints" to "", "id" to id,
+            "crowdsourcing-autofill-hints" to "NO_SERVER_DATA", "computed-autofill-hints" to "UNKNOWN_TYPE",
+            "maxlength" to maxLength,
+        ),
+        hint = hint,
+        bounds = FieldBounds(left, top, width, height),
+    )
+
+    // The focused box is a little wider than the rest.
+    private val consoleRow =
+        listOf(box(26, width = 136), box(173), box(320), box(467), box(614), box(758))
+
+    private fun codes(fields: List<FieldSignals>): List<String> =
+        scan(Node(webDomain = "192.168.1.1", children = fields.mapIndexed { i, f -> Node("f$i", f) })).otps.map { it.name }
+
+    @Test
+    fun `a row of six bare boxes is a code`() {
+        val all = listOf("f0", "f1", "f2", "f3", "f4", "f5")
+        assertEquals(all, codes(consoleRow))
+        assertEquals(all, codes(consoleRow.indices.map { box(26 + it * 147, label = "", maxLength = "1") }))
+        // Right to left.
+        assertEquals(all, codes(consoleRow.reversed()))
+    }
+
+    @Test
+    fun `a row of six is still a code beside other fields`() {
+        val search = box(26, top = 26, width = 543, name = "q", label = "Search", hint = "Search")
+        assertEquals(listOf("f1", "f2", "f3", "f4", "f5", "f6"), codes(listOf(search) + consoleRow + search))
+    }
+
+    @Test
+    fun `a box of the row before a password is not taken for the username`() {
+        val fields = consoleRow + box(26, top = 700, width = 543, type = "password")
+        val result = scan(Node(children = fields.mapIndexed { i, f -> Node("f$i", f) }))
+        assertEquals(6, result.otps.size)
+        assertTrue(result.usernames.isEmpty())
+    }
+
+    @Test
+    fun `rows that only look like a code are left alone`() {
+        fun row(n: Int, make: (Int) -> FieldSignals) = codes((0 until n).map(make))
+        fun lastOf(odd: FieldSignals) = codes(consoleRow.dropLast(1) + odd)
+        val none = emptyList<String>()
+        for (n in listOf(4, 5, 7, 12)) assertEquals("$n boxes", none, row(n) { box(26 + it * 147) })
+        assertEquals("named", none, row(6) { box(26 + it * 147, name = "qty$it") })
+        assertEquals("with ids", none, row(6) { box(26 + it * 147, id = "qty$it") })
+        assertEquals("placeholders", none, row(6) { box(26 + it * 147, hint = "0") })
+        assertEquals("own labels", none, row(6) { box(26 + it * 147, label = "Size $it") })
+        assertEquals("three digits each", none, row(6) { box(26 + it * 147, maxLength = "3") })
+        assertEquals("wide", none, row(6) { box(26 + it * 260, width = 254, height = 91) })
+        assertEquals("a column", none, row(6) { box(26, top = 26 + it * 173) })
+        assertEquals("two lines", none, row(6) { box(26 + it % 3 * 147, top = 26 + it / 3 * 173) })
+        assertEquals("a staircase", none, row(6) { box(26 + it * 147, top = 26 + it * 173) })
+        assertEquals("no size", none, row(6) { box(0, top = 0, width = 0, height = 0) })
+        assertEquals("spread out", none, row(6) { box(26 + it * 400) })
+        assertEquals("on top of each other", none, row(6) { box(26 + it * 20) })
+        assertEquals(
+            "a native app's boxes",
+            none,
+            row(6) { FieldSignals(inputType = InputType.TYPE_CLASS_TEXT, bounds = FieldBounds(26 + it * 147, 406, 133, 162)) },
+        )
+        assertEquals("one taller", none, lastOf(box(758, height = 240)))
+        assertEquals("one narrower", none, lastOf(box(758, width = 80)))
+        assertEquals("one a phone number", none, lastOf(box(758, type = "tel")))
+    }
+
+    @Test
+    fun `a page that marks its code keeps only the marked field`() {
+        val marked = FieldSignals(autofillHints = listOf("one-time-code"), htmlTag = "input")
+        assertEquals(listOf("f6"), codes(consoleRow + marked))
     }
 
     @Test

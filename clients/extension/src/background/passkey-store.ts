@@ -18,7 +18,6 @@ import { type PasskeyPlacement, withPasskey } from "@core/vault/passkey";
 import type { EncryptedEntry } from "@core/vault-format";
 import { addLoginEntry } from "./autofill-index";
 import { sendToOffscreen } from "./offscreen-client";
-import { requireActiveVaultId } from "./session";
 import { nextStamp } from "./sync-clock";
 import {
 	broadcastVaultChanged,
@@ -70,11 +69,9 @@ export async function passkeyPrfEval(
 	return res.data as PasskeyPrfOutput;
 }
 
-/** Decrypt every vault entry, including login `passkeys[]`. Requires the vault unlocked. */
-export async function loadDecryptedEntries(): Promise<Entry[]> {
-	// The active vault: read ITS blob and tag every crypto op with it, so a passkey lookup or save
-	// while the active vault isn't the primary can't cross the active VEK with the primary's blob.
-	const vaultId = requireActiveVaultId();
+/** Decrypt every entry of an open vault, including login `passkeys[]`. */
+export async function loadDecryptedEntries(vaultId: string): Promise<Entry[]> {
+	// Read THIS vault's blob and tag every crypto op with it: its key never meets another's file.
 	const blob = await readAndDecodeVault(vaultId);
 	if (blob.entriesCiphertext.length === 0) return [];
 	const outer = await sendToOffscreen({
@@ -127,9 +124,9 @@ function hostname(u: string): string {
 	}
 }
 
-/** Persist a passkey placement: append a new login, or rewrite an existing one's passkeys[]. */
-export async function savePlacement(plan: PasskeyPlacement): Promise<void> {
-	const vaultId = requireActiveVaultId();
+/** Persist a passkey placement in an open vault: append a new login, or rewrite an existing one's
+ * passkeys[]. */
+export async function savePlacement(plan: PasskeyPlacement, vaultId: string): Promise<void> {
 	if (plan.kind === "create") {
 		// The browser's provider refuses bramble.sh before placement, so a create here is a login.
 		if (plan.data.type !== "login") throw new Error("only a login can be placed here");
@@ -142,7 +139,7 @@ export async function savePlacement(plan: PasskeyPlacement): Promise<void> {
 			return [...entries, { id, ...enc, hlc, ...nextCausal({ hlc, bases: [], held: [] }) }];
 		});
 		// Best-effort: surface the new login for autofill before the next rehydrate.
-		await addLoginEntry({
+		addLoginEntry(vaultId, {
 			type: "login",
 			id,
 			hostnames: plan.data.urls.map(hostname).filter(Boolean),
@@ -187,5 +184,5 @@ export async function savePlacement(plan: PasskeyPlacement): Promise<void> {
 			return next;
 		});
 	}
-	await broadcastVaultChanged();
+	await broadcastVaultChanged(vaultId);
 }

@@ -1,8 +1,8 @@
-import { api } from "./content-api";
+import { askPageSettings, followPageSetting } from "./page-settings";
 
 // Settings' Text size on the UI Bramble draws over pages: the picker's fallback and the save card
-// (docs/display-accessibility.md). A step chosen in Settings comes from storage, where the popup
-// leaves it. System is the browser's font size, which any page can read for itself, so following it
+// (docs/display-accessibility.md). A step chosen in Settings comes from the background (page-settings.ts).
+// System is the browser's font size, which any page can read for itself, so following it
 // tells a page nothing new. A page can still measure Bramble's UI and so tell an explicit step,
 // which is why the steps are few.
 
@@ -20,22 +20,10 @@ const valid = (value: unknown): number | null =>
 export function watchTextScale(): void {
 	if (watching) return;
 	watching = true;
-	// Never in the way of the picker: an extension reloaded under the page has no storage left.
-	try {
-		api.storage.local
-			.get(TEXT_SIZE_KEY)
-			.then((stored) => {
-				chosen = valid(stored[TEXT_SIZE_KEY]);
-			})
-			.catch(() => {});
-		api.storage.onChanged.addListener((changes, area) => {
-			if (area === "local" && TEXT_SIZE_KEY in changes) {
-				chosen = valid(changes[TEXT_SIZE_KEY]?.newValue);
-			}
-		});
-	} catch {
-		// The browser's font size it is, then.
-	}
+	askPageSettings();
+	followPageSetting(TEXT_SIZE_KEY, (value) => {
+		chosen = valid(value);
+	});
 }
 
 /** The scale for UI inside `shadow`, measured there so the page's DOM is never touched: the chosen
@@ -52,7 +40,7 @@ export function textScaleIn(shadow: ShadowRoot): number {
 }
 
 /** The scale now, for sizing what holds the UI: it may have changed since the UI was drawn (the
- * stored step arrives a moment after the first picker of a page). */
+ * chosen step can arrive a moment after the first picker of a page). */
 export function currentTextScale(): number {
 	return chosen ?? browser;
 }

@@ -53,6 +53,16 @@ Pages serves them at the clean `/privacy` and `/support` paths (the canonical
 URLs) and redirects the legacy `bramble.sh/privacy.html` /
 `bramble.sh/support.html` URLs to them, so both keep working.
 
+### Scripts
+
+Every built page carries a policy that runs only the site's own scripts
+(`packages/site/src/script-policy.ts`, used by both halves). Astro adds the hash of each `<script>` in
+a component by itself. The build fails on anything else after the page's `<head>`: an `is:inline`
+script, an `onclick=`, or a script in an article's text. A page that loads another site's script names
+it in its frontmatter, as `/donate` does for Stripe:
+`Astro.csp?.insertScriptResource("https://js.stripe.com")`. The build can't see a script that code adds
+later, and `astro dev` has no policy, so try such a page with `build` and `preview`.
+
 ## Version endpoints
 
 - `/desktop/latest.json` and `/android/latest.json`: copies of `updates/*/latest.json`, made at

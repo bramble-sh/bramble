@@ -9,6 +9,7 @@ use futures_util::{
 };
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     pin::pin,
     sync::{Mutex, MutexGuard, OnceLock},
     time::Duration,
@@ -138,25 +139,20 @@ impl Drop for LockedKey {
     }
 }
 
-struct Armed {
-    vault_id: String,
-    digest: [u8; 32],
-}
-
 struct Cached {
-    vault_id: String,
     key: LockedKey,
     at_ms: u64,
     failed: u8,
 }
 
-/// Arming lives only in memory: after a start the master password opens the vault, and the core
-/// arms again.
+/// Arming lives only in memory: after a start the master password opens a vault, and the core
+/// arms it again. Both maps are by vault id.
 #[derive(Default)]
 struct Cache {
-    armed: Option<Armed>,
-    cached: Option<Cached>,
-    /// A sleep delay lock is held, so `PrepareForSleep` wipes the key before suspend.
+    /// The digest of the key each armed vault was open with.
+    armed: HashMap<String, [u8; 32]>,
+    cached: HashMap<String, Cached>,
+    /// A sleep delay lock is held, so `PrepareForSleep` wipes the keys before suspend.
     sleep_lock: bool,
 }
 
@@ -170,63 +166,57 @@ fn digest(key: &str) -> [u8; 32] {
 
 impl Cache {
     fn arm(&mut self, vault_id: &str, session_key: &str) {
-        self.cached = None;
-        self.armed = Some(Armed {
-            vault_id: vault_id.into(),
-            digest: digest(session_key),
-        });
+        self.cached.remove(vault_id);
+        self.armed.insert(vault_id.into(), digest(session_key));
     }
 
     fn disarm(&mut self, vault_id: &str) {
-        if self.armed.as_ref().is_some_and(|a| a.vault_id == vault_id) {
-            self.armed = None;
-        }
-        if self.cached.as_ref().is_some_and(|c| c.vault_id == vault_id) {
-            self.cached = None;
-        }
+        self.armed.remove(vault_id);
+        self.cached.remove(vault_id);
     }
 
-    /// The idle auto-lock is about to drop `session_key`. Kept only when it is the key the armed
-    /// vault was open with, so another vault's key never lands under this vault's id.
-    fn keep(&mut self, session_key: &str, now_ms: u64) {
-        self.cached = self
-            .armed
-            .as_ref()
-            .filter(|a| self.sleep_lock && a.digest == digest(session_key))
-            .and_then(|a| {
-                Some(Cached {
-                    vault_id: a.vault_id.clone(),
-                    key: LockedKey::new(session_key)?,
+    /// The idle auto-lock is about to drop `vault_id`'s `session_key`. Kept only when it is the
+    /// key the vault was armed with, so another vault's key never lands under this vault's id.
+    fn keep(&mut self, vault_id: &str, session_key: &str, now_ms: u64) {
+        self.cached.remove(vault_id);
+        if !self.sleep_lock || self.armed.get(vault_id) != Some(&digest(session_key)) {
+            return;
+        }
+        if let Some(key) = LockedKey::new(session_key) {
+            self.cached.insert(
+                vault_id.into(),
+                Cached {
+                    key,
                     at_ms: now_ms,
                     failed: 0,
-                })
-            });
+                },
+            );
+        }
     }
 
-    fn forget(&mut self) {
-        self.cached = None;
+    fn forget(&mut self, vault_id: &str) {
+        self.cached.remove(vault_id);
+    }
+
+    fn forget_all(&mut self) {
+        self.cached.clear();
     }
 
     fn sleep_guarded(&mut self, held: bool) {
         self.sleep_lock = held;
         if !held {
-            self.cached = None;
+            self.cached.clear();
         }
     }
 
     fn expire(&mut self, now_ms: u64) {
-        if self
-            .cached
-            .as_ref()
-            .is_some_and(|c| now_ms.saturating_sub(c.at_ms) >= CACHE_CAP_MS || now_ms < c.at_ms)
-        {
-            self.cached = None;
-        }
+        self.cached
+            .retain(|_, c| now_ms >= c.at_ms && now_ms - c.at_ms < CACHE_CAP_MS);
     }
 
     fn holds(&mut self, vault_id: &str, now_ms: u64) -> bool {
         self.expire(now_ms);
-        self.cached.as_ref().is_some_and(|c| c.vault_id == vault_id)
+        self.cached.contains_key(vault_id)
     }
 
     /// A scan's verdict for `vault_id`: the key, taken out of the cache, on a match.
@@ -240,13 +230,13 @@ impl Cache {
             return Err(nothing_cached());
         }
         if matched {
-            let c = self.cached.take().expect("held");
+            let c = self.cached.remove(vault_id).expect("held");
             return Ok(c.key.reveal());
         }
-        let c = self.cached.as_mut().expect("held");
+        let c = self.cached.get_mut(vault_id).expect("held");
         c.failed += 1;
         if c.failed >= SCAN_LIMIT {
-            self.cached = None;
+            self.cached.remove(vault_id);
             return Err(BioError::new("lockout", "Too many failed scans"));
         }
         Err(BioError::new("no-match", "Fingerprint not recognised"))
@@ -280,14 +270,18 @@ fn release(
     install(key)
 }
 
-pub fn keep_for_idle() {
-    if let Ok(key) = session_vek() {
-        cache().keep(&key, crate::autolock::now_ms());
+pub fn keep_for_idle(vault_id: &str) {
+    if let Ok(key) = session_vek(vault_id) {
+        cache().keep(vault_id, &key, crate::autolock::now_ms());
     }
 }
 
-pub fn forget() {
-    cache().forget();
+pub fn forget(vault_id: &str) {
+    cache().forget(vault_id);
+}
+
+pub fn forget_all() {
+    cache().forget_all();
 }
 
 pub fn expire() {
@@ -299,7 +293,7 @@ pub fn has(vault_id: &str) -> bool {
 }
 
 pub fn arm(vault_id: &str, _allow_passcode: bool) -> BioResult<()> {
-    let key = session_vek()?;
+    let key = session_vek(vault_id)?;
     cache().arm(vault_id, &key);
     Ok(())
 }
@@ -442,7 +436,7 @@ pub fn unlock(vault_id: &str, focused: impl Fn() -> bool) -> BioResult<()> {
         vault_id,
         matched,
         crate::autolock::now_ms(),
-        install_vek,
+        |key| install_vek(vault_id, key),
     )
 }
 
@@ -595,12 +589,14 @@ mod tests {
 
     const V: &str = "0f8c2a6e-5b1d-4c7e-9a3f-2d6b8e1c4a90";
     const KEY: &str = "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=";
+    const W: &str = "1c7d3b5f-6a2e-4d8f-8b4a-3e7c9f2d5ba1";
+    const OTHER_KEY: &str = "REREREREREREREREREREREREREREREREREREREREREQ=";
 
     fn armed_and_idle() -> Cache {
         let mut c = Cache::default();
         c.sleep_guarded(true);
         c.arm(V, KEY);
-        c.keep(KEY, 1_000);
+        c.keep(V, KEY, 1_000);
         c
     }
 
@@ -617,22 +613,22 @@ mod tests {
     fn nothing_is_kept_without_the_sleep_delay_lock() {
         let mut c = Cache::default();
         c.arm(V, KEY);
-        c.keep(KEY, 1_000);
+        c.keep(V, KEY, 1_000);
         assert!(!c.holds(V, 1_000));
         let mut c = armed_and_idle();
         c.sleep_guarded(false);
         assert!(!c.holds(V, 1_000));
-        c.keep(KEY, 1_000);
+        c.keep(V, KEY, 1_000);
         assert!(!c.holds(V, 1_000));
     }
 
     #[test]
     fn nothing_is_kept_unarmed_or_for_another_vaults_key() {
         let mut c = Cache::default();
-        c.keep(KEY, 1_000);
+        c.keep(V, KEY, 1_000);
         assert!(!c.holds(V, 1_000));
         c.arm(V, KEY);
-        c.keep("b3RoZXIgdmF1bHQncyBrZXk=", 1_000);
+        c.keep(V, OTHER_KEY, 1_000);
         assert!(!c.holds(V, 1_000));
         assert!(!armed_and_idle().holds("another-vault", 1_000));
     }
@@ -640,13 +636,13 @@ mod tests {
     #[test]
     fn any_other_lock_or_disarm_wipes_it() {
         let mut c = armed_and_idle();
-        c.forget();
+        c.forget(V);
         assert!(!c.holds(V, 1_000));
         // Armed still: the next idle lock caches again.
-        c.keep(KEY, 1_000);
+        c.keep(V, KEY, 1_000);
         assert!(c.holds(V, 1_000));
         c.disarm(V);
-        c.keep(KEY, 1_000);
+        c.keep(V, KEY, 1_000);
         assert!(!c.holds(V, 1_000));
     }
 
@@ -669,6 +665,26 @@ mod tests {
     }
 
     #[test]
+    fn each_vault_is_kept_and_wiped_by_itself() {
+        let mut c = armed_and_idle();
+        // Another vault opening arms it, and leaves the one waiting for the fingerprint alone.
+        c.arm(W, OTHER_KEY);
+        assert!(c.holds(V, 1_000));
+        c.keep(W, OTHER_KEY, 2_000);
+        assert_eq!(c.settle(W, false, 2_000).unwrap_err().code, "no-match");
+        assert_eq!(c.settle(V, true, 2_000).unwrap().as_str(), KEY);
+        assert_eq!(c.settle(W, true, 2_000).unwrap().as_str(), OTHER_KEY);
+
+        c.keep(V, KEY, 3_000);
+        c.keep(W, OTHER_KEY, 3_000);
+        c.forget(V);
+        assert!(!c.holds(V, 3_000) && c.holds(W, 3_000));
+        c.keep(V, KEY, 3_000);
+        c.forget_all();
+        assert!(!c.holds(V, 3_000) && !c.holds(W, 3_000));
+    }
+
+    #[test]
     fn rearming_drops_a_key_cached_before() {
         let mut c = armed_and_idle();
         c.arm(V, KEY);
@@ -688,7 +704,7 @@ mod tests {
             std::thread::spawn(move || {
                 wait_started.recv().unwrap();
                 // What `crypto_lock` and the auto-lock do: wipe, then lock.
-                guard(&cache).forget();
+                guard(&cache).forget_all();
                 open.store(false, SeqCst);
                 let _ = locked.send(());
             })

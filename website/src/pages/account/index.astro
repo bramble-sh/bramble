@@ -47,7 +47,18 @@ const MONTHS = [6, 12, 24, 36];
 							Create an account and you get a 25-digit number. Every purchase supports the project and
 							pays for security audits.
 						</p>
-						<Button data-account="create" type="button" class={tint}>Create an account</Button>
+						<Button data-account="create" type="button" class={tint} disabled>Create an account</Button>
+						<label class="flex w-fit items-start gap-2.5 text-sm">
+							<input
+								type="checkbox"
+								data-account="agree"
+								class="mt-px size-4.5 shrink-0 rounded-md border-input-border text-tint-ink focus:ring-tint-ink"
+							/>
+							<span>
+								I agree to the <a href="/terms" target="_blank" class="tint-link">Terms of Service</a> and
+								have read the <a href="/privacy" target="_blank" class="tint-link">Privacy Policy</a>
+							</span>
+						</label>
 						<p data-account="checking" hidden class="text-sm text-muted-foreground">
 							Checking this browser…
 						</p>
@@ -83,6 +94,22 @@ const MONTHS = [6, 12, 24, 36];
 					<Button data-account="confirm-yes" type="button" class={tint}>Yes, it's mine</Button>
 					<Button data-account="confirm-no" type="button" variant="outline">No</Button>
 				</div>
+			</section>
+
+			<section
+				data-account="terms"
+				hidden
+				aria-labelledby="terms-heading"
+				class="mt-11 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-3xl border bg-background p-7"
+			>
+				<div class="max-w-2xl space-y-1">
+					<h2 id="terms-heading" class="text-lg font-semibold">The mailbox has Terms of Service</h2>
+					<p class="text-sm text-muted-foreground">
+						Please read the <a href="/terms" target="_blank" class="tint-link">Terms of Service</a> and
+						the <a href="/privacy" target="_blank" class="tint-link">Privacy Policy</a>.
+					</p>
+				</div>
+				<Button data-account="terms-agree" type="button" class={tint}>I agree to the terms</Button>
 			</section>
 
 			<section
@@ -228,7 +255,11 @@ const MONTHS = [6, 12, 24, 36];
 							<Button data-account="pay" type="button" class:list={[tint, "w-full"]}>Pay $12</Button>
 							<p class="text-sm text-muted-foreground">
 								Plus tax where it applies. A card purchase can be refunded within 14 days, less the days
-								since you bought it.
+								since you bought it. By paying, you agree to the <a
+									href="/terms"
+									target="_blank"
+									class="underline">Terms of Service</a
+								> and ask us to start the mailbox right away.
 							</p>
 						</div>
 
@@ -283,7 +314,13 @@ const MONTHS = [6, 12, 24, 36];
 									href="mailto:support@bramble.sh"
 									class="underline">support@bramble.sh</a
 								> the transaction ID from your wallet, with the months and where you live. We'll reply with a
-								code to enter here within 48 hours. A Monero payment can't be refunded.
+								code to enter here within 48 hours.
+							</p>
+							<p class="text-sm text-muted-foreground">
+								To get a refund within 14 days, less the days used, email us the transaction ID and a Monero
+								address. By paying, you agree to the <a href="/terms" target="_blank" class="underline"
+									>Terms of Service</a
+								> and ask us to start the mailbox as soon as you enter the code.
 							</p>
 							<label for="redeem-code" class="block text-sm font-medium">Code</label>
 							<div class="flex gap-2">
@@ -305,14 +342,21 @@ const MONTHS = [6, 12, 24, 36];
 							<h2 class="text-2xl">Purchases</h2>
 							<p data-account="refund-message" hidden class="text-sm"></p>
 							<p data-account="no-purchases" hidden class="text-sm text-muted-foreground">
-								Nothing to refund. Purchases can be refunded for 14 days.
+								No card purchases in the last 120 days.
+							</p>
+							<p data-account="purchases-kept" hidden class="text-sm text-muted-foreground">
+								Card purchases are listed for 120 days. Download the confirmation to keep it.
 							</p>
 							<ul data-account="purchases" class="divide-y border-y empty:hidden"></ul>
 							<template data-account="purchase-row">
 								<li class="py-3">
 									<div class="flex flex-wrap items-center gap-3">
 										<span data-row="label" class="grow"></span>
-										<Button data-row="refund" type="button" size="sm" variant="outline">Refund</Button>
+										<Button data-row="download" type="button" size="sm" variant="ghost">Download</Button>
+										<!-- Holds the title: a disabled button gets no pointer events. -->
+										<span data-row="refund-why">
+											<Button data-row="refund" type="button" size="sm" variant="outline">Refund</Button>
+										</span>
 										<span data-row="confirm" hidden class="basis-full">
 											<span class="flex flex-wrap items-center gap-2">
 												<span data-row="question" class="text-sm"></span>

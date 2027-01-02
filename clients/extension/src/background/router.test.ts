@@ -90,9 +90,30 @@ describe("router dispatch", () => {
 
 	it("rejects SYNC_* from a content-script sender", async () => {
 		const bg = await loadBackground();
-		for (const type of ["SYNC_LOCAL_PAYLOAD", "SYNC_DEVICE_PUBKEY", "SYNC_APPLY_ROSTER"]) {
+		for (const type of [
+			"SYNC_LOCAL_PAYLOAD",
+			"SYNC_LOCAL_SEAL",
+			"SYNC_DEVICE_PUBKEY",
+			"SYNC_APPLY_ROSTER",
+		]) {
 			const { resp } = await bg.send({ type, payload: {} }, pageSender("example.com", 3));
 			expect(resp).toEqual({ ok: false, error: "forbidden" });
+		}
+	});
+
+	it("takes what only the extension's own pages send from nowhere else", async () => {
+		const bg = await loadBackground();
+		for (const type of [
+			"PASSKEY_PROVIDER_SET_ENABLED",
+			"PASSKEY_PROXY_PAUSE",
+			"PASSKEY_PROXY_RESUME",
+			"POPOUT_CONSUME_HANDOFF",
+			"CORNER_FLUSH_HANDOFF",
+			"CAPTURE_QR_SCAN",
+			"CLIPBOARD_SCHEDULE_CLEAR",
+		]) {
+			const { resp } = await bg.send({ type, payload: {} }, pageSender("example.com", 3));
+			expect([type, resp]).toEqual([type, { ok: false, error: "forbidden" }]);
 		}
 	});
 

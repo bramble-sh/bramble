@@ -2,6 +2,7 @@
 <!-- A dropdown / inline row for an autofill suggestion: icon + name + subtitle. RemoteViews,
      so text is set at runtime (setTextViewText). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/autofill_row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"

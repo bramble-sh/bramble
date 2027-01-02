@@ -378,6 +378,66 @@ ${themeTokens(".tp-card")}
 				background: var(--tp-fill);
 				color: var(--tp-foreground);
 			}
+			/* A vault's name, in its colour. */
+			.tp-vault-tag,
+			button.tp-vault-pick {
+				display: inline-block;
+				align-self: flex-start;
+				box-sizing: border-box;
+				max-width: 100%;
+				padding: 3px 9px;
+				border-radius: 999px;
+				background: var(--tp-wash);
+				color: var(--tp-ink);
+				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-weight: 600;
+				line-height: 1.35;
+				unicode-bidi: plaintext;
+			}
+			/* Cut short here; the menu has the whole name. */
+			.tp-vault-tag,
+			.tp-vault-pick [data-tp-text] {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			:is(.tp-choice-text, .tp-candidate) .tp-vault-tag {
+				margin-top: 5px;
+			}
+			.tp-vault-row {
+				position: relative;
+				flex-direction: row;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+			}
+			/* A new login's, so it lines up with the row that makes one. */
+			.tp-choices + .tp-vault-row {
+				padding-inline-start: 46px;
+			}
+			.tp-vault-row .tp-label {
+				flex-shrink: 0;
+			}
+			button.tp-vault-pick {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				min-width: 0;
+				padding: 6px 10px 6px 13px;
+				border: 0;
+				font-size: calc(14px * var(--tp-text-scale, 1));
+				cursor: pointer;
+			}
+			[dir="rtl"] button.tp-vault-pick {
+				padding: 6px 13px 6px 10px;
+			}
+			.tp-vault-pick svg {
+				flex-shrink: 0;
+			}
+			.tp-vault-pick:focus-visible {
+				outline: 2px solid var(--tp-ink);
+				outline-offset: 2px;
+			}
 			.tp-menu {
 				position: absolute;
 				inset-inline-start: 0;
@@ -404,5 +464,53 @@ ${themeTokens(".tp-card")}
 			}
 			.tp-menu button:hover {
 				background: var(--tp-fill);
+			}
+			.tp-menu button:focus-visible {
+				outline: 2px solid var(--tp-ink);
+				outline-offset: -2px;
+			}
+			.tp-menu.tp-vault-menu {
+				inset-inline: auto 0;
+				top: calc(100% + 6px);
+				bottom: auto;
+				box-sizing: border-box;
+				max-width: 100%;
+				max-height: min(calc(240px * var(--tp-text-scale, 1)), 45vh);
+				overflow-y: auto;
+			}
+			.tp-vault-menu button {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+			}
+			.tp-vault-dot {
+				flex-shrink: 0;
+				width: 10px;
+				height: 10px;
+				border-radius: 999px;
+				background: var(--tp-ink);
+			}
+			.tp-vault-option {
+				min-width: 0;
+				margin-inline-end: auto;
+				unicode-bidi: plaintext;
+			}
+			.tp-vault-state {
+				display: flex;
+				color: var(--tp-muted);
+			}
+			:is(.tp-vault-lock, .tp-vault-check) {
+				flex-shrink: 0;
+				width: 16px;
+				height: 16px;
+			}
+			@media (forced-colors: active) {
+				.tp-vault-tag,
+				button.tp-vault-pick {
+					border: 1px solid CanvasText;
+				}
+				.tp-vault-dot {
+					forced-color-adjust: none;
+				}
 			}
 `;

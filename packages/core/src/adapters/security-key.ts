@@ -29,6 +29,9 @@ export interface SecurityKeyPinAdapter {
 	/** Whether a security key is plugged in, so the unlock screen can ask for its PIN first. */
 	keyPresent(): Promise<boolean>;
 	cancel(): Promise<void>;
+	/** The PIN may be left empty: a key with a fingerprint reader takes the finger instead, and one
+	 * that needs its PIN refuses with "required". */
+	pinOptional?: boolean;
 }
 
 /** Why a key request came back, for the screen to say in place. */
@@ -46,7 +49,9 @@ export type SecurityKeyTrouble =
 	/** The key already unlocks this vault: the same key would only be added twice. */
 	| "already-added"
 	/** Windows saved the new key to a phone or to this PC instead of a security key. */
-	| "not-security-key";
+	| "not-security-key"
+	/** Something other than a security key answered, where only one of those will do. */
+	| "not-portable";
 
 export class SecurityKeyError extends Error {
 	constructor(

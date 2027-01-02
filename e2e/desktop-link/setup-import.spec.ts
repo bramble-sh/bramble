@@ -15,7 +15,7 @@ const EXPORT = path.resolve(
 	"../../clients/extension/src/fixtures/imports/protonpass-vaults.zip",
 );
 // Three more vaults are not what link.spec.ts expects to find.
-test.use({ ownApp: true });
+test.use({ ownApp: "setup-import" });
 
 test("an export's vaults each become a vault in the desktop app, files included", async ({
 	desktop: _,
@@ -26,12 +26,12 @@ test("an export's vaults each become a vault in the desktop app, files included"
 	// the file is set on it as a pick would set it.
 	const listed = await desk<string>(`
 		await front();
-		await click(/^Lock vault$/);
-		const create = /^Create (another|new) vault$/;
-		await waitFor(() => find(create) || find(/choose a different vault$/i));
-		if (!find(create)) await click(/choose a different vault$/i);
-		await click(create);
-		await click(/^Restore or import$/);
+		await click(/^Lock (vault|all vaults)$/);
+		const add = /^Add a vault$/;
+		await waitFor(() => find(add) || find(/choose a different vault$/i));
+		if (!find(add)) await click(/choose a different vault$/i);
+		await click(add);
+		await click(/^Restore or import/);
 		const card = await waitFor(() =>
 			[...document.querySelectorAll("label")].find((l) => l.querySelector("p")?.textContent === "Proton Pass"),
 		).catch(missing("Proton Pass"));
@@ -86,7 +86,7 @@ test("an export's vaults each become a vault in the desktop app, files included"
 
 	// Work was never made; 家族 is on the picker by its own name.
 	const picker = await desk<string[]>(`
-		await click(/^Lock vault$/);
+		await click(/^Lock (vault|all vaults)$/);
 		await waitFor(() => find(/choose a different vault$/i) || find(/Choose a vault/i, "h1,h2"));
 		if (find(/choose a different vault$/i)) await click(/choose a different vault$/i);
 		await waitFor(() => find(/家族/));

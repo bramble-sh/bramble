@@ -22,7 +22,7 @@ import { mobileCrypto } from "../adapters/crypto";
 import { mobileFiles } from "../adapters/files";
 import { mobileSlotMarks } from "../adapters/slot-marks";
 import { mobileStorage } from "../adapters/storage";
-import { notifyExternalChange, onVaultStateChange } from "../adapters/vault-session";
+import { changed, onVaultClosed, onVaultStateChange } from "../adapters/vault-session";
 import { nativeSyncCrypto, type SyncCrypto } from "../native-crypto";
 import { openRelaySocket } from "../relay-socket";
 import { secureStorage } from "../secure-storage";
@@ -39,7 +39,7 @@ export { ACTIVE_VAULT_KEY } from "@core/sync/host/roster-host";
 function loadSyncCrypto(): Promise<SyncCrypto> {
 	return Capacitor.isNativePlatform()
 		? Promise.resolve(nativeSyncCrypto)
-		: loadWasm().then((w) => w as SyncCrypto);
+		: loadWasm().then((w) => ({ ...(w as SyncCrypto), forget_vek: () => w.close_vault() }));
 }
 
 /** The Keychain/Keystore. The plugin reports any error as absent; a device in a group then gets
@@ -100,7 +100,8 @@ const roster = createRosterHost({
 	files: mobileFiles,
 	deviceKeypair: keys.deviceKeypair,
 	onVaultStateChange,
-	notifyExternalChange,
+	onVaultClosed,
+	notifyExternalChange: changed,
 	bus,
 });
 
@@ -117,7 +118,7 @@ export const {
 } = roster;
 
 const enrollment = createEnrollmentHost({
-	crypto: { exportVek: async () => (await loadSyncCrypto()).export_vek() },
+	crypto: { exportVek: async (vaultId) => (await loadSyncCrypto()).export_vek(vaultId) },
 	syncCrypto: loadSyncCrypto,
 	deviceKeypair: keys.deviceKeypair,
 	syncAdmissionSign: keys.syncAdmissionSign,
@@ -132,6 +133,7 @@ const enrollment = createEnrollmentHost({
 		await keys.clearSyncIdentity();
 	},
 	onVaultStateChange,
+	onVaultClosed,
 	bus,
 	roster: {
 		syncTargetVaultId: roster.activeVaultId,

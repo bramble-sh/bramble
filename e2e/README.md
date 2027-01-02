@@ -11,8 +11,10 @@ two are CI-safe.
 | `android/` | `pnpm test:e2e:android` | a device attached | the **shipped** app: uniffi Rust core, native storage |
 | `desktop-link/` | `pnpm test:e2e:desktop-link` | macOS (builds the desktop app) | the real desktop app and extension, linked over native messaging |
 
-`ios/maestro/` holds [Maestro](https://docs.maestro.dev) flows instead, because Playwright can't
-drive the iOS app. They are run by hand; see [below](#iosmaestro-the-ios-app-in-a-simulator).
+`ios/maestro/` and `android/maestro/` hold [Maestro](https://docs.maestro.dev) flows instead, because
+Playwright can't drive the iOS app, or Android's autofill in another app. They are run by hand; see
+below for [iOS](#iosmaestro-the-ios-app-in-a-simulator) and
+[Android](#androidmaestro-autofill-in-chrome-on-an-emulator).
 
 `perf/page-blocking.mjs` is not a suite: it is a plain script (`node
 e2e/perf/page-blocking.mjs [url]`) that loads a real site twice, once with the built Chromium
@@ -35,6 +37,9 @@ card:
 pnpm --filter @vault/platform-extension build:firefox
 FIREFOX_BINARY=/path/to/firefox node e2e/firefox/corner-prompt-typing.mjs
 ```
+
+`firefox/menu-on-top.mjs` is run the same way, before a release that touches the menu: Firefox checks
+that the menu can be seen in a way of its own, which no other suite runs.
 
 The transport-race gate lives under `extension/` but is `testIgnore`d from `playwright.config.ts`:
 it loads its own tiny fixture rather than the built extension, so it needs no build and runs in
@@ -96,8 +101,8 @@ on, you don't know when it's safe to take it.
 
 ### Prove a negative with a positive
 
-"The click did nothing" can't be awaited. Check what the refusal leaves behind (the keyboard hint
-appears, the pending capture is still there, a message count stays put), then do the thing that
+"The click did nothing" can't be awaited. Check what the refusal leaves behind (the menu says it was
+covered, the pending capture is still there, a message count stays put), then do the thing that
 should work and check that it did. A sleep before checking for absence only tells you something
 if it is longer than the thing it is ruling out takes, and that comes from the code, not a guess.
 
@@ -106,6 +111,8 @@ What `helpers.ts` has for it:
 - `browserSees` / `extensionSees`: the browser's own visibility check on the picker or the card,
   covered or shown. A new observer's first report can be wrong while a reopened menu animates in,
   so a view counts once it has held for one report period.
+- `coverPage`: an opaque sheet over the page that clicks pass through, put back over the menu each time
+  the menu goes back on top. It resolves to a way to take it off.
 - `pickerStillUp`: a taken pick starts the menu's collapse in the same event, so right after a key
   or click this says whether it was taken. A taken save card click removes the card the same way.
 - `countBackgroundMessages`: messages of a type that reach the background. One tab's messages
@@ -334,7 +341,9 @@ entries and file, all still there when the popup reopens; a window lending the w
 the link is back the moment it opens; and a worker from before the permission grant bringing the
 link back by itself once the page that lent its pipe has closed. Some need no browser: Export
 selection in the desktop app writing a .bramble that another of its vaults opens, passkeys included,
-and the vault window refusing to load another page or take a link dropped outside a text field.
+the vault window refusing to load another page or take a link dropped outside a text field, and
+several vaults open at once: changing between them, the panel searching them all, each closing by
+its own clock (that one waits out a minute), and Lock closing every one.
 Each test is a flow that once failed when run this way.
 
 `cli-shared-folder.spec.ts` needs no browser either: the command-line app in the desktop app's
@@ -346,6 +355,9 @@ its own. Then through the mailbox with nobody online together, both ways. It nee
 build too (`cargo build` in `clients/cli/src-rust`). macOS ties a keychain item to the program that
 made it, so the spec has the app drop its keys and puts new ones in the scratch keychain readable by
 any program (`security add-generic-password -A`), then restarts the app: a real install asks once.
+macOS still asks on screen for the scratch keychain's password (`scratch`) before each program reads
+them, and both wait until someone answers, so the spec skips itself unless
+`BRAMBLE_E2E_KEYCHAIN_PROMPTS=1`.
 
 ```sh
 pnpm test:e2e:desktop-link
@@ -393,13 +405,16 @@ from the window, so the debug build saves exports into `BRAMBLE_E2E_SAVE_DIR` in
   browsers. It takes about a minute and a half.
 - The app's own log (`desktop-app.log`) lives in the scratch HOME and is attached to a failing test,
   since its stdout is cut off when the app is stopped.
+  Its stdout is in `test-results` too, one file per app (`desktop-app-<spec>.log` for a spec with
+  its own).
 - Playwright cannot see the offscreen document, where sync runs. A raw CDP connection watches the
   extension's contexts instead; a failing test gets its lines as `extension.log`, beside the
   desktop's `desktop-sync.log`.
 - The app starts only for a test that asks for `desktop` (or `ext`, which needs it). One that
   drives the app through `desk` alone and asks for neither gets no app, and every call answers 504.
 - Every spec in a worker shares one app. A spec that leaves it with more vaults on the relay sets
-  `test.use({ ownApp: true })` and gets an app of its own, as `bramble-file.spec.ts` does.
+  `ownApp` to its own name, `test.use({ ownApp: "bramble-file" })`, and gets an app of its own. Two
+  specs with the same value share one.
 
 **Not covered:** Firefox, Windows and Linux, and an older build on either side. To try main's
 extension against this app, build it in a worktree and load its `dist-chromium` by hand.
@@ -432,8 +447,9 @@ pnpm test:e2e:android -- e2e/android/smoke.spec.ts    # only the read-only ones
 ### What CDP can and can't see
 
 It attaches to the WebView, so it sees the app's DOM and nothing else. Native UI — the Android
-autofill sheet, biometric prompts, the system file picker — is invisible. Those need Espresso
-(already declared in `android/app/build.gradle`) or a tool like Maestro.
+autofill sheet, biometric prompts, the system file picker — is invisible. Autofill has
+[Maestro flows](#androidmaestro-autofill-in-chrome-on-an-emulator); the rest need Espresso (already
+declared in `android/app/build.gradle`) or more of those.
 
 ### The extension ↔ device pairing test
 
@@ -474,6 +490,50 @@ vault" deletes somebody's passwords. There is no sandbox and no undo.
 
 ---
 
+## `android/maestro/`: autofill in Chrome on an emulator
+
+`autofill-app-closed.yaml` signs in on a page in Chrome with Bramble as the autofill service. With
+**Auto-lock timeout** at **Until app closes**, it fills a second time without asking, asks once the app
+was closed and opened locked, and asks after a look at an app that is running but locked. It tells the
+two apart by the suggestion itself: **Unlock to autofill**, or **Show all logins**.
+
+It needs an app with no vault, and stops at the welcome screen otherwise. Run it on an emulator started
+with `-read-only`: whatever is done there is gone when it closes, and the vaults it had are back.
+
+```sh
+emulator -avd <name> -read-only -no-snapshot
+adb uninstall app.bramble.mobile   # only on the read-only emulator
+adb install clients/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+adb shell settings put secure autofill_service app.bramble.mobile/.BrambleAutofillService
+node e2e/identity-site/serve.mjs 8770 e2e/ios/maestro/site &
+adb reverse tcp:8770 tcp:8770
+```
+
+Chrome also has to be set to fill from Android's service, or it never asks Bramble. From version 135
+that is **Settings → Autofill and passwords → Autofill settings → Autofill using another service**
+([Google's steps](https://support.google.com/chrome/answer/142893?co=GENIE.Platform%3DAndroid)). The
+emulator's 133 has it behind a feature flag:
+
+```sh
+adb shell am set-debug-app --persistent com.android.chrome   # makes Chrome read the next line's file
+adb shell "echo '_ --disable-fre --enable-features=AutofillVirtualViewStructureAndroid' > /data/local/tmp/chrome-command-line"
+maestro test e2e/android/maestro/chrome-other-service.yaml
+```
+
+Then:
+
+```sh
+maestro test e2e/android/maestro/autofill-app-closed.yaml
+```
+
+The steps that only touch the app come from `ios/maestro/common/`. Unlocking has its own, because the
+keyboard comes up by itself only on iOS. As there, never use `clearState`.
+
+Chrome before 145 doesn't say which site a field is on, so Bramble doesn't suggest the login itself and
+the flow picks it from the list. A restart of the phone also ends the session, but takes the test with
+it; `KeepUnlockedInstrumentedTest` covers that rule. Run so far only on Android 16 with Chrome 133, with
+the suggestion under the field, not above the keyboard.
+
 ## `ios/maestro/`: the iOS app in a simulator
 
 Maestro taps the real app through iOS accessibility, so these flows run the native crypto core and
@@ -490,8 +550,10 @@ rules, and checks both logins were saved, in the generator's style and to the si
 password** and checks the login has the new one. `autofill-insert.yaml` puts a login's password and
 a card's number into a plain text field from the field's AutoFill menu.
 `autofill-keep-unlocked.yaml` sets **Auto-lock timeout** to **Until app closes**, unlocks Bramble's
-sheet on one site's sign-in, then fills another site's without asking again. Saving and generating
-need iOS 26.2 or later, inserting iOS 18.
+sheet on one site's sign-in, then fills another site's without asking again. `autofill-locked.yaml`
+checks the opposite: the sheet asks on every fill at **Immediate**, and after **Lock vault** whatever
+the timeout. `autofill-app-closed.yaml` checks that with **Until app closes** it asks once the app was
+closed, or left locked. Saving and generating need iOS 26.2 or later, inserting iOS 18.
 
 ```sh
 brew tap mobile-dev-inc/tap

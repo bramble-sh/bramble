@@ -11,7 +11,7 @@
 //   BRAMBLE_EXTENSION=<dist-chromium> IOS_INSPECT_PORT=9322 node e2e/ios/sync-on-simulator.mjs
 
 import { rmSync } from "node:fs";
-import { connectApp, fullCode, launchExtension } from "./simulator.mjs";
+import { connectApp, createVault, fullCode, launchExtension } from "./simulator.mjs";
 
 const PW = "Zx9-mQ2-vLp7-wK4-tR8";
 const EXTENSION = process.env.BRAMBLE_EXTENSION;
@@ -26,6 +26,7 @@ const addLoginInPopup = async (popup, name) => {
 	await popup.getByLabel(/Username or email/i).fill("octocat@example.com");
 	await popup.getByLabel(/^Password$/).first().fill("hunter2-c0rrect-h0rse");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await popup.getByRole("button", { name: "Go back", exact: true }).click();
 	await popup.getByText(name).waitFor();
 };
 
@@ -37,11 +38,7 @@ try {
 	// --- a vault on the extension, invited over the hosted relay ---
 	const setup = await ext.context.newPage();
 	await setup.goto(`chrome-extension://${ext.id}/options.html`);
-	const pw = setup.locator('input[type="password"]');
-	await pw.nth(0).fill(PW);
-	await pw.nth(1).fill(PW);
-	await setup.getByRole("button", { name: "Create vault" }).click();
-	await setup.getByRole("button", { name: /I've saved it/i }).click();
+	await createVault(setup, PW);
 	const popup = await ext.context.newPage();
 	await popup.goto(`chrome-extension://${ext.id}/popup.html?detached=1`);
 	await popup.getByRole("button", { name: /Add New/i }).waitFor();
@@ -56,14 +53,14 @@ try {
 	log("invite ready");
 
 	// --- the app joins ---
-	if (await app.call("has", "Create your vault")) await app.call("click", "Create your vault");
+	await app.clickWhenThere("^Add a vault$");
 	await app.clickWhenThere("^Join a device");
 	if (await app.call("has", "Enter code instead")) await app.call("click", "Enter code instead");
 	await app.until("the code field", () => app.call("fill", "Type the 16-digit code", code));
 	await app.until("the password field", () => app.call("fill", "Master password", PW));
 	await app.clickWhenThere("^Join vault");
-	await setup.getByText(/Is this your device\?/i).waitFor({ timeout: 120_000 });
-	await setup.getByRole("button", { name: /They match, approve/i }).click();
+	await setup.getByText("Does the other device show these?").waitFor({ timeout: 120_000 });
+	await setup.getByRole("button", { name: "Yes, approve" }).click();
 	await app.until("the joined vault", () => app.call("has", "^Lock vault"), 120_000);
 	log("joined");
 	await popup.waitForTimeout(15_000);
@@ -83,6 +80,7 @@ try {
 		await app.call("fill", "Username or email", "octocat@example.com");
 		await app.call("fill", "^Password$", "hunter2-c0rrect-h0rse");
 		await app.clickWhenThere("Save Login");
+		await app.clickWhenThere("^Go back$");
 		await app.until(`${name} on the app`, async () => (await app.call("text")).includes(name));
 		const t = Date.now();
 		await popup.getByText(name).waitFor({ timeout: WITHIN_MS });

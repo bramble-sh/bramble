@@ -24,20 +24,28 @@ import {
 	toProviderConfig,
 } from "@core/backup/config";
 import { createSaveTrigger, onSaveNoted, readSavedAt, timerWake } from "@core/backup/on-save";
-import { backupPlanner, runScheduledBackups, type VaultBackup } from "@core/backup/run";
+import {
+	backupPlanner,
+	openCredsWith,
+	runScheduledBackups,
+	type VaultBackup,
+} from "@core/backup/run";
+import { backupProtection } from "@core/backup/two-factor";
 import { onBlobArrived } from "@core/sync/blob-arrivals";
 import type { BlobStore } from "@core/vault/blob-store";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
-import { mobileCrypto } from "./adapters/crypto";
+import { cryptoFor } from "./adapters/crypto";
 import { mobileFiles } from "./adapters/files";
 import { mobileHttp } from "./adapters/http";
 import { mobileStorage } from "./adapters/storage";
 import { onVaultStateChange } from "./adapters/vault-session";
 
-/** Mirrors the lock state rather than asking for it: the VEK is what a run actually needs, and
+/** Whether any vault is open. Mirrors the lock state rather than asking for it: the VEK is what a run actually needs, and
  * only the crypto adapter knows when it appears and disappears. Starts locked, because it is. */
 let unlocked = false;
 let running = false;
+/** A vault opened during a run, which may have passed it by. */
+let runAgain = false;
 
 // Tags each vault's cached attachment list. Held in memory only, so nothing that writes the app's
 // stored settings can read it; a list from an earlier run of the app is not trusted, and a locked
@@ -112,7 +120,7 @@ async function listVaults(): Promise<VaultBackup[]> {
 }
 
 /**
- * Run any due and changed backup, if the vault is open. No-op otherwise.
+ * Run any due and changed backup, for the vaults that are open. No-op otherwise.
  *
  * Exported for the Settings screen's own trigger and for tests; the listeners below are the
  * ordinary path.
@@ -127,11 +135,11 @@ export async function runDueBackups(): Promise<void> {
 		planBackup({
 			vault: vault.blob,
 			blobs: vaultBlobs(vault.id),
-			// The one global key: it opens only the unlocked vault's payload, which is also the only
-			// vault whose targets can run here. Any other vault's list is the one cached at its last
-			// unlock, or the vault waits.
-			decryptWithVek: (iv, ct) => mobileCrypto.decryptWithVek(iv, ct),
+			// Its own key, so only while it's open, which is also when its targets can run here. A
+			// closed vault's list is the one cached at its last unlock, or the vault waits.
+			decryptWithVek: (iv, ct) => cryptoFor(vault.id).decryptWithVek(iv, ct),
 			listCache: metaListCache(mobileStorage, vault.id, listTagKey),
+			protection: backupProtection({ meta: mobileStorage, crypto: cryptoFor(vault.id) }, vault.id),
 		}),
 	);
 	try {
@@ -151,19 +159,10 @@ export async function runDueBackups(): Promise<void> {
 				savedAt: (vaultId) => readSavedAt(mobileStorage, vaultId),
 				hashVault: planner.fingerprint,
 				blocked: planner.blocked,
-				openCreds: async (_vaultId, creds) => {
+				openCreds: async (vaultId, creds) => {
 					// No VEK once locked, and no new work either: this target stays due and goes next
 					// time, rather than failing.
-					if (!unlocked) return null;
-					try {
-						return {
-							plaintext: await mobileCrypto.decryptWithVek(creds.iv, creds.ciphertext),
-						};
-					} catch {
-						// Null is a skip, not a failure: this is what a target wrapped under another
-						// vault's key looks like, and nothing is wrong with the run.
-						return null;
-					}
+					return unlocked ? openCredsWith(cryptoFor(vaultId), creds) : null;
 				},
 				upload: async (_vaultId, t, secrets, vault) => {
 					// Not gated: the credential was unwrapped before the lock, and stopping now would
@@ -184,6 +183,7 @@ export async function runDueBackups(): Promise<void> {
 							keep: t.keep,
 							vaultId: keyVaultIdFor(t, vault.id),
 							record: t,
+							twoFactor: await planner.twoFactor(vault),
 						});
 						return done.record;
 					} finally {
@@ -204,6 +204,10 @@ export async function runDueBackups(): Promise<void> {
 		}
 	} finally {
 		running = false;
+		if (runAgain) {
+			runAgain = false;
+			void runDueBackups();
+		}
 	}
 }
 
@@ -219,7 +223,9 @@ export async function runDueBackups(): Promise<void> {
 export function startBackupRuns(): () => void {
 	const offState = onVaultStateChange((locked) => {
 		unlocked = !locked;
-		if (!locked) void runDueBackups();
+		if (locked) return;
+		if (running) runAgain = true;
+		else void runDueBackups();
 	});
 	const resume = CapacitorApp.addListener("resume", () => void runDueBackups());
 	// A file a waiting backup needed may just have arrived; the run is a no-op if not.

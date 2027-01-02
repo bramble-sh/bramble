@@ -48,6 +48,12 @@ export class MailboxApiError extends Error {
 	}
 }
 
+/** The server doesn't list this device as active: removed, an old deactivation replayed, another
+ * server, or one that lost its data. */
+export const isUnlisted = (err: unknown): boolean =>
+	err instanceof MailboxApiError &&
+	(err.code === "not_active" || err.code === "not_member" || err.code === "not_found");
+
 export interface SignedRequest {
 	method: "GET" | "PUT";
 	url: string;
@@ -56,6 +62,8 @@ export interface SignedRequest {
 
 export interface MailboxApi {
 	readonly mailboxId: string;
+	/** The server's origin. */
+	readonly server: string;
 	/** The account number this API was built with, or null. */
 	readonly account: string | null;
 	/** Now on the server's clock, as corrected by stale_time answers. */
@@ -171,6 +179,7 @@ export function mailboxApi(deps: {
 
 	return {
 		mailboxId: deps.mailboxId,
+		server: base.origin,
 		account,
 		serverNow: () => now() + offset,
 		create: async (body) =>

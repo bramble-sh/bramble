@@ -23,7 +23,10 @@ apps cannot, so they only say a newer version exists and point at it. Code:
 - **Android:** "Update now" opens the signed APK from the GitHub release in the browser, which
   downloads it; tapping the download installs it over the current app. Android refuses an APK whose
   signing certificate differs from the installed one, so a substituted file cannot replace Bramble.
-  The app still accepts only a `.apk` under this repo's `releases/download/` URL.
+  That check covers only an APK with Bramble's own package name: any other installs as a separate app.
+  So the app also accepts only `releases/download/<tag>/<file>.apk` in this repo, compared after the
+  address is parsed, and checks it again when the saved result is read back. It doesn't download the
+  file itself, so it can't check the manifest's `sha256`.
 - Closing the card records that version; the next newer one shows it again.
 - Settings → About → Updates has "Check for updates when Bramble opens". It is on by default, like
   the desktop's, because a fix that reaches nobody fixes nothing. Off means no request at all and no

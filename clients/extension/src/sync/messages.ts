@@ -187,6 +187,7 @@ export const SyncEventMsgSchema = z.object({
 	sasEmoji: z.array(z.number().int()).optional(),
 	label: z.string().optional(),
 	triesLeft: z.number().int().optional(),
+	claimed: z.boolean().optional(),
 });
 export type SyncEventMsg = z.infer<typeof SyncEventMsgSchema>;
 

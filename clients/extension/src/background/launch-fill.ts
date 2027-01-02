@@ -14,6 +14,7 @@ export type LaunchGrant = Readonly<{
 	entryId: string;
 	owner: AutofillSessionOwner;
 	protocol: string;
+	hostname: string;
 	expiresAt: number;
 }>;
 
@@ -23,9 +24,23 @@ export function armLaunchGrant(
 	tabId: number,
 	entryId: string,
 	owner: AutofillSessionOwner,
-	protocol: string,
+	{ protocol, hostname }: URL,
 ): void {
-	grants.set(tabId, { entryId, owner, protocol, expiresAt: Date.now() + LAUNCH_FILL_TTL_MS });
+	const expiresAt = Date.now() + LAUNCH_FILL_TTL_MS;
+	grants.set(tabId, { entryId, owner, protocol, hostname, expiresAt });
+}
+
+/** Whether `hostname` is one the grant was for: the host opened, one under it, or one the login has
+ * saved. Never a sibling, which a login's own rule accepts for a pick. */
+export function grantCovers(
+	grant: LaunchGrant,
+	saved: readonly string[],
+	hostname: string,
+): boolean {
+	return (
+		hostname === grant.hostname.replace(/^www\./, "") ||
+		[grant.hostname, ...saved].some((h) => hostname === h || hostname.endsWith(`.${h}`))
+	);
 }
 
 /** The tab's grant, dropping one that has expired or outlived its session. */

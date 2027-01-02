@@ -14,6 +14,7 @@ vi.mock("./vek-store", () => ({
 	getVek: (id: string) => (id === "locked" ? null : `vek:${id}`),
 	setVek: host.setVek,
 	resolveActiveVaultId: async () => "active",
+	unwrapsSlot: (type: string) => type.startsWith("CRYPTO_UNWRAP_"),
 }));
 
 const bridge: SyncBridge = {
@@ -184,6 +185,24 @@ describe("a save's batch encrypt through the seam", () => {
 			plaintextJsons: ["a"],
 			vekB64: "vek:v1",
 		});
+	});
+});
+
+describe("two-factor slots through the seam", () => {
+	it("injects the tagged vault's VEK into the calls an open vault makes", async () => {
+		const client = await import("./offscreen-client");
+		client.setInProcessSyncBridge(bridge);
+		for (const type of [
+			"CRYPTO_VERIFY_TWO_FACTOR_PASSWORD",
+			"CRYPTO_REWRAP_TWO_FACTOR_SLOTS",
+			"CRYPTO_MAKE_TWO_FACTOR_SLOTS",
+		]) {
+			await client.sendToOffscreen({ type, vaultId: "v1", payload: { password: "pw" } });
+			expect(host.handleHostMessage).toHaveBeenLastCalledWith(type, {
+				password: "pw",
+				vekB64: "vek:v1",
+			});
+		}
 	});
 });
 

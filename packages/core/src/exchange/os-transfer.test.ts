@@ -22,6 +22,7 @@ function adapter(over: Partial<CredentialExchangeAdapter> = {}): CredentialExcha
 			await build("1.0");
 		},
 		hasPendingImport: async () => false,
+		onImportAvailable: () => () => {},
 		claimImportToken: async () => null,
 		redeemImportToken: async () => "{}",
 		...over,

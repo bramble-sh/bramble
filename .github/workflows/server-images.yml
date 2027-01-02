@@ -1,4 +1,5 @@
 name: Server images
+run-name: Server images ${{ inputs.image }} ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
 # Publishes the self-hostable servers as Docker images, for amd64 and arm64, on GitHub's container
 # registry and on Docker Hub, so self-hosters can pull one rather than build it:
 #

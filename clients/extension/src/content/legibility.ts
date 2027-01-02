@@ -26,6 +26,14 @@ function effectiveOpacity(el: Element): number {
 	return out;
 }
 
+/** Whether `host` is drawn near-opaque, unfiltered and unclipped. */
+export function isLegible(host: HTMLElement): boolean {
+	const cs = getComputedStyle(host);
+	if (cs.visibility !== "visible" || cs.display === "none") return false;
+	if (effectiveOpacity(host) < 0.9) return false;
+	return cs.filter === "none" && cs.mixBlendMode === "normal" && cs.clipPath === "none";
+}
+
 /** Whether `host` is on screen, near-opaque, unfiltered, unclipped and topmost at its centre. */
 export function hostIsTrustworthy(host: HTMLElement): boolean {
 	const rect = host.getBoundingClientRect();
@@ -38,10 +46,7 @@ export function hostIsTrustworthy(host: HTMLElement): boolean {
 	) {
 		return false;
 	}
-	const cs = getComputedStyle(host);
-	if (cs.visibility !== "visible" || cs.display === "none") return false;
-	if (effectiveOpacity(host) < 0.9) return false;
-	if (cs.filter !== "none" || cs.mixBlendMode !== "normal" || cs.clipPath !== "none") return false;
+	if (!isLegible(host)) return false;
 	// elementFromPoint resolves to the host (closed shadow); an unrelated element means an overlay.
 	const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
 	if (!top) return false;

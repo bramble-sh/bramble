@@ -5,7 +5,7 @@ import {
 	formatAccountNumber,
 } from "@vault/core/src/sync/mailbox/protocol.ts";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { ROW_BYTES } from "../core/messages.ts";
+import { arrivingBytes, DELIVERY_BYTES, ROW_BYTES } from "../core/quota.ts";
 import {
 	accountKey,
 	accountStatus,
@@ -144,6 +144,10 @@ describe("paid time", () => {
 		await expect(
 			credit(db(), accountId, Number.NaN, `op9:${accountId}`, Date.now()),
 		).rejects.toThrow();
+		for (const days of [36_501, -36_501, Number.MAX_SAFE_INTEGER])
+			await expect(
+				credit(db(), accountId, days, `op10:${accountId}`, Date.now()),
+			).rejects.toThrow();
 	});
 });
 
@@ -159,8 +163,9 @@ describe("quota", () => {
 			key,
 			{ quotaBytes: 100, maxMailboxes: 20 },
 			Date.now,
+			arrivingBytes(),
 		);
-		const used = 70 + 2 * ROW_BYTES;
+		const used = 70 + 2 * (ROW_BYTES + DELIVERY_BYTES);
 		expect(await entitlement.usage(one.id)).toEqual({ usedBytes: used, quotaBytes: 100 });
 		expect((await accountStatus(db(), accountId, 100)).usedBytes).toBe(used);
 	});
@@ -174,7 +179,9 @@ describe("quota", () => {
 		expect((await two.b.request("PUT", `/v1/mailboxes/${two.id}/wants`, { hashes })).status).toBe(
 			204,
 		);
-		expect((await accountStatus(db(), accountId, 1)).usedBytes).toBe(30 + 3 * ROW_BYTES);
+		expect((await accountStatus(db(), accountId, 1)).usedBytes).toBe(
+			30 + 3 * ROW_BYTES + DELIVERY_BYTES,
+		);
 	});
 
 	it("a mailbox moved to another account counts against it from then on", async () => {
@@ -190,7 +197,9 @@ describe("quota", () => {
 		);
 		expect(moved.status).toBe(204);
 		expect((await accountStatus(db(), from.accountId, 100)).usedBytes).toBe(0);
-		expect((await accountStatus(db(), to.accountId, 100)).usedBytes).toBe(30 + ROW_BYTES);
+		expect((await accountStatus(db(), to.accountId, 100)).usedBytes).toBe(
+			30 + ROW_BYTES + DELIVERY_BYTES,
+		);
 	});
 });
 
@@ -390,7 +399,7 @@ describe("the RPC billing uses", () => {
 		expect(summary).toMatchObject({
 			id: accountId,
 			frozen: false,
-			usedBytes: 30 + ROW_BYTES,
+			usedBytes: 30 + ROW_BYTES + DELIVERY_BYTES,
 			mailboxes: 2,
 		});
 		expect(Object.keys(summary ?? {}).sort()).toEqual([

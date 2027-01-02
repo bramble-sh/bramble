@@ -2,12 +2,13 @@
 // the inviter's static key, the joiner introduces itself, the user confirms the SAS, and only
 // then does the inviter seal {vek, roster, entries} over the Noise session. See docs/p2p-sync.md.
 
+import type { CryptoAdapter } from "../../adapters/crypto";
 import { flagValue } from "../../dev-flags";
 import { flags } from "../../flags";
 import { base64ToBytes, bytesToBase64 } from "../../util/bytes";
 import { withTimeout } from "../../util/with-timeout";
 import { buildVaultBytes, type VaultBuildCrypto, wrapPasswordSlot } from "../../vault/build-vault";
-import { withTravellingKeys } from "../../vault/unlock-keys";
+import { readKeyRecords, withTravellingKeys } from "../../vault/unlock-keys";
 import { type RecoverySlot, SLOT_KIND_RECOVERY, verifierPrefix } from "../../vault-format";
 import {
 	decodeEnrollmentBundle,
@@ -116,8 +117,10 @@ interface EnrollHandshakeWasm extends PumpWasm, ShortCodeKemWasm {
 
 /** The vault-crypto slice enrollment needs (the VEK is loaded in the wasm). */
 interface CryptoWasm {
-	export_vek(): Awaitable<string>;
 	unlock_with_vek(vekB64: string): Awaitable<void>;
+	/** Drops the key unlock_with_vek loaded, where the core keeps one per open vault: joining opens
+	 * no vault, the unlock after it does. */
+	forget_vek?(): Awaitable<void>;
 	generate_salt(): Awaitable<string>;
 	generate_slot_id(): Awaitable<string>;
 	wrap_vek_password(
@@ -127,6 +130,7 @@ interface CryptoWasm {
 		magicVersion: Uint8Array,
 	): Awaitable<{ verifier: string; wrapIv: string; wrappedVek: string }>;
 	encrypt_with_vek(plaintext: string): Awaitable<{ iv: string; ciphertext: string }>;
+	decrypt_with_vek(iv: string, ciphertext: string): Awaitable<string>;
 	/** Constant-time verifier check (no VEK unwrap) used to prove the joiner's typed
 	 * password matches the inviter's existing master password. */
 	verify_password_slot(
@@ -166,9 +170,9 @@ export interface EnrollOptions {
 	/** Inviter: the bundle's non-secret parts (the VEK is added from the wasm here). */
 	roster?: RosterPayload;
 	entries?: EntriesPayload;
-	/** Inviter: this vault's VEK (base64), captured when the invite starts. REQUIRED, with no
-	 * export_vek() fallback: that reads whatever is loaded at SEND time, so an invite outliving a
-	 * vault switch ships the wrong key. See docs/multiple-vaults.md "Enrollment". */
+	/** Inviter: this vault's VEK (base64), or on desktop what stands in for it, captured when the
+	 * invite starts. REQUIRED, with no fallback to whatever is loaded at SEND time: an invite
+	 * outliving a vault switch would ship the wrong key. See docs/multiple-vaults.md "Enrollment". */
 	vekB64?: string;
 	/** Inviter: this device's own password-slot fields (base64), shipped so the joiner
 	 * can prove its typed password matches. Omitted when there is no password slot. */
@@ -227,8 +231,9 @@ export interface EnrollOptions {
 	onShortCodeWrongTry?: (triesLeft: number) => void;
 	/** Inviter: too many wrong tries, so the short code no longer works. The full code still does. */
 	onShortCodeWithdrawn?: () => void;
-	/** Inviter: the short code no longer works because its room couldn't open or it was used. */
-	onShortCodeEnded?: () => void;
+	/** Inviter: the short code no longer works, because a device used it (`claimed`) or its room
+	 * couldn't open. */
+	onShortCodeEnded?: (claimed: boolean) => void;
 	/** Mesh joiner + ICE fetch, overridden in tests with fakes. Same seam as MeshSessionOptions. */
 	join?: MeshSessionOptions["join"];
 	fetchIce?: MeshSessionOptions["fetchIce"];
@@ -319,14 +324,14 @@ export async function startEnroll(role: EnrollRole, opts: EnrollOptions): Promis
 				onWithdrawn: () => opts.onShortCodeWithdrawn?.(),
 				onClaimed: () => {
 					opts.report("short code used: connecting…");
-					opts.onShortCodeEnded?.();
+					opts.onShortCodeEnded?.(true);
 				},
 			});
 			if (courierDone) courier.stop();
 		} catch (e) {
 			// The full code still works, so the invite goes on without it.
 			opts.report(`⚠ short code unavailable: ${(e as Error).message}`);
-			opts.onShortCodeEnded?.();
+			opts.onShortCodeEnded?.(false);
 		}
 	}
 	opts.report(role === "inviter" ? "waiting for a device to join…" : "connecting to inviter…");
@@ -337,16 +342,17 @@ export async function startEnroll(role: EnrollRole, opts: EnrollOptions): Promis
 // synchronous (extension) path. The joiner shares the offscreen wasm with the per-op seam, so a
 // concurrent crypto op could otherwise clobber the loaded vek between the joiner's wraps.
 //
-// Mobile's calls are async, so this chains a .then instead. That is NOT because mobile has no
-// contention — it has a single process-global VEK, so it has the most — but because there is no
-// synchronous option there. The joiner is safe regardless: it is rebuilding a vault from a bundle,
-// so the key it loads here is the one it just received, not one it looked up.
+// Mobile's and desktop's calls are async, so this chains a .then instead. The joiner is safe
+// regardless: their core keeps this key apart from every open vault's, under no name.
 function loadThen<T>(wasm: CryptoWasm, vekB64: string, op: () => Awaitable<T>): Promise<T> {
 	const r = wasm.unlock_with_vek(vekB64);
 	return r instanceof Promise ? r.then(op) : Promise.resolve(op());
 }
 
-function wasmSlotCrypto(wasm: CryptoWasm, vekB64: string): VaultBuildCrypto {
+function wasmSlotCrypto(
+	wasm: CryptoWasm,
+	vekB64: string,
+): VaultBuildCrypto & Pick<CryptoAdapter, "decryptWithVek"> {
 	return {
 		generateSalt: () => Promise.resolve(wasm.generate_salt()),
 		generateSlotId: () => Promise.resolve(wasm.generate_slot_id()),
@@ -355,6 +361,7 @@ function wasmSlotCrypto(wasm: CryptoWasm, vekB64: string): VaultBuildCrypto {
 				wasm.wrap_vek_password(i.password, i.saltB64, i.slotIdB64, i.magicVersion),
 			),
 		encryptWithVek: (p) => loadThen(wasm, vekB64, () => wasm.encrypt_with_vek(p)),
+		decryptWithVek: (iv, ct) => loadThen(wasm, vekB64, () => wasm.decrypt_with_vek(iv, ct)),
 	};
 }
 
@@ -831,9 +838,9 @@ export async function sendBundle(
 	channel: Channel,
 	sess: Session,
 ): Promise<void> {
-	// No ambient export_vek() fallback: it reads whatever key is loaded at THIS moment, so an
-	// invite that outlived a vault switch would ship the wrong vault's key. Refusing is safe (the
-	// user retries the invite); sending is not (the joiner rebuilds a vault nothing can open).
+	// No fallback to whichever key is loaded at THIS moment: an invite that outlived a vault switch
+	// would ship the wrong vault's key. Refusing is safe (the user retries the invite); sending is
+	// not (the joiner rebuilds a vault nothing can open).
 	if (!opts.vekB64) throw new Error("enroll: refusing to send a bundle without an explicit VEK");
 	const bundle = encodeEnrollmentBundle({
 		vek: opts.vekB64,
@@ -847,6 +854,34 @@ export async function sendBundle(
 	// transport. That wait is bounded and sits upstream of stop(), unlike the unbounded ack this
 	// replaced, which is what held the invite open indefinitely.
 	await sendSecure(channel, opts.wasm, sess.sessionId, bundle);
+}
+
+/** The received vault as a file of this device's own, under the group's key: loaded for this and
+ * nothing else. */
+async function rebuildVault(
+	opts: EnrollOptions,
+	bundle: ReturnType<typeof decodeEnrollmentBundle>,
+): Promise<Uint8Array> {
+	await opts.wasm.unlock_with_vek(bundle.vek);
+	const slotCrypto = wasmSlotCrypto(opts.wasm, bundle.vek);
+	const slot = await wrapPasswordSlot(slotCrypto, opts.password ?? "");
+	// Copy the inviter's recovery slot(s) verbatim: they wrap the same (group) VEK, so the group's
+	// recovery code unlocks this device too. Without this the rebuilt vault would have no recovery
+	// path (it's rebuilt with just the unlock slot above).
+	const recoverySlots: RecoverySlot[] = (bundle.recoverySlots ?? []).map((s) => ({
+		kind: SLOT_KIND_RECOVERY,
+		slotId: base64ToBytes(s.slotIdB64),
+		salt: base64ToBytes(s.saltB64),
+		verifier: base64ToBytes(s.verifierB64),
+		wrapIv: base64ToBytes(s.wrapIvB64),
+		wrappedVek: base64ToBytes(s.wrappedVekB64),
+	}));
+	// The security keys that travel with the vault go in now, so they work as soon as the join is done.
+	const own = [slot, ...recoverySlots];
+	const slots = flagValue("securityKeySync")
+		? withTravellingKeys(own, await readKeyRecords(slotCrypto, bundle.entries.settings))
+		: own;
+	return buildVaultBytes(slotCrypto, slots, bundle.entries);
 }
 
 export async function receiveBundle(
@@ -902,26 +937,7 @@ export async function receiveBundle(
 		opts.onJoinError?.(PASSWORD_DIFFERS);
 		return;
 	}
-	await opts.wasm.unlock_with_vek(bundle.vek); // adopt the group VEK (stays in the wasm)
-	const slotCrypto = wasmSlotCrypto(opts.wasm, bundle.vek);
-	const slot = await wrapPasswordSlot(slotCrypto, opts.password ?? "");
-	// Copy the inviter's recovery slot(s) verbatim: they wrap the same (group) VEK, so the group's
-	// recovery code unlocks this device too. Without this the rebuilt vault would have no recovery
-	// path (it's rebuilt with just the unlock slot above).
-	const recoverySlots: RecoverySlot[] = (bundle.recoverySlots ?? []).map((s) => ({
-		kind: SLOT_KIND_RECOVERY,
-		slotId: base64ToBytes(s.slotIdB64),
-		salt: base64ToBytes(s.saltB64),
-		verifier: base64ToBytes(s.verifierB64),
-		wrapIv: base64ToBytes(s.wrapIvB64),
-		wrappedVek: base64ToBytes(s.wrappedVekB64),
-	}));
-	// The security keys that travel with the vault go in now, so they work as soon as the join is done.
-	const own = [slot, ...recoverySlots];
-	const slots = flagValue("securityKeySync")
-		? withTravellingKeys(own, bundle.entries.settings)
-		: own;
-	const bytes = await buildVaultBytes(slotCrypto, slots, bundle.entries);
+	const bytes = await rebuildVault(opts, bundle).finally(() => opts.wasm.forget_vek?.());
 	// Flush barrier, so the inviter doesn't tear down mid-transfer (see awaitReceipt). An older
 	// inviter has stopped by now and never reads it; an unread frame is cheaper than a truncation.
 	await sendSecure(channel, opts.wasm, sess.sessionId, RECEIPT);

@@ -23,43 +23,45 @@ import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.TextViewCompat
-import uniffi.vault_crypto.exportVek
-import uniffi.vault_crypto.isLocked
-import uniffi.vault_crypto.lock
-import uniffi.vault_crypto.unlockWithVek
 import uniffi.vault_crypto.unwrapVekPassword
 
 // Shared auth-first unlock screen for Bramble's out-of-process providers (the classic
 // AutofillService AND the Credential Manager passkey provider). Renders the biometric +
-// master-password unlock, loads the VEK into the shared Rust core, slides the keep-unlocked
-// window, then hands control to the subclass via onVekReady. A live keep-unlocked session skips
-// the screen entirely. Nothing about the vault is shown before unlock; if we did the unlocking
-// we relock on finish so the decrypted core never leaks past this task. See docs/mobile-port.md.
+// master-password unlock, opens the vault in the shared Rust core, slides its keep-unlocked
+// window, then hands control to the subclass via onOpened. A live keep-unlocked session skips
+// the screen entirely. Nothing about a vault is shown before it is unlocked, and the screen closes
+// every vault it opened when it is done, so the decrypted core never leaks past this task. See
+// docs/mobile-port.md.
 @RequiresApi(Build.VERSION_CODES.O)
 abstract class BrambleUnlockActivity : AppCompatActivity() {
 
-    protected var coreWasLocked = true
-        private set
+    /** The vaults this screen has open in the core. */
+    private val held = LinkedHashSet<String?>()
 
-    /** The VEK came from an unlock the user just performed (biometric or password): a user verification. */
-    protected var unlockedNow = false
-        private set
+    /** Those of them the user just unlocked (biometric or password), not a keep-unlocked session: a
+     * user verification. */
+    private val verified = HashSet<String?>()
 
-    /** The vault the screen has open: the one unlocked last (VaultReader.autofillVaultId) until the
-     * person chooses another. */
+    /** The vault in hand, which an unlock screen opens: to begin with the one unlocked last
+     * (VaultReader.autofillVaultId), until the person chooses another. */
     protected var vaultId: String? = null
         private set
 
     private lateinit var root: FrameLayout
-    private var passwordField: EditText? = null
     private var errorView: TextView? = null
     private var busy = false
 
-    /** Parse intent extras here (runs before the unlock flow, which may skip to onVekReady). */
+    /** Counts what the screen has moved on to, so work that ends after it has moved on is dropped. */
+    private var step = 0
+
+    /** Where an unlock screen's Cancel goes when another screen asked for the unlock. */
+    private var goBack: (() -> Unit)? = null
+
+    /** Parse intent extras here (runs before the unlock flow, which may skip to onOpened). */
     protected abstract fun onPrepare()
 
-    /** VEK is loaded into the core and the keep-unlocked window saved; do the provider's work. */
-    protected abstract fun onVekReady(vekB64: String)
+    /** `ids` are open, the one used last first; do the provider's work. Again for each vault unlocked later. */
+    protected abstract fun onOpened(ids: List<String?>)
 
     /** User cancelled / backed out. Set the provider-specific cancel result before finish. */
     protected abstract fun onUnlockCancelled()
@@ -67,89 +69,165 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     /** The user must be verified now, so a live keep-unlocked session doesn't count. Read after onPrepare. */
     protected open fun requiresFreshUnlock(): Boolean = false
 
+    /** Several vaults may be open on this screen at once. Off, opening one closes the last. */
+    protected val several by lazy { BrambleAutofill.severalVaults(this) }
+
+    /** The screen draws on every vault with a live session, not only the one in hand. */
+    protected open fun opensEveryVault(): Boolean = false
+
     /** A vault the request has already chosen, which the screen keeps to. Read after onPrepare. */
     protected open fun pinnedVault(): String? = null
 
     // Settings' Text size, when it is a step rather than System (docs/display-accessibility.md).
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(TextSize.wrap(newBase))
 
+    override fun getSystemService(name: String): Any? =
+        if (OwnScreens.hides(this, name)) null else super.getSystemService(name)
+
     final override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ScreenCapture.apply(this)
-        coreWasLocked = CoreSession.withLock { isLocked() }
         root = FrameLayout(this).apply {
             setBackgroundColor(color(R.color.bramble_af_background))
             fitsSystemWindows = true
-            // This sheet IS the provider UI: its fields must never be autofill targets.
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
         setContentView(root)
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = cancelUnlock()
+            override fun handleOnBackPressed() = leave()
         })
         onPrepare()
         val pinned = pinnedVault()
         setVault(pinned ?: VaultReader.autofillVaultId(this))
         menu = if (pinned != null) emptyList() else VaultReader.menu(this)
-        // A bridged one-shot VEK (e.g. the passkey list->sign handoff) or a live keep-unlocked
+        // A vault unlocked an instant ago (the passkey list->sign handoff) or a live keep-unlocked
         // session skips the unlock screen entirely.
-        open(bridgeSessionVek())
+        val bridged = bridgedVek()
+        when {
+            // Its session started when it was unlocked.
+            bridged != null -> proceed(listOf(LiveVault(vaultId, bridged, 0)), unlocked = true, start = false)
+            opensEveryVault() && !requiresFreshUnlock() -> openOrAsk(VaultReader.liveVaults(this))
+            else -> openInHand()
+        }
     }
 
-    private fun open(bridged: String? = null) {
-        val session = bridged ?: if (requiresFreshUnlock()) null else KeepUnlockedStore.load(this, vaultId)
-        if (session != null) proceedWithVek(session, unlocked = false) else showUnlock()
+    final override fun onDestroy() {
+        closeVaults()
+        super.onDestroy()
     }
+
+    private fun openInHand() =
+        openOrAsk(if (requiresFreshUnlock()) emptyList() else listOfNotNull(KeepUnlockedStore.load(this, vaultId)))
+
+    private fun openOrAsk(live: List<LiveVault>) = if (live.isEmpty()) showUnlock() else proceed(live, unlocked = false)
 
     private fun setVault(id: String?) {
         vaultId = id
+        tint(id)
+    }
+
+    /** Draw in a vault's colour from here on, or in Bramble's own for what is about none in particular. */
+    protected fun tint(id: String?) {
         ink = Tint.ink(VaultReader.vaultColor(this, id), dark)
     }
 
-    /** The vaults the screen can switch between, by name; empty when there's one, or it is pinned. */
+    /** The vaults the screen can open, by name; empty when the request has chosen one. */
     private var menu: List<Pair<String, String>> = emptyList()
 
-    /** Open another vault: its live session, or its unlock screen. */
+    /** Those of them it could open beside the rest. */
+    protected val closed get() = if (several) menu.filter { it.first !in held } else emptyList()
+
+    /** Chosen from a vault menu in place of the one in hand: its live session, or its unlock screen. */
     protected fun switchVault(id: String) {
         if (busy || id == vaultId) return
-        if (coreWasLocked) {
-            try { CoreSession.withLock { lock() } } catch (e: Exception) { /* ignore */ }
-        }
+        if (!several) releaseHeld()
         setVault(id)
-        passwordField = null
         errorView = null
-        open()
+        openInHand()
+    }
+
+    /** Unlock another vault from a screen that has some open: it joins them (onOpened), or `back` on
+     * Cancel. Without `back`, Cancel ends the request. */
+    protected fun unlockVault(id: String, back: (() -> Unit)?) {
+        val was = vaultId
+        setVault(id)
+        goBack = back?.let { { setVault(was); it() } }
+        showUnlock()
     }
 
     /**
-     * A VEK to proceed with silently, skipping the unlock screen - e.g. a one-shot handoff from an
-     * earlier step of the same ceremony. Default none (subclasses opt in). Distinct from the
-     * keep-unlocked session so it works regardless of the auto-lock window.
+     * The VEK of a vault the user unlocked in an earlier step of the same ceremony, which skips the
+     * unlock screen. Default none (subclasses opt in). Distinct from the keep-unlocked session, so
+     * it works regardless of the auto-lock window.
      */
-    protected open fun bridgeSessionVek(): String? = null
+    protected open fun bridgedVek(): String? = null
+
+    /** The vault was unlocked by the user in this ceremony, not opened from a keep-unlocked session. */
+    protected fun isVerified(id: String?) = id in verified
+
+    /** An open vault was filled from or saved to: its window starts again, and the next request starts
+     * there. Listing a vault's logins doesn't count, or opening the list would keep them all open. */
+    protected fun used(id: String?) {
+        runCatching { VaultReader.used(this, id) } // the fill survives a failed save
+    }
+
+    /** Runs `work` off the main thread, then `done` on it, or `late` when the screen has moved on. */
+    protected fun <T> background(work: () -> T, late: (T) -> Unit = {}, done: (T) -> Unit) {
+        val mine = ++step
+        Thread {
+            val result = work()
+            runOnUiThread { if (mine == step) done(result) else late(result) }
+        }.start()
+    }
+
+    /** Cancel, or the system's Back. */
+    private fun leave() {
+        val back = goBack ?: return cancelUnlock()
+        moveOn()
+        back()
+    }
+
+    private fun moveOn() {
+        step++
+        busy = false
+        goBack = null
+    }
 
     protected fun cancelUnlock() {
         onUnlockCancelled()
         finishCore()
     }
 
-    // Relock if we did the unlocking, so the decrypted core never leaks past this task.
+    /** Close every vault the screen opened, so the decrypted core never leaks past this task. */
     protected fun finishCore() {
-        if (coreWasLocked) {
-            try { CoreSession.withLock { lock() } } catch (e: Exception) { /* ignore */ }
-        }
+        closeVaults()
         finish()
+    }
+
+    private fun closeVaults() {
+        moveOn()
+        releaseHeld()
+    }
+
+    private fun releaseHeld() {
+        held.forEach { CoreSession.release(it) }
+        held.clear()
     }
 
     // --- unlock screen ---
 
-    private fun showUnlock() {
+    /** Back from the spinner to the unlock screen, saying why. */
+    protected fun showUnlockError(message: String) {
+        showUnlock(promptBiometric = false)
+        setError(message)
+    }
+
+    private fun showUnlock(promptBiometric: Boolean = true) {
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         outer.addView(
             LinearLayout(this).apply {
                 gravity = Gravity.END
                 setPadding(dp(20), dp(8), dp(20), 0)
-                addView(textButton(getString(R.string.af_cancel)) { cancelUnlock() })
+                addView(textButton(getString(R.string.af_cancel)) { leave() })
             },
         )
         val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f) }
@@ -188,7 +266,6 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             setPadding(dp(16), dp(13), dp(16), dp(13))
             setOnEditorActionListener { _, _, _ -> doPassword(text.toString()); true }
         }
-        passwordField = pw
         col.addView(if (textLarge) labelled(R.string.af_master_password, pw) else pw)
         col.addView(spacer(dp(12)))
         errorView = TextView(this).apply {
@@ -210,15 +287,16 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         setContent(outer)
 
         // Cached biometric present: pop the prompt right away; password is the fallback.
-        if (biometric) doBiometric()
+        if (biometric && promptBiometric) doBiometric()
     }
 
     private fun doBiometric() {
         if (busy) return
         setError(null)
-        BiometricUnlock.unlock(this, vaultId, getString(R.string.af_biometric_prompt_title)) { result ->
+        val id = vaultId
+        BiometricUnlock.unlock(this, id, getString(R.string.af_biometric_prompt_title)) { result ->
             when (result) {
-                is BiometricUnlock.Result.Ok -> proceedWithVek(result.vekB64, unlocked = true)
+                is BiometricUnlock.Result.Ok -> proceed(listOf(LiveVault(id, result.vekB64, 0)), unlocked = true)
                 BiometricUnlock.Result.NoSecret -> setError(getString(R.string.af_err_enter_password))
                 BiometricUnlock.Result.Invalidated -> setError(getString(R.string.af_err_biometrics_changed))
                 BiometricUnlock.Result.Cancelled -> { /* stay on the password screen */ }
@@ -230,76 +308,82 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     // Master-password unlock: Argon2id via the shared core against the vault's password slot.
     private fun doPassword(password: String) {
         if (busy || password.isEmpty()) return
-        val slot = try { VaultReader.decode(this, vaultId).passwordSlot } catch (e: Exception) { null }
+        val id = vaultId
+        val slot = try {
+            VaultReader.decode(this, id).passwordSlot
+        } catch (e: Exception) {
+            setError(getString(R.string.af_err_unlock_failed))
+            return
+        }
         if (slot == null) {
             setError(getString(R.string.af_err_no_password))
             return
         }
         busy = true
         setError(null)
-        Thread {
-            val outcome = try {
+        background(work = {
+            runCatching {
                 // Counted with the app's tries.
                 val tried = UnlockAttempts.attempt(this) {
                     unwrapVekPassword(
                         password, b64(slot.salt), b64(slot.slotId), b64(slot.verifier),
-                        b64(slot.wrapIv), b64(slot.wrappedVek), verifierPrefix(),
+                        b64(slot.wrapIv), b64(slot.wrappedVek), verifierPrefix(), id,
                     )
                 }
-                val vek = if (tried == UnlockAttempts.Try.Done(true)) exportVek() else null
-                Result.success(tried to vek)
-            } catch (e: Exception) {
-                Result.failure(e)
+                tried to if (tried == UnlockAttempts.Try.Done(true)) CoreSession.takeKey(id) else null
             }
-            runOnUiThread {
-                busy = false
-                outcome.onSuccess { (tried, vek) ->
-                    when {
-                        vek != null -> proceedWithVek(vek, unlocked = true)
-                        tried is UnlockAttempts.Try.Wait -> setError(
-                            getString(R.string.af_err_wait, DateUtils.formatElapsedTime((tried.ms + 999) / 1000)),
-                        )
-                        else -> setError(getString(R.string.af_err_incorrect_password))
-                    }
+        }) { outcome ->
+            busy = false
+            outcome.onSuccess { (tried, vek) ->
+                when {
+                    vek != null -> proceed(listOf(LiveVault(id, vek, 0)), unlocked = true)
+                    tried is UnlockAttempts.Try.Wait -> setError(
+                        getString(R.string.af_err_wait, DateUtils.formatElapsedTime((tried.ms + 999) / 1000)),
+                    )
+                    else -> setError(getString(R.string.af_err_incorrect_password))
                 }
-                outcome.onFailure { setError(it.message ?: getString(R.string.af_err_unlock_failed)) }
             }
-        }.start()
+            outcome.onFailure { setError(getString(R.string.af_err_unlock_failed)) }
+        }
     }
 
-    // VEK in hand: load it into the core + slide the keep-unlocked window (off the main thread),
-    // then hand off to the subclass. The subclass does its own reads on its own thread.
-    private fun proceedWithVek(vekB64: String, unlocked: Boolean) {
-        unlockedNow = unlocked
+    // VEKs in hand: open their vaults in the core + start or slide the keep-unlocked window (off the main
+    // thread), then hand off to the subclass. The subclass does its own reads on its own thread.
+    private fun proceed(vaults: List<LiveVault>, unlocked: Boolean, start: Boolean = unlocked) {
         showSpinner()
-        Thread {
-            val ok = try {
-                unlockWithVek(vekB64)
-                KeepUnlockedStore.save(this, vekB64, vaultId)
-                vaultId?.let { VaultReader.recordOpened(this, it) }
-                true
-            } catch (e: Exception) {
-                false
-            }
-            runOnUiThread {
-                if (ok) {
-                    onVekReady(vekB64)
-                } else {
-                    setError(getString(R.string.af_err_unlock_failed))
-                    if (passwordField == null) showUnlock()
+        background(
+            work = {
+                val opened = vaults.filter { runCatching { CoreSession.hold(it.vekB64, it.id) }.isSuccess }
+                when {
+                    start -> opened.forEach { VaultReader.unlocked(this, it.vekB64, it.id) }
+                    // Listing one vault alone does restart its window: there is no other to keep open by it.
+                    vaults.size == 1 -> opened.forEach { VaultReader.used(this, it.id) }
                 }
-            }
-        }.start()
+                opened.map { it.id }
+            },
+            late = { ids -> ids.forEach { CoreSession.release(it) } },
+        ) { ids ->
+            if (!several && ids.isNotEmpty()) releaseHeld()
+            for (id in ids) if (!held.add(id)) CoreSession.release(id)
+            if (unlocked) verified.addAll(ids)
+            if (ids.isEmpty()) showUnlockError(getString(R.string.af_err_unlock_failed)) else onOpened(ids)
+        }
     }
 
     // --- view helpers (programmatic UI; no XML layouts), shared with subclasses ---
 
-    protected fun setContent(view: View) {
+    private fun setContent(view: View) {
         root.removeAllViews()
         root.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
-    protected fun showSpinner() {
+    /** Put up a screen of the subclass's own: any unlock before it is done with. */
+    protected fun show(view: View) {
+        moveOn()
+        setContent(view)
+    }
+
+    private fun showSpinner() {
         val box = FrameLayout(this)
         box.addView(ProgressBar(this).apply { isIndeterminate = true }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
         setContent(box)
@@ -326,7 +410,9 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             heading(22f)
             gravity = Gravity.CENTER
         }
-        if (menu.size < 2) return title
+        // Asked for by name from another screen: that vault and no other.
+        val others = if (goBack != null) emptyList() else if (several) closed else menu
+        if (others.size < 2) return title
         title.maxLines = 1
         title.ellipsize = android.text.TextUtils.TruncateAt.END
         // The pill keeps to the screen's width, the name giving way to its chevron.
@@ -337,19 +423,20 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             setPadding(dp(14), dp(2), dp(10), dp(2))
             addView(title)
             addView(chevron(20).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(4) })
-            switches(this, name)
+            opensMenu(this, name, others, vaultId) { switchVault(it) }
         }
     }
 
-    /** The vault a screen reads and saves to, once there is more than one: its name beside a dot in its
-     * colour. Null with one vault. With others to open, a menu of every vault. */
-    protected fun vaultTag(switchable: Boolean): View? {
+    /** The one vault a screen reads or saves to, once there is more than one: its name beside a dot in
+     * its colour. Null with one vault. With `onPick`, a menu of every vault. */
+    protected fun vaultTag(id: String?, onPick: ((String) -> Unit)? = null): View? {
         if (menu.size < 2) return null
-        val name = VaultReader.vaultName(this, vaultId) ?: return null
+        val name = VaultReader.vaultName(this, id) ?: return null
+        val dot = Tint.ink(VaultReader.vaultColor(this, id), dark)
         return LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(View(this@BrambleUnlockActivity).apply {
-                background = pill(ink, ink)
+                background = pill(dot, dot)
                 layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) }
             })
             addView(TextView(this@BrambleUnlockActivity).apply {
@@ -360,10 +447,10 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            if (switchable) {
+            if (onPick != null) {
                 addView(chevron(14).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6) })
                 background = ripple(null)
-                switches(this, name)
+                opensMenu(this, name, menu, id, onPick)
             } else {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 isFocusable = true
@@ -380,8 +467,14 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     }
 
-    /** A tap on `view` opens the vault menu: every vault, the open one ticked. */
-    private fun switches(view: LinearLayout, name: String) {
+    /** A tap on `view`, which shows the vault `name`, opens a menu of `vaults`, `current` ticked. */
+    private fun opensMenu(
+        view: LinearLayout,
+        name: String,
+        vaults: List<Pair<String, String>>,
+        current: String?,
+        onPick: (String) -> Unit,
+    ) {
         view.isClickable = true
         view.isFocusable = true
         view.contentDescription = getString(R.string.af_vault_switch, name)
@@ -394,12 +487,12 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         }
         view.setOnClickListener {
             val popup = PopupMenu(this, view)
-            menu.forEachIndexed { i, (id, label) ->
-                popup.menu.add(1, i, i, label).isChecked = id == vaultId
+            vaults.forEachIndexed { i, (id, label) ->
+                popup.menu.add(1, i, i, label).isChecked = id == current
             }
             popup.menu.setGroupCheckable(1, true, true)
             popup.setOnMenuItemClickListener { item ->
-                switchVault(menu[item.itemId].first)
+                onPick(vaults[item.itemId].first)
                 true
             }
             popup.show()
@@ -480,7 +573,8 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         typeface = BrambleType.heading(this@BrambleUnlockActivity)
     }
 
-    /** The open vault's tint, as the app draws in it (Tint in BrambleStyle.kt), or Bramble's own. */
+    /** The tint the screen draws in (tint()): a vault's, as the app does (Tint in BrambleStyle.kt), or
+     * Bramble's own. */
     protected var ink: Int = 0
         private set
 

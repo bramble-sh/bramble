@@ -1,25 +1,33 @@
 import { useLingui } from "@lingui/react/macro";
-import { LockIcon } from "lucide-react";
 import { useState } from "react";
+import { useVault } from "../../../../hooks/useVault";
 import { Button } from "../../../components/ui/button";
-import { PasswordField } from "../../../components/ui/password-field";
+import { useVaultKey, VaultKeyFields } from "../../../components/VaultKeyFields";
 import { Header } from "./Header";
 import { Shell } from "./Shell";
 
-export function UnlockGate({ onUnlock }: { onUnlock: (pw: string) => Promise<void> }) {
+export function UnlockGate() {
 	const { t } = useLingui();
-	const [password, setPassword] = useState("");
-	const [error, setError] = useState<string | null>(null);
+	const { unlock, unlockWithRecoveryCode, hasPasswordSlot, secondFactors, hasRecoveryCode } =
+		useVault();
+	const vaultKey = useVaultKey({
+		// A vault file that can't be read until a click allows it hasn't said what it takes.
+		password: hasPasswordSlot || !hasRecoveryCode,
+		secondFactors,
+		emergencyCode: hasRecoveryCode,
+	});
 	const [busy, setBusy] = useState(false);
 
 	const submit = async (e: React.SyntheticEvent) => {
 		e.preventDefault();
-		setError(null);
+		const key = vaultKey.take();
+		if (!key) return;
 		setBusy(true);
 		try {
-			await onUnlock(password);
+			if ("emergencyCode" in key) await unlockWithRecoveryCode(key.emergencyCode);
+			else await unlock(key.password, undefined, key.factor);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : t`Couldn't unlock the vault.`);
+			vaultKey.takeError(err, t`Couldn't unlock the vault.`);
 		} finally {
 			setBusy(false);
 		}
@@ -29,20 +37,13 @@ export function UnlockGate({ onUnlock }: { onUnlock: (pw: string) => Promise<voi
 		<Shell>
 			<Header subtitle={t`Unlock your vault to import into it`} />
 			<form onSubmit={submit} className="space-y-3">
-				<PasswordField
-					label={t`Master password`}
-					startAdornment={<LockIcon className="w-4 h-4" />}
-					autoFocus
-					value={password}
-					onChange={(e) => setPassword(e.target.value)}
-					error={error ?? undefined}
-				/>
+				<VaultKeyFields input={vaultKey} passwordLabel={t`Master password`} busy={busy} />
 				<Button
 					type="submit"
 					variant="primary"
 					size="none"
 					fullWidth
-					disabled={busy || !password}
+					disabled={busy || !vaultKey.secret}
 					className="mt-1 py-2.5 text-base font-semibold"
 				>
 					{busy ? t`Unlocking…` : t`Unlock`}

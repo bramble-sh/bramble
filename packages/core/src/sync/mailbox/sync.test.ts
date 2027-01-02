@@ -240,6 +240,61 @@ describe("a mailbox round every request of which fails the same way", () => {
 	});
 });
 
+describe("a mailbox round on a server that never lists this device as active", () => {
+	it("activates once more, sends nothing, and leaves the rest to the next round", async () => {
+		const [me, phone] = [await ed25519Signer(), await ed25519Signer()];
+		const roster: RosterPayload = {
+			devices: [me, phone].map(({ sigKey }, i) => ({
+				id: `d${i}`,
+				publicKey: `pk${i}`,
+				label: `d${i}`,
+				addedAt: 1,
+				hlc: { wall: 1, counter: 0, node: `d${i}` },
+				sigKey,
+			})),
+			revoked: [],
+		};
+		const vault: MailboxVaultPort = {
+			readLocal: async () => ({ entries: { entries: [], tombstones: [] }, roster }),
+			previewRoster: async () => roster,
+			apply: async () => ({ setAside: false, refused: [] }),
+			flush: async () => true,
+			quarantine: async () => {},
+			current: () => true,
+		};
+		const calls: string[] = [];
+		const known: Record<string, unknown> = {
+			mailboxId: MAILBOX,
+			server: "https://mailbox.test",
+			account: "12345 67890 12345 67890 12345",
+			serverNow: () => Date.now(),
+		};
+		const api = new Proxy(known, {
+			get: (target, key) => {
+				if (typeof key === "string" && key in target) return target[key];
+				return async () => {
+					calls.push(String(key));
+					if (key === "activate") return { members: [] };
+					throw new MailboxApiError(404, "not_found");
+				};
+			},
+		}) as unknown as MailboxApi;
+		const state = freshState(random);
+		state.active = true;
+		const engine = mailboxSync({
+			api,
+			crypto: fakeMailboxCrypto(MAILBOX, me),
+			vault,
+			groupKeyB64: "G",
+			sigKey: me.sigKey,
+			state: { load: async () => state, save: async () => {} },
+		});
+		expect(await engine.sync()).toBe("retry");
+		expect(calls).toEqual(["attach", "activate", "attach"]);
+		expect(state).toMatchObject({ active: false, toAnswer: { [phone.sigKey]: null } });
+	});
+});
+
 describe("fetching on a collect-only account", () => {
 	it("a round that was refused earlier still fetches a blob the mailbox holds", async () => {
 		const me = await ed25519Signer();

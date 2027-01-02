@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import { loginMode } from "./login";
 
-// The website field's "use current site" button: shown only where the shell knows an http(s)
+// The websites' order, and the field's "use current site" button: shown only where the shell knows an http(s)
 // tab, only on an empty row, and filling exactly the origin a new login is seeded with.
 
 vi.mock("../../hooks/usePrefs", () => ({ usePrefs: () => ({ prefs: {} }) }));
@@ -50,6 +50,32 @@ function mount(origin: string | null, urls: string[] = [""]) {
 
 const siteButtons = () => screen.queryAllByRole("button", { name: "Use current site" });
 const urlInputs = () => screen.getAllByLabelText("Website URL") as HTMLInputElement[];
+
+describe("login websites: order", () => {
+	const [A, B, C] = ["https://a.test", "https://b.test", "https://c.test"];
+	const handle = (name: string) => screen.getByRole("button", { name: `Move ${name}` });
+
+	it("moves a website to the top, and saves that order", async () => {
+		mount(null, [A, B, C]);
+		await act(async () => {});
+		fireEvent.keyDown(handle(C), { key: " " });
+		fireEvent.keyDown(handle(C), { key: "ArrowUp" });
+		fireEvent.keyDown(handle(C), { key: "ArrowUp" });
+		expect(screen.getByText(`${C}, moved to position 1 of 3`)).toBeTruthy();
+		fireEvent.keyDown(handle(C), { key: " " });
+		expect(urlInputs().map((i) => i.value)).toEqual([C, A, B]);
+		expect(loginMode.toEntry(latest())).toMatchObject({ urls: [C, A, B] });
+	});
+
+	it("has no handle on a single website", async () => {
+		mount(null, [A]);
+		await act(async () => {});
+		expect(screen.queryByRole("button", { name: /^Move/ })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /Add URL/ }));
+		expect(handle(A)).toBeTruthy();
+		expect(handle("Website URL 2")).toBeTruthy();
+	});
+});
 
 describe("login website field: use current site", () => {
 	it("fills an empty row with the tab's origin and moves focus to it", async () => {

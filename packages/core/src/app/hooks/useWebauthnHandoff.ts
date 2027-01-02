@@ -11,12 +11,18 @@ import { usePopOut } from "./usePopOut";
  */
 export type WebauthnHandoff =
 	| { webauthn: "unlock" }
-	| { webauthn: "register"; kind: WebauthnKeyKind; label: string };
+	| { webauthn: "register"; kind: WebauthnKeyKind; label: string }
+	/** A second factor for backups. Choosing a key file closes the popup too. */
+	| { webauthn: "backup-factor"; factor: "security-key" | "key-file" };
 
 function asHandoff(value: unknown): WebauthnHandoff | null {
 	if (typeof value !== "object" || value === null) return null;
 	const w = (value as { webauthn?: unknown }).webauthn;
 	if (w === "unlock") return { webauthn: "unlock" };
+	if (w === "backup-factor") {
+		const { factor } = value as { factor?: unknown };
+		return factor === "security-key" || factor === "key-file" ? { webauthn: w, factor } : null;
+	}
 	if (w !== "register") return null;
 	const { kind, label } = value as { kind?: unknown; label?: unknown };
 	if (kind !== "platform" && kind !== "securityKey") return null;

@@ -33,6 +33,13 @@ describe("desktopSshAgent", () => {
 		expect(invoke).toHaveBeenCalledWith("ssh_agent_answer", { requestId: "r1", approve: false });
 	});
 
+	it("says which request the unlock screen shows, or that none is", async () => {
+		await desktopSshAgent.shown("r1");
+		expect(invoke).toHaveBeenCalledWith("ssh_agent_shown", { requestId: "r1" });
+		await desktopSshAgent.shown(null);
+		expect(invoke).toHaveBeenLastCalledWith("ssh_agent_shown", { requestId: null });
+	});
+
 	it("asks Rust for the requests already waiting", async () => {
 		invoke.mockResolvedValueOnce([{ id: "r0", mode: "unlock" }]);
 		expect(await desktopSshAgent.pending()).toEqual([{ id: "r0", mode: "unlock" }]);

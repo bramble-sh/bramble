@@ -19,7 +19,14 @@ import init, {
 	mailbox_seal,
 	open_file_meta,
 	open_kdbx4,
+	open_portable_vault,
 	rotate_vek,
+	seal_portable_vault,
+	two_factor_key_file,
+	two_factor_make,
+	two_factor_password_matches,
+	two_factor_rekey,
+	two_factor_unlock,
 	unlock_with_vek,
 	unwrap_vek_password,
 	verify_password_slot,
@@ -381,5 +388,100 @@ const sealedMsg = mailbox_seal(groupKey, "aad", "hello");
 expectThrow("mailbox open with another aad", () => mailbox_open(groupKey, "other", sealedMsg));
 lock();
 expectThrow("mailbox seal while locked", () => mailbox_seal(groupKey, "aad", "x"));
+
+console.log("two-factor slots: the vectors, through the WASM");
+const tf = JSON.parse(
+	readFileSync(new URL("./tests/fixtures/two-factor.json", import.meta.url), "utf8"),
+) as {
+	password: string;
+	passwordNfd: string;
+	vek: string;
+	keyFile: { code: string; keyId: string; factorSecret: string };
+	slots: { name: string; factorSecret: string; payload: string }[];
+	unusable: Record<string, string>;
+};
+const toB64 = (hex: string) => Buffer.from(hex, "hex").toString("base64");
+const tfPayloads = tf.slots.map((s) => toB64(s.payload));
+for (const [i, s] of tf.slots.entries()) {
+	const secret = toB64(s.factorSecret);
+	lock();
+	assertEq(`${s.name}: wrong password`, two_factor_unlock("wrong", tfPayloads[i], secret), false);
+	assertEq(
+		`${s.name}: wrong factor`,
+		two_factor_unlock(tf.password, tfPayloads[i], toB64("ff".repeat(32))),
+		false,
+	);
+	assertEq(`${s.name}: still locked`, is_locked(), true);
+	assertEq(`${s.name}: opens`, two_factor_unlock(tf.passwordNfd, tfPayloads[i], secret), true);
+	assertEq(`${s.name}: the vault's key`, export_vek(), toB64(tf.vek));
+	assertEq(
+		`${s.name}: password alone, vault open`,
+		two_factor_password_matches(tf.password, tfPayloads[i]),
+		true,
+	);
+	assertEq(
+		`${s.name}: wrong password, vault open`,
+		two_factor_password_matches("wrong", tfPayloads[i]),
+		false,
+	);
+}
+for (const [why, payload] of Object.entries(tf.unusable)) {
+	expectThrow(`unusable: ${why}`, () =>
+		two_factor_unlock(tf.password, toB64(payload), toB64(tf.slots[0].factorSecret)),
+	);
+}
+const remade = two_factor_rekey("a new password", [...tfPayloads, toB64("00")]) as (
+	| string
+	| null
+)[];
+assertEq("made again: one it can't is null", remade[tfPayloads.length], null);
+lock();
+assertEq(
+	"made again: opens with the new password",
+	two_factor_unlock("a new password", remade[0] as string, toB64(tf.slots[0].factorSecret)),
+	true,
+);
+const kf = tf.slots.find((s: { factor: number }) => s.factor === 3);
+const madeSlots = two_factor_make("pw", [
+	{ factor: 3, paramsB64: toB64(kf.params), secretB64: toB64(kf.factorSecret) },
+]);
+assertEq(
+	"made: opens with both halves",
+	two_factor_unlock("pw", madeSlots[0] as string, toB64(kf.factorSecret)),
+	true,
+);
+expectThrow("made: not for this device's secret", () =>
+	two_factor_make("pw", [
+		{ factor: 2, paramsB64: toB64("00".repeat(16)), secretB64: toB64(kf.factorSecret) },
+	]),
+);
+const keyFile = two_factor_key_file(`bramble-key-1 ${tf.keyFile.code}`) as {
+	found: string;
+	keyId: string;
+	secret: string;
+};
+assertEq("key file: found", keyFile.found, "ok");
+assertEq("key file: id", keyFile.keyId, tf.keyFile.keyId);
+assertEq("key file: secret", keyFile.secret, toB64(tf.keyFile.factorSecret));
+lock();
+
+console.log("open_portable_vault: a file whose slot takes both halves");
+const plainFile = seal_portable_vault("[]", "pw", MAGIC_VERSION) as Record<string, string>;
+const bothHalves = {
+	...{ slotId: "", salt: "", verifier: "", wrapIv: "", wrappedVek: "" },
+	entriesIv: plainFile.entriesIv,
+	entriesCiphertext: plainFile.entriesCiphertext,
+	twoFactor: { payload: tfPayloads[0], secret: toB64(tf.slots[0].factorSecret) },
+};
+assertEq(
+	"wrong password is undefined, not an error",
+	open_portable_vault("wrong", bothHalves, MAGIC_VERSION),
+	undefined,
+);
+// The right halves give the vectors' key, which isn't this file's: it reaches the entries, no further.
+expectThrow("the right halves reach the entries", () =>
+	open_portable_vault(tf.password, bothHalves, MAGIC_VERSION),
+);
+assertEq("the session key is untouched", is_locked(), true);
 
 console.log("\nALL CHECKS PASSED");

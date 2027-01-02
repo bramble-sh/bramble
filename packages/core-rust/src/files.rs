@@ -19,7 +19,7 @@
 //! because each is a silent corruption rather than a loud failure if it regresses.
 //!
 //! This module is deliberately VEK-free and binding-free. It takes a FEK as a parameter, so it
-//! neither reads nor disturbs the global VEK slot (the property `portable_vault` is tested for)
+//! neither reads nor disturbs an open vault's VEK (the property `portable_vault` is tested for)
 //! and its tests need no `VEK_SLOT_LOCK`. The binding layers come later and will be
 //! handle-based rather than buffer-based: a 100 MB file must not be marshalled through
 //! `chrome.runtime.sendMessage` or the Capacitor bridge 400 times.
@@ -274,7 +274,7 @@ fn read_up_to(reader: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize> 
 
 /// What sealing a file produced.
 ///
-/// The wrapped FEK is deliberately NOT here: this module never touches the VEK slot, so
+/// The wrapped FEK is deliberately NOT here: this module never touches a VEK, so
 /// wrapping the key belongs to the caller in lib.rs that owns it.
 #[derive(Debug, Clone)]
 pub struct SealedFileContent {

@@ -59,8 +59,10 @@ export function useScreenCapture(): ScreenCapture {
 			.pausedUntil()
 			.then((until) => setPausedUntil(until || null))
 			.catch(() => {});
+		const stop = control.onPauseChange?.((until) => setPausedUntil(until || null));
 		return () => {
 			live = false;
+			stop?.();
 		};
 	}, [control]);
 

@@ -539,8 +539,13 @@ percent-encoded `file://` URIs. Hashes and UUIDs never needed it; a user's file 
 with a space does.
 
 Desktop does the same in the Rust shell (`src-tauri/src/files.rs`): `files_open`
-decrypts to `cache/open/<uuid>/<name>` under the app cache dir, and the copies are swept
-at startup and on every lock. The sealed name is sanitized for every desktop filesystem
+decrypts to `cache/open/<vault>/<uuid>/<name>` under the app cache dir. The shell deletes a
+vault's copies as that vault closes, by any lock and whether or not there is a window, and
+every copy on quit and at startup, for what a crash or the system ending the session left.
+A lock doesn't wait for the app showing one: that app keeps what it has read, but the file
+is gone, and with it anything changed in it there. Windows refuses to delete a file another
+app holds open, so that one goes as soon as the app lets go (`files::sweep_again`), and the
+others without waiting for it. The sealed name is sanitized for every desktop filesystem
 first (separators, `:*?"<>|`, control characters, a leading dot, trailing dots and
 spaces, the same invisible characters core drops, and an `_` before a Windows device
 name such as `NUL.txt`). The save panel for an export gets the same treatment, as

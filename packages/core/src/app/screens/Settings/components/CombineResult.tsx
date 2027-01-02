@@ -88,6 +88,11 @@ export function CombineResult({ link }: { link: ReturnType<typeof useDesktopLink
 						/>
 					</p>
 				)}
+				{leftBehind.mailbox && (
+					<p className={note}>
+						<Trans>Its mailbox wasn't brought over. It is still set up in the old vault.</Trans>
+					</p>
+				)}
 				{quarantined > 0 && (
 					<p className={note}>
 						<Plural

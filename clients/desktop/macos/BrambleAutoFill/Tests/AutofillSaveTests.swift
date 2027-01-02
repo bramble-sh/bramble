@@ -19,6 +19,7 @@ struct AutofillSaveTests {
 		let password: String
 		let services: [String]
 		var subdomainMatch: String? = nil
+		var vaultId: String? = nil
 	}
 
 	static func describe(_ d: SaveDecision<Login>) -> String {
@@ -55,6 +56,26 @@ struct AutofillSaveTests {
 		check(decide("ada@example.com", "pw", [], .userInitiated) == "add", "no site at all (an app)")
 		check(decide("ada@example.com", "old", [], .formDidDisappear) == "done", "an app's login saved anywhere")
 
+		// The same login in two open vaults: which to change is asked, even when the person asked to save.
+		let twice = [
+			Login(recordId: "a", username: "sam", password: "old", services: ["github.com"], vaultId: "home"),
+			Login(recordId: "a", username: "sam", password: "old", services: ["github.com"], vaultId: "work"),
+		]
+		let asked = { (logins: [Login]) in
+			describe(AutofillSave.decide(username: "sam", password: "new", hosts: ["github.com"], event: .userInitiated, logins: logins))
+		}
+		check(asked(twice) == "ask a,a", "in two vaults: \(asked(twice))")
+		check(asked([twice[0]]) == "update a", "in one")
+
+		// A new login's vault: where it was told before, else one with a login for the site, else the last.
+		let goes = { (hosts: [String], told: [String?], open: [String?], last: String?) in
+			AutofillSave.vaultForNew(hosts: hosts, logins: twice.filter { open.contains($0.vaultId) }, told: told, open: open, last: last)
+		}
+		check(goes(["github.com"], [], ["other", "work", "home"], "other") == "work", "the vault used last that knows the site")
+		check(goes(["unknown.net"], [], ["home", "work"], "home") == "home", "none knows it: the last one unlocked")
+		check(goes(["unknown.net"], [], ["home"], "shut") == "shut", "even when that is closed")
+		check(goes(["github.com"], ["other"], ["home", "other"], "home") == "other", "an earlier telling decides")
+
 		// Same username, other password: the person asked, so update; a form going away asks first.
 		check(decide("ada@example.com", "new", ["github.com"], .userInitiated) == "update gh", "asked to save: update")
 		check(decide("ada@example.com", "new", ["github.com"], .formDidDisappear) == "ask gh", "form gone: ask")
@@ -68,6 +89,12 @@ struct AutofillSaveTests {
 		check(decide("", "new", ["github.com"], .userInitiated) == "ask gh,gh2,sub", "no username: ask among this site's")
 		check(decide("", "new", ["example.org"], .formDidDisappear) == "ask x", "no username, one login: ask about it")
 		check(decide("", "new", ["unknown.net"], .formDidDisappear) == "add", "no username, nothing here: add")
+
+		// The same username on another host of the site may have another password: ask, whatever the event.
+		check(decide("ada@example.com", "new", ["www2.github.com"], .userInitiated) == "update gh", "the site's own login")
+		let sibling = [Login(recordId: "s", username: "u", password: "p", services: ["accounts.example.com"])]
+		check(describe(AutofillSave.decide(username: "u", password: "q", hosts: ["shop.example.com"], event: .userInitiated, logins: sibling)) == "ask s",
+			"another host's login is never changed unasked")
 
 		// Exact-match logins don't answer for a subdomain.
 		let exact = [Login(recordId: "e", username: "u", password: "p", services: ["example.com"], subdomainMatch: "exact")]

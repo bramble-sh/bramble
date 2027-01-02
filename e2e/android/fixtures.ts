@@ -178,21 +178,27 @@ export const test = base.extend<{ browser: Browser; context: BrowserContext; pag
 
 export const expect = test.expect;
 
-/** From wherever the app is, to the vault picker's "Create new vault". */
-export async function toCreateNew(device: Page): Promise<void> {
+/** From wherever the app is, to Add a vault's choices. */
+export async function toAddVault(device: Page): Promise<void> {
 	await device.reload();
 	await device.locator("#root").waitFor();
 	const lock = device.getByRole("button", { name: "Lock vault", exact: true });
 	const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
-	const create = device.getByRole("button", { name: /Create (new|another) vault/i }).first();
+	const add = device.getByRole("button", { name: "Add a vault", exact: true });
 	// The root renders before the screen in it does: wait for one of the three.
-	await expect(lock.or(switchLink).or(create).first()).toBeVisible();
+	await expect(lock.or(switchLink).or(add).first()).toBeVisible();
 	if (await lock.isVisible()) {
 		await lock.click();
-		await expect(switchLink.or(create).first()).toBeVisible();
+		await expect(switchLink.or(add).first()).toBeVisible();
 	}
 	if (await switchLink.isVisible()) await switchLink.click();
-	await create.click();
+	await add.click();
+}
+
+/** From wherever the app is, to the form for a new, empty vault. */
+export async function toCreateForm(device: Page): Promise<void> {
+	await toAddVault(device);
+	await device.getByRole("button", { name: /^Create a new vault/ }).click();
 }
 
 /** Delete the vault a spec made, the active one, unlocking it again if it locked. */

@@ -1,5 +1,5 @@
 // Golden vectors for the combine rules (docs/sync-conflicts.md, Phase B). Two builds that combine the
-// same inputs must write the same version, so these outputs are frozen for COMBINE_RULES_VERSION 5:
+// same inputs must write the same version, so these outputs are frozen for COMBINE_RULES_VERSION 6:
 // changing any expected value here means changing the rules, which means bumping the version.
 
 import { describe, expect, it } from "vitest";
@@ -210,7 +210,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				partStampsAt: {
 					wall: 30,
-					counter: 5,
+					counter: 6,
 					node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 				},
 				passwordChangelog: [
@@ -222,7 +222,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 			},
 			hlc: {
 				wall: 30,
-				counter: 5,
+				counter: 6,
 				node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 			},
 			causal: {
@@ -239,7 +239,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					},
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -494,13 +494,13 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				partStampsAt: {
 					wall: 30,
-					counter: 5,
+					counter: 6,
 					node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 				},
 			},
 			hlc: {
 				wall: 30,
-				counter: 5,
+				counter: 6,
 				node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 			},
 			causal: {
@@ -517,7 +517,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					},
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -697,13 +697,13 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				itemStamps: {},
 				partStampsAt: {
 					wall: 30,
-					counter: 5,
+					counter: 6,
 					node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 				},
 			},
 			hlc: {
 				wall: 30,
-				counter: 5,
+				counter: 6,
 				node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 			},
 			causal: {
@@ -720,7 +720,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					},
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -913,7 +913,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				username: "u",
 				password: "pz",
 				notes: "ny",
-				partStampsAt: { wall: 40, counter: 5, node: "~merge:KTDk5XGpbTRQYNipPUmobw" },
+				partStampsAt: { wall: 40, counter: 6, node: "~merge:KTDk5XGpbTRQYNipPUmobw" },
 				partStamps: {
 					credential: { wall: 40, counter: 0, node: "c" },
 					name: { wall: 10, counter: 0, node: "a" },
@@ -922,7 +922,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
 				passwordChangelog: [{ value: "p", changedAt: 40 }],
 			},
-			hlc: { wall: 40, counter: 5, node: "~merge:KTDk5XGpbTRQYNipPUmobw" },
+			hlc: { wall: 40, counter: 6, node: "~merge:KTDk5XGpbTRQYNipPUmobw" },
 			causal: {
 				vv: {
 					a: { wall: 10, counter: 0, node: "a" },
@@ -930,7 +930,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					b: { wall: 30, counter: 0, node: "b" },
 					"~merge:KTDk5XGpbTRQYNipPUmobw": {
 						wall: 40,
-						counter: 5,
+						counter: 6,
 						node: "~merge:KTDk5XGpbTRQYNipPUmobw",
 					},
 				},
@@ -1022,7 +1022,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				username: "u",
 				password: "p",
 				notes: "n0",
-				partStampsAt: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 				futureField: { x: 1 },
 				partStamps: {
 					credential: { wall: 10, counter: 0, node: "a" },
@@ -1036,14 +1036,14 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				passkeys: [{ credentialId: "k1", rpId: "github.com", privateKey: "sk" }],
 			},
-			hlc: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+			hlc: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 			causal: {
 				vv: {
 					a: { wall: 20, counter: 0, node: "a" },
 					b: { wall: 30, counter: 0, node: "b" },
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -1127,7 +1127,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				urls: ["https://github.com", "https://gh.example"],
 				username: "u",
 				password: "p",
-				partStampsAt: { wall: 30, counter: 5, node: "~merge:k9FJ4C0xPhWkDhaqZPc_3w" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:k9FJ4C0xPhWkDhaqZPc_3w" },
 				partStamps: {
 					credential: { wall: 20, counter: 0, node: "t" },
 					name: { wall: 30, counter: 0, node: "a" },
@@ -1139,7 +1139,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					},
 				},
 			},
-			hlc: { wall: 30, counter: 5, node: "~merge:k9FJ4C0xPhWkDhaqZPc_3w" },
+			hlc: { wall: 30, counter: 6, node: "~merge:k9FJ4C0xPhWkDhaqZPc_3w" },
 			causal: {
 				vv: {
 					a: { wall: 30, counter: 0, node: "a" },
@@ -1147,7 +1147,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					b: { wall: 25, counter: 0, node: "b" },
 					"~merge:k9FJ4C0xPhWkDhaqZPc_3w": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:k9FJ4C0xPhWkDhaqZPc_3w",
 					},
 				},
@@ -1234,7 +1234,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				username: "u",
 				password: "p",
 				tags: ["t0"],
-				partStampsAt: { wall: 40, counter: 5, node: "~merge:ACy4efc0Tv4Eofy-GXXwwg" },
+				partStampsAt: { wall: 40, counter: 6, node: "~merge:ACy4efc0Tv4Eofy-GXXwwg" },
 				notes: "older",
 				partStamps: {
 					credential: { wall: 40, counter: 0, node: "t" },
@@ -1249,7 +1249,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					tags: { t0: { wall: 10, counter: 0, node: "a" } },
 				},
 			},
-			hlc: { wall: 40, counter: 5, node: "~merge:ACy4efc0Tv4Eofy-GXXwwg" },
+			hlc: { wall: 40, counter: 6, node: "~merge:ACy4efc0Tv4Eofy-GXXwwg" },
 			causal: {
 				vv: {
 					a: { wall: 10, counter: 0, node: "a" },
@@ -1257,7 +1257,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					b: { wall: 20, counter: 0, node: "b" },
 					"~merge:ACy4efc0Tv4Eofy-GXXwwg": {
 						wall: 40,
-						counter: 5,
+						counter: 6,
 						node: "~merge:ACy4efc0Tv4Eofy-GXXwwg",
 					},
 				},
@@ -1346,7 +1346,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				urls: [],
 				username: "u",
 				password: "p",
-				partStampsAt: { wall: 30, counter: 5, node: "~merge:y8NphqqG_yZZ-8DnJGjokQ" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:y8NphqqG_yZZ-8DnJGjokQ" },
 				icon: { source: "user", type: "image/png", data: "BBBB" },
 				notes: "x",
 				partStamps: {
@@ -1357,14 +1357,14 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				itemStamps: {},
 			},
-			hlc: { wall: 30, counter: 5, node: "~merge:y8NphqqG_yZZ-8DnJGjokQ" },
+			hlc: { wall: 30, counter: 6, node: "~merge:y8NphqqG_yZZ-8DnJGjokQ" },
 			causal: {
 				vv: {
 					a: { wall: 30, counter: 0, node: "a" },
 					b: { wall: 20, counter: 0, node: "b" },
 					"~merge:y8NphqqG_yZZ-8DnJGjokQ": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:y8NphqqG_yZZ-8DnJGjokQ",
 					},
 				},
@@ -1452,7 +1452,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				urls: [],
 				username: "u",
 				password: "p",
-				partStampsAt: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 				icon: { source: "user", type: "image/webp", data: "BBBB" },
 				partStamps: {
 					credential: { wall: 10, counter: 0, node: "a" },
@@ -1461,14 +1461,14 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				itemStamps: {},
 			},
-			hlc: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+			hlc: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 			causal: {
 				vv: {
 					a: { wall: 20, counter: 0, node: "a" },
 					b: { wall: 30, counter: 0, node: "b" },
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -1632,7 +1632,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				],
 				partStampsAt: {
 					wall: 30,
-					counter: 5,
+					counter: 6,
 					node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 				},
 				notes: "ny",
@@ -1662,7 +1662,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 			},
 			hlc: {
 				wall: 30,
-				counter: 5,
+				counter: 6,
 				node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 			},
 			causal: {
@@ -1679,7 +1679,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 					},
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -1800,7 +1800,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				urls: [],
 				username: "u",
 				password: "1234",
-				partStampsAt: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 				riskAccepted: {
 					kinds: ["breached", "weak"],
 					fingerprint: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
@@ -1813,14 +1813,14 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				itemStamps: {},
 			},
-			hlc: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+			hlc: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 			causal: {
 				vv: {
 					a: { wall: 20, counter: 0, node: "a" },
 					b: { wall: 30, counter: 0, node: "b" },
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -1909,7 +1909,7 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				urls: [],
 				username: "u",
 				password: "1234",
-				partStampsAt: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 				strength: { score: 1, fingerprint: "an-older-password" },
 				partStamps: {
 					credential: { wall: 10, counter: 0, node: "a" },
@@ -1917,14 +1917,14 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 				},
 				itemStamps: {},
 			},
-			hlc: { wall: 30, counter: 5, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+			hlc: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
 			causal: {
 				vv: {
 					a: { wall: 20, counter: 0, node: "a" },
 					b: { wall: 30, counter: 0, node: "b" },
 					"~merge:LAS313DK8yJ0hYTksrnJsw": {
 						wall: 30,
-						counter: 5,
+						counter: 6,
 						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
 					},
 				},
@@ -1951,11 +1951,353 @@ const CASES: Record<string, { inputs: unknown[]; output: unknown }> = {
 			],
 		},
 	},
+	websitesReordered: {
+		inputs: [
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "a" },
+					vv: { a: { wall: 20, counter: 0, node: "a" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: ["https://c.test", "https://a.test", "https://b.test"],
+					username: "u",
+					password: "p",
+					notes: "n0",
+					tags: ["t1", "t2"],
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+						notes: { wall: 10, counter: 0, node: "a" },
+						"order:urls": { wall: 20, counter: 0, node: "a" },
+					},
+					itemStamps: {
+						tags: { t1: { wall: 10, counter: 0, node: "a" } },
+						urls: {
+							"https://a.test": { wall: 10, counter: 0, node: "a" },
+							"https://b.test": { wall: 10, counter: 0, node: "a" },
+							"https://c.test": { wall: 10, counter: 0, node: "a" },
+						},
+					},
+					partStampsAt: { wall: 20, counter: 0, node: "a" },
+				},
+			},
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "b" },
+					vv: { a: { wall: 10, counter: 0, node: "a" }, b: { wall: 30, counter: 0, node: "b" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: ["https://a.test", "https://b.test", "https://c.test", "https://d.test"],
+					username: "u",
+					password: "p",
+					notes: "ny",
+					tags: ["t1", "t3"],
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+					},
+					itemStamps: {
+						tags: { t1: { wall: 10, counter: 0, node: "a" } },
+						urls: {
+							"https://a.test": { wall: 10, counter: 0, node: "a" },
+							"https://b.test": { wall: 10, counter: 0, node: "a" },
+							"https://c.test": { wall: 10, counter: 0, node: "a" },
+						},
+					},
+					partStampsAt: { wall: 30, counter: 0, node: "b" },
+				},
+			},
+		],
+		output: {
+			data: {
+				type: "login",
+				name: "GitHub",
+				urls: ["https://c.test", "https://a.test", "https://b.test", "https://d.test"],
+				username: "u",
+				password: "p",
+				notes: "ny",
+				tags: ["t1", "t3", "t2"],
+				partStamps: {
+					credential: { wall: 10, counter: 0, node: "a" },
+					name: { wall: 10, counter: 0, node: "a" },
+					notes: { wall: 30, counter: 0, node: "b" },
+					"order:urls": { wall: 20, counter: 0, node: "a" },
+				},
+				itemStamps: {
+					tags: {
+						t1: { wall: 10, counter: 0, node: "a" },
+						t3: { wall: 30, counter: 0, node: "b" },
+						t2: { wall: 20, counter: 0, node: "a" },
+					},
+					urls: {
+						"https://c.test": { wall: 10, counter: 0, node: "a" },
+						"https://a.test": { wall: 10, counter: 0, node: "a" },
+						"https://b.test": { wall: 10, counter: 0, node: "a" },
+						"https://d.test": { wall: 30, counter: 0, node: "b" },
+					},
+				},
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+			},
+			hlc: { wall: 30, counter: 6, node: "~merge:LAS313DK8yJ0hYTksrnJsw" },
+			causal: {
+				vv: {
+					a: { wall: 20, counter: 0, node: "a" },
+					b: { wall: 30, counter: 0, node: "b" },
+					"~merge:LAS313DK8yJ0hYTksrnJsw": {
+						wall: 30,
+						counter: 6,
+						node: "~merge:LAS313DK8yJ0hYTksrnJsw",
+					},
+				},
+			},
+			replaces: [
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "b" },
+					vv: { a: { wall: 10, counter: 0, node: "a" }, b: { wall: 30, counter: 0, node: "b" } },
+				},
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "a" },
+					vv: { a: { wall: 20, counter: 0, node: "a" } },
+				},
+			],
+		},
+	},
+	urlMatchesLaterWins: {
+		inputs: [
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "a" },
+					vv: { a: { wall: 20, counter: 0, node: "a" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: ["https://github.com"],
+					username: "u",
+					password: "p",
+					urlMatches: { "https://github.com": "exact" },
+					partStampsAt: { wall: 20, counter: 0, node: "a" },
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+						urlMatches: { wall: 20, counter: 0, node: "a" },
+					},
+					itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
+				},
+			},
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "b" },
+					vv: { a: { wall: 20, counter: 0, node: "a" }, b: { wall: 30, counter: 0, node: "b" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: ["https://github.com"],
+					username: "u",
+					password: "p",
+					urlMatches: { "https://github.com": "startsWith" },
+					partStampsAt: { wall: 30, counter: 0, node: "b" },
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+						urlMatches: { wall: 30, counter: 0, node: "b" },
+					},
+					itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
+				},
+			},
+		],
+		output: {
+			data: {
+				type: "login",
+				name: "GitHub",
+				urls: ["https://github.com"],
+				username: "u",
+				password: "p",
+				urlMatches: { "https://github.com": "startsWith" },
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:ApdLC25Ys5WPhNUmLOR5og" },
+				partStamps: {
+					credential: { wall: 10, counter: 0, node: "a" },
+					name: { wall: 10, counter: 0, node: "a" },
+					urlMatches: { wall: 30, counter: 0, node: "b" },
+				},
+				itemStamps: { urls: { "https://github.com": { wall: 10, counter: 0, node: "a" } } },
+			},
+			hlc: { wall: 30, counter: 6, node: "~merge:ApdLC25Ys5WPhNUmLOR5og" },
+			causal: {
+				vv: {
+					a: { wall: 20, counter: 0, node: "a" },
+					b: { wall: 30, counter: 0, node: "b" },
+					"~merge:ApdLC25Ys5WPhNUmLOR5og": {
+						wall: 30,
+						counter: 6,
+						node: "~merge:ApdLC25Ys5WPhNUmLOR5og",
+					},
+				},
+			},
+			replaces: [
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "b" },
+					vv: { a: { wall: 20, counter: 0, node: "a" }, b: { wall: 30, counter: 0, node: "b" } },
+				},
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "a" },
+					vv: { a: { wall: 20, counter: 0, node: "a" } },
+				},
+			],
+		},
+	},
+	itemAddedApart: {
+		inputs: [
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "p" },
+					vv: { a: { wall: 10, counter: 0, node: "a" }, p: { wall: 20, counter: 0, node: "p" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: [],
+					username: "u",
+					password: "p",
+					tags: ["t"],
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+					},
+					partStampsAt: { wall: 20, counter: 0, node: "p" },
+				},
+			},
+			{
+				envelope: {
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "l" },
+					vv: { a: { wall: 10, counter: 0, node: "a" }, l: { wall: 30, counter: 0, node: "l" } },
+				},
+				data: {
+					type: "login",
+					name: "GitHub",
+					urls: [],
+					username: "u",
+					password: "p",
+					tags: ["t"],
+					partStamps: {
+						credential: { wall: 10, counter: 0, node: "a" },
+						name: { wall: 10, counter: 0, node: "a" },
+					},
+					partStampsAt: { wall: 30, counter: 0, node: "l" },
+				},
+			},
+		],
+		output: {
+			data: {
+				type: "login",
+				name: "GitHub",
+				urls: [],
+				username: "u",
+				password: "p",
+				tags: ["t"],
+				partStamps: {
+					credential: { wall: 10, counter: 0, node: "a" },
+					name: { wall: 10, counter: 0, node: "a" },
+					'added:["tags","t","p"]': { wall: 20, counter: 0, node: "p" },
+				},
+				partStampsAt: { wall: 30, counter: 6, node: "~merge:h-ZfiBBQ4_HvX_oCunqF3A" },
+				itemStamps: { tags: { t: { wall: 30, counter: 0, node: "l" } } },
+			},
+			hlc: { wall: 30, counter: 6, node: "~merge:h-ZfiBBQ4_HvX_oCunqF3A" },
+			causal: {
+				vv: {
+					a: { wall: 10, counter: 0, node: "a" },
+					l: { wall: 30, counter: 0, node: "l" },
+					p: { wall: 20, counter: 0, node: "p" },
+					"~merge:h-ZfiBBQ4_HvX_oCunqF3A": {
+						wall: 30,
+						counter: 6,
+						node: "~merge:h-ZfiBBQ4_HvX_oCunqF3A",
+					},
+				},
+			},
+			replaces: [
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 30, counter: 0, node: "l" },
+					vv: { a: { wall: 10, counter: 0, node: "a" }, l: { wall: 30, counter: 0, node: "l" } },
+				},
+				{
+					id: "e",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 20, counter: 0, node: "p" },
+					vv: { a: { wall: 10, counter: 0, node: "a" }, p: { wall: 20, counter: 0, node: "p" } },
+				},
+			],
+		},
+	},
 };
 
 describe("combine golden vectors", () => {
-	it("are pinned to rules version 5", () => {
-		expect(COMBINE_RULES_VERSION).toBe(5);
+	it("are pinned to rules version 6", () => {
+		expect(COMBINE_RULES_VERSION).toBe(6);
 	});
 
 	it.each(Object.entries(CASES))("%s", async (_name, { inputs, output }) => {

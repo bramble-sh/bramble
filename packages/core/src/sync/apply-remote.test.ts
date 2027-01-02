@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileRecord } from "../test/vault-fixtures";
-import { harness } from "../vault/entry-mutations.harness";
+import { changeKey, fileOpens, harness, vaultDisk } from "../vault/entry-mutations.harness";
 import type { EncryptedEntry } from "../vault-format";
 import {
 	applyRemotePayload,
@@ -17,6 +17,7 @@ import {
 	type Tombstone,
 } from "./entries-payload";
 import { HLC_MAX_DRIFT_MS, type Hlc } from "./hlc";
+import { mergeEntriesPayload } from "./vault-merge";
 
 const hlc = (wall: number, node: string): Hlc => ({ wall, counter: 0, node });
 const env = (id: string, ct: string, stamp: Hlc): EncryptedEntry => ({
@@ -474,6 +475,42 @@ describe("what the merge set aside and refused", () => {
 	});
 });
 
+describe("a merge that read the vault before its key changed", () => {
+	it("leaves the vault as the key change did, whatever it was bringing", async () => {
+		const disk = vaultDisk();
+		const h = harness(undefined, undefined, disk);
+		const sealed = async (id: string, stamp: Hlc) => ({
+			...env(id, "", stamp),
+			...(await h.crypto.encryptEntry(JSON.stringify({ type: "note", name: id }))),
+			vv: { [stamp.node]: stamp },
+		});
+		const file = (id: string, stamp: Hlc) =>
+			fileRecord({ id, entryId: "mail", hlc: stamp, wrappedFek: `ct:${id}` });
+		const theirs = hlc(2, "peer");
+		await h.mutations.writeEntriesBlob({
+			...payload([await sealed("mail", hlc(1, "x")), await sealed("bank", hlc(1, "x"))]),
+			conflicts: [await sealed("bank", hlc(1, "w"))],
+			files: [file("f1", hlc(1, "x"))],
+		});
+		const port = createVaultSyncPort({
+			store: h.mutations,
+			crypto: h.crypto,
+			// The last step before the merge asks for the write lock, which a key change is holding.
+			witnessRemote: () => changeKey(disk),
+		});
+		await applyRemotePayload(port, {
+			...payload([await sealed("mail", hlc(1, "x")), await sealed("new", theirs)]),
+			files: [file("f1", hlc(1, "x")), file("f2", theirs)],
+		});
+		const now = await h.mutations.readEntriesPayload();
+		const versions = [...now.entries, ...(now.conflicts ?? [])];
+		expect(versions.map((e) => e.id)).toEqual(["mail", "bank", "bank"]);
+		expect(await h.crypto.decryptEntries(versions)).not.toContain(null);
+		expect(now.files?.map((f) => f.id)).toEqual(["f1"]);
+		expect(now.files?.every(fileOpens(disk))).toBe(true);
+	});
+});
+
 describe("a merge and a save at once", () => {
 	it("a save landing while a merge reads the disk is kept", async () => {
 		const h = harness();
@@ -544,6 +581,68 @@ describe("keepOpenable", () => {
 		const kept = await keepOpenable(merged, current, opensUnderNewKey);
 		expect(kept.entries.map((e) => e.id)).toEqual(["a", "c"]);
 		expect(kept.conflicts).toEqual([]);
+	});
+
+	it("leaves out a version it gets no verdict for", async () => {
+		const held = payload([env("a", "new:a", hlc(1, "x"))]);
+		const merged = payload([...held.entries, env("b", "new:b", hlc(2, "y"))]);
+		expect((await keepOpenable(merged, held, async () => [])).entries).toEqual(held.entries);
+	});
+
+	const file = (id: string, wrappedFek: string, stamp: Hlc, name = "mb") =>
+		fileRecord({ id, wrappedFek, fekIv: `iv of ${wrappedFek}`, hlc: stamp, metaBlob: name });
+	/** The vault as the merge read it, and as the key change left it. */
+	const before = {
+		...payload([env("a", "old-key:a", hlc(1, "x"))]),
+		files: [file("f1", "old-key", hlc(1, "x"))],
+	};
+	const after = {
+		...payload([env("a", "new:a", hlc(1, "x"))]),
+		files: [file("f1", "new", hlc(1, "x"))],
+	};
+
+	it("leaves out an attachment the vault lacks once the key has changed", async () => {
+		const merged = { ...before, files: [...before.files, file("f2", "old-key", hlc(2, "y"))] };
+		const kept = await keepOpenable(merged, after, opensUnderNewKey);
+		expect(mergeEntriesPayload(after, kept)).toEqual(after);
+	});
+
+	// An unlock takes out of the file what this vault can't open, maybe since the merge read it.
+	it("brings an attachment beside a version that never opened here", async () => {
+		const stray = env("s", "old-key:stray", hlc(1, "z"));
+		const files = [...after.files, file("f2", "theirs", hlc(2, "y"))];
+		const merged = { ...after, entries: [...after.entries, stray], files };
+		const kept = await keepOpenable(merged, after, opensUnderNewKey);
+		expect(mergeEntriesPayload(after, kept)).toEqual({ ...after, files });
+	});
+
+	it("keeps an attachment's new key under a name another device gave it", async () => {
+		const renamed = file("f1", "old-key", hlc(2, "y"), "new name");
+		const kept = await keepOpenable({ ...before, files: [renamed] }, after, opensUnderNewKey);
+		expect(mergeEntriesPayload(after, kept).files).toEqual([
+			file("f1", "new", hlc(2, "y"), "new name"),
+		]);
+	});
+
+	it("keeps the new seal of a version that gains its history from the merge", async () => {
+		const vv = { x: hlc(1, "x") };
+		const withHistory = { ...before.entries[0]!, vv };
+		const kept = await keepOpenable({ ...before, entries: [withHistory] }, after, opensUnderNewKey);
+		expect(mergeEntriesPayload(after, kept).entries).toEqual([{ ...after.entries[0], vv }]);
+	});
+
+	it("brings everything when a save sealed the vault again, not a key change", async () => {
+		const saved = { ...after, entries: [env("a", "new:a, saved again", hlc(1, "x"))] };
+		const merged = { ...after, files: [...after.files, file("f2", "theirs", hlc(2, "y"))] };
+		expect(await keepOpenable(merged, saved, opensUnderNewKey)).toBe(merged);
+	});
+
+	it("tries nothing when the vault holds it all as the merge read it", async () => {
+		const merged = { ...after, files: [...after.files, file("f2", "theirs", hlc(2, "y"))] };
+		const kept = await keepOpenable(merged, after, () => {
+			throw new Error("nothing to try");
+		});
+		expect(kept).toBe(merged);
 	});
 
 	it("never writes them from a sync merge", async () => {

@@ -12,6 +12,7 @@ import {
 	NEVER_PUBLISHED,
 	parseLeaves,
 	parseTreeHead,
+	publishedFiles,
 	releaseKeys,
 	unexplainedOf,
 	verifyTreeHead,
@@ -151,6 +152,44 @@ describe("leaves", () => {
 		for (const tag of ["0.30.0-desktop", "0.2.0-cli"]) assert.ok(isLoggedRelease(tag), tag);
 		for (const tag of ["0.42.0-android", "1.40.0-chromium", "0.2.0-cli-extra", "x-cli"])
 			assert.ok(!isLoggedRelease(tag), tag);
+	});
+
+	it("counts a file as published only when a logged release carries it", () => {
+		const tarball = "9018fb53bb5a3fc4080fca1b48daab01171125eebf406df621915e7fe63c4f3b";
+		const sums = "11".repeat(32);
+		const release = (tag_name: string, digest: string, draft = false) => ({
+			tag_name,
+			draft,
+			assets: [
+				{ name: "bramble-cli_0.3.0_macos_universal.tar.gz", digest },
+				{ name: "SHA256SUMS", digest: `sha256:${sums}` },
+			],
+		});
+		const cli = release("0.3.0-cli", `sha256:${tarball}`);
+		assert.deepEqual(
+			publishedFiles([cli]),
+			new Map([
+				[checksumOf(tarball), "0.3.0-cli/bramble-cli_0.3.0_macos_universal.tar.gz"],
+				[checksumOf(sums), "0.3.0-cli/SHA256SUMS"],
+			]),
+		);
+		// A file only named in a release's text, one still in a draft, one on another app's release.
+		for (const other of [
+			{ ...cli, assets: cli.assets.slice(1), body: tarball },
+			release("0.3.0-cli", `sha256:${tarball}`, true),
+			release("0.42.0-android", `sha256:${tarball}`),
+		])
+			assert.equal(publishedFiles([other]).has(checksumOf(tarball)), false);
+	});
+
+	it("doesn't guess at a file GitHub gives no SHA-256 for", () => {
+		const release = (digest: string | null | undefined) => ({
+			tag_name: "0.3.0-cli",
+			draft: false,
+			assets: [{ name: "file", digest }],
+		});
+		for (const digest of [null, undefined, "", "sha512:00", `sha256:${"g".repeat(64)}`])
+			assert.throws(() => publishedFiles([release(digest)]), /0\.3\.0-cli\/file/);
 	});
 
 	it("accounts for published files and a known failed release's, and nothing else", () => {

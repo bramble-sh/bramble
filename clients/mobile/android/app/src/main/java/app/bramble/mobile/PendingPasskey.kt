@@ -10,7 +10,8 @@ import android.content.Context
 object PendingPasskey {
     const val FILE = "autofill_pending_passkeys.json"
 
-    // `credentialJson` is a full PasskeyCredential (mirrors core's). The caller MUST have the VEK
-    // loaded (it just unlocked to mint). Appends so multiple creates before a launch all survive.
-    fun write(context: Context, credentialJson: String) = EncryptedHandoff.append(context, FILE, credentialJson)
+    // `credentialJson` is a full PasskeyCredential (mirrors core's). The caller MUST have the vault
+    // open (it just unlocked to mint). Appends so multiple creates before a launch all survive.
+    fun write(context: Context, credentialJson: String, vaultId: String?) =
+        EncryptedHandoff.append(context, FILE, credentialJson, vaultId)
 }

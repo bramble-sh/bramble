@@ -43,4 +43,11 @@ describe("the app's labels a note names", () => {
 		assert.match(words, /"Settings" is "Einstellungen"/);
 		assert.doesNotMatch(words, /"On" is/);
 	});
+
+	it("says which is which where one word is two labels", async () => {
+		const { labelsIn } = await import("./i18n/po.mjs");
+		const words = labelsIn("ru", "Each vault has its own timer, and Lock locks them all.");
+		assert.match(words, /"Lock" \(lock the vault\) is "Заблокировать"/);
+		assert.match(words, /"Lock" is "Замок"/);
+	});
 });

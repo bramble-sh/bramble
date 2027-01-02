@@ -5,10 +5,11 @@
 // flows stay testable with a fake mesh. See docs/p2p-sync.md.
 
 import { base64ToBytes } from "../../util/bytes";
-import { deriveIceUrl, fetchIceServers, type IceAnswer, sameHost } from "./ice";
+import { fetchIceServers, type IceAnswer, iceOrDefault, sameHost } from "./ice";
 import { iceCredentials } from "./ice-cache";
 import { joinMesh, type Mesh, type MeshOptions, type PeerSession } from "./mesh";
 import { makeNostr, type NostrWasm } from "./nostr-signer";
+import { relayOrDefault } from "./relay-url";
 
 /** The slice of the mesh a session drives: just teardown. */
 export interface Stoppable {
@@ -110,18 +111,20 @@ export async function startMeshSession(opts: MeshSessionOptions): Promise<MeshSe
 	const join: (opts: MeshOptions) => Promise<Joined> = opts.join ?? joinMesh;
 	const relayOnly = opts.relayOnly || (await deviceRelayOnly());
 	const fetchIce = opts.fetchIce ?? fetchIceServers;
+	// Every way in passes here, pairing codes from older versions included.
+	const relayUrl = relayOrDefault(opts.relayUrl);
 	const iceFor = iceCredentials(async (ticket) => {
-		const iceUrl = opts.iceUrl || deriveIceUrl(opts.relayUrl);
+		const iceUrl = iceOrDefault(opts.iceUrl, relayUrl);
 		// The ticket is the relay's; an ICE endpoint elsewhere has no use for it.
-		const answer = await fetchIce(iceUrl, sameHost(iceUrl, opts.relayUrl) ? ticket : null);
+		const answer = await fetchIce(iceUrl, sameHost(iceUrl, relayUrl) ? ticket : null);
 		opts.report(answer.servers.length ? "ICE: relay servers ready" : "ICE: direct (host) only");
 		return answer;
 	});
 	const mesh = await join({
-		relayUrl: opts.relayUrl,
+		relayUrl,
 		groupKey: base64ToBytes(opts.groupKeyB64),
 		roomLabel: opts.roomLabel,
-		signer: await makeNostr(opts.wasm, opts.relayUrl),
+		signer: await makeNostr(opts.wasm, relayUrl),
 		// Asked for at each new connection, reconnects included: the inviter may wait longer than a
 		// credential lives, and a mesh outlives many. Per session and per peer, a young answer is
 		// reused for that peer's next connection (ice-cache.ts).

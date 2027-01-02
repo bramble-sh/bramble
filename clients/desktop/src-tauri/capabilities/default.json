@@ -1,18 +1,20 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
-	"description": "Permissions the main vault window needs: every command this crate registers (the main-window set build.rs generates), and the plugin surfaces it uses.",
+	"description": "Permissions the main vault window needs: every command this crate registers (the main-window set build.rs generates), and each Tauri and plugin command its code calls, by name. src/capabilities.test.ts holds the list to the code.",
 	"windows": ["main"],
 	"permissions": [
 		"main-window",
-		"core:default",
+		"core:app:allow-version",
+		"core:event:allow-emit",
+		"core:event:allow-listen",
+		"core:event:allow-unlisten",
+		"core:window:allow-is-focused",
 		"clipboard-manager:allow-write-text",
-		"clipboard-manager:allow-read-text",
 		"clipboard-manager:allow-clear",
-		"dialog:allow-ask",
 		"dialog:allow-message",
 		"updater:allow-check",
 		"process:allow-restart",
-		"log:default"
+		"log:allow-log"
 	]
 }

@@ -12,7 +12,9 @@ Field detection (which page inputs are what) is its own doc:
 When the vault unlocks, the popup pushes a searchable **index** of logins,
 cards and identities to the background service worker (`setIndex`), so autofill works while the
 popup is closed. The index is cleared on lock. It is decrypted plaintext and is
-held in background memory only, never persisted (see [storage.md](storage.md)).
+held in background memory only, never persisted (see [storage.md](storage.md)). The extension keeps one
+per open vault. With several open (the `severalVaults` flag, off), what it offers is grouped by vault, and
+the save card picks one: [multiple-vaults.md](multiple-vaults.md#autofill-from-every-open-vault).
 
 - **Logins** are matched to a page by hostname. Each login carries the list of
   hostnames it is registered against, derived from its URLs at index-build time
@@ -59,79 +61,146 @@ hidden or unfocused page, trusted user interaction, replacement fields, and
 extension teardown cancel that intent. The optional 50 ms auto-submit continuation
 is similarly bound to the same live password field and rechecks for CAPTCHAs.
 
-## Hostname matching and subdomain policy
+## URI match detection and legacy subdomain policy
 
-`hostnameMatches` (background) returns true when the page hostname matches any of
-a login's registered hostnames under that entry's **subdomain match** policy:
+Each login stores its saved addresses in `urls: string[]` (kept flat for
+backwards compatibility with released clients) and may carry an optional
+`urlMatches?: Record<string, UriMatchType>` map keyed by the exact saved URL
+string. For each URL on a login, the match strategy resolves in order:
 
-- `etld1` (default): the registrable domain and all its subdomains. The boundary
-  is the full Public Suffix List **including its private section**, so tenants of
-  shared hosts (`alice.github.io`, `x.vercel.app`, `y.pages.dev`) are separate
-  sites. tldts leaves the private section out by default, which collapsed every
-  tenant to `github.io` and offered one tenant's login to all the others
-  (GHSA-rf5w-r5j3-6wmf).
-- `exact`: that exact hostname only, and, for a saved URL that names a port, only
-  that port (issue #131).
-- `subdomain`: this domain plus its subdomains.
+1. Explicit `urlMatches[url]`, if present and recognized.
+2. Legacy entry-level `subdomainMatch` (`etld1 | exact | subdomain`), if set.
+3. `baseDomain`.
 
-The query hostname is derived from the **verified message sender**
-(`sender.origin` / `sender.url` / `sender.tab.url`), not from the message body, so
-a content script cannot request matches for a different domain.
+There is no global default setting.
 
-### Ports under `exact`
+Supported per-URI strategies (`packages/core/src/vault/uri-match.ts`):
+
+- `baseDomain`: the registrable domain and all its subdomains, using Bramble's
+  existing Public Suffix List helper (including its private section, so tenants
+  of shared hosts such as `alice.github.io`, `x.vercel.app`, and `y.pages.dev`
+  stay separate; GHSA-rf5w-r5j3-6wmf).
+- `host`: exact hostname and port, ignoring scheme. A saved URL with an
+  explicit port matches that effective port (`nas.local:80` matches
+  `http://nas.local/` and not `https://nas.local/`). A saved URL without an
+  explicit port matches pages on their scheme's default port.
+- `subdomain`: matches the saved hostname and its subdomains, never its parent.
+- `exact`: compares both saved and page addresses as parsed URLs (scheme, host,
+  port, path, and query normalized through `new URL`). For example,
+  `https://example.com` matches `https://example.com/`.
+- `startsWith`: parses both addresses as URLs, requires the same origin first,
+  then checks prefix match on the normalized URL. This prevents
+  `https://example.com` from matching `https://example.com.evil.net/login`.
+- `regex`: case-insensitive, unanchored `RegExp`. Patterns are validated on save
+  (and re-checked at match time) to reject empty strings, syntax errors,
+  backreferences, patterns over 512 characters, nested quantifiers, repeated
+  alternation with repeat count above 1 (optional alternation such as
+  `(www\.|app\.)?` is allowed), more than 10 total quantifiers, more than 1
+  range quantifier (`*`, `+`, `{n,}`, or `{m,n}` where `n > m`), more than 4
+  optional quantifiers (`?`), adjacent range or optional quantifiers,
+  finite bounds above 100, and choices that multiply: the ways through the pattern (each `?`
+  doubles them, each `(a|b)` group multiplies them) times its length may not pass 1000. Matching is skipped when the page URL exceeds 512
+  characters.
+- `never`: never matches and vetoes that hostname for the entire login, even if
+  another URI on the same entry would otherwise match it. If the saved `never`
+  URI specifies an explicit non-default port (such as `nas.local:5000`), the
+  veto applies only when the page's effective port matches (so `nas.local:9000`
+  is not vetoed).
+
+Legacy `subdomainMatch` (`etld1 | exact | subdomain`) is preserved as a
+fallback without migration, and the old entry-level UI selector appears only
+when an entry already has a legacy `subdomainMatch` value.
+
+The query URL and hostname are derived from the **verified message sender**
+(`sender.origin` / `sender.url` / `sender.tab.url`), not from the message body,
+so a content script cannot request matches for a different site.
+
+### Ports and fail-closed native matching
 
 Several services on one local host (`nas.local:5000` and `nas.local:9000`, or
-`192.168.1.10:8080` and `:9000`) each want their own login. Under `exact`, a saved
-URL with an explicit port matches only a page served on that port; one without a
-port matches the host on any port, as before. Default ports are no port:
-`https://nas.local:443` reads the same as `https://nas.local`, and a page with no
-port is compared on its scheme's default (80 or 443). `etld1` and `subdomain`
-ignore ports.
-This is Bitwarden's "Host" match detection per login, and a Bitwarden import that
-used Host (or any non-default mode) already lands on `exact` with its URLs intact.
+`192.168.1.10:8080` and `:9000`) each want their own login. Under legacy
+`exact`, a saved URL with an explicit port matches only a page served on that
+port; one without a port matches the host on any port. Default ports are no
+port: `https://nas.local:443` reads the same as `https://nas.local`, and a page
+with no port is compared on its scheme's default (80 or 443). `etld1`,
+`baseDomain`, and `subdomain` ignore ports.
 
-Every import also lands a login on `exact` when its one website names a port and
-the source file left the mode unset (issue #145), whichever format it came from:
-the file importers, KeePass `.kdbx` and credential exchange all return through
-`summarize` in `import/shared.ts`. Bitwarden's global "Default URI match detection"
-is not in its export, so a vault set to Host there arrives unset. A login with
-several websites stays on the default, since `exact` would narrow the others too;
-an app link doesn't count as one. A mode the file did choose is kept, and
-Bramble's own `.bramble` restore is left alone. Entries imported before this keep
-`etld1`; re-importing doesn't fix them, since dedup holds the same login back.
+Under per-URI `host`, ports are normalized directly from the parsed URLs
+(scheme ignored). A URL saved without a scheme (`nas.local:5000`) is read as
+https (`withScheme` in `util/url.ts`), so it gets its host and port like any
+other; `URL` alone takes `nas.local` for the scheme and finds no host at all.
 
-There is no separate mode for it on purpose: `subdomainMatch` is persisted and
-synced, so a new enum value would be a format change that released clients reject.
-The port rides the index instead (`LoginIndexEntry.ports`, lined up with
-`hostnames` by `loginHosts`), which the extension holds in memory only. A URL
-saved without a scheme (`nas.local:5000`) is read as https (`withScheme` in
-`util/url.ts`), so it gets its host and port like any other; `URL` alone takes
-`nas.local` for the scheme and finds no host at all.
+Bitwarden import preserves per-URI `uris[].match` values in `urlMatches`
+instead of collapsing them into entry-level `subdomainMatch`, and also sets
+legacy `subdomainMatch: "exact"` whenever a URI carries a narrower rule
+(`host`, `exact`, `startsWith`, `regex`, or `never`) so older clients that
+ignore `urlMatches` do not widen matching, while explicitly marking default
+URLs on that login as `baseDomain`. Imported regexes rejected by `validateRegex`
+are kept and counted in a warning. When any import finds a single website URL
+naming a port with no explicit match rule (either `urlMatches` or
+`subdomainMatch`), `pinPortedLogin` in `autofill-index.ts` still pins legacy
+`subdomainMatch: "exact"` (issue #145). Bitwarden's global "Default URI match
+detection" is not in its export, so entries using that default arrive unset. A
+login with several websites stays on the default unless the file specified a
+mode, and app links do not count toward that check. Export formats that do not
+carry per-URI match types (such as CXF and KDBX) drop `urlMatches` on export.
 
-A login saved from the corner prompt follows the same rule (`pinPortedLogin`): it is
-saved with the page's origin, scheme and port included, and lands on `exact` when
-that names a port, so one local app's sign-in is never offered as an update to
-another's. Older builds saved `https://` and the bare host; those logins
-keep that address until edited.
+A login saved from the corner prompt follows the same rule (`pinPortedLogin`):
+it is saved with the page's origin, scheme and port included, and lands on
+`exact` when that names a port, so one local app's sign-in is never offered as
+an update to another's. Older builds saved `https://` and the bare host; those
+logins keep that address until edited.
 
-Every page-side caller passes the page's port: the content-script query and fill
-authorization, the corner prompt's dedupe and update check (the port is stashed
-with the capture), and the popup's matches for the current tab. `AUTOFILL_FIND`
-takes a hostname only, so it never offers a port-pinned login. Not port-aware:
-the desktop app's link query and
-panel fill check (`index_store.rs` `query`, `socket.rs` `spotlight_request_fill`,
-which compare bare hostnames), and both mobile providers. Android's
-`AutofillService` gets `webDomain` with no port, and the iOS provider normalizes
-the service identifier to a bare host; both also ignore `subdomainMatch`, so on
-mobile two logins on one host are still offered together.
+The extension evaluates all seven strategies because it has the full page URL
+(`LoginIndexEntry.uris`). For native host-only matchers (Android, iOS, macOS,
+and the desktop app's link query/panel fill check), `hostnames` keeps all
+non-app web hosts for search and site icons, while an aligned `hostRules` array
+carries the per-host rule (`baseDomain`, `host`, `subdomain`, `never`,
+`extensionOnly`, or `null`). Native matchers enforce `never` vetoes and exact
+`host` matching, and skip `extensionOnly` (`exact`, `startsWith`, `regex`) so
+they fail closed without hiding logins from search. App-only logins keep an
+empty `hostnames` list so the desktop panel does not treat them as pinned.
+
+Every page-side extension caller passes the page's URL and port: the
+content-script query and fill authorization, the corner prompt's dedupe and
+update check (stashed with the capture), and the popup's matches for the current
+tab. `AUTOFILL_FIND` takes a hostname only, so it never offers a port-pinned
+login or a full-URL rule (`exact`, `startsWith`, `regex`, `never`). Not
+port-aware: the desktop app's link query and panel fill check (`index_store.rs`
+`query`, `socket.rs` `spotlight_request_fill`, which compare bare hostnames),
+and both mobile providers. Android's `AutofillService` gets `webDomain` with no
+port, and the iOS provider normalizes the service identifier to a bare host.
+
+One matcher answers for all the native callers: core-rust's `host_match.rs`, used by
+Android (`VaultReader.offered`), the iOS and macOS extensions (`AutofillMatch.closest`)
+and the desktop's panel fill check (`entry_allows_host`). It runs the shared cases in
+`uri-match.vectors.json`, takes the Public Suffix List from the `psl` crate (update it
+together with `tldts`), and orders logins closest first. It also marks a `sibling`, a login
+saved for another host of the same site (`accounts.example.com` on `shop.example.com`):
+that is offered, but a password iOS asks to save never replaces it without asking. The
+desktop's link `query` stays stricter on purpose: the same host, or one under it for a
+`subdomain` login.
+
+On Android a login is matched against the address of the page or frame that holds the
+tapped field, and fills only fields at that same address (`StructureScan.scan`). A
+field whose address the browser doesn't give matches nothing, and the full searchable
+list stays available: Chromium browsers name each field's address from version 145, so
+that is every older one, and any on Android 8 and 9. A frame the browser says has no
+site, such as a sandboxed one, gets nothing at all.
+
+An app can show a website too. Only on the app's own screens (`DigitalAssetLinks.isOwnScreen`)
+are the logins of its verified domains offered, and there a login linked to the app needs
+nothing else. On another website in the app, a linked login must be saved for that website
+as well (`VaultReader.matches`).
 
 ### App URIs are not web hosts
 
 An entry's URL list can contain identifiers for a mobile app rather than a
-website. Bramble never writes these, but importers carry them through verbatim:
-`androidapp://com.example` is Bitwarden's convention, `android://<cert-hash>@com.example`
-is Google Password Manager's. `isAppUri` recognises them and `extractHostname`
-returns empty for them, so they stay out of the match index.
+website. Android's "fill and save" writes `android://<cert-hash>@com.example`, Google Password
+Manager's convention, and importers carry others through verbatim: `androidapp://com.example` is
+Bitwarden's, and what Bramble 0.43 and older wrote. `isAppUri` recognises them and `extractHostname`
+returns empty for them, so they stay out of the match index. `URL` can't read them: Chromium finds no
+host in an `android:` address, so `appIdFromUri` takes the package by hand.
 
 Before that, the package name was indexed as if it were a hostname:
 `androidapp://se.skanetrafiken.washington` became the "host"
@@ -144,10 +213,38 @@ The browser match index still ignores them; what changed is the Android **native
 matcher: the entry's `androidapp://` / `android://` app ids are projected and a
 native-app caller matches by **exact package equality** (the "fill and save" flow
 records such a URI on a confirmed pick; see docs/mobile-port.md). An
-`android://<hash>@<package>` URL additionally pins the signing cert, and browsers
+`android://<hash>@<package>` URL additionally pins the signing cert (below), and browsers
 off the trusted list get no package matching at all. Unchanged: a package is never
 reversed into a domain, other platforms' schemes are not Android identities, and the
 extension and iOS provider never see app URIs.
+
+### The signing certificate in a linked app
+
+A package name is free for any app to take on a phone that doesn't have the real one, so a link made
+on Android names the app's signer too. The hash is the base64url SHA-512 of the certificate, the
+form Chromium and Google Password Manager use, which every Bramble that matches apps already checks.
+
+- **An app that changed its signing key** still matches: Android gives the whole proven history
+  (`signingCertificateHistory`), and any of it counts. The link names the first certificate, because
+  Android 12 and older can keep the same app under its first key and never see the later one.
+- **The same app from another store** (F-Droid and Google Play sign with different keys) is another
+  signer. The login isn't suggested there until it is picked once, and "Fill and save" then adds that
+  build's own link beside the first. Any link of a package may match. Bramble 0.43 and older read only
+  the last one.
+- **Links saved by name alone** (`androidapp://`) keep matching by name. They are not rewritten: the
+  phone that did it could pin a build the login's other phones don't have. A name beside a certificate
+  for the same package is no way round the certificate.
+- **An app whose certificate can't be read** is saved by name.
+
+### Linked apps in a login's details
+
+A login's details list its app URIs under **Linked app(s)**, apart from its websites (#438,
+`entry-modes/linked-apps.tsx`). On Android an installed app shows its own name and icon and opens
+when tapped (`LinkedAppsPlugin.kt`). The phone is asked about that login's packages only, as the
+details open, and the answer is never stored or synced. It needs no permission: the manifest's
+`<queries>` already covers every app with a launcher icon, and any other reads as not installed.
+Everywhere else, and for an app that isn't installed, the row is the package name. Copy always
+gives the saved URI. A name and icon are the app's own claim, so they are never used for matching.
 
 ### Why a package name is never turned into a domain
 
@@ -234,8 +331,8 @@ it.
 
 The background re-checks the pick as defense-in-depth (`authorizeFill`): on
 `AUTOFILL_SELECT` it resolves the chosen entry and, **for a login**, requires
-`hostnameMatches` against the *verified sender* before returning secrets on the
-same request's response channel, so a
+a match under the entry's URI match rules (or legacy `hostnameMatches`) against
+the *verified sender* before returning secrets on the same request's response channel, so a
 leaked or guessed entry id can't be filled on a non-matching site. Cards are
 deliberately exempt (site-agnostic by design); their only barrier is the
 trusted-gesture gate above, plus the visibility/anti-overlay checks that arrive
@@ -278,7 +375,26 @@ Each mark is a closed-shadow host pinned to its field (`content/affordance.ts`),
 time the field is on screen. The pick chip and the one-time hint ride the host of the field they
 belong to; the live region has a host of its own, so an announcement never depends on a field
 being on screen. Every host is one below the menu and the save prompt in stacking order, so an open
-menu covers the marks under it whichever host the page added last.
+menu covers the marks under it whichever host the page added last. The host showing the hint goes up
+that one step while it does, over the next field's mark, and an opening menu puts the hint away.
+
+Hosts go at the end of `<body>`, except beside a field in the browser's top layer: a `<dialog>` opened
+with `showModal()`, a popover, an element gone fullscreen. That layer paints over every z-index, and a
+modal dialog makes everything outside it inert, so a host on `<body>` would sit behind the form and
+take no clicks. `content/top-layer.ts` puts the host inside that element instead. The save card is
+also shown as a manual popover there, since a dialog that scrolls or has a transform would clip it;
+the marks stay in the dialog and scroll with it.
+
+An open menu is a manual popover on every page, dialog or not, so what the page draws can't cover or
+filter it (see "Keeping the menu on top"). Outside a dialog it is `position: absolute`, which in the
+top layer counts from the document whatever the page positions, so it scrolls with the page. The top
+layer stacks in the order things entered it, so a menu enters it afresh each time it is shown, and it
+leaves it when it closes: a page that asks for `:popover-open` finds none of ours. Pages style
+`[popover]` and `::backdrop` for their own; the host sets every property those rules commonly touch
+inline, and its shadow root hides the backdrop, which inline styles don't reach.
+Moving a host reloads the frame in it, so the menu's frame connects again and is sent its rows again.
+The save card checks every frame and moves when a modal dialog opens, closes or leaves the page; a
+move restarts its early-click guard.
 
 One tracker follows all of them, reading every field's box before writing any host. A scroll, a
 resize, a wheel turn, a touch move or a drag has it follow every frame for a second; the last three
@@ -346,10 +462,22 @@ apart from the icon. The ink is read in the colour space the page wrote it in: a
 stays `oklch()`, `lab()` or `color()` rather than becoming `rgb()`, and reading only `rgb()` drew a
 white number on Tailwind's near-white `oklch(0.97 0 0)`.
 
+On a one-time-code field the mark, the count and the list cover every login for the site, with a
+code or not. A page can see that a field has a mark, or an open menu, so neither may say which
+logins have a 2FA code. The ones with a code come first; the others say "No 2FA code" (`noCode` in
+`otps`), and picking one opens the login in Bramble, where one can be added. Typing in a code field
+closes its menu, as in a password field: nothing on the list answers to it.
+
 The entry name is never a tooltip under the input. On a pick, the mark grows a small chip to its
 left with the entry name, holds it for 2s, then scrolls it into the berry over another 2s and hides.
 The chip borrows the field's ink, so it reads as part of the form. With
 `prefers-reduced-motion` the 2s read is kept but the exit is a 200ms fade in place.
+
+A dialog drawn in the page's own layer keeps its hosts on `<body>`, outside it, and a focus trap (the
+`focus-trap` library, on Yelp's pop-up login) cancels every click outside the dialog at the document.
+So a mark takes its click at the window, in the capture phase, before the document hears it, and holds
+back the touch that starts one. Only a trusted press counts there: the host is an element of the
+page's, which can call `click()` on it.
 
 The mark's click zone stays live on the field itself, not only on the host element. A click in
 that zone opens the field's list even when the host is not over it at that instant: the menu is
@@ -385,11 +513,15 @@ typing in the field starts a new filter.
 
 The first time the user is in a marked field or points at one on an install, a one-time hint says
 what the mark is ("Saved logins for this site", "Locked: click to unlock and fill"). It waits for
-that moment rather than the page load, so the user is looking at the field when it shows. The
-content script reports that it was shown;
-the background owns `pref.autofillIconHintSeen` and stops sending `hint` after that, so the hint
-cannot follow the user from site to site and a page that never draws it cannot suppress it
-elsewhere.
+that moment rather than the page load, so the user is looking at the field when it shows. A page's
+own pointer events don't count as the user pointing. Each page draws it once, for five seconds, and
+the content script reports it as seen when it has been in view for two of them without a break: not
+hidden, faded, covered or off screen, and vouched for by the browser where it can (see "Threat
+model"). A click on a mark counts too, since whoever clicks it needs no
+introduction, and on a page that filters its colours the browser never vouches for the hint. The
+background owns `pref.autofillIconHintSeen` and stops sending `hint` after that, so the hint cannot
+follow the user from site to site, and a page that keeps it out of sight cannot use it up for the
+others.
 
 ### The keyboard
 
@@ -414,13 +546,14 @@ colour as the tint. The menu uses the same palette and tint, but its light or da
 the field it opens from (see below), not from Mode. The popup's root hands all three to
 `shell.shareColors`, which keeps them in extension storage as `display.colors`, as
 `shareTextSize` keeps `display.textSize`.
-Everything that draws over pages reads the key itself and follows changes. The save card follows
+Everything that draws over pages follows changes to it. The save card follows
 an OS scheme change under System; a menu that has a field scheme keeps it. `content/theme-colors.ts`
-serves the shadow menu and the save card, with twins in `autofill-ui.ts` (the iframe menu) and
-`corner-field.ts` (the card's Username box). A menu passes the shared colours with `mode` replaced
-by its field scheme, so `paintColors` stays the same in all three; the save card passes the stored
-colours unchanged and follows Mode. `paintColors`
-sets the `.tp-dark` class, a `.tp-tint-*` class for the vault's colour, and lays the palette's
+serves the shadow menu and the save card, with the value from the background, as a content script
+can't read extension storage ([storage.md](storage.md)). Its twins, `autofill-ui.ts` (the iframe
+menu) and `corner-field.ts` (the card's Username box), are extension pages and read the key
+themselves. A menu passes the shared colours with `mode` replaced by its field scheme, so
+`paintColors` stays the same in all three; the save card passes the stored colours unchanged and
+follows Mode. `paintColors` sets the `.tp-dark` class, a `.tp-tint-*` class for the vault's colour, and lays the palette's
 colours for that scheme over Bramble's: card and card text for the surface and ink, then muted
 text, border, primary and destructive. Only hex values reach a declaration, as palettes are hex
 only. With nothing stored, it is Bramble's colours under the OS scheme, in Bramble's own tint.
@@ -485,7 +618,7 @@ typing in a field never replays the animation.
 
 A successful login fill remembers the entry for its **registrable domain** in
 `autofill.loginCarry` in `chrome.storage.session`. The next query for that site returns it as
-`carriedLoginId`, and the content script moves it to the head of the filtered list and marks the row
+`carriedLoginId`, and the content script moves it to the head of its vault's rows and marks the row
 "Used here" (a text badge in normal rows; a dot with the same title in the compact one, where the
 words would crowd out the name). The card carry is the same idea per tab (see "The card the tab already used"); the
 login carry is per site because a login is used again across visits and tabs. Identities have
@@ -503,7 +636,7 @@ Security and lifetime:
 - The background returns the id only when it is already one of the logins in that hostname's query
   response (`result.logins.some(...)`), so a carry can change the order and the badge of a row,
   never what is offered. A page cannot read the query response or the menu.
-- It is scoped to the active vault (`vaultId`) and cleared with the index on lock. The map is capped
+- It belongs to the vault it was filled from (`vaultId`) and goes when that vault locks. The map is capped
   at 100 sites (oldest write evicted) and expires after 30 days; the browser session usually ends
   first.
 - A menu pick refreshes the query after the fill so the next open leads with the picked login. The
@@ -556,12 +689,12 @@ The slot is one grid cell, so the row's right edge never moves and the text colu
 A touch device has no hover to swap on, so both sit side by side there, always reachable. It is a
 navigation, not a fill: the click posts `UI_OPEN_ENTRY` over the picker's private channel, the
 content script checks the id against the rows it rendered and the picker's visibility, and then
-asks the background to open the full Bramble window on `/vault/<entryId>`.
+asks the background to open the full Bramble window on that entry, in the vault it is in.
 
 - The window is the existing pop-out (`popup.html?detached=1`) with a `POPOUT_OPEN` handoff path. If
   a pop-out is already open, the background focuses it and sends a `NAVIGATE` message instead of
   creating a second window; the app's router runs the route's own guards.
-- Only an opaque entry id and a route travel. Nothing is filled and nothing is returned to the page.
+- Only the row's opaque id travels. Nothing is filled and nothing is returned to the page.
   The row action lives in the isolated renderer, takes the same trusted-click/visibility gate as a
   pick, and a page cannot synthesize it.
 - The action is on match rows only. The locked row and the suggestion/alias rows have no entry to
@@ -590,6 +723,44 @@ only a pick fills: the content script skips it, and the background refuses it to
 the tab, so this command also fills while **Autofill on web pages** is off; the grant is spent by
 the fill, expires after 30 seconds, and dies with the session. Locked, the command opens the
 unlock-only pop-out instead of asking the page for anything.
+
+#### Pressed again
+
+Pressed again while the form still holds what it filled, the command fills the site's next login,
+and after the last one the first (#426). "Still holds" is read off the form at each press: the
+username field shows that login's username and the password field the password filled last.
+Anything else (typed over, emptied by the page, a pick from the menu since, a new page) is a first
+press, so a typed prefix still chooses. The content script keeps only the filled entry's id, in
+memory, and compares against the query's answer and the last filled password it already holds for
+the save card.
+
+- The order is the query's own, the page's own host first and then vault order. "Used here" moves
+  rows in the menu only: a cycle over a list led by the login just used would go back and forth
+  between two of them.
+- A second press that comes before the first one's fill has landed goes on from the login on its
+  way. With **Autofill on web pages** off, that fill can be refused, because both presses share the
+  tab's one grant.
+- With one login it fills that one again.
+- A login's **Auto-submit after fill** still submits, so the next press finds the form only if the
+  sign-in left it there.
+
+Sign-ins in steps:
+
+- A page with only a username field takes turns like any other.
+- A password page with no username to go by takes the login the command last filled in this tab,
+  else the site's first, so it matches the username page before it. Pressed again, it takes the next.
+- A password page that keeps the username in a hidden field has named its account: the command goes
+  by that username at every press and doesn't take turns.
+- A 2FA field takes the code of the login the command last filled in this tab, if it has one, else
+  the site's first that does. Pressed again it fills that login's current code: the last one may
+  have run out.
+
+The background remembers that last login per tab (`fill-shortcut.ts`): an entry id, in memory,
+bound to the unlocked session, dropped when the tab closes or a login is picked from the menu. It
+goes back as `shortcutLoginId` only when the same response already carries that login, so another
+site in the tab never hears of it. It is a preference, not a permission: each press still opens at
+most one fill, and `AUTOFILL_SELECT` checks each one as before. A page can't press the command, and
+changing its own fields only makes the next press a first one.
 
 ## The master switch
 
@@ -770,23 +941,51 @@ option matches, **nothing is written**. A select holding a value it never offere
 placeholder to the form and shows the user no error, which is worse than leaving it alone.
 `input` and `change` are both dispatched, since a form's own validation listens for the latter.
 
-### Card and custom fills never write into a hidden field
+### Boxes nobody can see
 
-`fillCard` and `fillCustomFields` skip any field `isRendered` rejects. A form that
-hides a box has taken it out of the flow, and filling it anyway can put a secret
-somewhere the page never asked for one. The case that prompted the rule: the
-Semafone capture frame (see [field-detection.md](field-detection.md)) tokenises
-the PAN only, but keeps a `display:none` cvc box whose submit handler still
-appends `sf.req.card.securityCode` when it holds a value — so filling it would
-send a CVV in a request that was not collecting one. It also stops us feeding the
-`data-honeypot-field` inputs Shopify ships alongside its real card number, which
-carry genuine `cc-*` tokens and are visually hidden.
+What each writer does with a box the page keeps out of sight:
 
-`fillForm` is deliberately **not** subject to this. A two-step login can keep its
-password field in the DOM but hidden on the identifier step, and filling it there
-is the point: the value is waiting when step two renders. The exposure that
-motivates the card rule doesn't apply, because a login form isn't assembling a
-request out of boxes it has disabled.
+| writer | hidden (`display: none`, transparent, under 10 px) | off the page, or cut off | covered |
+| --- | --- | --- | --- |
+| identity (`identity-fill.ts`) | left alone | left alone | left alone |
+| custom fields (`fillCustomFields`) | left alone | left alone | filled |
+| card (`fillCard`) | left alone | **filled** | filled |
+| login (`fillForm`) | **filled** | filled | filled |
+| one-time code (`fillOtp`) | **filled** | filled | filled |
+
+"Off the page, or cut off" is `isInReach` (`in-reach.ts`): a box beside the page on either side or
+above it, in a collapsed panel, under a clip, or below a page or a panel that doesn't scroll. A box
+a person gets to by scrolling down counts as seen, in the page or in a panel, because address forms
+are long. "Covered" is `isCovered`: a hit test at the box's centre, as `anchorIsReachable` makes for
+the picker. A label for the box and a bar the box scrolls out from under (a header, a cookie notice)
+don't cover it. Where there is no hit test (jsdom) neither refuses on it.
+
+**It isn't proof against a page that tries.** Both go by layout, so a page can still hide a box under
+something clicks pass through (`pointer-events: none`), behind a mask or a filter, or by painting it
+to blend in. What limits a pick is the menu's line, which names the kinds of detail it sends. The
+other way round, a panel with `overflow: hidden` that the site scrolls by script counts as cut off:
+its lower boxes are left empty until they are scrolled into view and the item is picked again.
+
+**Cards and custom fields skip a hidden box** because a form that hides one has taken it out of the
+flow, and filling it anyway can put a secret somewhere the page never asked for one. The case that
+prompted the rule: the Semafone capture frame (see [field-detection.md](field-detection.md))
+tokenises the PAN only, but keeps a `display:none` cvc box whose submit handler still appends
+`sf.req.card.securityCode` when it holds a value, so filling it would send a CVV in a request that
+was not collecting one. It also stops us feeding the `data-honeypot-field` inputs Shopify ships
+alongside its real card number, which carry genuine `cc-*` tokens and are visually hidden.
+
+**A card still goes into boxes parked off the page.** Shopify's card frame keeps the name, expiry and
+CVV there and reads them to hand the card to its other frames, so one pick has to fill them
+(`picker-relay.spec.ts`). A **custom field** has no such reason: it goes into the first box people see
+that matches its name, and into none if there is no such box. One covered by a consent notice is
+still filled, because a launch fills the login underneath it at the same moment.
+
+**A login and a lone code box are filled while hidden.** A two-step login can keep its password field
+or its code box in the DOM but hidden on the first step, and filling it there is the point: the
+value is waiting when the next step renders. A segmented code widget's hidden mirror is written for
+the reason above. The exposure that motivates the card rule doesn't apply, because a login form isn't
+assembling a request out of boxes it has disabled, and a login's values go only to the sites it is
+saved for.
 
 `autoFilledFields` carries the other half of the write policy. A value **we**
 wrote is off-limits to auto-fill (so a re-query can't re-clobber a field the user
@@ -870,7 +1069,7 @@ top-right card offering to save or update.
   multiple candidates mean the user explicitly chose "Save", so it stays a new
   entry (supports multiple accounts on one site).
 
-When the vault is locked the background cannot dedupe (no index). The card's
+When no vault is open the background cannot dedupe (no index). The card's
 primary button becomes "Unlock & save" and the response action becomes
 `save-unlock-first`, which routes through the popup unlock flow. The capture is
 stashed in `chrome.storage.session` under the capturing tab and its registrable
@@ -1050,6 +1249,13 @@ the characters drawn, which the page sees in `document.fonts`. `ui-monospace`
 is no exception in Chromium, which has no such keyword. `page-fonts.test.ts`
 holds the stylesheets to this, and the two e2e files check it in the browsers.
 
+A mark's host and the live region's are the page's to restyle, so neither may size itself by what it
+holds: the page could read the width of a name off the host, or off its own scroll sizes. The live
+region's text sits in a 1px box with `contain: strict`, and the mark's parts in a wrapper with
+`contain: layout`, which keeps a chip or a hint that spreads past the field out of every scroll size
+around it. Both are inside the shadow root, where the page's styles don't reach.
+`page-ui-text.spec.ts` checks it.
+
 Each of these closed shadow roots (the mark, its live region, the corner cards, the fallback list)
 takes its stylesheet as a constructed, adopted sheet (`styleShadow` in `content/shadow-style.ts`),
 with one `<style>` element only where an engine can't construct one. A page's CSP `style-src`
@@ -1092,7 +1298,7 @@ else rides a **private `MessageChannel`**:
   picker; the readiness timeout then falls back to the shadow renderer.
 - The content script also honors a `UI_PICK` only for an entry id it rendered.
 
-Because the page controls the host element's geometry, `pickIsTrustworthy()`
+Because the page controls the host element's geometry, `hostIsTrustworthy()`
 runs a **pick-time visibility check** before honoring a pick, on both renderers:
 the host must be on-screen, legibly sized, opaque, visible, unclipped, and not
 overlaid (`elementFromPoint` at its center must resolve to the host). Opacity is
@@ -1197,15 +1403,16 @@ that drives it can relabel what is on screen (which it could equally do with its
 DOM), but it cannot name an entry we did not offer.
 
 The anti-clickjacking guard moves with the element. Because the pick never passes
-through the top frame, `pickIsTrustworthy()` cannot run at pick time, so
+through the top frame, `hostIsTrustworthy()` cannot run at pick time, so
 `relay-host.ts` evaluates the same conditions continuously on its rAF loop and
 destroys the host the moment it stops being legible. That is prevention rather than
 detection, and the page cannot suppress it: the verdict comes from computed style
 the top frame reads itself, not from any message. A hit test can't see a
 `pointer-events: none` decoy, so on Chromium the UI document also holds relayed
-clicks to the browser's own visibility vouch, exactly as a local picker does. Only
-that document can ask for it: a page that frames its own copy of the UI never runs
-the host's watchdog.
+clicks and Enter to the browser's own visibility vouch, exactly as a local picker
+does. Only that document can ask for it: a page that frames its own copy of the UI
+never runs the host's watchdog. Firefox has no vouch, so there the host closes a
+menu it finds covered (see "Keeping the menu on top").
 
 Keyboard nav works without moving focus off the page field: when the iframe is
 open, the content script forwards only Up/Down/Enter/Escape to it as `UI_KEY`
@@ -1227,7 +1434,7 @@ card's CVV.
 So a successful card fill leaves a **carry** in the background: `{owner, tabId,
 entryId, expiresAt}`, in memory, good for five minutes. The next query from that
 tab gets it back as `carriedCardId`, and the content script moves that card to the
-head of the list and marks it ("Used here"). The pick that lands in the next frame
+head of its vault's rows and marks it ("Used here"). The pick that lands in the next frame
 is then the same card by default rather than whatever sorts first.
 
 Focusing a card field therefore **always re-asks**, where every other kind paints
@@ -1245,8 +1452,8 @@ holds. The badge is ordering and a label only, never the keyboard highlight:
 taking that would make Enter fill a card on a form where Enter submits (see the
 Enter gate above).
 
-The carry is bound to the session that created it (`autofillSessionOwner`), so a
-lock, a vault switch or a lock/unlock ABA drops it; `tabs.onUpdated` with a url
+The carry is bound to its vault's session (`autofillSessionOwner`), so that vault's
+lock or a lock/unlock ABA drops it; `tabs.onUpdated` with a url
 and `tabs.onRemoved` drop it when the page leaves under it; and it is scoped to
 one tab, so a checkout in another tab never sees it.
 
@@ -1287,32 +1494,62 @@ user into a *real* one. It makes the dropdown invisible (`opacity`), tiny, or
 off-anchor, or covers it, and lines a row up under something the user means to
 click (a play button, a cookie banner). The click is genuine and lands in the
 iframe, so every other defense passes, but the user never knew they were filling
-a credential and the page reads it back. Stopped by `pickIsTrustworthy()`, which
+a credential and the page reads it back. Stopped by `hostIsTrustworthy()`, which
 honors a pick only when the host is actually visible to the user: on-screen,
 legibly sized, opaque (counting ancestors), unclipped, and not overlaid
 (`elementFromPoint` at its center resolves to the host). It runs on the shadow
 fallback too, which a page can force by keeping the iframe from loading.
 
-Two more gates apply to **clicks** only. Keyboard picks (↓ then Enter in the
-focused field) are deliberate and skip both:
+The same trick works without a click: a page hides the menu and asks for ↓ and Enter ("press ↓ then
+Enter to start"). So keyboard picks take the same check, and the one below.
+
+**Keeping the menu on top** (`content/on-top.ts`). Hit testing skips an overlay with
+`pointer-events: none`, so an opaque sheet painted over the picker passes `elementFromPoint` while the
+user's click goes straight through it to a row. Two things stop that, for clicks and for Enter:
+
+- The open menu is in the browser's top layer, so only something that enters that layer after it can
+  paint over it. No z-index does, and no `filter`, `opacity` or `transform` on the page's root or body
+  reaches it. When something does get over it, the menu enters again, at most three times in a row
+  without being seen, so a page's toast doesn't cost the user the menu and a page that fights for the
+  place doesn't get a loop.
+- A pick counts only while the menu can be seen, and has been for 500 ms if it was ever covered: a
+  sheet lifted for the keypress doesn't count. Chromium vouches for that itself, with
+  IntersectionObserver v2 (`trackVisibility`) on the menu's host (`content/visibility-vouch.ts`), and
+  again in the menu's frame for clicks. It reports about 100 ms late, so an Enter on a menu that has
+  just opened waits for the first report, up to 500 ms. Firefox and Safari have no such report. There
+  `content/top-layer-watch.ts` counts the menu as covered while anything that entered the top layer
+  after it is still there, or a view transition is running, since the browser draws one over the top
+  layer. It hears of an entry from `beforetoggle`, in every shadow root it knows, and searches the page
+  for new ones four times a second and at each pick. Firefox shows extensions the closed roots too.
+
+A refused pick shows "The page covered this menu. Try again."
+
+The locked row and **New login** fill nothing, but each opens a Bramble window, so they take the same
+rules as a pick, for clicks and for Enter (New login takes no Enter), wherever the menu is drawn.
+
+A page can keep the menu out of the top layer, by cancelling its `beforetoggle` or closing it. Then
+Chromium's report decides, as above, and Firefox refuses. A browser too old for popovers keeps the
+earlier rule, where Enter isn't held to the report: there a page-wide filter such as Dark Reader's
+filter mode takes the menu's visibility away, and the keyboard is the way to fill.
+
+One case is left with neither. A login menu in a cross-site frame is drawn inside that frame, and
+whatever the embedding page does to the frame (cover it, or filter its own root) Chromium reports as
+not visible. The two can't be told apart from inside, so nothing fills from the menu there; the
+`fill-login` command still does.
+
+One more gate applies to **clicks** only:
 
 - **Early clicks.** A click is dropped until the picker has sat still for 500 ms,
   and the clock restarts whenever it appears, un-hides or moves. A page that can
   open the picker (script focus) or move its field can otherwise put it under a
-  click the user is already making, a double-click lure being the classic.
-- **Browser-vouched visibility (Chromium).** Hit testing skips an overlay with
-  `pointer-events: none`, so a decoy painted over the picker passes
-  `elementFromPoint` while the user's click goes straight through it to a row.
-  The iframe watches itself with IntersectionObserver v2 (`trackVisibility`) and
-  refuses clicks unless the browser reports it unobscured, unfiltered and
-  opaque, and has for 500 ms: a decoy lifted just before a click doesn't count.
-  That holds for relayed pickers too. The content script watches the shadow
-  fallback the same way (`content/visibility-vouch.ts`). A refused click shows
-  "Use ↓ and Enter to fill on this page". It also refuses under any filter on the
-  page root, so with Dark Reader's filter mode clicks don't fill in Chromium and
-  the keyboard does.
+  click the user is already making, a double-click lure being the classic. Keys aren't timed.
 
-The save, update and passkey card takes the same three click gates on Save,
+A **relayed** pick goes from the menu's frame to the field's, past the content script of the page that
+hosts it, so the frame applies the same rules to Enter as to clicks. The host page can post to that
+frame, "look again" included, so each look starts from not visible. In Firefox the frame can't tell,
+and the hosting content script closes the menu as soon as it finds it covered.
+
+The save, update and passkey card takes three click gates on Save,
 Update, Save as new, Unlock and save, Show, and the passkey buttons: on screen and
 uncovered, steady for 500 ms, and vouched for by the browser. Steady is judged
 frame by frame: the 500 ms count from a frame that found the card on screen, and
@@ -1332,11 +1569,11 @@ Both menus and the card reset `-webkit-text-fill-color`: it inherits through the
 shadow boundary and beats `color`, so a page could otherwise blank the text
 while every visibility check passes.
 
-Firefox has no `trackVisibility`, so a static `pointer-events: none` decoy is
-still open there; putting the picker in the top layer (`popover`) is the
-candidate fix. `picker-iframe.spec.ts`, `autofill-inline.spec.ts` (the shadow
-fallback) and `corner-prompt-save-new.spec.ts` (the card) run the decoy in
-Chromium.
+The card isn't kept on top the way the menu is, and Firefox has no `trackVisibility`, so there a
+static `pointer-events: none` decoy over the card is still open. `picker-iframe.spec.ts`,
+`picker-relay.spec.ts` and `autofill-inline.spec.ts` (the shadow fallback) run a page that keeps
+covering the menu, `menu-on-top.spec.ts` the rest of the above, and `corner-prompt-save-new.spec.ts` a
+decoy over the card, all in Chromium; `e2e/firefox/menu-on-top.mjs` is Firefox's.
 
 **Blast-radius containment.** If a fill is somehow triggered anyway,
 `authorizeFill` (background) still requires a **login** to match the verified
@@ -1376,7 +1613,7 @@ keyboard like any other row.
 
 The suggestion is generated **in the content script** and passed to the iframe as
 render data, never fetched from the vault. Choosing it (`UI_USE_SUGGESTED`, gated
-by the same anti-clickjacking `pickIsTrustworthy` check as a secret pick):
+by the same anti-clickjacking checks as a secret pick):
 
 1. fills the new-password field and any confirm sibling (`fillPasswordFields`),
    leaving a change form's current-password box for the user,

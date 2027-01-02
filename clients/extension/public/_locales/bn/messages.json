@@ -39,6 +39,10 @@
 		"message": "পাসওয়ার্ড",
 		"description": "Field label in the save-login card."
 	},
+	"fieldVault": {
+		"message": "ভল্ট",
+		"description": "Label beside the name of the vault a new login goes in."
+	},
 	"fieldAccount": {
 		"message": "অ্যাকাউন্ট",
 		"description": "Field label showing the account name in the update / passkey card."
@@ -163,9 +167,9 @@
 		"message": "এই পেজে Tab আর Enter ব্যবহার করুন",
 		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
 	},
-	"pickerUseKeyboard": {
-		"message": "এই পেজে অটোফিল করতে ↓ আর Enter ব্যবহার করুন",
-		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	"pickerCovered": {
+		"message": "পৃষ্ঠাটি এই মেনু ঢেকে দিয়েছে। আবার চেষ্টা করুন।",
+		"description": "Shown in the autofill dropdown when a click or Enter was refused because the browser could not confirm the list was fully visible (something on the page covered it). Trying again a moment later works once nothing covers it."
 	},
 	"aliasUse": {
 		"message": "নতুন বিকল্প ইমেইল ব্যবহার করুন",
@@ -230,6 +234,10 @@
 	"hintOtp": {
 		"message": "সেভ করা ওয়ান-টাইম কোড",
 		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"otpNoCode": {
+		"message": "কোনো 2FA কোড নেই",
+		"description": "Shown beside a login's username in the list under a one-time-code field, when that login has no 2FA code saved."
 	},
 	"hintGeneratedPassword": {
 		"message": "একটি শক্তিশালী পাসওয়ার্ড প্রস্তুত",

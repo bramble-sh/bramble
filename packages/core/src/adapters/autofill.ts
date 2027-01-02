@@ -5,6 +5,7 @@ import type { AutofillDensity } from "../util/autofill-density";
 import type { AutofillTrigger } from "../util/autofill-trigger";
 import type { GeneratorSettings } from "../util/password-gen";
 import type { SshKeyForAgent } from "../vault/ssh-keys";
+import type { UriMatchType } from "../vault/uri-match";
 import type { VaultColor } from "../vault/vault-colors";
 
 export type SubdomainMatchMode = "etld1" | "exact" | "subdomain";
@@ -17,6 +18,12 @@ export interface CustomFieldData {
 	/** User's field name, e.g. "Postal code"; matched against page inputs. */
 	key: string;
 	value: string;
+}
+
+/** A vault as a page's autofill names it. */
+export interface VaultLabel {
+	name: string;
+	color?: VaultColor;
 }
 
 /** One row in the autofill dropdown. */
@@ -32,6 +39,17 @@ export interface MatchSummary {
 	/** The site's or card network's built-in icon, when the pack has one. Only the iframe menu
 	 *  draws it (docs/entry-icons.md). */
 	icon?: SiteIconVars;
+	/** With more than one vault open, the row's vault: a place in the result's `vaults`. */
+	vault?: number;
+	/** In `otps`, a login with no TOTP key: listed, with nothing to fill. */
+	noCode?: true;
+}
+
+export type HostMatchRule = "baseDomain" | "host" | "subdomain" | "never" | "extensionOnly";
+
+export interface LoginIndexUri {
+	url: string;
+	match?: UriMatchType;
 }
 
 /** A website credential, matched to a page by hostname; the only kind that auto-fills on a single match. */
@@ -43,6 +61,8 @@ export interface LoginIndexEntry {
 	/** Aligned with `hostnames`: the port its URL names, "" for none. Absent when no URL names
 	 * one. Only the "exact" policy reads it. */
 	ports?: string[];
+	hostRules?: (HostMatchRule | null)[];
+	uris?: LoginIndexUri[];
 	name: string;
 	username: string;
 	password: string;
@@ -127,7 +147,12 @@ export interface QueryResult {
 	 * moves it to the head of the list and marks it; it is always an id the same response already
 	 * carries, so ordering never widens what a page is offered. Extension only. */
 	carriedLoginId?: string;
-	/** Hostname-matched logins carrying a TOTP key, offered when the page has a one-time-code field. */
+	/** The login the fill shortcut last filled in this tab, when the same response carries it.
+	 * Extension only. */
+	shortcutLoginId?: string;
+	/** Hostname-matched logins, when the page has a one-time-code field: the ones carrying a TOTP key
+	 * first, the rest marked `noCode`. A page can tell whether a field has a mark and a list, so
+	 * neither may say which logins have a key. */
 	otps: MatchSummary[];
 	/** Every identity, by name, when the page asked (it has an identity section) and the vault is
 	 * unlocked; absent otherwise. Extension only. */
@@ -135,6 +160,8 @@ export interface QueryResult {
 	/** The identity last filled on this site, when it is still one of `identities` (which then
 	 * leads with it). Extension only. */
 	carriedIdentityId?: string;
+	/** The open vaults, in the order their rows come, when there is more than one. Extension only. */
+	vaults?: VaultLabel[];
 	locked: boolean;
 	/** The user switched page autofill off: show nothing at all, not even the locked hint or a
 	 * generated-password suggestion, and stop querying until told otherwise. Extension only. */
@@ -143,7 +170,7 @@ export interface QueryResult {
 	trigger?: AutofillTrigger;
 	/** The in-page list's row layout (Settings -> General). Extension only. */
 	density?: AutofillDensity;
-	/** Show the one-time "what is this mark?" hint. Sent until the page reports it was shown,
+	/** Show the one-time "what is this mark?" hint. Sent until the page reports it was seen,
 	 * then never again. Extension only. */
 	hint?: boolean;
 	/** A password shaped by the user's generator settings, for a signup form's suggestion. Sent
@@ -194,8 +221,26 @@ interface CornerPromptCommon {
 	/** UUID minted per capture; rides the round-trip on the response so a stale prompt can't commit (id no longer matches the live stash). */
 	promptId: string;
 	hostname: string;
-	/** Background couldn't de-dupe (no autofill index): the card shows "Unlock & save" and responds `save-unlock-first`. */
+	/** The vault it would save to is locked: the card shows "Unlock & save" and responds `save-unlock-first`. */
 	locked: boolean;
+	/** Where a new login can go, once this device has more than one vault. */
+	vaults?: PromptVault[];
+	/** The one of `vaults` the card starts on. */
+	vaultId?: string;
+}
+
+/** A vault a card can save to. Picking a locked one asks for an unlock first. */
+export interface PromptVault extends VaultLabel {
+	id: string;
+	locked: boolean;
+}
+
+/** A login on a card. `vault` is the one it is in, once this device has more than one. */
+export interface PromptLogin {
+	id: string;
+	name: string;
+	username: string;
+	vault?: VaultLabel;
 }
 
 /** In-page prompt to save a credential the user just submitted that we don't have. */
@@ -204,14 +249,14 @@ export interface SaveLoginPrompt extends CornerPromptCommon {
 	username: string;
 	password: string;
 	/** The site's logins for other accounts; the card's menu can update one of them instead. */
-	others?: { id: string; name: string; username: string }[];
+	others?: PromptLogin[];
 }
 
 /** In-page prompt to update an existing login whose stored password differs from the one just submitted. */
 export interface UpdateLoginPrompt extends CornerPromptCommon {
 	kind: "update-login";
 	/** Existing logins whose stored password differs; more than one shows a radio group so the user picks which to update. */
-	candidates: { id: string; name: string; username: string }[];
+	candidates: PromptLogin[];
 	newPassword: string;
 	/** The captured username an update would write; empty keeps each entry's own. */
 	newUsername?: string;
@@ -236,13 +281,15 @@ export interface SavePasskeyPrompt extends CornerPromptCommon {
 	 * covers the rpId unambiguously (resolved only when the vault is already unlocked).
 	 * Drives "Add a passkey to your existing X login" vs "Save a new passkey" copy. */
 	existingLoginName?: string;
+	/** The vault that login is in, once this device has more than one. */
+	existingLoginVault?: VaultLabel;
 	/** create only: when several logins cover the rpId and the account is ambiguous, the
 	 * candidates to choose from. The card shows a radio list plus a "Create a new login"
 	 * option (last); the reply carries the chosen id (or "new"). */
-	candidates?: { id: string; name: string; username: string }[];
+	candidates?: PromptLogin[];
 	/** get only: when several stored passkeys match the rpId, the ones to choose between.
 	 * The card shows a radio list; the reply carries the chosen credentialId. */
-	passkeyChoices?: { credentialId: string; label: string }[];
+	passkeyChoices?: { credentialId: string; label: string; vault?: VaultLabel }[];
 }
 
 export type CornerPromptPayload = SaveLoginPrompt | UpdateLoginPrompt | SavePasskeyPrompt;
@@ -253,6 +300,8 @@ export interface PasskeyPromptResponse {
 	approved: boolean;
 	/** create picker: the chosen login id, or "new" to create a fresh login. */
 	choice?: string;
+	/** create: the vault picked for a new login. */
+	vaultId?: string;
 }
 
 type CornerPromptResponseAction =
@@ -266,8 +315,10 @@ type CornerPromptResponseAction =
 export interface CornerPromptResponse {
 	promptId: string;
 	action: CornerPromptResponseAction;
-	/** For `update`: which candidate the user chose. */
+	/** For `update`: which candidate the user chose. For `save-new`, the one beside it, whose vault it goes in. */
 	chosenEntryId?: string;
+	/** The vault picked for a new login. */
+	vaultId?: string;
 	/** For `save` / `save-unlock-first`: the user can edit the username before saving. */
 	editedUsername?: string;
 }
@@ -309,11 +360,11 @@ export interface AutofillAdapter {
 	 */
 	clearProviderData?(): Promise<void>;
 	/**
-	 * Mobile only: how long the OS autofill provider may stay unlocked without
-	 * re-auth (a "keep unlocked" window, 0 = always require auth). Defined only on
-	 * platforms with a native credential provider; absent elsewhere.
+	 * Mobile only: an auto-lock timeout changed, the device's or a vault's own. The phone's
+	 * autofill stays unlocked by the same one (auto-lock-minutes.ts). Absent where the phone
+	 * provides no autofill.
 	 */
-	setKeepUnlocked?(minutes: number): Promise<void>;
+	autoLockChanged?(): Promise<void>;
 
 	/**
 	 * iOS only: the generator settings, so the passwords the AutoFill extension makes (on a

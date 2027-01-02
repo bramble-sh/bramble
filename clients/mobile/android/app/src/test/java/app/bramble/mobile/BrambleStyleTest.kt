@@ -75,4 +75,25 @@ class BrambleStyleTest {
         near(Tint.ink("mono", dark = false), 0x14191F, "black and white: the light text colour")
         near(Tint.ink("mono", dark = true), 0xF3F5F8, "black and white: the dark text colour")
     }
+
+    /** A vault's name and the quiet text read on its rows' tint, whichever colour it has. */
+    @Test fun textReadsOnAVaultsRows() {
+        fun channels(argb: Int) = listOf(16, 8, 0).map { ((argb shr it) and 0xFF) / 255.0 }
+        fun luminance(c: List<Double>) =
+            c.map { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+                .let { 0.2126 * it[0] + 0.7152 * it[1] + 0.0722 * it[2] }
+        for (dark in listOf(false, true)) {
+            val page = channels(if (dark) 0x191C20 else 0xFFFFFF)
+            for (color in listOf(null, "mono", "berry", "leaf", "sky", "honey", "rust", "teal", "rose", "slate")) {
+                val wash = Tint.wash(color, dark)
+                val alpha = (wash ushr 24) / 255.0
+                val under = luminance(channels(wash).zip(page) { over, base -> over * alpha + base * (1 - alpha) })
+                for ((what, ink) in listOf("name" to Tint.ink(color, dark), "quiet text" to Tint.quiet(dark))) {
+                    val text = luminance(channels(ink))
+                    val ratio = (maxOf(text, under) + 0.05) / (minOf(text, under) + 0.05)
+                    assertTrue("$what on $color, dark=$dark: $ratio", ratio >= 4.5)
+                }
+            }
+        }
+    }
 }

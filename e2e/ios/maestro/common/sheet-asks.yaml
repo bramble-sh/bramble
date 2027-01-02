@@ -1,0 +1,28 @@
+# Opens Bramble's sheet from the sign-in page at URL and checks that it asks for an unlock. A tap where
+# the sheet lists the site's first login, with nothing typed, must fill nothing: the sheet stays over
+# the page. Unlocked with PASSWORD, the same tap fills USERNAME.
+appId: com.apple.mobilesafari
+---
+- openLink: ${URL}
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- tapOn: "Email"
+- tapOn: "Passwords"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    point: "201,306"
+- waitForAnimationToEnd
+- assertNotVisible: "Sign in"
+- runFlow:
+    file: unlock-sheet.yaml
+    env:
+      COVERS: "Sign in"
+- tapOn:
+    point: "201,306"
+- extendedWaitUntil:
+    visible: ${USERNAME}
+    timeout: 10000

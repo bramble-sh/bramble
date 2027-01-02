@@ -9,7 +9,7 @@ import { loadWasm } from "../wasm-loader";
 import { blobDirFor } from "./blob-store";
 import { newExportFolder } from "./export-folder";
 import { pathFromUri } from "./paths";
-import { markLocked, markUnlocked, onExternalChange, onExternalLock } from "./vault-session";
+import { closed, onExternalChange, onExternalLock, opened } from "./vault-session";
 
 // The method->crypto mapping lives in @core (shared with the extension offscreen).
 // On device (iOS + Android) we bind it to the native uniffi plugin (the shared Rust
@@ -18,8 +18,8 @@ import { markLocked, markUnlocked, onExternalChange, onExternalLock } from "./va
 // native plugin, so it falls back to the in-webview WASM module.
 const native = Capacitor.isNativePlatform();
 const shared = buildCryptoAdapter(native ? loadNativeCrypto : loadWasm, {
-	onUnlocked: markUnlocked,
-	onLocked: markLocked,
+	onUnlocked: opened,
+	onLocked: (vaultId, othersOpen) => closed({ vaultId, othersOpen }),
 	onExternalLock,
 	onExternalChange,
 });
@@ -58,6 +58,7 @@ async function saveKdbx(input: SaveKdbxInput): Promise<SavedKdbx> {
 			password: input.password,
 			filesJson: wellFormedJson(files),
 			outPath: path,
+			vaultId: input.vaultId,
 		});
 		return {
 			size,
@@ -72,5 +73,15 @@ async function saveKdbx(input: SaveKdbxInput): Promise<SavedKdbx> {
 	}
 }
 
+const withNativeExport = (adapter: CryptoAdapter): CryptoAdapter => ({
+	...adapter,
+	withVault: (id) => withNativeExport(adapter.withVault?.(id) ?? adapter),
+	saveKdbx,
+});
+
 // The dev browser's WASM module has a writer of its own, but no blob files to stream from.
-export const mobileCrypto: CryptoAdapter = native ? { ...shared, saveKdbx } : shared;
+export const mobileCrypto: CryptoAdapter = native ? withNativeExport(shared) : shared;
+
+/** The adapter for one vault's key. */
+export const cryptoFor = (vaultId: string): CryptoAdapter =>
+	mobileCrypto.withVault?.(vaultId) ?? mobileCrypto;

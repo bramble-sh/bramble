@@ -16,6 +16,7 @@ keywords:
   - "401"
   - "403"
   - "404"
+  - "409"
   - "429"
   - "507"
   - wrong password
@@ -36,9 +37,12 @@ keywords:
   - MinIO
   - S3
   - ewebdav.pcloud.com
+  - myfiles.fastmail.com
+  - webdav.fastmail.com
   - Failed
   - "WebDAV PUT failed (401)"
   - "WebDAV PUT failed (404)"
+  - "WebDAV PUT failed (409)"
   - WebDAV stored
   - rate-limited by the server
   - S3 PUT failed
@@ -63,6 +67,8 @@ keywords:
   - Not backed up
   - Next attempt
   - Its credentials were entered in another vault
+  - This vault can't open its saved credentials
+  - This vault can't open its saved sign-in
   - no stored credentials for this backup target
   - refusing to authenticate a request
   - Its address changed since its credentials were saved
@@ -70,7 +76,7 @@ keywords:
   - Failed to fetch
   - NetworkError when attempting to fetch resource
   - request failed
-updatedDate: 2026-12-12
+updatedDate: 2026-12-26
 ---
 
 A failed backup shows **Failed** on its card under **Settings → Backups → Cloud backups**, followed by the reason. Most reasons quote your provider, with its status code in brackets.
@@ -94,7 +100,7 @@ Bramble waits before it tries again on its own, so a wrong password isn't sent o
 | WebDAV PUT failed (401) | The username or password is wrong. Nextcloud and Fastmail need an app password, not the one you sign in with. On pCloud, accounts stored in the EU use `https://ewebdav.pcloud.com` as the **Server URL**. |
 | WebDAV PUT failed (404) or (405) | That isn't your WebDAV address. For Nextcloud, **WebDAV URL** takes the WebDAV address from Files settings in Nextcloud, not the address you sign in at. It looks like `https://cloud.example.com/remote.php/dav/files/USERNAME/`. |
 | WebDAV PUT failed (403) | This account can't write there. Try another **Backup folder (optional)**, or check the folder's permissions on your server. |
-| WebDAV PUT failed (409) | A folder in your backup path couldn't be made. Under **Advanced**, write **Backup folder (optional)** as a path, like `/Bramble`, or create the folder on your server first. |
+| WebDAV PUT failed (409) | A folder in your backup path couldn't be made. On Fastmail, change **Server URL** to `https://myfiles.fastmail.com`. Anywhere else, under **Advanced**, write **Backup folder (optional)** as a path, like `/Bramble`, or create the folder on your server first. |
 | WebDAV PUT failed (507) | Your storage is full. Free up space, or keep fewer copies with **Backups to keep** under **Advanced**. |
 | …rate-limited by the server, which throttles after failed sign-ins… | Nextcloud blocks sign-ins for a while after several wrong ones. Fix the address and credentials, wait a few minutes, then choose **Back up now**. |
 | WebDAV stored … bytes of a …-byte backup | The server kept only part of the file, so Bramble didn't count it as a backup. Check your free space and any upload size limit on your server. |
@@ -132,7 +138,7 @@ Dropbox and Google Drive work in the browser extension and the desktop app.
 | --- | --- |
 | Failed to fetch, NetworkError when attempting to fetch resource (browser extension) or request failed (desktop app) | Bramble couldn't reach your provider. Check the address, your connection, and any VPN or firewall. |
 | Interrupted: Bramble was closed before this backup was confirmed. | Nothing failed. Bramble tries again the next time it runs, or choose **Back up now**. |
-| Its credentials were entered in another vault, so this one cannot open them. | Choose **Edit** and enter the credentials again. |
+| <Since commit="c878097e">This vault can't open its saved credentials. This vault can't open its saved sign-in.</Since><Until commit="c878097e">Its credentials were entered in another vault, so this one cannot open them.</Until> | <Since commit="c878097e">This can happen after you change the vault's key with an older version of Bramble. </Since>Choose **Edit** and enter the credentials again<Since commit="c878097e">, or **Reconnect** for Dropbox and Google Drive</Since>. |
 | no stored credentials for this backup target (desktop app) | Choose **Edit** and enter the credentials again. |
 | refusing to authenticate a request to … (desktop app), Its address changed since its credentials were saved. | You changed the address but kept the saved credentials. Choose **Edit** and enter them again. If you didn't change it, put the right address back first. |
 | Not backed up: … attachment isn't on this device yet. | An attachment hasn't synced to this device yet. Bramble never uploads a backup with part of your vault missing, and backs up once it arrives. |

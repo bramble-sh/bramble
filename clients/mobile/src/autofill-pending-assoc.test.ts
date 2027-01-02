@@ -13,7 +13,8 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 const decryptWithVek = vi.fn();
-vi.mock("./adapters/crypto", () => ({ mobileCrypto: { decryptWithVek } }));
+const cryptoFor = vi.fn((_vaultId: string) => ({ decryptWithVek }));
+vi.mock("./adapters/crypto", () => ({ cryptoFor }));
 
 const { consumePendingAssociations } = await import("./autofill-pending-assoc");
 
@@ -33,7 +34,8 @@ beforeEach(() => {
 // Android, the App Group on iOS); this side decrypts and hands back what it can't.
 describe("consumePendingAssociations", () => {
 	it("resolves [] when nothing is pending", async () => {
-		await expect(consumePendingAssociations()).resolves.toEqual([]);
+		await expect(consumePendingAssociations("v1")).resolves.toEqual([]);
+		expect(cryptoFor).toHaveBeenCalledWith("v1");
 		expect(restore).not.toHaveBeenCalled();
 	});
 
@@ -45,7 +47,7 @@ describe("consumePendingAssociations", () => {
 			vaultId: "v1",
 		};
 		consume.mockResolvedValue({ pending: [enc(JSON.stringify(payload))] });
-		await expect(consumePendingAssociations()).resolves.toEqual([payload]);
+		await expect(consumePendingAssociations("v1")).resolves.toEqual([payload]);
 		expect(restore).not.toHaveBeenCalled();
 	});
 
@@ -57,7 +59,7 @@ describe("consumePendingAssociations", () => {
 				foreign,
 			],
 		});
-		await expect(consumePendingAssociations()).resolves.toEqual([
+		await expect(consumePendingAssociations("v1")).resolves.toEqual([
 			{ entryId: "e1", url: "https://x.se", label: undefined, vaultId: "v1" },
 		]);
 		expect(restore).toHaveBeenCalledWith({ keep: [foreign] });
@@ -67,12 +69,12 @@ describe("consumePendingAssociations", () => {
 		consume.mockResolvedValue({
 			pending: [enc(JSON.stringify({ entryId: "e1" })), enc("not json")],
 		});
-		await expect(consumePendingAssociations()).resolves.toEqual([]);
+		await expect(consumePendingAssociations("v1")).resolves.toEqual([]);
 		expect(restore).not.toHaveBeenCalled();
 	});
 
 	it("resolves [] when the bridge method is absent (old build)", async () => {
 		consume.mockRejectedValue(new Error("not implemented"));
-		await expect(consumePendingAssociations()).resolves.toEqual([]);
+		await expect(consumePendingAssociations("v1")).resolves.toEqual([]);
 	});
 });

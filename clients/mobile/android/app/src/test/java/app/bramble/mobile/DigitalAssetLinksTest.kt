@@ -81,6 +81,76 @@ class DigitalAssetLinksTest {
         assertTrue(DigitalAssetLinks.candidateDomains("").isEmpty())
     }
 
+    // ---- the website saved with an app's new login (#393) ----
+
+    private fun website(domains: List<String>, vararg pages: String, expiresAt: Long = 2) =
+        DigitalAssetLinks.websiteOf(domains, expiresAt, now = 1, pageHosts = pages.toList())
+
+    @Test
+    fun savesTheConfirmedWebsiteWithAnAppsLogin() {
+        assertEquals("https://collie.im", website(listOf("collie.im")))
+        assertEquals("https://collie.im", website(listOf("collie.im"), "collie.im", "login.collie.im"))
+    }
+
+    @Test
+    fun savesNoWebsiteWithoutACurrentConfirmation() {
+        assertEquals(null, website(emptyList()))
+        assertEquals(null, website(listOf("collie.im"), expiresAt = 1))
+    }
+
+    // Capacitor and Ionic apps serve their screens from localhost.
+    @Test
+    fun savesTheWebsiteFromAHybridAppsOwnScreen() {
+        assertEquals("https://collie.im", website(listOf("collie.im"), "localhost"))
+        assertEquals(null, website(listOf("collie.im"), "localhost", "shop.example"))
+    }
+
+    @Test
+    fun savesNoWebsiteForAnotherSiteInTheAppsBrowser() {
+        assertEquals(null, website(listOf("collie.im"), "shop.example"))
+        assertEquals(null, website(listOf("collie.im"), "evilcollie.im"))
+        assertEquals(null, website(listOf("collie.im"), "collie.im", "shop.example"))
+    }
+
+    // ---- which screens of an app are offered its verified site's logins ----
+
+    @Test
+    fun tellsTheAppsOwnScreensFromWebsitesInIt() {
+        fun own(origin: WebOrigin?, domains: List<String> = listOf("collie.im")) = DigitalAssetLinks.isOwnScreen(domains, origin)
+        assertTrue(own(null))
+        assertTrue(own(WebOrigin("https", "localhost")))
+        assertTrue(own(WebOrigin("http", "localhost")))
+        assertTrue(own(WebOrigin("file", null)))
+        assertTrue(own(WebOrigin("https", "collie.im")))
+        assertTrue(own(WebOrigin("https", "Login.Collie.im")))
+        // An app that verified no domain still has screens of its own.
+        assertTrue(own(null, emptyList()))
+        assertTrue(own(WebOrigin("https", "localhost"), emptyList()))
+        assertFalse(own(WebOrigin("https", "collie.im"), emptyList()))
+        // Another site in the app's in-app browser, and a frame that names none.
+        assertFalse(own(WebOrigin("https", "shop.example")))
+        assertFalse(own(WebOrigin("https", "evilcollie.im")))
+        assertFalse(own(WebOrigin("https", "collie.im.shop.example")))
+        assertFalse(own(WebOrigin(null, "null")))
+        assertFalse(own(WebOrigin(null, null)))
+    }
+
+    @Test
+    fun aCachedAnswerIsOnlyForTheSameSigner() {
+        val row = DigitalAssetLinks.formatCache(setOf("AA", "BB"), listOf("collie.im"), 5)
+        val entry = DigitalAssetLinks.CacheEntry(listOf("collie.im"), 5)
+        assertEquals(entry, DigitalAssetLinks.parseCache(row, setOf("bb", "aa")))
+        assertEquals(null, DigitalAssetLinks.parseCache(row, setOf("CC")))
+        assertEquals(null, DigitalAssetLinks.parseCache(row, emptySet()))
+        assertEquals(null, DigitalAssetLinks.parseCache("5|collie.im", setOf("AA"))) // an older build's
+    }
+
+    @Test
+    fun aFailingServerIsNoAnswer() {
+        assertTrue(listOf(408, 429, 500, 503).all { DigitalAssetLinks.noAnswer(it) })
+        assertFalse(listOf(200, 301, 403, 404, 410).any { DigitalAssetLinks.noAnswer(it) })
+    }
+
     // ---- B3: SSRF hardening on the assetlinks.json fetch ----
 
     @Test

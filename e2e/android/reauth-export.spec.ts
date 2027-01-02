@@ -1,5 +1,5 @@
 import { STRONG_PW } from "../extension/helpers";
-import { adb, adbShell, deleteActiveVault, expect, test, toCreateNew } from "./fixtures";
+import { adb, adbShell, deleteActiveVault, expect, test, toCreateForm } from "./fixtures";
 
 /**
  * A KeePass export on a REAL phone asks for the master password before anything leaves the app:
@@ -38,7 +38,7 @@ test("a KeePass export asks for the master password before the save dialog opens
 	test.setTimeout(240_000);
 	let created = false;
 	try {
-		await toCreateNew(page);
+		await toCreateForm(page);
 		await page.getByLabel("Vault name").fill(`e2e-${Date.now().toString(36)}`);
 		await page.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
 		// Enter, not the button: with the keyboard up, a forced tap can land beside it.

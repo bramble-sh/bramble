@@ -29,25 +29,24 @@ async function loadPrefs(local: Record<string, unknown> = {}) {
 }
 
 describe("getAutoLockMinutes", () => {
+	const minutes = async (store: Record<string, unknown>, vaultId: string | null = "v1") =>
+		(await loadPrefs(store)).prefs.getAutoLockMinutes(vaultId);
+
 	it("defaults to 15", async () => {
-		const { prefs } = await loadPrefs();
-		expect(await prefs.getAutoLockMinutes()).toBe(15);
+		expect(await minutes({})).toBe(15);
 	});
 	it("returns a stored finite value: 0 = never, -1 = Immediate, N = minutes", async () => {
-		expect(await (await loadPrefs({ "pref.autoLockMinutes": 0 })).prefs.getAutoLockMinutes()).toBe(
-			0,
-		);
-		expect(await (await loadPrefs({ "pref.autoLockMinutes": -1 })).prefs.getAutoLockMinutes()).toBe(
-			-1,
-		);
-		expect(await (await loadPrefs({ "pref.autoLockMinutes": 30 })).prefs.getAutoLockMinutes()).toBe(
-			30,
-		);
+		expect(await minutes({ "pref.autoLockMinutes": 0 })).toBe(0);
+		expect(await minutes({ "pref.autoLockMinutes": -1 })).toBe(-1);
+		expect(await minutes({ "pref.autoLockMinutes": 30 }, null)).toBe(30);
 	});
 	it("falls back to the default for a non-number value", async () => {
-		expect(
-			await (await loadPrefs({ "pref.autoLockMinutes": "5" })).prefs.getAutoLockMinutes(),
-		).toBe(15);
+		expect(await minutes({ "pref.autoLockMinutes": "5" })).toBe(15);
+	});
+	it("goes by the vault's own before the device's", async () => {
+		const store = { "pref.autoLockMinutes": 30, "pref.autoLockMinutes:v2": 5 };
+		expect(await minutes(store, "v2")).toBe(5);
+		expect(await minutes(store, "v1")).toBe(30);
 	});
 });
 
@@ -132,11 +131,23 @@ describe("getAutofillTrigger", () => {
 });
 
 describe("getPasskeyConfirmOncePerUnlock", () => {
+	const KEY = "pref.passkeyConfirmOncePerUnlock";
+	const read = async (vaultId: string | undefined, local?: Record<string, unknown>) =>
+		(await loadPrefs(local)).prefs.getPasskeyConfirmOncePerUnlock(vaultId);
+
 	it("defaults to asking every time and only honors a boolean", async () => {
-		const read = async (local?: Record<string, unknown>) =>
-			(await loadPrefs(local)).prefs.getPasskeyConfirmOncePerUnlock();
-		expect(await read()).toBe(false);
-		expect(await read({ "pref.passkeyConfirmOncePerUnlock": true })).toBe(true);
-		expect(await read({ "pref.passkeyConfirmOncePerUnlock": "yes" })).toBe(false);
+		expect(await read("a")).toBe(false);
+		expect(await read("a", { [`${KEY}:a`]: true })).toBe(true);
+		expect(await read("a", { [`${KEY}:a`]: "yes" })).toBe(false);
+	});
+
+	it("is the vault's own, not another's", async () => {
+		expect(await read("b", { [`${KEY}:a`]: true })).toBe(false);
+		expect(await read(undefined, { [`${KEY}:a`]: true })).toBe(false);
+	});
+
+	it("goes by the device's from before, until the app has given it to each vault", async () => {
+		expect(await read("a", { [KEY]: true })).toBe(true);
+		expect(await read("a", { [KEY]: true, [`${KEY}:a`]: false })).toBe(false);
 	});
 });

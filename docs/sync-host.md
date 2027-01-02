@@ -37,7 +37,8 @@ of its old plaintext keypair, the mailbox's tick and wake-up wiring, and every s
 A host is made with what the platform provides:
 
 - `storage`: the metadata store (`StorageAdapter`);
-- `crypto`: `isLocked`, `exportVek`;
+- `crypto`: `isLocked`, `exportVek` (on desktop, a stand-in for the key:
+  [vek-residency-hardening.md](vek-residency-hardening.md#pairing-on-desktop));
 - `syncCrypto()`: the sync primitives (a static object on desktop and in the CLI, resolved per call on
   mobile, where an old native plugin may lack `roster_verify` and an unverified roster is the
   answer);

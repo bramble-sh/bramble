@@ -9,6 +9,7 @@ import type { ShortCode } from "../sync/short-code";
 import type { InviteAdmission } from "../sync/transport/enroll-judge";
 import type { AutofillDensity } from "../util/autofill-density";
 import type { AutofillTrigger } from "../util/autofill-trigger";
+import type { UriMatchType } from "../vault/uri-match";
 import type { SubdomainMatchMode } from "./autofill";
 import type { HttpBodySource } from "./http";
 
@@ -16,13 +17,14 @@ import type { HttpBodySource } from "./http";
 interface CurrentTabLogin {
 	id: string;
 	urls: string[];
+	urlMatches: Readonly<Record<string, UriMatchType>> | undefined;
 	subdomainMatch?: SubdomainMatchMode;
 }
 
 /** One app/site association a confirmed "fill and save" pick handed over. */
 export interface PendingAssociation {
 	entryId: string;
-	/** `androidapp://<package>` for a native-app caller, `https://<host>` for a web one. */
+	/** `android://<cert hash>@<package>` for a native-app caller, `https://<host>` for a web one. */
 	url: string;
 	/** The friendly name the prompt showed; `url` when the device couldn't resolve one. */
 	label?: string;
@@ -34,8 +36,10 @@ export interface PendingNewLogin {
 	/** Opaque handle for `removePendingLogins`. */
 	key: string;
 	name: string;
-	/** `https://<host>` for a web form, `androidapp://<package>` for an app; empty when unknown. */
+	/** `https://<host>` for a web form, `android://<cert hash>@<package>` for an app; empty when unknown. */
 	url: string;
+	/** The `https://<host>` that vouches for the app in `url`, if one does (Android). */
+	website?: string;
 	username: string;
 	password: string;
 	/** The login this is a new password for (iOS save), when it is not a new login. */
@@ -57,8 +61,8 @@ export interface PopOutHandoff {
 
 /** Full-tab screens the options page can boot into, via `?screen=`. Default (omitted) is the vault
  * setup flow. "import-backup" is the import flow for a .bramble alone, which merges into the open
- * vault; "restore" opens setup on its "Restore or import" tab, and "join" on its join tab. */
-export type OptionsScreen = "import" | "import-backup" | "restore" | "join";
+ * vault. */
+export type OptionsScreen = "import" | "import-backup";
 
 /** Who saves passwords in this browser. "locked": a policy or another extension holds the setting. */
 export type DefaultPasswordManager = "bramble" | "browser" | "locked";
@@ -77,6 +81,13 @@ interface CornerSavedInfo {
 	/** "save" created a new login; "update" rotated an existing one's password. */
 	kind: "save" | "update";
 	hostname: string;
+}
+
+/** An app on this phone that a login is linked to, as the phone names it. */
+export interface InstalledApp {
+	name: string;
+	/** Its launcher icon, as a data: URL. */
+	icon: string;
 }
 
 /** What the OS's accessibility settings ask of the app. See docs/display-accessibility.md. */
@@ -104,6 +115,9 @@ export interface ScreenCaptureControl {
 	pause(ms: number): Promise<number>;
 	/** When the current pause ends (epoch ms), or 0. It outlives a reload of the page. */
 	pausedUntil(): Promise<number>;
+	/** Desktop: a pause started or ended, which the tray can do too. Passes when it ends (epoch
+	 * ms), or 0. Returns an unsubscribe. */
+	onPauseChange?(callback: (until: number) => void): () => void;
 	/** iOS: a screenshot was taken while blocked, so it came out blank. Returns an unsubscribe. */
 	onBlockedScreenshot?(callback: () => void): () => void;
 }
@@ -170,6 +184,10 @@ export interface ShellAdapter {
 	/** Native calls still unanswered, oldest first ("Plugin.method 42s"), so a stalled save can
 	 * say what it waits on. Absent where native calls can't stall the app (extension, desktop). */
 	pendingNativeCalls?(): string[];
+	/** How long a save waits for another writer (another window, a sync) before it fails and says so,
+	 * in ms. Set where a window closes easily under a save that waits: the extension's popup. Absent,
+	 * it waits as long as it takes. */
+	saveWaitMs?: number;
 	/**
 	 * Match the OS status and navigation bar icons to the app's resolved theme, which the user
 	 * can set apart from the OS's. Absent where the app draws under no system bars (extension,
@@ -205,8 +223,12 @@ export interface ShellAdapter {
 	popOut(handoff?: PopOutHandoff): Promise<void>;
 	/** Read (and clear) the handoff stashed by a preceding popOut(). Null when there's nothing to restore. Called once during boot. */
 	consumeHandoff(): Promise<PopOutHandoff | null>;
-	/** Extension only: answer the passkey provider's confirm-it's-you window (`id` from its URL). `signInAgain`: the site's request ended, so the user must retry there. */
-	reportPasskeyVerification?(id: string, verified: boolean): Promise<{ signInAgain: boolean }>;
+	/** Extension only: answer the passkey provider's confirm-it's-you window (`id` from its URL), for the vault the user was checked against. `signInAgain`: the site's request ended, so the user must retry there. */
+	reportPasskeyVerification?(
+		id: string,
+		verified: boolean,
+		vaultId: string | null,
+	): Promise<{ signInAgain: boolean }>;
 	/**
 	 * Persist the current route so a normal (non-detached) popup resumes where it was after
 	 * being closed and reopened while the session is still unlocked. Fire-and-forget; only
@@ -222,9 +244,10 @@ export interface ShellAdapter {
 	 * restoreRoute, which is read once at boot and cannot move a live window.
 	 *
 	 * The route still passes the usual guards, so asking for an entry while locked lands on the
-	 * unlock screen rather than bypassing it. Returns an unsubscribe.
+	 * unlock screen rather than bypassing it. `vaultId` is the vault it's in, where the host has
+	 * several open. Returns an unsubscribe.
 	 */
-	onNavigateRequest?(callback: (href: string) => void): () => void;
+	onNavigateRequest?(callback: (href: string, vaultId?: string) => void): () => void;
 	/**
 	 * Detached window only: another view popped out while this window was open. `callback` returns
 	 * true when this window now shows the handed-over route, false to have a new window open for
@@ -273,6 +296,11 @@ export interface ShellAdapter {
 	/** Open a login's website in a new tab and fill it there once (extension only). See
 	 * docs/launch-and-fill.md. */
 	launchLogin?(entryId: string, url: string): Promise<void>;
+	/** The installed app with this package name, or null (Android only). Asked as a login linked to
+	 * it is shown; the answer is never stored. */
+	installedApp?(packageName: string): Promise<InstalledApp | null>;
+	/** Open that app. Rejects if it is gone by then. Present wherever installedApp is. */
+	openApp?(packageName: string): Promise<void>;
 	/** Whether the browser's own password manager is switched off for Bramble (extension only; #135). */
 	getDefaultPasswordManager?(): Promise<DefaultPasswordManager>;
 	/** Switch the browser's own password saving and card autofill off (true) or hand them back.
@@ -292,17 +320,20 @@ export interface ShellAdapter {
 	 * Mobile only: drain passkeys the native credential provider minted during a sign-in
 	 * registration and return them decrypted, so the app can persist them into the vault (the
 	 * sandboxed extension can't write it). Cleared on read; resolves [] when none. Absent where
-	 * there's no native provider. See docs/passkey-provider.md.
+	 * there's no native provider. See docs/passkey-provider.md. Only `vaultId`'s: another's stay.
 	 */
-	consumePendingPasskeys?(): Promise<PasskeyCredential[]>;
+	consumePendingPasskeys?(vaultId: string): Promise<PasskeyCredential[]>;
+	/** Queue drained passkeys again: `vaultId` left the screen before they were saved in it, or a
+	 * save failed. */
+	returnPendingPasskeys?(vaultId: string, passkeys: PasskeyCredential[]): Promise<void>;
 	/** Mobile only: drain the confirmed "fill and save" associations (cleared on read). */
-	consumePendingAssociations?(): Promise<PendingAssociation[]>;
+	consumePendingAssociations?(vaultId: string): Promise<PendingAssociation[]>;
 	/**
 	 * Mobile only: logins created in the autofill picker. Not cleared on read: the picker already
 	 * filled the password into a sign-up form, so each stays queued until `removePendingLogins`
 	 * confirms it is in the vault.
 	 */
-	peekPendingLogins?(): Promise<PendingNewLogin[]>;
+	peekPendingLogins?(vaultId: string): Promise<PendingNewLogin[]>;
 	removePendingLogins?(keys: string[]): Promise<void>;
 	/**
 	 * Capture the active page and decode a single QR code, returning the decoded text (typically `otpauth://`) or null.
@@ -438,6 +469,9 @@ export interface ShellAdapter {
 	 * background sees it before it kicks off sync on unlock. Optional: single-context hosts (mobile)
 	 * read the active vault directly and can omit it. See docs/multiple-vaults.md (Sync). */
 	setActiveVault?(vaultId: string | null): void | Promise<void>;
+	/** Which open vault the user is looking at, or null for a locked screen: only its auto-lock timer
+	 * restarts as they use the app. */
+	setVaultOnScreen?(vaultId: string | null): void;
 	/** This vault's entries loaded after an unlock. Hosts start sync here, not at unwrap. */
 	notifyVaultOpened?(vaultId: string): void | Promise<void>;
 	/** Read back the active/unlocked vault id (whatever setActiveVault stored), so a reopened UI
@@ -533,4 +567,6 @@ export interface SyncEvent {
 	/** For kind "short-code-wrong-try": wrong short codes left before it stops working
 	 * ("short-code-withdrawn"). "short-code-ended": it stopped working for another reason. */
 	triesLeft?: number;
+	/** For kind "short-code-ended": a device used it, so that device is about to join. */
+	claimed?: boolean;
 }

@@ -29,8 +29,52 @@ pub fn of(c: char) -> usize {
         | 0xFF00..=0xFF60
         | 0xFFE0..=0xFFE6
         | 0x1F300..=0x1F64F
+        | 0x1F680..=0x1F6C5
+        | 0x1F6CC
+        | 0x1F6D0..=0x1F6D2
+        | 0x1F6D5..=0x1F6D8
+        | 0x1F6DC..=0x1F6DF
+        | 0x1F6EB..=0x1F6EC
+        | 0x1F6F4..=0x1F6FC
+        | 0x1F7E0..=0x1F7EB
+        | 0x1F7F0
         | 0x1F900..=0x1F9FF
+        | 0x1FA70..=0x1FAFF
         | 0x20000..=0x3FFFD => 2,
+        // The emoji among the older symbols, whose neighbours take one: a star, a tick, a bolt.
+        0x231A..=0x231B
+        | 0x23E9..=0x23EC
+        | 0x23F0
+        | 0x23F3
+        | 0x25FD..=0x25FE
+        | 0x2614..=0x2615
+        | 0x2648..=0x2653
+        | 0x267F
+        | 0x2693
+        | 0x26A1
+        | 0x26AA..=0x26AB
+        | 0x26BD..=0x26BE
+        | 0x26C4..=0x26C5
+        | 0x26CE
+        | 0x26D4
+        | 0x26EA
+        | 0x26F2..=0x26F3
+        | 0x26F5
+        | 0x26FA
+        | 0x26FD
+        | 0x2705
+        | 0x270A..=0x270B
+        | 0x2728
+        | 0x274C
+        | 0x274E
+        | 0x2753..=0x2755
+        | 0x2757
+        | 0x2795..=0x2797
+        | 0x27B0
+        | 0x27BF
+        | 0x2B1B..=0x2B1C
+        | 0x2B50
+        | 0x2B55 => 2,
         _ => 1,
     }
 }
@@ -74,6 +118,8 @@ mod tests {
         assert_eq!(width("Zoë"), 3);
         assert_eq!(width("e\u{301}"), 1);
         assert_eq!(width("🐶 Dog"), 6);
+        assert_eq!(width("⭐✅🚀🟢"), 8);
+        assert_eq!(width("★✓•"), 3);
     }
 
     #[test]

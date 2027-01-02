@@ -39,6 +39,10 @@
 		"message": "密码",
 		"description": "Field label in the save-login card."
 	},
+	"fieldVault": {
+		"message": "保险库",
+		"description": "Label beside the name of the vault a new login goes in."
+	},
 	"fieldAccount": {
 		"message": "账户",
 		"description": "Field label showing the account name in the update / passkey card."
@@ -163,9 +167,9 @@
 		"message": "在此页面使用 Tab 和 Enter 键",
 		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
 	},
-	"pickerUseKeyboard": {
-		"message": "在此页面使用 ↓ 和 Enter 键填充",
-		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	"pickerCovered": {
+		"message": "该页面遮挡了此菜单。请重试。",
+		"description": "Shown in the autofill dropdown when a click or Enter was refused because the browser could not confirm the list was fully visible (something on the page covered it). Trying again a moment later works once nothing covers it."
 	},
 	"aliasUse": {
 		"message": "使用新的电子邮件别名",
@@ -230,6 +234,10 @@
 	"hintOtp": {
 		"message": "已保存的一次性验证码",
 		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"otpNoCode": {
+		"message": "无双因素验证码",
+		"description": "Shown beside a login's username in the list under a one-time-code field, when that login has no 2FA code saved."
 	},
 	"hintGeneratedPassword": {
 		"message": "强密码已就绪",

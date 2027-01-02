@@ -40,6 +40,14 @@ describe("storage", () => {
 		expect(await cliStorage.readVaultBackup?.("v1")).toBeNull();
 	});
 
+	it("asks for the seal of the vault named, null when it has none", async () => {
+		const calls = fakeHost({ storage_read_vault_seal: "5ea1" });
+		expect(await cliStorage.readVaultSeal?.("v1")).toBe("5ea1");
+		expect(calls).toEqual([{ command: "storage_read_vault_seal", args: { vaultId: "v1" } }]);
+		fakeHost();
+		expect(await cliStorage.readVaultSeal?.("v1")).toBeNull();
+	});
+
 	it("reads absent metadata as undefined and tells subscribers about writes", async () => {
 		const calls = fakeHost();
 		expect(await cliStorage.getMeta("k")).toBeUndefined();

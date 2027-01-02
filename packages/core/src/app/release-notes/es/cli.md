@@ -1,10 +1,12 @@
 ---
-version: 0.3.0
+version: 0.4.0
 ---
 
-Ahora una caja fuerte puede bloquearse al cabo de un tiempo fijo desde que la desbloquea, incluso mientras está en uso.
+La hora de la última sincronización es correcta cuando usa el buzón.
 
-- bramble config max-unlock 480 la bloquea 8 horas después del desbloqueo. Viene desactivado de forma predeterminada.
-- bramble import lee la exportación de NordPass.
-- Lo que guarde aquí también se sube con «Hacer una copia de seguridad tras cada guardado», que se configura en la aplicación de escritorio.
-- Actualizaciones de seguridad en las bibliotecas en las que se basa.
+- La hora de la última sincronización ahora tiene en cuenta el buzón, no solo las sincronizaciones directas entre dispositivos.
+- Desactivar el buzón y volver a activarlo ya no omite los cambios realizados en ese intervalo.
+- Se corrigió un caso en el que, al eliminar un dispositivo, el cambio no llegaba a sus otros dispositivos.
+- El buzón ya no se queda atascado al pasarlo de su propio servidor al de Bramble.
+- Se corrigió un caso en el que un dispositivo tardaba hasta una hora en recibir los cambios después de mover su buzón a otro servidor.
+- bramble config password-echo establece lo que ve mientras escribe una contraseña, o no muestra nada en absoluto.

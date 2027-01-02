@@ -5,6 +5,7 @@ import {
 	exchangeAvailability,
 	exportToApp,
 	hasPendingImport,
+	onImportAvailable,
 	redeemImportToken,
 } from "../credential-exchange";
 
@@ -17,6 +18,7 @@ const mobileExchange: CredentialExchangeAdapter = {
 	availability: exchangeAvailability,
 	exportToApp,
 	hasPendingImport,
+	onImportAvailable,
 	claimImportToken,
 	redeemImportToken,
 };

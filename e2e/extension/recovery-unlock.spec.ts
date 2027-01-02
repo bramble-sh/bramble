@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { expectUnlocked, lock, openPopup, optionsUrl, STRONG_PW, unlock } from "./helpers";
+import { expectUnlocked, lock, openPopup, openSetup, STRONG_PW, unlock } from "./helpers";
 
 const NEW_PW = "Qp4-nH8-sWd2-yT6-kM3";
 
@@ -10,8 +10,7 @@ test("a recovery-code unlock leads to setting a new master password", async ({
 	extensionId,
 }) => {
 	const setup = await context.newPage();
-	await setup.goto(optionsUrl(extensionId));
-	await expect(setup.locator("#root")).not.toBeEmpty();
+	await openSetup(setup, extensionId, "Create a new vault");
 	await setup.locator('input[type="password"]').first().fill(STRONG_PW);
 	await setup.locator('input[type="password"]').nth(1).fill(STRONG_PW);
 	await setup.getByRole("button", { name: "Create vault" }).click();

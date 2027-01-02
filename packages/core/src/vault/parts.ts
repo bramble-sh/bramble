@@ -13,6 +13,9 @@ import { normalizeEntryData } from "./entry-normalize";
 export type ItemList = "urls" | "tags" | "passkeys";
 export type PartStamps = Record<string, Hlc>;
 export type ItemStamps = Partial<Record<ItemList, Record<string, Hlc>>>;
+/** Item key -> the stamps of every write that added it and still stands, latest first. More than
+ *  one when devices added it apart. */
+export type ItemAdds = Record<ItemList, Map<string, readonly Hlc[]>>;
 
 export const ITEM_LISTS: readonly ItemList[] = ["urls", "tags", "passkeys"];
 
@@ -39,6 +42,54 @@ const NOT_PARTS = new Set<string>([
 	...PART_STAMP_FIELDS,
 	...ITEM_LISTS,
 ]);
+
+/** The stamp, among `partStamps`, of the write that last changed the order of a login's websites.
+ *  It has no value of its own, so builds before combine rules version 6 carry it untouched. */
+export const URL_ORDER = "order:urls";
+
+/** Names, among `partStamps`, the stamp of a further add of an item, by who made it (one a writer:
+ *  who saw their later add saw the earlier). `itemStamps` has room for the latest add only. Like
+ *  URL_ORDER it has no value of its own, so older builds carry it. */
+const ALSO_ADDED = "added:";
+const alsoAdded = (list: ItemList, key: string, node: string) =>
+	`${ALSO_ADDED}${JSON.stringify([list, key, node])}`;
+
+/** Whether a `partStamps` name is bookkeeping about a list, never a part. */
+const isListStamp = (name: string) => name === URL_ORDER || name.startsWith(ALSO_ADDED);
+
+/** The stamps of `lists` as one, each once, latest first. */
+export function joinAdds(...lists: (readonly Hlc[])[]): Hlc[] {
+	const out: Hlc[] = [];
+	for (const s of lists.flat()) if (!out.some((o) => compareHlc(o, s) === 0)) out.push(s);
+	return out.sort((x, y) => compareHlc(y, x));
+}
+
+/** How a version stores its items' adds: the latest in `itemStamps`, the others in `partStamps`. */
+export function storeAdds(items: Partial<ItemAdds>): { also: PartStamps; itemStamps: ItemStamps } {
+	const also: PartStamps = {};
+	const itemStamps: ItemStamps = {};
+	for (const list of ITEM_LISTS) {
+		const latest: [string, Hlc][] = [];
+		for (const [key, [first, ...rest]] of items[list] ?? []) {
+			if (!first) continue;
+			latest.push([key, first]);
+			// Oldest first, so a writer's latest is the one that stays.
+			for (const s of rest.reverse()) also[alsoAdded(list, key, s.node)] = s;
+		}
+		if (latest.length > 0) itemStamps[list] = Object.fromEntries(latest);
+	}
+	return { also, itemStamps };
+}
+
+/** Whether `next` is more than `prev` with items removed and new ones added at the end. */
+function reordered(prev: EntryData, next: EntryData): boolean {
+	const before = itemsOf(prev, "urls");
+	const items = itemsOf(next, "urls");
+	const after = [...items.keys()];
+	const kept = [...before.keys()].filter((k) => items.has(k));
+	const expected = [...kept, ...after.filter((k) => !before.has(k))];
+	return expected.some((k, i) => k !== after[i]);
+}
 
 /** The part name of a field named like one of its type's groups, so it can't take its place. */
 const FIELD_PART = "field:";
@@ -107,6 +158,27 @@ export function itemsOf(data: EntryData, list: ItemList): Map<string, unknown> {
 	return new Map(items.map((u: string) => [u, u]));
 }
 
+/** Every item's adds. One without a stamp was added by the version itself, at `own`. */
+function addsOf(data: EntryData, own: Hlc, stale = false): ItemAdds {
+	const also = new Map<string, Hlc[]>();
+	for (const [name, stamp] of stale ? [] : Object.entries(data.partStamps ?? {})) {
+		if (!name.startsWith(ALSO_ADDED)) continue;
+		const item = name.slice(ALSO_ADDED.length, name.lastIndexOf(","));
+		also.set(item, [...(also.get(item) ?? []), stamp]);
+	}
+	const items = {} as ItemAdds;
+	for (const list of ITEM_LISTS) {
+		const known = new Map(stale ? [] : Object.entries(data.itemStamps?.[list] ?? {}));
+		items[list] = new Map(
+			[...itemsOf(data, list).keys()].map((key) => [
+				key,
+				joinAdds([known.get(key) ?? own], also.get(JSON.stringify([list, key]).slice(0, -1)) ?? []),
+			]),
+		);
+	}
+	return items;
+}
+
 /**
  * The stamps a version's parts and items carry. A version whose `partStampsAt` isn't its own stamp
  * was rewritten by a build that doesn't keep part stamps, so everything in it counts as changed
@@ -115,36 +187,32 @@ export function itemsOf(data: EntryData, list: ItemList): Map<string, unknown> {
 export function effectivePartStamps(
 	data: EntryData,
 	version: Versioned,
-): { stale: boolean; parts: PartStamps; items: Record<ItemList, Record<string, Hlc>> } {
+): { stale: boolean; parts: PartStamps; order?: Hlc; items: ItemAdds } {
 	const stale = !data.partStampsAt || compareHlc(data.partStampsAt, version.hlc) !== 0;
 	const grouped = new Set(Object.values(GROUPS[data.type] ?? {}).flat());
 	const parts: PartStamps = {};
 	if (!stale) {
 		for (const [name, stamp] of Object.entries(data.partStamps ?? {})) {
-			if (!grouped.has(name)) parts[name] = stamp;
+			if (!grouped.has(name) && !isListStamp(name)) parts[name] = stamp;
 		}
 	}
 	// A stamp left out is the version's own (withPartStamps stores only older ones and clears).
 	for (const name of partsOf(data).keys()) {
 		if (stale || !parts[name]) parts[name] = version.hlc;
 	}
-	const items = {} as Record<ItemList, Record<string, Hlc>>;
-	for (const list of ITEM_LISTS) {
-		const known = stale ? {} : (data.itemStamps?.[list] ?? {});
-		items[list] = Object.fromEntries(
-			[...itemsOf(data, list).keys()].map((key) => [key, known[key] ?? version.hlc]),
-		);
-	}
-	return { stale, parts, items };
+	const order = stale ? undefined : data.partStamps?.[URL_ORDER];
+	return { stale, parts, ...(order ? { order } : {}), items: addsOf(data, version.hlc, stale) };
 }
 
 /**
  * Stamp a new entry's parts and items against the version it replaces: unchanged parts keep their
- * stamp, changed ones (cleared included) take `hlc`, new items take `hlc`, removed items go.
+ * stamp, changed ones (cleared included) take `hlc`, new items take `hlc`, removed items go. A
+ * change to the order of the websites takes `hlc` too, under URL_ORDER.
  *
  * A resolution also replaces the versions the user chose against (`superseded`): wherever one of
  * them disagrees, the kept value is a choice made at `hlc`, so it takes `hlc` too. Keeping the old
- * stamp would let a later combine with an edit of a dropped version bring its value back.
+ * stamp would let a later combine with an edit of a dropped version bring its value back. An item
+ * they all have keeps every add of it any of them knew.
  */
 export function withPartStamps(
 	next: Entry,
@@ -173,18 +241,25 @@ export function withPartStamps(
 			if (value === undefined || compareHlc(stamp, hlc) !== 0) partStamps[name] = stamp;
 		} else if (value === undefined && (stamp || chosen)) partStamps[name] = hlc;
 	}
-	const itemStamps: ItemStamps = {};
+	if (before?.order) partStamps[URL_ORDER] = before.order;
+	const replaced = [...(prev ? [prev.data] : []), ...superseded];
+	if (replaced.some((data) => reordered(data, next))) partStamps[URL_ORDER] = hlc;
+	// One an older build left as it found it still names the stamp of the version that wrote it.
+	const others = superseded.map((data) => addsOf(data, data.partStampsAt ?? hlc));
+	const kept: Partial<ItemAdds> = {};
 	for (const list of ITEM_LISTS) {
-		const otherItems = superseded.map((data) => itemsOf(data, list));
-		const kept: [string, Hlc][] = [];
+		const items = new Map<string, readonly Hlc[]>();
 		for (const k of itemsOf(next, list).keys()) {
-			const stamp = before?.items[list][k];
-			if (stamp && !otherItems.some((items) => !items.has(k)) && compareHlc(stamp, hlc) !== 0) {
-				kept.push([k, stamp]);
-			}
+			const adds = before?.items[list].get(k);
+			const theirs = others.map((o) => o[list].get(k));
+			if (!adds || theirs.includes(undefined)) continue;
+			const all = joinAdds(adds, ...theirs.map((t) => t ?? []));
+			if (all.every((s) => compareHlc(s, hlc) !== 0)) items.set(k, all);
 		}
-		if (kept.length > 0) itemStamps[list] = Object.fromEntries(kept);
+		kept[list] = items;
 	}
+	const { also, itemStamps } = storeAdds(kept);
+	Object.assign(partStamps, also);
 	const { partStamps: _p, itemStamps: _i, ...rest } = next;
 	return {
 		...rest,

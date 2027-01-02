@@ -150,9 +150,12 @@ export function mailboxRoutes(deps: AppDeps) {
 			.from(mailboxes)
 			.where(eq(mailboxes.id, id))
 			.get();
+		// Each device that joins a group attaches its mailbox again: nothing moves.
+		if (before?.accountId === accountId) return c.body(null, 204);
+		const { canHold, overMailboxCap } = deps.entitlement;
 		await db.update(mailboxes).set({ accountId }).where(eq(mailboxes.id, id));
-		// As for a create: a move that takes the account over its cap goes back where it was.
-		if (await deps.entitlement.overMailboxCap?.(accountId)) {
+		// As for a create: a move that takes the account over a limit goes back where it was.
+		if ((await overMailboxCap?.(accountId)) || (canHold && !(await canHold(accountId, id)))) {
 			await db
 				.update(mailboxes)
 				.set({ accountId: before?.accountId ?? null })

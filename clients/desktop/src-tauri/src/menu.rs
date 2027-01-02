@@ -28,7 +28,6 @@ use tauri::{
 #[cfg(target_os = "macos")]
 use crate::i18n::{t, APP_NAME, AUTHOR};
 
-#[cfg(target_os = "macos")]
 /// Menu item id and the event the webview listens for. One string, so they cannot drift.
 pub const CHECK_FOR_UPDATES: &str = "check-for-updates";
 

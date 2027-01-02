@@ -27,7 +27,9 @@ const h = vi.hoisted(() => ({
 	auths: [] as (VaultReauth | undefined)[],
 	/** The master password the vault takes. */
 	master: "my-master",
-	enableThrows: null as string | null,
+	/** What turning it on, or off, rejects with, when it should. */
+	enableThrows: null as unknown,
+	disableThrows: null as unknown,
 	/** Pref writes, in order, so a revert is distinguishable from never having written. */
 	writes: [] as [string, unknown][],
 }));
@@ -52,9 +54,11 @@ vi.mock("../../../../hooks/useVault", () => ({
 			if (auth && "password" in auth && auth.password !== h.master) {
 				throw new ReauthFailedError("Incorrect master password");
 			}
-			if (h.enableThrows) throw new Error(h.enableThrows);
+			if (h.enableThrows) throw h.enableThrows;
 		},
-		disableBiometric: async () => {},
+		disableBiometric: async () => {
+			if (h.disableThrows) throw h.disableThrows;
+		},
 		refreshBiometric: async () => {},
 	}),
 }));
@@ -110,6 +114,7 @@ beforeEach(() => {
 	h.enabled = [];
 	h.auths = [];
 	h.enableThrows = null;
+	h.disableThrows = null;
 	h.writes = [];
 });
 
@@ -224,7 +229,7 @@ describe("BiometricSection passcode fallback", () => {
 	it("puts the setting back if the re-arm fails, rather than misreport the gate", async () => {
 		// The Keychain item still carries the old access control, so the row must not claim
 		// otherwise: what it says is the only thing telling the user what opens their vault.
-		h.enableThrows = "keychain store failed";
+		h.enableThrows = new Error("keychain store failed");
 		mount();
 		fireEvent.click(passcodeToggle());
 		confirmWith("my-master");
@@ -346,5 +351,36 @@ describe("BiometricSection with a session-only gate", () => {
 		mount("desktop");
 		fireEvent.click(screen.getByLabelText("Fingerprint"));
 		await waitFor(() => expect(h.writes).toEqual([["biometricSessionGate", false]]));
+	});
+});
+
+// The desktop's shell rejects with a plain string, not an Error.
+describe("BiometricSection when a change fails on the desktop", () => {
+	beforeEach(() => {
+		h.biometryType = "touchId";
+	});
+
+	it("says why it didn't turn on", async () => {
+		h.biometricEnabled = false;
+		h.enableThrows = "the keychain is locked";
+		mount("desktop");
+		fireEvent.click(screen.getByLabelText("Touch ID"));
+		confirmWith("my-master");
+		expect(await screen.findByText("the keychain is locked")).toBeTruthy();
+	});
+
+	it("says why it didn't turn off", async () => {
+		h.disableThrows = "the keychain is locked";
+		mount("desktop");
+		fireEvent.click(screen.getByLabelText("Touch ID"));
+		expect(await screen.findByText("the keychain is locked")).toBeTruthy();
+	});
+
+	it("says why the passcode setting didn't change", async () => {
+		h.passcodeFallback = true;
+		h.enableThrows = "the keychain is locked";
+		mount("desktop");
+		fireEvent.click(passcodeToggle());
+		expect(await screen.findByText("the keychain is locked")).toBeTruthy();
 	});
 });

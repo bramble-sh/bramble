@@ -90,7 +90,7 @@ export function VaultOverview() {
 									type="button"
 									onClick={() => void navigate({ to: "/settings", search: SYNC_LOG_SEARCH })}
 									title={t`Show the sync log`}
-									className="rounded-md hover:underline underline-offset-2"
+									className="rounded-md text-sm font-normal hover:underline underline-offset-2"
 								>
 									{sync.kind === "stopped" ? (
 										<Trans>Not syncing</Trans>

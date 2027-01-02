@@ -39,3 +39,15 @@ export function messageError(message) {
 		return e instanceof Error ? e.message : String(e);
 	}
 }
+
+/**
+ * Whether a translation stops at a quotation mark it opened: the model wrote a quote it didn't
+ * escape, and everything after it was lost. German closes a quotation with “, which opens one
+ * everywhere else.
+ */
+export function cutShort(source, translation) {
+	const end = translation.trimEnd();
+	if (/[„«]$/.test(end) || (end.endsWith("“") && !end.includes("„"))) return true;
+	const odd = (s) => s.split('"').length % 2 === 0;
+	return end.endsWith('"') && odd(end) && !odd(source);
+}

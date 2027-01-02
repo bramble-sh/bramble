@@ -54,6 +54,7 @@ function makePlatform() {
 		["active-vault", "vault-old"],
 	]);
 	let locked = true;
+	let file = new Uint8Array([1]);
 	// In order: which vault was recorded as active, and which vault's key was opened.
 	const events: string[] = [];
 	// The vault each provider copy was written for (undefined: written without one).
@@ -71,8 +72,10 @@ function makePlatform() {
 			setMeta: async (k: string, v: unknown) => void meta.set(k, v),
 			removeMeta: async (k: string) => void meta.delete(k),
 			hasVaultHandle: async () => true,
-			readVaultBlob: async () => new Uint8Array([1]),
-			writeVaultBlob: async () => {},
+			readVaultBlob: async () => file,
+			writeVaultBlob: async (bytes: Uint8Array<ArrayBuffer>) => {
+				file = bytes;
+			},
 			restoreVaultFromBackup: async () => false,
 			readQuarantine: async () => null,
 			writeQuarantine: async () => {},
@@ -87,7 +90,7 @@ function makePlatform() {
 				return true;
 			},
 			decryptWithVek: async () => JSON.stringify({ entries: [], tombstones: [] }),
-			decryptEntries: async () => [],
+			decryptEntries: async (sealed: unknown[]) => sealed.map(() => "{}"),
 			encryptEntry: async () => ({
 				ciphertext: "Yw==",
 				iv: "aXY=",
@@ -216,7 +219,7 @@ describe("the AutoFill extension's copy of the vault", () => {
 	it("is rewritten when the master password is turned off", async () => {
 		const { m, copies } = await openOnNewVault();
 		await act(() => m.actions().unlock("pw"));
-		await act(() => m.actions().disableMasterPassword());
+		await act(() => m.actions().disableMasterPassword({ password: "pw" }));
 		expect(copies).toEqual(["vault-new", "vault-new"]);
 	});
 

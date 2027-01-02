@@ -4,11 +4,14 @@ import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
+import { clearOverrides, setOverride } from "../../../../dev-flags";
 import type { Target } from "../../../../flags";
+import { takeBreachChecksAsked } from "../../../breach-sweep";
 import { GeneralSection } from "./GeneralSection";
 
 const h = vi.hoisted(() => ({
 	passkeyProviderEnabled: false,
+	breachCheckEnabled: false,
 	update: (async () => {}) as (key: string, value: unknown) => Promise<void>,
 	refreshAutofillIndex: async () => {},
 }));
@@ -19,6 +22,7 @@ vi.mock("../../../../hooks/usePrefs", () => ({
 			autoLockMinutes: 15,
 			clipboardClearSeconds: 30,
 			neverSaveSites: [],
+			breachCheckEnabled: h.breachCheckEnabled,
 			passkeyProviderEnabled: h.passkeyProviderEnabled,
 			passkeyConfirmOncePerUnlock: false,
 		},
@@ -96,6 +100,23 @@ describe("GeneralSection auto-lock timeout", () => {
 	});
 });
 
+describe("GeneralSection breach checks", () => {
+	const toggle = () =>
+		fireEvent.click(screen.getByRole("button", { name: "Toggle breach checks" }));
+
+	it("asks for the checks at once when they're turned on, not when they're turned off", () => {
+		mount("chromium");
+		toggle();
+		expect(takeBreachChecksAsked()).toBe(true);
+		cleanup();
+		h.breachCheckEnabled = true;
+		mount("chromium");
+		toggle();
+		h.breachCheckEnabled = false;
+		expect(takeBreachChecksAsked()).toBe(false);
+	});
+});
+
 describe("GeneralSection lock when the screen locks", () => {
 	const toggle = () => screen.queryByRole("button", { name: "Toggle lock when the screen locks" });
 
@@ -166,6 +187,42 @@ describe("GeneralSection passkey confirmation", () => {
 	});
 });
 
+describe("GeneralSection auto-lock timeout, saved", () => {
+	afterEach(clearOverrides);
+
+	const section = () => screen.getByLabelText("Timeout").closest("section")?.querySelector("h3");
+
+	it("goes with the vault's name where each has its own", () => {
+		mount("chromium");
+		expect(section()?.textContent).toBe("Locking");
+		act(() => void setOverride("severalVaults", true));
+		expect(section()?.textContent).toBe("This vault");
+	});
+
+	it("is on disk before the phone's autofill is told to read it", async () => {
+		const calls: string[] = [];
+		h.update = async (key, value) => {
+			await Promise.resolve();
+			calls.push(`${key}=${value}`);
+		};
+		const platform = {
+			target: "ios",
+			autofill: { autoLockChanged: async () => void calls.push("told") },
+			shell: {},
+		} as unknown as Platform;
+		render(
+			<I18nProvider i18n={i18n}>
+				<PlatformProvider platform={platform}>
+					<GeneralSection />
+				</PlatformProvider>
+			</I18nProvider>,
+		);
+		expect(calls).toEqual(["told"]);
+		fireEvent.change(screen.getByLabelText("Timeout"), { target: { value: "5" } });
+		await vi.waitFor(() => expect(calls).toEqual(["told", "autoLockMinutes=5", "told"]));
+	});
+});
+
 describe("GeneralSection keyboard suggestions", () => {
 	it("saves the choice, then has the AutoFill copy rewritten to carry it", async () => {
 		const calls: string[] = [];
@@ -173,7 +230,7 @@ describe("GeneralSection keyboard suggestions", () => {
 		h.refreshAutofillIndex = async () => void calls.push("refresh");
 		const platform = {
 			target: "ios",
-			autofill: { setKeepUnlocked: async () => {}, inlineSuggestionsAvailable: async () => true },
+			autofill: { autoLockChanged: async () => {}, inlineSuggestionsAvailable: async () => true },
 			shell: {},
 		} as unknown as Platform;
 		render(

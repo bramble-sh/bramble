@@ -13,6 +13,7 @@ import { desktopCrypto } from "../adapters/crypto";
 import { desktopFiles } from "../adapters/files";
 import { desktopHttp } from "../adapters/http";
 import { desktopStorage, onVaultWritten } from "../adapters/storage";
+import { onVaultClosed } from "../adapters/vault-session";
 import { TICK_EVENT } from "../backup";
 import { desktopBlobMover } from "./blob-mover";
 import { syncGate } from "./gate";
@@ -45,6 +46,7 @@ const desktopMailbox = createInProcessMailbox({
 	blobs: mailboxBlobs,
 	activeVaultId,
 	onVaultStateChange: (cb) => syncGate.onVaultStateChange(cb),
+	onVaultClosed,
 	isLocked: () => syncGate.isLocked(),
 	onVaultWritten,
 	onTick: (cb) => {

@@ -1,10 +1,11 @@
 name: nix hash
 
 # The dependency hashes pin the whole resolved dependency store, so any lockfile change
-# invalidates it. Nothing else in CI builds the flake, and a stale hash is not a degraded build
-# but no build at all, so it has to be refreshed the moment the lockfile moves rather than at
-# release time: `nix run github:bramble-sh/bramble` tracks main, not a tag. Four desktop
-# releases shipped over the month it was last broken without any of them noticing.
+# invalidates it. Nothing else in CI builds the flake but nix-build.yml, once a week, and a stale
+# hash is not a degraded build but no build at all, so it has to be refreshed the moment the
+# lockfile moves rather than at release time: `nix run github:bramble-sh/bramble` tracks main, not
+# a tag. Four desktop releases shipped over the month it was last broken without any of them
+# noticing.
 
 on:
   push:
@@ -32,9 +33,9 @@ jobs:
     # ceiling to fail under, not an expectation.
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -47,7 +48,7 @@ jobs:
       # See docs/ci-releases.md.
       - name: Token that may commit to main
         id: commit-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

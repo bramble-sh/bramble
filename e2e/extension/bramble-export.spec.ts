@@ -85,7 +85,7 @@ async function exportSelection(popup: Page, password: string) {
 async function openBrambleFile(page: Page, extensionId: string, file: string, password: string) {
 	await pickImportFile(page, extensionId, /Bramble/, file, "import-backup");
 	await page.locator('input[type="password"]').first().fill(password);
-	await page.getByRole("button", { name: /Open database/i }).click();
+	await page.getByRole("button", { name: /Open file/i }).click();
 }
 
 test("exports a selection as a .bramble the app can read back", async ({
@@ -173,7 +173,7 @@ test("the file opens with the export password, not the master password", async (
 	// The export password on the SAME file does open it. Without this the test would pass
 	// against a writer that emitted garbage nothing could ever open.
 	await back.locator('input[type="password"]').first().fill(FILE_PW);
-	await back.getByRole("button", { name: /Open database/i }).click();
+	await back.getByRole("button", { name: /Open file/i }).click();
 	await expect(back.getByText(/7 items ready to import/i)).toBeVisible();
 });
 

@@ -9,13 +9,13 @@
 //! Only browsers that are already installed get one. The directory is created if missing, but
 //! the browser's own support directory is never conjured up: writing a Brave profile
 //! directory onto a machine with no Brave would be presumptuous and would leave litter behind
-//! that nothing ever cleans up.
+//! that nothing ever cleans up. The browsers, and where each looks, are listed in `browsers.rs`.
 //!
 //! Two mechanisms. macOS and Linux drop a JSON file into each browser's own profile
 //! directory. Windows keeps the same JSON in ONE place and has each browser's registry key
-//! point at it, because that is what Chromium reads there: `HKCU\Software\<vendor>\<browser>
-//! \NativeMessagingHosts\<host>`, whose default value is the path to the file. So the Windows
-//! table is a path AND a key, and `install_all` writes a value rather than a file.
+//! point at it, because that is what Chromium reads there: a `NativeMessagingHosts\<host>` key
+//! under HKCU, most often Chrome's, whose default value is the path to the file. So the Windows
+//! column is a path AND a key, and `install_all` writes a value rather than a file.
 //!
 //! Firefox gets its own manifest on all three, because it differs in both shape and place: it
 //! names the add-on id under `allowed_extensions` rather than origins, and keeps host manifests
@@ -39,9 +39,17 @@ use std::{
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 use std::ffi::OsStr;
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use crate::browsers::Firefox;
+#[cfg(windows)]
+use crate::browsers::MOZILLA_KEY;
+
 use serde::Serialize;
 
-use crate::socket_addr::APP_IDENTIFIER;
+use crate::{
+    browsers::{Schema, CHROMIUM, FIREFOX},
+    socket_addr::APP_IDENTIFIER,
+};
 
 /// What the extension passes to `chrome.runtime.connectNative`. Chrome restricts this to
 /// lowercase alphanumerics, underscores and dots, so the reverse-DNS identifier is legal as-is.
@@ -58,167 +66,15 @@ const ALLOWED_EXTENSION_IDS: &[&str] = &["kmokhdhoggbdcgoepifeckhgbfakaknm"];
 /// share it, so one entry covers development and production here too.
 const FIREFOX_EXTENSION_ID: &str = "firefox@bramble.app";
 
-/// Which browser family a host manifest is written for. Chromium admits extensions by origin and
-/// Firefox by add-on id, each under its own key.
-#[derive(Clone, Copy)]
-enum Schema {
-    Chromium,
-    Firefox,
-    /// Both keys in one file, for Orion, which runs Chrome and Firefox extensions alike.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    Both,
-}
-
-/// Firefox's profile directory, which only answers "is Firefox installed", as the Chromium table
-/// does. Its host manifests live elsewhere: see `FIREFOX_HOSTS`.
+/// What Firefox and its forks call the folder of host manifests, in Mozilla's folder or their own.
 #[cfg(target_os = "macos")]
-const FIREFOX_PROFILES: &str = "Library/Application Support/Firefox";
+const FIREFOX_HOSTS: &str = "NativeMessagingHosts";
 #[cfg(target_os = "linux")]
-const FIREFOX_PROFILES: &str = ".mozilla/firefox";
+const FIREFOX_HOSTS: &str = "native-messaging-hosts";
 
-/// Where Firefox reads per-user host manifests, relative to the home directory on Linux too: it
-/// forces `~/.mozilla` for these even where its profiles have moved under XDG_CONFIG_HOME.
-#[cfg(target_os = "macos")]
-const FIREFOX_HOSTS: &str = "Library/Application Support/Mozilla/NativeMessagingHosts";
-#[cfg(target_os = "linux")]
-const FIREFOX_HOSTS: &str = ".mozilla/native-messaging-hosts";
-
-/// Firefox's key is the vendor's rather than the browser's, and its profiles sit under ROAMING
-/// AppData where Chromium's are local.
-#[cfg(windows)]
-const FIREFOX_KEY: &str = r"Software\Mozilla";
-#[cfg(windows)]
-const FIREFOX_PROFILES: &str = r"Mozilla\Firefox";
-
-/// Firefox and the forks that read its key, by their profile directories under `%APPDATA%`.
-/// Zen, Floorp, Waterfox and LibreWolf keep Firefox's `Software\Mozilla` (its
-/// NativeManifests.sys.mjs), so with only one of them installed the key was never written and the
-/// link got no answer.
-#[cfg(windows)]
-const FIREFOX_FAMILY: &[&str] = &[FIREFOX_PROFILES, "zen", "Floorp", "Waterfox", "librewolf"];
-
-/// Whether Firefox, or a fork that reads its key, is installed.
-#[cfg(windows)]
-fn firefox_present(roaming: &Path) -> bool {
-    FIREFOX_FAMILY.iter().any(|dir| roaming.join(dir).is_dir())
-}
-
-/// Chromium-family browsers and where they keep their host manifests, relative to the root
-/// `browser_root` resolves. Each entry's PARENT must already exist for us to install into it.
-#[cfg(target_os = "macos")]
-const BROWSERS: &[(&str, &str)] = &[
-    ("Chrome", "Library/Application Support/Google/Chrome"),
-    (
-        "Chrome Beta",
-        "Library/Application Support/Google/Chrome Beta",
-    ),
-    (
-        "Chrome Canary",
-        "Library/Application Support/Google/Chrome Canary",
-    ),
-    ("Chromium", "Library/Application Support/Chromium"),
-    (
-        "Brave",
-        "Library/Application Support/BraveSoftware/Brave-Browser",
-    ),
-    ("Edge", "Library/Application Support/Microsoft Edge"),
-    ("Vivaldi", "Library/Application Support/Vivaldi"),
-    ("Arc", "Library/Application Support/Arc/User Data"),
-    (
-        "Opera",
-        "Library/Application Support/com.operasoftware.Opera",
-    ),
-];
-
-/// The same, under XDG_CONFIG_HOME rather than Application Support. Chrome's own directory
-/// names here are its release channels rather than its display names, which is why "Dev" is
-/// `-unstable`: that is what the package installs.
-#[cfg(target_os = "linux")]
-const BROWSERS: &[(&str, &str)] = &[
-    ("Chrome", "google-chrome"),
-    ("Chrome Beta", "google-chrome-beta"),
-    ("Chrome Dev", "google-chrome-unstable"),
-    ("Chromium", "chromium"),
-    ("Brave", "BraveSoftware/Brave-Browser"),
-    ("Brave Beta", "BraveSoftware/Brave-Browser-Beta"),
-    ("Edge", "microsoft-edge"),
-    ("Vivaldi", "vivaldi"),
-    ("Opera", "opera"),
-];
-
-/// The same again for Windows, with the registry key each browser reads appended.
-///
-/// The middle field is still a profile directory, relative to `%LOCALAPPDATA%`, and still
-/// exists for exactly one reason: to answer "is this browser actually installed" before
-/// writing anything. Creating `HKCU\Software\Google\Chrome` on a machine with no Chrome is
-/// the registry's version of conjuring up a profile directory, and it is just as rude.
-///
-/// Which is why the third field is the key the browser READS rather than the key that
-/// belongs to it, and why those are not always the same: a fork can be installed and still
-/// look somewhere else entirely. Detection and destination are therefore separate columns,
-/// and two browsers pointing at one key is expected rather than a mistake.
-///
-/// Opera is absent, unlike on the other two platforms. Its Windows profile lives under roaming
-/// `%APPDATA%` rather than `%LOCALAPPDATA%`, so it does not fit this table, and which key it
-/// reads for native messaging is not something to guess at when getting it wrong means writing
-/// into another vendor's tree. See docs/desktop-port.md.
-#[cfg(windows)]
-const BROWSERS: &[(&str, &str, &str)] = &[
-    (
-        "Chrome",
-        r"Google\Chrome\User Data",
-        r"Software\Google\Chrome",
-    ),
-    (
-        "Chrome Beta",
-        r"Google\Chrome Beta\User Data",
-        r"Software\Google\Chrome Beta",
-    ),
-    (
-        "Chrome Dev",
-        r"Google\Chrome Dev\User Data",
-        r"Software\Google\Chrome Dev",
-    ),
-    // Canary's directory and key are both "SxS", which is Chrome's own name for a side-by-side
-    // install, not a typo.
-    (
-        "Chrome Canary",
-        r"Google\Chrome SxS\User Data",
-        r"Software\Google\Chrome SxS",
-    ),
-    ("Chromium", r"Chromium\User Data", r"Software\Chromium"),
-    (
-        "Brave",
-        r"BraveSoftware\Brave-Browser\User Data",
-        r"Software\BraveSoftware\Brave-Browser",
-    ),
-    (
-        "Brave Beta",
-        r"BraveSoftware\Brave-Browser-Beta\User Data",
-        r"Software\BraveSoftware\Brave-Browser-Beta",
-    ),
-    (
-        "Edge",
-        r"Microsoft\Edge\User Data",
-        r"Software\Microsoft\Edge",
-    ),
-    // Vivaldi reads CHROME's key rather than its own. Not a guess and not laziness: a
-    // manifest under `Software\Vivaldi\NativeMessagingHosts` is never read, so the browser
-    // answers "Specified native messaging host not found" with a correct-looking key sitting
-    // right there, which is as misleading as it sounds. KeePassXC hit the same thing
-    // (keepassxreboot/keepassxc-browser#48). So Vivaldi's own directory still decides whether
-    // it is installed, and what gets written is Chrome's key. This is the one case where the
-    // rule above about not creating another vendor's key has to give: the alternative is a
-    // browser the app can never talk to.
-    ("Vivaldi", r"Vivaldi\User Data", r"Software\Google\Chrome"),
-];
-
-/// Where those relative paths start.
-///
-/// Two different roots because the platforms disagree about what a profile directory is
-/// relative to: everything on macOS hangs off the home directory, where on Linux the browsers
-/// read XDG_CONFIG_HOME. Honouring it matters more than it looks: a user who sets it takes
-/// their profiles with them, and manifests written to ~/.config would land beside nothing.
+/// The root the list's folders are under: Application Support on macOS, XDG_CONFIG_HOME on Linux.
+/// Honouring that one matters more than it looks: a user who sets it takes their profiles with
+/// them, and manifests written to ~/.config would land beside nothing.
 ///
 /// Taken as arguments so the resolution is testable without touching the process environment,
 /// which tests cannot do safely in parallel.
@@ -227,7 +83,7 @@ fn browser_root_from(xdg_config_home: Option<&OsStr>, home: Option<&OsStr>) -> O
     #[cfg(target_os = "macos")]
     {
         let _ = xdg_config_home;
-        Some(PathBuf::from(home?))
+        Some(PathBuf::from(home?).join("Library/Application Support"))
     }
     #[cfg(target_os = "linux")]
     {
@@ -381,139 +237,105 @@ fn write_manifest(path: &Path, proxy: &Path, schema: Schema) -> std::io::Result<
     fs::rename(&tmp, path)
 }
 
-/// Write the manifest for one browser. `browser_dir` is the browser's support directory, not
-/// the NativeMessagingHosts directory inside it.
+/// Write the manifest into a browser's hosts folder, creating the folder if need be.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn install_into(browser_dir: &Path, proxy: &Path) -> std::io::Result<()> {
-    let hosts = browser_dir.join("NativeMessagingHosts");
-    fs::create_dir_all(&hosts)?;
-    write_manifest(
-        &hosts.join(format!("{HOST_NAME}.json")),
-        proxy,
-        Schema::Chromium,
-    )
+fn install_into(hosts: &Path, proxy: &Path, schema: Schema) -> std::io::Result<()> {
+    fs::create_dir_all(hosts)?;
+    write_manifest(&hosts.join(format!("{HOST_NAME}.json")), proxy, schema)
 }
 
-/// Install into every browser present under `root`, returning the ones written.
+/// Install into every Chromium browser present under `root`, returning the ones written.
 ///
-/// `root` is what `browser_root` resolved: the home directory on macOS, XDG_CONFIG_HOME on
-/// Linux. Failures are collected rather than propagated: one browser with awkward permissions
-/// must not stop the others from working.
+/// `root` is what `browser_root` resolved. Failures are collected rather than propagated: one
+/// browser with awkward permissions must not stop the others from working.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn install_all(root: &Path, proxy: &Path) -> Vec<&'static str> {
     let mut installed = Vec::new();
-    for (name, relative) in BROWSERS {
-        let dir = root.join(relative);
+    for browser in CHROMIUM {
+        #[cfg(target_os = "macos")]
+        let folder = browser.macos;
+        #[cfg(target_os = "linux")]
+        let folder = browser.linux;
+        let Some(dir) = folder.map(|folder| root.join(folder)) else {
+            continue;
+        };
         // Absence means the browser is not installed, which is not a failure.
         if !dir.is_dir() {
             continue;
         }
-        match install_into(&dir, proxy) {
-            Ok(()) => installed.push(*name),
-            Err(e) => log::warn!("native messaging manifest for {name}: {e}"),
+        match install_into(&dir.join("NativeMessagingHosts"), proxy, Schema::Chromium) {
+            Ok(()) => installed.push(browser.name),
+            Err(e) => log::warn!("native messaging manifest for {}: {e}", browser.name),
         }
     }
     installed
 }
 
-/// Firefox-family installs on Linux that read their host manifests from `~/.mozilla` (#218):
-/// Snap and Flatpak builds through the native messaging portal, which looks there on the host,
-/// and Zen, Floorp, Waterfox and LibreWolf installed natively. Relative to the home directory.
-#[cfg(target_os = "linux")]
-const FIREFOX_FAMILY: &[&str] = &[
-    FIREFOX_PROFILES,
-    "snap/firefox/common/.mozilla/firefox",
-    ".var/app/org.mozilla.firefox",
-    ".var/app/app.zen_browser.zen",
-    ".var/app/one.ablaze.floorp",
-    ".var/app/io.gitlab.librewolf-community",
-    ".var/app/net.waterfox.waterfox",
-    ".waterfox",
-    ".zen",
-    ".floorp",
-    ".librewolf",
-];
-
-/// Browsers on macOS that read Firefox's host manifests from `Mozilla/NativeMessagingHosts`: Firefox
-/// and the forks that keep its path, Zen, Floorp and LibreWolf among them, and Orion, which reads
-/// Chrome's and Mozilla's as well as its own (#244). Relative to the home directory.
+/// The folders that say a Firefox browser is installed, its own first. `home` is the home
+/// directory and `root` what `browser_root` resolved.
 #[cfg(target_os = "macos")]
-const FIREFOX_FAMILY: &[&str] = &[
-    FIREFOX_PROFILES,
-    "Library/Application Support/zen",
-    "Library/Application Support/Floorp",
-    "Library/Application Support/Waterfox",
-    "Library/Application Support/librewolf",
-    ORION,
-];
-
-/// Orion's own directory, whose `NativeMessagingHosts` it reads first.
-#[cfg(target_os = "macos")]
-const ORION: &str = "Library/Application Support/Orion";
-
-/// Whether Firefox is installed: any of `FIREFOX_FAMILY`, and on Linux also `mozilla/firefox` or
-/// `librewolf` under XDG_CONFIG_HOME for a profile created there.
-#[cfg(target_os = "macos")]
-fn firefox_present(home: &Path, _config: &Path) -> bool {
-    FIREFOX_FAMILY.iter().any(|dir| home.join(dir).is_dir())
-}
-
-/// Orion's manifest, if Orion is installed, returning whether it was written. One file names both
-/// the Chrome extension and the Firefox add-on, since Orion runs either.
-#[cfg(target_os = "macos")]
-pub fn install_orion(home: &Path, proxy: &Path) -> bool {
-    let orion = home.join(ORION);
-    if !orion.is_dir() {
-        return false;
-    }
-    let hosts = orion.join("NativeMessagingHosts");
-    let written = fs::create_dir_all(&hosts).and_then(|()| {
-        write_manifest(
-            &hosts.join(format!("{HOST_NAME}.json")),
-            proxy,
-            Schema::Both,
-        )
-    });
-    match written {
-        Ok(()) => true,
-        Err(e) => {
-            log::warn!("native messaging manifest for Orion: {e}");
-            false
-        }
-    }
+fn firefox_folders(browser: &Firefox, _home: &Path, root: &Path) -> Vec<PathBuf> {
+    browser.macos.iter().map(|dir| root.join(dir)).collect()
 }
 #[cfg(target_os = "linux")]
-fn firefox_present(home: &Path, config: &Path) -> bool {
-    FIREFOX_FAMILY.iter().any(|dir| home.join(dir).is_dir())
-        || ["mozilla/firefox", "librewolf"]
-            .iter()
-            .any(|dir| config.join(dir).is_dir())
+fn firefox_folders(browser: &Firefox, home: &Path, root: &Path) -> Vec<PathBuf> {
+    let in_home = browser.linux.iter().map(|dir| home.join(dir));
+    in_home
+        .chain(browser.linux_config.map(|dir| root.join(dir)))
+        .collect()
 }
 
-/// Install Firefox's manifest if Firefox is present, returning whether it was written.
-///
-/// `home` is the home directory and `config` is what `browser_root` resolved. The two differ
-/// only on Linux, where Firefox may keep its profiles under XDG_CONFIG_HOME.
+/// Where Firefox and its forks read per-user host manifests. On Linux it is under the home
+/// directory even where the profiles have moved to XDG_CONFIG_HOME: Firefox forces `~/.mozilla` for
+/// these, and the native messaging portal looks there for a Snap or a Flatpak (#218).
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-pub fn install_firefox(home: &Path, config: &Path, proxy: &Path) -> bool {
-    if !firefox_present(home, config) {
+fn mozilla_hosts(home: &Path, root: &Path) -> PathBuf {
+    #[cfg(target_os = "macos")]
+    let (_, mozilla) = (home, root.join("Mozilla"));
+    #[cfg(target_os = "linux")]
+    let (_, mozilla) = (root, home.join(".mozilla"));
+    mozilla.join(FIREFOX_HOSTS)
+}
+
+/// Install the manifest Firefox and its forks share if any of them is present, returning whether it
+/// was written.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub fn install_firefox(home: &Path, root: &Path, proxy: &Path) -> bool {
+    let present = FIREFOX
+        .iter()
+        .flat_map(|browser| firefox_folders(browser, home, root))
+        .any(|dir| dir.is_dir());
+    if !present {
         return false;
     }
-    let hosts = home.join(FIREFOX_HOSTS);
-    let written = fs::create_dir_all(&hosts).and_then(|()| {
-        write_manifest(
-            &hosts.join(format!("{HOST_NAME}.json")),
-            proxy,
-            Schema::Firefox,
-        )
-    });
-    match written {
+    match install_into(&mozilla_hosts(home, root), proxy, Schema::Firefox) {
         Ok(()) => true,
         Err(e) => {
             log::warn!("native messaging manifest for Firefox: {e}");
             false
         }
     }
+}
+
+/// Install into the folder of each present Firefox browser that looks in its own, returning the
+/// ones written.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub fn install_own_folders(home: &Path, root: &Path, proxy: &Path) -> Vec<&'static str> {
+    let mut installed = Vec::new();
+    for browser in FIREFOX {
+        let own = firefox_folders(browser, home, root).into_iter().next();
+        let (Some(schema), Some(dir)) = (browser.own_manifest, own) else {
+            continue;
+        };
+        if !dir.is_dir() {
+            continue;
+        }
+        match install_into(&dir.join(FIREFOX_HOSTS), proxy, schema) {
+            Ok(()) => installed.push(browser.name),
+            Err(e) => log::warn!("native messaging manifest for {}: {e}", browser.name),
+        }
+    }
+    installed
 }
 
 /// Where the one manifest file lives on Windows.
@@ -557,14 +379,17 @@ pub fn install_all(root: &Path, data_dir: &Path, proxy: &Path) -> Vec<&'static s
     }
 
     let mut installed = Vec::new();
-    for (name, relative, key) in BROWSERS {
+    for browser in CHROMIUM {
+        let Some((folder, key)) = browser.windows else {
+            continue;
+        };
         // Absence means the browser is not installed, which is not a failure.
-        if !root.join(relative).is_dir() {
+        if !root.join(folder).is_dir() {
             continue;
         }
         match install_into(key, &manifest) {
-            Ok(()) => installed.push(*name),
-            Err(e) => log::warn!("native messaging registry key for {name}: {e}"),
+            Ok(()) => installed.push(browser.name),
+            Err(e) => log::warn!("native messaging registry key for {}: {e}", browser.name),
         }
     }
     installed
@@ -574,6 +399,15 @@ pub fn install_all(root: &Path, data_dir: &Path, proxy: &Path) -> Vec<&'static s
 #[cfg(windows)]
 fn firefox_manifest_file(data_dir: &Path) -> PathBuf {
     data_dir.join(format!("{HOST_NAME}.firefox.json"))
+}
+
+/// Whether Firefox, or a fork that reads its key, is installed. `roaming` is `%APPDATA%`.
+#[cfg(windows)]
+fn firefox_present(roaming: &Path) -> bool {
+    FIREFOX
+        .iter()
+        .filter_map(|browser| browser.windows)
+        .any(|dir| roaming.join(dir).is_dir())
 }
 
 /// Install Firefox's manifest and key if Firefox is present, returning whether it was written.
@@ -586,7 +420,7 @@ pub fn install_firefox(roaming: &Path, data_dir: &Path, proxy: &Path) -> bool {
     }
     let manifest = firefox_manifest_file(data_dir);
     let written = write_manifest(&manifest, proxy, Schema::Firefox)
-        .and_then(|()| install_into(FIREFOX_KEY, &manifest));
+        .and_then(|()| install_into(MOZILLA_KEY, &manifest));
     match written {
         Ok(()) => true,
         Err(e) => {
@@ -621,10 +455,7 @@ pub fn refresh() {
                 if install_firefox(Path::new(&home), &root, &proxy) {
                     installed.push("Firefox");
                 }
-                #[cfg(target_os = "macos")]
-                if install_orion(Path::new(&home), &proxy) {
-                    installed.push("Orion");
-                }
+                installed.extend(install_own_folders(Path::new(&home), &root, &proxy));
             }
             installed
         };
@@ -731,65 +562,6 @@ mod tests_common {
         assert!(!dir.path().join("host.tmp").exists());
     }
 
-    #[test]
-    fn every_browser_entry_is_distinct() {
-        // A duplicated path would silently mean one browser overwrites another's manifest.
-        // Only the DIRECTORY has to be unique: on Windows two browsers may legitimately read
-        // one registry key, which `vivaldi_is_pointed_at_chromes_key` covers.
-        #[cfg(windows)]
-        let mut paths: Vec<_> = BROWSERS.iter().map(|(_, p, _)| *p).collect();
-        #[cfg(not(windows))]
-        let mut paths: Vec<_> = BROWSERS.iter().map(|(_, p)| *p).collect();
-        paths.sort_unstable();
-        let before = paths.len();
-        paths.dedup();
-        assert_eq!(paths.len(), before, "duplicate browser directory");
-    }
-
-    /// Vivaldi reads Chrome's key, and this locks that in because it looks exactly like a bug.
-    ///
-    /// Anyone tidying this table will see a Vivaldi row pointing at `Software\Google\Chrome`,
-    /// assume it is a copy-paste error, and "fix" it. The symptom that follows is a browser
-    /// that reports the host as not found while a perfectly well-formed key sits under
-    /// `Software\Vivaldi`, which is a slow afternoon to diagnose a second time.
-    #[test]
-    #[cfg(windows)]
-    fn vivaldi_is_pointed_at_chromes_key() {
-        let (_, _, key) = BROWSERS
-            .iter()
-            .find(|(name, _, _)| *name == "Vivaldi")
-            .expect("Vivaldi is in the table");
-        assert_eq!(
-            *key, r"Software\Google\Chrome",
-            "Vivaldi does not read its own NativeMessagingHosts key; see the comment on the table"
-        );
-    }
-
-    /// hooks.nsh mirrors this table by hand.
-    #[test]
-    #[cfg(windows)]
-    fn the_uninstaller_knows_every_key_we_write() {
-        let hooks = include_str!("../windows/hooks.nsh");
-        for (name, _, key) in BROWSERS {
-            let expected = format!(r#"{key}\NativeMessagingHosts\{HOST_NAME}"#);
-            assert!(
-                hooks.contains(&expected),
-                "hooks.nsh has no cleanup for {name}'s registry key ({expected})"
-            );
-        }
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn the_uninstaller_knows_firefoxs_key() {
-        let hooks = include_str!("../windows/hooks.nsh");
-        let expected = format!(r#"{FIREFOX_KEY}\NativeMessagingHosts\{HOST_NAME}"#);
-        assert!(
-            hooks.contains(&expected),
-            "hooks.nsh has no cleanup for Firefox's registry key ({expected})"
-        );
-    }
-
     /// The purge line names an NSIS path that fails silently on a missing file, so pin it
     /// against the crate name.
     #[test]
@@ -803,22 +575,6 @@ mod tests_common {
             hooks.contains(&expected),
             "hooks.nsh purges through `{expected}`, which is not what the installer installs"
         );
-    }
-
-    #[test]
-    fn every_browser_directory_is_a_relative_path() {
-        // A leading slash would make `root.join(..)` discard the root, which in a test writes
-        // to a temp dir and in the app writes to somebody's real profile.
-        #[cfg(windows)]
-        let entries: Vec<(&str, &str)> = BROWSERS.iter().map(|(n, p, _)| (*n, *p)).collect();
-        #[cfg(not(windows))]
-        let entries: Vec<(&str, &str)> = BROWSERS.iter().map(|(n, p)| (*n, *p)).collect();
-        for (name, relative) in entries {
-            assert!(
-                Path::new(relative).is_relative(),
-                "{name} is not relative: {relative}"
-            );
-        }
     }
 }
 
@@ -921,12 +677,21 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
-    /// The first browser in this platform's table, and the last, so the fixtures follow the
-    /// table rather than restating it: the macOS paths hang off Application Support and the
-    /// Linux ones off XDG_CONFIG_HOME, and a test naming either directly would only ever run
-    /// on one of them.
-    const FIRST: (&str, &str) = BROWSERS[0];
-    const LAST: (&str, &str) = BROWSERS[BROWSERS.len() - 1];
+    /// A browser from the list and a second one, each with its folder on this platform: the macOS
+    /// ones hang off Application Support and the Linux ones off XDG_CONFIG_HOME.
+    #[cfg(target_os = "macos")]
+    const FIRST: (&str, &str) = ("Chrome", "Google/Chrome");
+    #[cfg(target_os = "linux")]
+    const FIRST: (&str, &str) = ("Chrome", "google-chrome");
+    #[cfg(target_os = "macos")]
+    const LAST: (&str, &str) = ("Opera", "com.operasoftware.Opera");
+    #[cfg(target_os = "linux")]
+    const LAST: (&str, &str) = ("Opera", "opera");
+
+    #[cfg(target_os = "macos")]
+    const FIREFOX_PROFILES: &str = "Firefox";
+    #[cfg(target_os = "linux")]
+    const FIREFOX_PROFILES: &str = ".mozilla/firefox";
 
     fn root_with(browsers: &[&str]) -> TempDir {
         let root = tempfile::tempdir().expect("temp dir");
@@ -995,14 +760,14 @@ mod tests {
 
     #[test]
     #[cfg(target_os = "macos")]
-    fn macos_roots_at_the_home_directory() {
+    fn macos_roots_at_application_support() {
         let home = std::ffi::OsString::from("/Users/someone");
         let xdg = std::ffi::OsString::from("/config/xdg");
         // XDG means nothing here: the browsers do not read it, so honouring it would write
         // manifests somewhere no browser looks.
         assert_eq!(
             browser_root_from(Some(&xdg), Some(&home)).unwrap(),
-            PathBuf::from("/Users/someone")
+            PathBuf::from("/Users/someone/Library/Application Support")
         );
     }
 
@@ -1067,7 +832,7 @@ mod tests {
     }
 
     fn read_firefox_manifest(home: &Path) -> serde_json::Value {
-        let path = home.join(FIREFOX_HOSTS).join(format!("{HOST_NAME}.json"));
+        let path = mozilla_hosts(home, home).join(format!("{HOST_NAME}.json"));
         serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
     }
 
@@ -1093,7 +858,7 @@ mod tests {
             home.path(),
             Path::new("/tmp/bramble-proxy")
         ));
-        assert!(!home.path().join(FIREFOX_HOSTS).exists());
+        assert!(!mozilla_hosts(home.path(), home.path()).exists());
     }
 
     #[test]
@@ -1144,12 +909,7 @@ mod tests {
     #[test]
     #[cfg(target_os = "macos")]
     fn zen_floorp_or_orion_alone_still_get_the_mozilla_manifest() {
-        for dir in [
-            "Library/Application Support/zen",
-            "Library/Application Support/Floorp",
-            "Library/Application Support/librewolf",
-            ORION,
-        ] {
+        for dir in ["zen", "Floorp", "librewolf", "Orion"] {
             let home = root_with(&[dir]);
             assert!(
                 install_firefox(home.path(), home.path(), Path::new("/tmp/bramble-proxy")),
@@ -1165,9 +925,12 @@ mod tests {
     #[test]
     #[cfg(target_os = "macos")]
     fn orion_gets_one_manifest_for_both_kinds_of_extension() {
-        let home = root_with(&[ORION]);
-        assert!(install_orion(home.path(), Path::new("/tmp/bramble-proxy")));
-        let m = read_manifest(home.path(), ORION);
+        let home = root_with(&["Orion"]);
+        assert_eq!(
+            install_own_folders(home.path(), home.path(), Path::new("/tmp/bramble-proxy")),
+            ["Orion"]
+        );
+        let m = read_manifest(home.path(), "Orion");
         assert_eq!(m["path"], "/tmp/bramble-proxy");
         assert_eq!(m["allowed_extensions"][0], FIREFOX_EXTENSION_ID);
         assert_eq!(
@@ -1177,11 +940,42 @@ mod tests {
     }
 
     #[test]
-    #[cfg(target_os = "macos")]
-    fn no_orion_means_no_orion_manifest() {
+    #[cfg(target_os = "linux")]
+    fn brave_origin_alone_gets_its_own_manifest() {
+        // It keeps its profiles beside Brave's rather than in them.
+        let root = root_with(&["BraveSoftware/Brave-Origin"]);
+        let installed = install_all(root.path(), Path::new("/tmp/bramble-proxy"));
+        assert_eq!(installed, ["Brave Origin"]);
+        assert_eq!(
+            read_manifest(root.path(), "BraveSoftware/Brave-Origin")["path"],
+            "/tmp/bramble-proxy"
+        );
+    }
+
+    /// Waterfox before 6.7.0 reads only its own folder, and later ones read it first.
+    #[test]
+    fn waterfox_gets_a_manifest_in_its_own_folder() {
+        #[cfg(target_os = "linux")]
+        let (folder, hosts) = (".waterfox", ".waterfox/native-messaging-hosts");
+        #[cfg(target_os = "macos")]
+        let (folder, hosts) = ("Waterfox", "Waterfox/NativeMessagingHosts");
+        let home = root_with(&[folder]);
+        assert_eq!(
+            install_own_folders(home.path(), home.path(), Path::new("/tmp/bramble-proxy")),
+            ["Waterfox"]
+        );
+        let at = home.path().join(hosts).join(format!("{HOST_NAME}.json"));
+        let m: serde_json::Value = serde_json::from_slice(&fs::read(at).unwrap()).unwrap();
+        assert_eq!(m["path"], "/tmp/bramble-proxy");
+        assert_eq!(m["allowed_extensions"][0], FIREFOX_EXTENSION_ID);
+    }
+
+    #[test]
+    fn no_own_folder_is_created_for_a_browser_that_is_not_installed() {
         let home = tempfile::tempdir().unwrap();
-        assert!(!install_orion(home.path(), Path::new("/tmp/bramble-proxy")));
-        assert!(!home.path().join(ORION).exists());
+        let proxy = Path::new("/tmp/bramble-proxy");
+        assert!(install_own_folders(home.path(), home.path(), proxy).is_empty());
+        assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
     }
 
     #[test]

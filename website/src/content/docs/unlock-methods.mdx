@@ -54,13 +54,25 @@ keywords:
   - security key Linux udev
   - security key iPhone
   - security key Android
+  - security key on all devices
+  - security key other device
+  - this browser only
+  - this device only
+  - Remove from all devices
+  - Add again to use it on all your devices
   - YubiKey NFC
   - Lift your key, then hold it to the phone again
   - Hold the key still until it's done
   - Take your key away or unplug it, then try again
   - FIDO2
   - passkey unlock
+  - Older key
+  - Older key. Add it again for better protection.
+  - unlock.bramble.sh
   - Tap to unlock
+  - Additional unlock methods
+  - Security keys and Touch ID
+  - Security keys and Windows Hello
   - recovery code
   - emergency code
   - forgot master password
@@ -89,7 +101,7 @@ keywords:
   - Face ID stopped working
   - Touch ID not working
   - Too many failed attempts
-updatedDate: 2026-12-21
+updatedDate: 2026-12-26
 ---
 
 Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and an emergency code gets you back in if you forget the password.
@@ -104,7 +116,7 @@ Every vault has a master password, and it unlocks your vault on any device. Each
 | Security key | Chromium browsers, Firefox | iPhone (iOS 26.4 or later), Android | Mac, Linux, Windows |
 | Emergency code | Yes | Yes | Yes |
 
-All of them are under **Settings → Security**, and each is set up on one device at a time.
+All of them are under **Settings → Security**, and each is set up on one device at a time.<Since commit="31703ab6"> A security key is the exception: add it once and it works on every device your vault syncs with.</Since>
 
 ## Master password
 
@@ -129,15 +141,15 @@ Your phone's secure hardware keeps the key, so this works on that phone only. Yo
 
 ### In the browser extension
 
-1. Open **Settings → Security**. Under **Tap to unlock**, choose **Add**.
+1. Open **Settings → Security**. Under **<Since commit="e8a8f57d" on="chromium firefox">Additional unlock methods</Since><Until commit="e8a8f57d" on="chromium firefox">Tap to unlock</Until>**, choose **Add**.
 2. Enter your **Master password**, then choose **This device** and confirm with Touch ID or Windows Hello.
 3. If your computer asks where to save the passkey, choose **iCloud Keychain** or **Windows Hello**. A passkey saved in the browser can't unlock your vault.
 
 On Windows, this needs Windows 11 version 25H2 with its latest updates. On older versions, use a security key instead. Windows Hello in the desktop app doesn't need this update.
 
-It works in that browser only. Set it up in each browser you use.
+It works in that browser only. Set it up in each browser you use.<Since commit="86804610" on="chromium"> If one is marked **Older key**, it still works: choose **Add again** and confirm, and Bramble removes the old one once the new one is in.</Since><Since commit="86804610" on="firefox"> In Firefox, do this in Bramble's own window.</Since><Since commit="86804610" on="chromium"> Once every browser that used it is done, delete the old **bramble.sh** passkey: on a Mac in the [Passwords app](https://support.apple.com/guide/passwords/remove-a-password-mchl77e2cb66/mac), on Windows under [**Settings → Accounts → Passkeys**](https://support.microsoft.com/en-us/accounts-billing/security/manage-your-saved-passkeys). Leave the one named **unlock.bramble.sh**. Does Bramble Desktop hold your browser's Touch ID key? Update the desktop app first, then remove the older key there, in **Settings → Security** under **Touch ID for your browser**.</Since>
 
-Turn on **Unlock on open** to get the prompt as soon as Bramble opens.
+Turn on **Unlock on open** to get the prompt as soon as Bramble opens. In Firefox, the setting is only in Bramble's own window, and only that window asks by itself. To open it, choose **Open in window** at the top right of Bramble's popup. In the popup itself, choose **Tap to unlock**.
 
 ### In the desktop app on a Mac or Windows
 
@@ -187,18 +199,26 @@ If your finger doesn't unlock:
 
 Use a FIDO2 key, like a YubiKey 5, in the extension in Chrome, Brave or another Chromium browser, or in Firefox. The desktop app takes one too, on a Mac or Linux. On Windows too. So does the phone app, on an iPhone with iOS 26.4 or later or on Android. On Linux, adding a key and **Tap to unlock** open a Bramble window, where you tap your key.
 
-1. Open **Settings → Security**. Under **Tap to unlock**, choose **Add**.
+1. Open **Settings → Security**. Under **<Since commit="e8a8f57d" on="chromium firefox">Additional unlock methods</Since><Until commit="e8a8f57d" on="chromium firefox">Tap to unlock</Until>**, choose **Add**.
 2. Enter your **Master password**, then choose **Security key** and tap your key twice: once to create the passkey, then once to read its secret. Your browser asks for the key's PIN, or for a new one if the key has none.
 
 Name each key so you can tell them apart later. Add a second key as a spare. Every app asks for your master password before it adds a key, so a device left unlocked isn't enough to add someone else's.
 
 In Firefox on a Mac, a security key needs macOS 26.4 or later. If Firefox says it didn't let Bramble register a key, open `about:addons`, choose Bramble, open **Permissions** and turn on **Access your data for all websites**. If your organization manages Firefox, its policy may block this.
 
-A key marked **PIN not used** unlocks with a touch alone. Add it again so it asks for its PIN, then remove the old one.
+A key marked **PIN not used** unlocks with a touch alone. Add it again so it asks for its PIN, then remove the old one.<Since commit="86804610"> A key marked **Older key** still works too. Choose **Add again** next to it for better protection: Bramble removes the old one once the new one is in.</Since>
+
+<Since commit="31703ab6">
+A security key you add works on every device your vault syncs with, marked **all your devices**. Another device can use it once it has synced while unlocked, so unlock there with your master password first if the key isn't offered yet. **Added on** shows which device it came from. **Remove from all devices** removes it everywhere. A device where the key is the only way in keeps it, and says so, until you turn on a master password there. Up to 8 keys work everywhere. Any more stay on the device that added them.
+</Since>
+
+<Since commit="31703ab6" on="chromium">
+A key you added in Chrome or another Chromium browser before this works only in that browser, marked **this browser only**. Choose **Add again to use it on all your devices** and tap the key twice: Bramble adds it again for every device, then removes the old one.
+</Since>
 
 In the desktop app, open **Settings → Security** and choose **Add** under **Security keys**. Enter the key's PIN under **Security key PIN**, choose **Add key** and touch the key. If Bramble asks you to touch it again, do: some keys, YubiKeys among them, need a second touch. Bramble only uses the PIN to add the key and never stores it. A key with no PIN yet asks you to choose one, and a key that's already added isn't added twice.
 
-To unlock, choose **Unlock with security key**: the master password field becomes a **Security key PIN** field. Enter the PIN and touch your key. If the key is plugged in when Bramble opens, the field asks for the PIN straight away. A wrong PIN shows how many tries are left.
+To unlock, choose **Unlock with security key**: the master password field becomes a **Security key PIN** field. Enter the PIN and touch your key.<Since commit="0dd1d80a" on="desktop"> If your key has a fingerprint reader, leave the PIN empty and touch the reader. You can leave it empty when you add the key too. After too many wrong fingers, the key asks for its PIN.</Since> If the key is plugged in when Bramble opens, the field asks for the PIN straight away. A wrong PIN shows how many tries are left.
 
 On Windows, Windows asks for the key's PIN and a touch in its own window: once when you add a key on recent versions of Windows (older ones ask twice), and once when you unlock. If it asks where to save the passkey, choose **Security key**.
 
@@ -210,10 +230,10 @@ On Android, enter the key's PIN under **Security key PIN** before you choose **A
 
 ### Unlock with a key only
 
-In the browser extension, once a key is under **Tap to unlock**, you can turn off **Require master password to unlock**. Your key and emergency code are then the only ways in. To add another key, export entries or turn the master password back on, you tap one of your keys first. Lost your keys? Choose **Use your emergency code instead**. If Bramble says **Confirming with your key continues in a window**, choose **Continue in a window** and carry on there. The desktop app and the phone app always keep their master password.
+In the browser extension, once a key is under **<Since commit="e8a8f57d" on="chromium firefox">Additional unlock methods</Since><Until commit="e8a8f57d" on="chromium firefox">Tap to unlock</Until>**, you can turn off **Require master password to unlock**.<Since commit="2b3bfef1" on="chromium firefox"> You enter the password once more to do it.</Since> Your key and emergency code are then the only ways in. To add another key, export entries or turn the master password back on, you tap one of your keys first. Lost your keys? Choose **Use your emergency code instead**. If Bramble says **Confirming with your key continues in a window**, choose **Continue in a window** and carry on there. The desktop app and the phone app always keep their master password.
 
 <Callout type="warning" title="Things that still need a master password">
-Adding a device, connecting a browser and restoring a backup all need a master password. Turn it back on before you do any of them.
+<Since commit="7a3061b4">Adding a device and connecting a browser need a master password. Turn it back on before you do either.</Since><Until commit="7a3061b4">Adding a device, connecting a browser and restoring a backup all need a master password. Turn it back on before you do any of them.</Until>
 </Callout>
 
 ### Security keys on Linux

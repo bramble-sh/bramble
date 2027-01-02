@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONObject
 
 // A confirmed "fill and save" handoff, VEK-encrypted; the provider never writes the vault.
-// Caller MUST have the VEK loaded. See EncryptedHandoff.
+// Caller MUST have the vault open. See EncryptedHandoff.
 object PendingAssociation {
     const val FILE = "autofill_pending_assoc.json"
 
@@ -14,6 +14,6 @@ object PendingAssociation {
             .put("url", url)
             .put("label", label)
             .put("vaultId", vaultId)
-        EncryptedHandoff.append(context, FILE, json.toString())
+        EncryptedHandoff.append(context, FILE, json.toString(), vaultId)
     }
 }

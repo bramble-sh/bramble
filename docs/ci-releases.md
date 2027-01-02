@@ -9,9 +9,13 @@ It is a deliberate trade, and the point of writing it down is that the trade is 
 
 ## What was decided
 
-- **A release still needs one human tap.** Every environment holding a credential has a required
-  reviewer. The tap moves from a YubiKey on a desk to an approval on a phone, and it keeps the
-  property that matters most: repository write access alone can never sign anything.
+- **A release still needs a human tap, on a security key.** Every environment that signs or
+  publishes a release, or deploys a server, waits for the GitHub App "Bramble Gatekeeper", a
+  [custom deployment protection rule](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/create-custom-protection-rules).
+  It lets a run through only after the maintainer approves it with a passkey stored on a security key,
+  PIN and touch, and only for the commit that was approved. Repository write access alone can never
+  sign anything, and neither can a click or a token on GitHub. Until 2026-12-30 it was a required
+  reviewer's click.
 - **The APT repository signs in CI with its standby key** (`apt-release.yml`, from desktop 0.12.0).
   The original key was generated on the YubiKey's OpenPGP applet with off-card backup declined, so
   there was nothing to move; instead an exportable standby key went into the keyring the package
@@ -34,11 +38,11 @@ things that keep it defensible:
 
 | Control | Why |
 |---|---|
-| Required reviewer on every environment | Repository write is not enough. A run waits for a person |
+| Bramble Gatekeeper's rule on every environment that signs or publishes a release or deploys a server, `main` only (iOS its tags too), no bypass for admins | Repository write is not enough. A run waits for a person with their security key. Whoever administers the repository could still take the rule off |
 | The release commit is made by an app, not by `GITHUB_TOKEN` | The ruleset on `main` requires a pull request, CodeQL and a green `CI`, which a commit that does not exist yet can never satisfy. `GITHUB_TOKEN` should not be exempted: a ruleset evaluates it as the GitHub Actions app, so the exemption would cover every workflow (adding `github-actions[bot]` as a *user* was measured and does nothing). So a `bramble-release-bot` app, owned by the organization and installed on this repository with **contents:write and nothing else**, is on the bypass list, and workflows mint a short-lived token per run. It may commit; it may not dispatch a workflow, read a secret, or touch anything else. It is also installed on bramble-sh/website, the marketing pages' repository (docs/website-split.md), with the same single permission: it commits the release-notes post there and starts that repository's deploy with a `repository_dispatch`, which contents:write allows. So any workflow here that can read `RELEASE_APP_PRIVATE_KEY` can also change what the marketing pages on bramble.sh serve |
 | One environment per target | A Firefox release cannot read the Android keystore |
 | No third-party actions in a job holding a permanent key | Their supply chain becomes ours the moment they run beside a key |
-| Every action pinned by commit, never a tag | A moved tag is a supply chain compromise with a signing key attached |
+| Every action pinned by commit, never a tag | A moved tag is a supply chain compromise with a signing key attached. CI checks it in every workflow that holds a credential (`scripts/workflows.test.ts`) |
 | No cache of any kind in release jobs | A cache entry is mutable state any run on this repository can write, so a restored `target/` or pnpm store puts bytes in a signed artifact that did not come from that checkout. Both defaults are on: `setup-rust-toolchain` needs `cache: false` and `setup-node` needs `package-manager-cache: false`, since it caches off `packageManager` in package.json whether or not `cache:` is set |
 | Offline passphrase backups stay exactly as they are | They stop being the day-to-day path and become the recovery path |
 | Post-publish verification stays | `release.yml` re-verifies every updater artifact against the public key compiled into the app |
@@ -67,7 +71,8 @@ run, one set of touches, and then the token goes in a drawer as the recovery pat
 
 Each target gets one workflow that builds, signs and publishes. There is no "CI builds, you sign"
 split any more, because the keys are in CI too. Windows keeps its own shape inside that: Azure's
-signing identity trusts only `sign-windows.yml`'s environment, so that workflow stays separate, throwaway updater key and all, with a build job and a sign job of its
+signing identity trusts only the `windows-signing` environment, where each signing round waits for an
+approval, so that workflow stays separate, throwaway updater key and all, with a build job and a sign job of its
 own (see release-signing.md, "Windows"). What moved is the other end:
 `build-windows.ts --ci-start` is dispatched by the desktop workflow's first job instead of a Mac,
 and `--ci-collect`, which re-signs the installer for the updater, runs in the publish job that holds
@@ -115,14 +120,14 @@ Releasing often is only reassuring if each release says what it changed and what
 form nobody has to take on trust. So every release workflow starts with a **Tested** job
 (`release-tested.yml`, called by all five): it waits for CI (`ci.yml`) to finish on the commit being
 released and fails unless it passed. Nothing builds, and no approval is requested, before that. The
-release script's own gate (lint, type checks, unit tests) still runs in the build job, but CI is
-the full suite: the browser end-to-end tests, two-device sync, the transport security contract on
-Chromium and Firefox, and the Linux desktop build. It is the commit itself that has to pass, so a
-release dispatched right after a push waits for that push's CI. A version bump is the exception:
-dispatched from another target's bump (a `chore(release)` commit that changed only release
-metadata, `isReleaseFile` in `scripts/release-paths.ts`), it takes CI on the first commit under the
-bumps, since a version number is all they change. A failed or flaky run stops the release
-until it is fixed or re-run; the page then says which attempt passed.
+build jobs don't repeat any of it: CI is the full suite, with lint, type checks, unit tests, the
+browser end-to-end tests, two-device sync, the transport security contract on Chromium and Firefox,
+and the Linux desktop build. It is the commit itself that has to pass, so a release dispatched right
+after a push waits for that push's CI. A version bump is the exception: dispatched from another
+target's bump (a `chore(release)` commit that changed only release metadata, `isReleaseFile` in
+`scripts/release-paths.ts`), it takes CI on the first commit under the bumps, since a version number
+is all they change. CI and CodeQL skip those bumps. A failed or flaky run stops the release until it
+is fixed or re-run; the page then says which attempt passed.
 
 The job holds no secret and installs nothing: it runs `scripts/release-evidence.ts` on Node alone,
 with a token that can read this repository's runs. iOS runs it for a release build only, not for a
@@ -134,15 +139,16 @@ handed-over notes, so they cannot be edited out before it publishes:
 - **Security-relevant changes**: each commit since the previous release of that target that
   changed a file the target ships and that is on the security-sensitive list,
   `SECURITY_PATHS` in `scripts/release-paths.ts` (cryptography, the vault format, sync, unlock,
-  autofill, passkeys, each app's native code, permissions, the updater). Tests, docs and version
-  bumps never count. "None" is said in so many words. Anyone can recompute it from a clone:
+  imports, autofill, passkeys, each app's native code, permissions, install scripts, the updater).
+  Tests and docs never count, nor does a `chore(release)` commit in which every file is release
+  metadata (`isReleaseFile`). "None" is said in so many words. Anyone can recompute it from a clone:
   `node scripts/release-evidence.ts security <previous tag> <tag> <target>`.
 - **How this release was checked**: the CI run that passed (and on which attempt), every job in it,
   the release run that built and signed it, how to rebuild it reproducibly and what the daily
   check covers, and for desktop the Sigsum log.
 
 The email and blog summary stop at a page's first heading, so neither section reaches them. iOS
-has no release page, so it gets the gate and nothing else.
+has no release page, so it gets the Tested job and nothing else.
 
 The list is a judgement written down: a path on it that stops existing fails
 `release-evidence.test.ts`, but a new sensitive directory has to be added by hand. Too broad costs
@@ -170,7 +176,7 @@ tag with one `latest.json`, so none of them can leave the Mac until all three ca
 
 | Phase | Delivers | Needs |
 |---|---|---|
-| **0** | `RELEASE_APP_ID` + `RELEASE_APP_PRIVATE_KEY` from the release app above, then `pnpm run ci:secrets`: the four environments, each with a required reviewer, and every wrapper decrypted into them. Done | One YubiKey session, the last |
+| **0** | `RELEASE_APP_ID` + `RELEASE_APP_PRIVATE_KEY` from the release app above, then `pnpm run ci:secrets`: the four environments, each with a required reviewer (take it off again once Bramble Gatekeeper's rule is on), and every wrapper decrypted into them. Done | One YubiKey session, the last |
 | **1** | **Android**, fully from CI. Built: `android-release.yml`, `release android` | keystore + password |
 | **2** | **Firefox**. Built: `firefox-release.yml`, `release firefox`, with an AMO preflight | AMO credentials |
 | **3** | **Chrome**. Built: `chrome-release.yml`, `release chromium`, with a store preflight | CWS key + service account |
@@ -209,6 +215,10 @@ cannot mean the same release in both, and each resolves its own from `main`.
 Each target runs as its own release process, so a failure stops that one and not the pair, and
 every guard, prompt and editor behaves as it does when run alone. That also means **one set of
 notes and one approval per target**: the saving is the typing, not the attention.
+
+Each run is titled by what it releases (`run-name`: "Desktop 0.31.0", "iOS ..., submit to the App
+Store"), a dry run says so, and the Windows signing run names the desktop run that started it, so an
+approval shows what it is for.
 
 They do not watch. Watching is serial, so the first would block on its approval while the second
 sat undispatched; the run URLs are printed instead.
@@ -251,7 +261,7 @@ run and weekly checks. It only reads GitHub releases and calls DeepSeek; nothing
 committed.
 
 Setup: environment `release-notes-draft` (no reviewer) holds `DEEPSEEK_API_KEY` and a read-only
-`BUTTONDOWN_API_KEY`; environment `release-notes` (required reviewer) holds a
+`BUTTONDOWN_API_KEY`; environment `release-notes` (Bramble Gatekeeper's rule) holds a
 `BUTTONDOWN_API_KEY` that may write emails, so it is out of reach until the approval.
 
 ## Server images
@@ -298,8 +308,8 @@ gh workflow run service-deploy.yml -f service=mailbox     # or relay; -f dry_run
 ## Our own macOS runners
 
 GitHub's macOS runners can be unavailable. When they are, the macOS release jobs (the compile and
-sign jobs of desktop and of the command-line app, and the iOS build) move to macOS VMs we run
-ourselves: set the repository variable `MACOS_RELEASE_RUNNER` to the VMs' label, `bramble-macos`,
+sign jobs of desktop and of the command-line app, and the iOS and Safari builds) move to macOS VMs we
+run ourselves: set the repository variable `MACOS_RELEASE_RUNNER` to the VMs' label, `bramble-macos`,
 and delete it to move back. Nothing else in the workflows changes, and the keys stay in the
 environments, behind the same tap. `scripts/macos-runner/image.sh` builds the base image and
 `host.sh` runs the VMs; each says how it's set up.
@@ -323,5 +333,8 @@ The VMs keep every rule above:
 ## What this never buys
 
 - **Store review.** Chrome Web Store, AMO and App Store review stay human and stay slow.
+- **A way around a broken Gatekeeper.** Without it runs wait. To release anyway, put yourself back as
+  the environment's required reviewer, then take the rule off, in that order, and undo both after. Not
+  while a run waits: changing an environment's rules can fail it.
 - **Freedom from the approval tap**, by choice. Removing it would make repository write equivalent
   to holding every permanent key.

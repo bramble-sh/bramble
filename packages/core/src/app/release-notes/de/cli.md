@@ -1,10 +1,12 @@
 ---
-version: 0.3.0
+version: 0.4.0
 ---
 
-Ein Tresor kann jetzt eine festgelegte Zeit nach dem Entsperren gesperrt werden, auch während er in Gebrauch ist.
+Die Zeit der letzten Synchronisierung ist korrekt, wenn Sie das Postfach verwenden.
 
-- bramble config max-unlock 480 sperrt ihn 8 Stunden nach dem Entsperren. Standardmäßig ist die Option deaktiviert.
-- bramble import liest den Export von NordPass.
-- Was Sie hier speichern, wird auch mit „Nach jedem Speichern sichern“ hochgeladen; die Option stellen Sie in der Desktop-App ein.
-- Sicherheitsupdates der Bibliotheken, auf denen es basiert.
+- Der Zeitpunkt der letzten Synchronisierung berücksichtigt jetzt auch das Postfach, nicht nur direkte Synchronisierungen zwischen Geräten.
+- Wenn Sie das Postfach ausschalten und wieder einschalten, gehen keine in der Zwischenzeit vorgenommenen Änderungen mehr verloren.
+- Ein Fehler wurde behoben, bei dem das Entfernen eines Geräts Ihre anderen Geräte nicht erreichte.
+- Das Verschieben Ihres Postfachs von Ihrem eigenen Server zu Bramble hängt nicht mehr fest.
+- Ein Fehler wurde behoben, bei dem ein Gerät bis zu eine Stunde lang auf Änderungen wartete, nachdem Sie Ihr Postfach auf einen anderen Server verschoben hatten.
+- bramble config password-echo legt fest, was Sie beim Tippen eines Passworts sehen, oder zeigt gar nichts an.

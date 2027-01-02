@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { BiometricUnlock, BiometryType } from "@core/index";
 import { loadingKey } from "../native-crypto";
-import { markUnlocked } from "./vault-session";
+import { opened } from "./vault-session";
 
 // The native local plugin (ios/App/App/BiometricVault.swift, android .../BiometricVaultPlugin.java)
 // that holds the VEK behind an OS-enforced gate: iOS a Keychain item whose access control is
@@ -10,7 +10,7 @@ import { markUnlocked } from "./vault-session";
 // AES key created setUserAuthenticationRequired + setInvalidatedByBiometricEnrollment, which is
 // biometry-only regardless and so ignores the flag.
 // The OS itself prompts on unlock; we never run the Argon2 KDF here.
-// `enable` reads the VEK from the native crypto session and `unlock` loads it there, so the key
+// `enable` reads the vault's VEK from the native core and `unlock` loads it there, so the key
 // never reaches this WebView.
 // Each vault's VEK is a distinct native item, keyed by `vaultId` (the item's Keychain account /
 // Keystore alias includes it), so enabling biometric on one vault can't overwrite another's.
@@ -76,9 +76,11 @@ export const mobileBiometric: BiometricUnlock = {
 		await Native.enable({ vaultId, allowPasscode });
 	},
 	async unlock(vaultId, allowPasscode) {
-		await loadingKey(() => Native.unlock({ vaultId, reason: "Unlock your vault", allowPasscode }));
+		await loadingKey(vaultId, () =>
+			Native.unlock({ vaultId, reason: "Unlock your vault", allowPasscode }),
+		);
 		// The key is loaded now, which unlockWithVek would otherwise have reported (./crypto.ts).
-		markUnlocked();
+		opened(vaultId);
 	},
 	async disable(vaultId) {
 		await Native.deleteSecret({ vaultId });

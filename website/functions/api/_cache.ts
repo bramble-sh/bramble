@@ -26,11 +26,13 @@ const FRESH_MS = 60 * 60 * 1000;
 /** How long a location keeps its own copy, as the fallback of last resort. */
 const STALE_SECONDS = 30 * 24 * 60 * 60;
 
+/** `oldestMs`: a copy older than this waits for the refresh, and answers only if that fails. */
 export async function edgeCached<T>(
 	context: CacheContext,
 	key: string,
 	load: () => Promise<T>,
 	freshMs = FRESH_MS,
+	oldestMs = Number.POSITIVE_INFINITY,
 ): Promise<T | null> {
 	const { env } = context;
 	const isFresh = (e: Entry<unknown> | null): boolean => !!e && Date.now() - e.stored < freshMs;
@@ -66,6 +68,7 @@ export async function edgeCached<T>(
 		.filter((x): x is Entry<T> => !!x)
 		.sort((a, b) => b.stored - a.stored)[0];
 	if (!stale) return refresh();
+	if (Date.now() - stale.stored > oldestMs) return (await refresh()) ?? stale.value;
 	context.waitUntil(refresh());
 	return stale.value;
 }

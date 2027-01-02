@@ -6,7 +6,8 @@ import { SecurityKeyError } from "../adapters/security-key";
 import { flagValue } from "../dev-flags";
 import { bytesToBase64Url } from "../util/bytes";
 import { LEN_HMAC_SECRET_SALT } from "../vault-format";
-import { isHeldByBramble } from "./slot-policy";
+import { OLD_UNLOCK_RP_ID } from "./reserved-rp";
+import { isHeldByBramble, type StoredKeyLabel } from "./slot-policy";
 
 /** True where the platform can do WebAuthn at all (false in mobile webviews, etc.). */
 export function isWebauthnAvailable(): boolean {
@@ -30,8 +31,34 @@ export function setWebauthnInterceptionPauser(pauser: WebauthnPauser): void {
 // prompt or a key from another browser.
 const HOST_REFUSED = "Passkeys need a secure page.";
 
+/** How soon after one request the next counts as following it. */
+const FOLLOW_UP_MS = 2_000;
+/** How long a following request waits for focus. The system hands it back in about 0.3 s, unless
+ * another app is in front. */
+const FOCUS_BACK_MS = 10_000;
+let lastRequestEnded = Number.NEGATIVE_INFINITY;
+
+/**
+ * A browser refuses a page that isn't in the focused window, and its system's key dialog hands the
+ * focus back only after it has answered. A request that follows at once (a new key's second tap, the
+ * next rpID) would be refused with no prompt, which reads as a cancel.
+ */
+async function focusBack(): Promise<void> {
+	if (typeof document === "undefined" || document.hasFocus()) return;
+	await new Promise<void>((resolve) => {
+		const done = () => {
+			clearTimeout(timer);
+			window.removeEventListener("focus", done);
+			resolve();
+		};
+		const timer = setTimeout(done, FOCUS_BACK_MS);
+		window.addEventListener("focus", done);
+	});
+}
+
 /** One navigator.credentials call, with the host's interception paused around it. */
 async function ceremony<T>(call: () => Promise<T>): Promise<T> {
+	if (Date.now() - lastRequestEnded < FOLLOW_UP_MS) await focusBack();
 	try {
 		return await pauseHostInterception(call);
 	} catch (e) {
@@ -42,6 +69,8 @@ async function ceremony<T>(call: () => Promise<T>): Promise<T> {
 			});
 		}
 		throw e;
+	} finally {
+		lastRequestEnded = Date.now();
 	}
 }
 
@@ -92,35 +121,40 @@ export function rpIdFor(kind: WebauthnKeyKind): string | undefined {
 /**
  * The rpID a slot was added under, from its label: an explicit rpID, undefined for the implicit
  * one, or null when nothing says. Labels from before rpIDs were recorded give only the kind:
- * platform keys always used the shared rpID, and security keys the implicit one wherever it was
- * usable (Chromium) and the shared one everywhere else.
+ * platform keys always used the shared rpID of that time, and security keys the implicit one
+ * wherever it was usable (Chromium) and the shared one everywhere else.
  */
 export function slotRpId(label: { kind?: WebauthnKeyKind; rpId?: string } | undefined) {
 	if (!label) return null;
 	if (label.rpId) return label.rpId;
-	if (label.kind === "platform") return platformRpId;
-	return implicitRpIdUsable ? undefined : platformRpId;
+	if (label.kind !== "platform" && implicitRpIdUsable) return undefined;
+	return platformRpId && OLD_UNLOCK_RP_ID;
+}
+
+/**
+ * The rpID to ask under for a key that a vault file says was added under `rpId`, "" being the
+ * browser's own. Undefined where this app has no such rpID: a file never picks another one.
+ */
+export function askableRpId(rpId: string): { rpId: string | undefined } | undefined {
+	if (rpId === "") return implicitRpIdUsable ? { rpId: undefined } : undefined;
+	const ours = platformRpId !== undefined && [platformRpId, OLD_UNLOCK_RP_ID].includes(rpId);
+	return ours ? { rpId } : undefined;
 }
 
 /**
  * The rpIDs an unlock asks under, in order, from each slot's (`slotRpId`). The vault file does not
- * record them, so a slot with no label may be under either, and the wrong guess costs a prompt.
- * The shared rpID goes first: it is where every key now goes. See docs/security-keys.md.
+ * record them, so a slot with no label may be under any, and each wrong guess costs a prompt: what
+ * the labels name goes first, newest first, then the guesses, the older shared rpID ahead because
+ * most such keys have it. See docs/security-keys.md.
  */
 export function unlockRpIdOrder(slotRpIds: (string | undefined | null)[]): (string | undefined)[] {
-	const wanted = new Set<string | undefined>();
-	for (const rpId of slotRpIds) {
-		if (rpId !== null) wanted.add(rpId);
-		else {
-			wanted.add(platformRpId);
-			wanted.add(undefined);
-		}
-	}
-	const order: (string | undefined)[] = [];
-	for (const rpId of [platformRpId, undefined, ...wanted]) {
-		if (wanted.has(rpId) && !order.includes(rpId)) order.push(rpId);
-	}
-	const usable = order.filter((v) => v !== undefined || implicitRpIdUsable);
+	const named = new Set(slotRpIds.filter((rpId) => rpId !== null));
+	const shared = platformRpId ? [OLD_UNLOCK_RP_ID, platformRpId] : [];
+	const guesses = slotRpIds.includes(null) ? [...shared, undefined] : [];
+	const order = [platformRpId, OLD_UNLOCK_RP_ID, undefined, ...named].filter((v) => named.has(v));
+	const usable = [...new Set([...order, ...guesses])].filter(
+		(v) => v !== undefined || implicitRpIdUsable,
+	);
 	// Never return nothing: a platform with no explicit rpID installed has only the implicit one,
 	// whatever we think of it.
 	return usable.length > 0 ? usable : [platformRpId];
@@ -157,6 +191,8 @@ export interface CeremonyOptions {
 	newPin?: string;
 	/** Credential ids this vault already holds: a key that has one refuses to be added again. */
 	exclude?: Uint8Array[];
+	/** The PRF salt its other keys use, so that one request can ask for all of them. */
+	salt?: Uint8Array;
 }
 
 /** A registered credential: its id, the PRF salt, and the derived hmac-secret (KEK material). */
@@ -329,6 +365,7 @@ export const browserBackend: WebauthnBackend = {
 			allowCredentials: allow.map((s) => ({
 				type: "public-key",
 				id: s.credentialId as BufferSource,
+				...(s.transports ? { transports: s.transports } : {}),
 			})),
 			userVerification,
 			extensions: {
@@ -450,12 +487,60 @@ const NO_PIN =
 
 // A key Bramble Desktop holds also fails this way once it is removed there.
 const UNLOCK_FAILED_HELD =
-	"No key was used to unlock. If you dismissed the prompt, try again. If you removed this browser's key in Bramble Desktop, remove it here too, under Tap to unlock, after unlocking with your master password.";
+	"No key was used to unlock. If you dismissed the prompt, try again. If you removed this browser's key in Bramble Desktop, remove it here too, under Additional unlock methods, after unlocking with your master password.";
 
 /** A credential get() may answer with; its own `salt`, when known, overrides the shared one. */
 export interface PrfAllow {
 	credentialId: Uint8Array;
 	salt?: Uint8Array;
+	/** What `allowKey` knows of the key: where it was added (`slotRpId`), whether it is this machine's
+	 * own, and how to reach it. */
+	rpId?: string | null;
+	platform?: boolean;
+	transports?: AuthenticatorTransport[];
+}
+
+const SECURITY_KEY_TRANSPORTS: AuthenticatorTransport[] = ["usb", "nfc", "ble"];
+
+/**
+ * How to reach a key, only where that is certain, so the browser doesn't offer every way it knows (a
+ * QR code for a YubiKey). Firefox on a Mac offers the QR code unless each key says otherwise, and
+ * does nothing else with this, so this machine's own keys say so there alone: another browser could
+ * stop looking for one that a different app holds.
+ */
+function transportsOf(
+	credentialId: Uint8Array,
+	label: StoredKeyLabel | undefined,
+): AuthenticatorTransport[] | undefined {
+	if (label?.kind === "securityKey" && label.roaming) return SECURITY_KEY_TRANSPORTS;
+	if (!firefoxOnMac()) return undefined;
+	const onlyHere = label?.kind === "platform" && label.synced === false;
+	return onlyHere || isHeldByBramble(credentialId) ? ["internal"] : undefined;
+}
+
+/** A slot as get() is to ask for it, with what its label says. */
+export function allowKey(
+	slot: { credentialId: Uint8Array; salt: Uint8Array },
+	label: StoredKeyLabel | undefined,
+): PrfAllow & { salt: Uint8Array } {
+	return {
+		credentialId: slot.credentialId,
+		salt: slot.salt,
+		rpId: slotRpId(label),
+		platform: label?.kind === "platform" || isHeldByBramble(slot.credentialId),
+		transports: transportsOf(slot.credentialId, label),
+	};
+}
+
+/**
+ * The order to name keys in under one rpID: those added under it, then those nothing describes, and
+ * a security key before this machine's own. Apple's code (iOS, and Firefox on a Mac) gives whichever
+ * security key answers the salt of the first key named, so with another first, unlock asks twice.
+ */
+function askOrder(allow: PrfAllow[], rpId: string | undefined): PrfAllow[] {
+	const rank = (key: PrfAllow) =>
+		(key.rpId === rpId ? 0 : key.rpId === null ? 2 : 4) + (key.platform ? 1 : 0);
+	return [...allow].sort((a, b) => rank(a) - rank(b));
 }
 
 function unlockFailed(allow: PrfAllow[]): string {
@@ -509,10 +594,18 @@ export async function getPrfSecret(
 	};
 }
 
+/** How many key requests the app itself has called off. */
+let calledOff = 0;
+/** For whatever ends a key request from inside the app (a lock, the screen's Cancel). The key answers
+ * that as it does "nothing matched", which would send an unlock on to ask under its next rpID. */
+export function stopAskingForKeys(): void {
+	calledOff++;
+}
+
 /**
- * Unlock across both rpIDs. A Chromium vault can hold slots under the shared rpID and Chrome's
- * older security keys under the implicit one at once, and a slot with no label may be under
- * either, so the wrong guess has to be survivable rather than fatal.
+ * Unlock across the rpIDs. A vault can hold slots under the shared rpID, the shared one before it
+ * and, in Chromium, the implicit one at once, and a slot with no label may be under any, so the
+ * wrong guess has to be survivable rather than fatal.
  *
  * Only the LAST candidate may report failure. An earlier one failing means "no credential for
  * this rpID", which is not something to tell the user about when another prompt is coming. Any
@@ -533,11 +626,13 @@ export async function getPrfSecretAcrossRpIds(
 	rpId: string | undefined;
 }> {
 	let lastError: unknown;
+	const before = calledOff;
 	for (let i = 0; i < candidates.length; i++) {
 		const rpId = candidates[i];
 		const isLast = i === candidates.length - 1;
 		try {
-			const got = await getPrfSecret(allow, salt, {
+			const keys = askOrder(allow, rpId);
+			const got = await getPrfSecret(keys, keys[0]?.salt ?? salt, {
 				rpId,
 				forUnlock: isLast,
 				userVerification,
@@ -545,7 +640,7 @@ export async function getPrfSecretAcrossRpIds(
 			});
 			return { ...got, rpId };
 		} catch (e) {
-			if (isLast) throw e;
+			if (isLast || calledOff !== before) throw e;
 			// NotAllowedError is "nothing matched"; SecurityError is "this origin may not claim
 			// that rpID at all". Both mean try the next one. Anything else is a real fault worth
 			// surfacing now rather than after a second doomed prompt.
@@ -567,7 +662,7 @@ export async function createPrfCredential(
 	label: string,
 	opts: CeremonyOptions = { kind: "securityKey" },
 ): Promise<WebauthnCredential> {
-	const salt = randomBytes(LEN_HMAC_SECRET_SALT);
+	const salt = opts.salt ?? randomBytes(LEN_HMAC_SECRET_SALT);
 	const rpId = opts.rpId ?? rpIdFor(opts.kind);
 	const selection = selectionFor(opts.kind);
 	try {
@@ -584,14 +679,25 @@ export async function createPrfCredential(
 		// `enabled: false` is the provider saying it has no PRF for this credential, so a
 		// second tap would only fail. Bail now rather than asking for one.
 		if (!created.prfFirst && created.prfEnabled === false) throw noPrfError(opts.kind);
+		// What answered the create: the second read only confirms the same credential.
+		const roaming = isRoaming(created.attachment, created.synced);
 		const read = created.prfFirst
 			? { hmacSecret: created.prfFirst, uv: created.uv }
-			: await getPrfSecret([{ credentialId: created.rawId }], salt, {
-					rpId,
-					kind: opts.kind,
-					userVerification: selection.userVerification,
-					pin: opts.newPin ?? opts.pin,
-				});
+			: await getPrfSecret(
+					[
+						{
+							credentialId: created.rawId,
+							...(roaming ? { transports: SECURITY_KEY_TRANSPORTS } : {}),
+						},
+					],
+					salt,
+					{
+						rpId,
+						kind: opts.kind,
+						userVerification: selection.userVerification,
+						pin: opts.newPin ?? opts.pin,
+					},
+				);
 		if (opts.kind === "securityKey" && !read.uv) throw new Error(NO_PIN);
 		return {
 			credentialId: created.rawId,
@@ -599,8 +705,7 @@ export async function createPrfCredential(
 			hmacSecret: read.hmacSecret,
 			synced: created.synced,
 			uv: read.uv,
-			// What answered the create: the second read only confirms the same credential.
-			roaming: isRoaming(created.attachment, created.synced),
+			roaming,
 		};
 	} catch (e) {
 		// The browser would not let this origin claim the rpID; see RP_ID_REFUSED_FIREFOX.

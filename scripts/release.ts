@@ -127,6 +127,7 @@ import { isReleaseFile, PLATFORM_PATHS, SHARED_PATHS } from "./release-paths.ts"
 import { watchDesktopRelease } from "./release-watch.ts";
 import { isUpdaterArtifact, logToSigsum } from "./sigsum-log.ts";
 import { SUPPORT_BANNER } from "./support-banner.ts";
+import { missingToSignWindows, windowsSigner } from "./windows-signer.ts";
 import { notifyYubiKeyTouch } from "./yubikey-notify.ts";
 
 const HOME = process.env.HOME ?? "";
@@ -329,7 +330,6 @@ const CI_TARGETS = new Set(["android", "firefox", "chromium", "desktop", "ios", 
 const onRunner = [
 	"--runner-build",
 	"--runner-publish",
-	"--runner-gate",
 	"--runner-bump",
 	"--runner-prepare",
 	"--runner-compile",
@@ -1005,7 +1005,10 @@ async function dispatchRelease(
 	const environment = workflow.replace(/\.yml$/, "");
 	console.log(
 		`\ndispatched ${dryRun ? "a dry run of " : ""}${tag}: ${url}` +
-			`\nThe build runs now; the rest waits for your approval in ${environment} once it is done.`,
+			`\nThe build runs now; the rest waits for your approval in ${environment} once it is done.` +
+			(workflow === "desktop-release.yml" && !dryRun && !skip.has("windows")
+				? "\nApprove Windows first: its own run asks up to three times, one signing round after another."
+				: ""),
 	);
 	if (flags.has("--no-watch")) return;
 
@@ -1079,7 +1082,6 @@ function runnerBuildAndroid(version: string, tag: string): void {
 	if (capture(`git tag -l ${tag}`)) fail(`tag ${tag} already exists`);
 	const base = capture("git rev-parse HEAD");
 
-	gate();
 	const { versionCode, files } = bumpAndroid(version);
 	console.log(`\nbuilding ${version} (versionCode ${versionCode}) from ${base.slice(0, 9)}…`);
 	try {
@@ -1197,8 +1199,8 @@ async function runnerPublishAndroid(version: string, tag: string): Promise<void>
 
 // ----- browser extensions: the CI route -----
 //
-// Firefox and Chrome share a shape. A build job with no secrets gates, bumps the manifest and
-// builds; a publish job holding the store credentials runs a preflight against the store, commits
+// Firefox and Chrome share a shape. A build job with no secrets bumps the manifest and builds; a
+// publish job holding the store credentials runs a preflight against the store, commits
 // the bump through GitHub's API, submits, tags and publishes.
 //
 // The release commit comes BEFORE the store submission, the reverse of Android. A submission cannot
@@ -1351,12 +1353,12 @@ async function amoPreflight(version: string, apiKey: string, apiSecret: string):
 	return latest;
 }
 
-/** `--runner-build` for firefox-release.yml: gate, bump, bundle and lint, then hand off. */
+/** `--runner-build` for firefox-release.yml: bump, bundle and lint, then hand off. */
 function runnerBuildFirefox(version: string, tag: string): void {
 	const base = runnerBuildStart("firefox-release.yml", tag);
-	gate();
 	const files = bumpManifestVersion(FIREFOX_MANIFEST, version);
 	try {
+		run("pnpm run wasm:build"); // the bundle packs it, and it is gitignored
 		buildFirefox();
 	} catch (e) {
 		fail(`build or addons-linter validation failed: ${(e as Error).message}`);
@@ -1453,12 +1455,12 @@ function assertCrx(file: string): void {
 		fail(`${basename(file)} is not a CRX3 package (it starts with ${JSON.stringify(magic)})`);
 }
 
-/** `--runner-build` for chrome-release.yml: gate, bump and bundle, then hand off. */
+/** `--runner-build` for chrome-release.yml: bump and bundle, then hand off. */
 function runnerBuildChrome(version: string, tag: string): void {
 	const base = runnerBuildStart("chrome-release.yml", tag);
-	gate();
 	const files = bumpManifestVersion(CHROME_MANIFEST, version);
 	try {
+		run("pnpm run wasm:build"); // the bundle packs it, and it is gitignored
 		run("pnpm --filter @vault/platform-extension run bundle:chromium");
 	} catch (e) {
 		fail(`build failed: ${(e as Error).message}`);
@@ -1610,45 +1612,26 @@ async function dispatchDesktop(version: string, tag: string): Promise<void> {
 		),
 	);
 	if (!skip.has("windows")) {
-		// What sign-windows.yml reads. Names only: their values are not ours to read, just to check.
-		// Inside the function, not beside it: the dispatch at the top of this file calls in here
-		// while the module is still evaluating, and a module-level const below it would not exist.
-		// WINDOWS_SIGNER picks the signer, Azure unless it says `signpath`; the same rule as the workflow.
-		const NEEDS = {
-			azure: {
-				secrets: [],
-				variables: [
-					"AZURE_CLIENT_ID",
-					"AZURE_TENANT_ID",
-					"AZURE_SIGNING_ENDPOINT",
-					"AZURE_SIGNING_ACCOUNT",
-					"AZURE_CERTIFICATE_PROFILE",
-				],
-			},
-			signpath: {
-				secrets: ["SIGNPATH_API_TOKEN"],
-				variables: [
-					"SIGNPATH_ORGANIZATION_ID",
-					"SIGNPATH_PROJECT_SLUG",
-					"SIGNPATH_SIGNING_POLICY_SLUG",
-				],
-			},
-		};
 		const names = (cmd: string) =>
 			new Set(capture(`${cmd} --repo ${REPO} --json name --jq '.[].name'`).split("\n"));
 		const variables = names("gh variable list");
-		let signer = "";
-		if (variables.has("WINDOWS_SIGNER"))
-			signer = capture(`gh variable get WINDOWS_SIGNER --repo ${REPO}`).trim();
-		signer ||= "azure";
-		if (signer !== "azure" && signer !== "signpath")
-			fail(`WINDOWS_SIGNER is "${signer}"; it must be azure or signpath`);
-		const need = NEEDS[signer];
-		const secrets = need.secrets.length ? names("gh secret list") : new Set<string>();
-		const missing = [
-			...need.secrets.filter((n) => !secrets.has(n)),
-			...need.variables.filter((n) => !variables.has(n)),
-		];
+		const signer = windowsSigner(
+			variables.has("WINDOWS_SIGNER")
+				? capture(`gh variable get WINDOWS_SIGNER --repo ${REPO}`)
+				: "",
+		);
+		const missing = missingToSignWindows(signer, {
+			variables,
+			secrets(environment) {
+				try {
+					return names(`gh secret list${environment ? ` --env ${environment}` : ""}`);
+				} catch (e) {
+					// An environment nobody has made yet holds nothing.
+					if (environment) return new Set();
+					throw e;
+				}
+			},
+		});
 		if (missing.length)
 			fail(
 				`Windows cannot be signed: ${signer} signing is not set up (missing ${missing.join(", ")}).\n` +
@@ -1692,18 +1675,39 @@ function stepOutputs(values: Record<string, string>): void {
 }
 
 /**
- * `--runner-bump`, the first job. Gates, commits the bump through GitHub's API, and dispatches the
- * Windows build, which needs that commit to exist. A dry run commits nothing and builds no Windows:
- * sign-windows.yml asserts it is building a committed version, and signs what it builds.
+ * Hands the APT job the checksum of each .deb as it was built, the only files it takes from the
+ * release (scripts/publish-apt.ts). In the run's summary too, for finishing that job by hand.
+ */
+function handOverDebs(tag: string, files: string[]): void {
+	const debs = files
+		.filter((f) => f.endsWith(".deb"))
+		.map((f) => createHash("sha256").update(readFileSync(f)).digest("hex"))
+		.join(" ");
+	stepOutputs({ debs });
+	if (debs && process.env.GITHUB_STEP_SUMMARY)
+		appendFileSync(
+			process.env.GITHUB_STEP_SUMMARY,
+			"If the APT and RPM repositories fail, re-run that job, or:\n\n" +
+				`    gh workflow run apt-release.yml -f release=${tag} -f debs="${debs}"\n`,
+		);
+}
+
+/**
+ * `--runner-bump`, the first job. Commits the bump through GitHub's API, and dispatches the
+ * Windows build, which needs that commit to exist. Its job installs nothing and runs no third-party
+ * code, since it holds the token that may commit to main. A dry run commits nothing and builds no
+ * Windows: sign-windows.yml asserts it is building a committed version, and signs what it builds.
  */
 function runnerBumpDesktop(version: string, tag: string): void {
 	const base = runnerBuildStart("desktop-release.yml", tag, "--runner-bump");
 	const dryRun = flags.has("--dry-run");
 	// The workflow computes this from what sign-windows.yml reads, without handing the job the token.
-	// Checked before the gate and the commit, so a run that could never finish does not start.
+	// Checked before the commit, so a run that could never finish does not start.
 	if (!skip.has("windows") && process.env.WINDOWS_SIGNING_READY !== "true")
-		fail("Windows signing is not set up, so Windows cannot be signed; dispatch with skip=windows");
-	gate();
+		fail(
+			"Windows signing is not set up (docs/release-signing.md), so Windows cannot be signed; " +
+				"dispatch with skip=windows",
+		);
 	const files = bumpManifestVersion(DESKTOP_CONF, version);
 	let sha = base;
 	if (!dryRun && files.length) {
@@ -1728,7 +1732,7 @@ function runnerBumpDesktop(version: string, tag: string): void {
 			appendFileSync(
 				process.env.GITHUB_STEP_SUMMARY,
 				`Windows is building and signing in https://github.com/${REPO}/actions/runs/${windowsRun}. ` +
-					"With SignPath, its approval link appears there once the installer is built.\n",
+					"Approve its signing rounds there first, up to three, one after another.\n",
 			);
 	}
 	stepOutputs({ sha, windows_run: windowsRun });
@@ -1922,6 +1926,7 @@ async function runnerPublishDesktop(version: string, tag: string): Promise<void>
 
 	const { assets, sums, expectedDmg } = collectDesktopAssets(version, true, bundle, skip);
 	assets.push(...proofs);
+	handOverDebs(tag, assets);
 	const stage = mkdtempSync(join(tmpdir(), "bramble-release-"));
 	const sumsAsset = join(stage, "SHA256SUMS");
 	writeFileSync(sumsAsset, [...sums].map(([name, hash]) => `${hash}  ${name}\n`).join(""));
@@ -1966,7 +1971,7 @@ async function runnerPublishDesktop(version: string, tag: string): Promise<void>
 			(skip.has("linux")
 				? ""
 				: "\nThe APT and RPM repositories are next (their job, approved in apt-release). If it" +
-					` fails, the release stands; finish it with:\n  gh workflow run apt-release.yml -f release=${tag}`),
+					" fails, the release stands; re-run it, or finish it by hand as this run's summary says."),
 	);
 }
 
@@ -2599,7 +2604,6 @@ async function releaseCli(version: string): Promise<void> {
 				"then `pnpm run ci:secrets --only cli-release`.",
 		);
 	if (viaCi) return await dispatchRelease("cli-release.yml", version, tag);
-	if (flags.has("--runner-gate")) return runnerGateCli(tag);
 	if (flags.has("--runner-bump")) return runnerBumpCli(version, tag);
 	if (flags.has("--runner-prepare")) return runnerPrepareCli(version);
 	if (flags.has("--runner-compile")) return runnerCompileCli(version);
@@ -2625,18 +2629,8 @@ function bumpCli(version: string): string[] {
 }
 
 /**
- * `--runner-gate`, the first job: lint, types, tests. It runs every dependency's code and holds no
- * token and no secret, and nothing after it reads what it writes: a gate that could commit, or name
- * the commit the signing jobs check out, would hand both to any package in the lockfile.
- */
-function runnerGateCli(tag: string): void {
-	runnerBuildStart("cli-release.yml", tag, "--runner-gate");
-	gate();
-}
-
-/**
- * `--runner-bump`, once the gate passed: commits the version through GitHub's API and names the
- * commit every later job builds. Its job installs nothing and runs no third-party code, since it
+ * `--runner-bump`, the first job: commits the version through GitHub's API and names the commit
+ * every later job builds. Its job installs nothing and runs no third-party code, since it
  * holds the token that may commit to main.
  */
 function runnerBumpCli(version: string, tag: string): void {
@@ -2890,6 +2884,10 @@ async function runnerPublishCli(version: string, tag: string): Promise<void> {
 		);
 		return;
 	}
+	handOverDebs(
+		tag,
+		expected.map((f) => join(CLI_RELEASE_DIR, f)),
+	);
 	createTag(REPO, tag, sha);
 	run(`git fetch --quiet origin refs/tags/${tag}:refs/tags/${tag}`);
 	const lead = stage
@@ -3028,6 +3026,8 @@ function primeCwsSecrets(keyAge: string, saAge: string): () => void {
 	};
 }
 
+// For a release made on this machine. One built on GitHub starts from a commit CI passed
+// (release-tested.yml), so it does not repeat this.
 // Gate on the same lint + typecheck + tests CI enforces on main, before touching
 // anything, so a tag never ships from a red tree. typecheck matters because the
 // bundlers strip types without checking them.

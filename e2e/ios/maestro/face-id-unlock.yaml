@@ -14,9 +14,10 @@ env:
 - launchApp
 # A first start on a busy Mac can outlast Maestro's own wait.
 - extendedWaitUntil:
-    visible: "Create your vault"
+    visible: "Welcome to Bramble"
     timeout: 60000
-- tapOn: "Create your vault"
+- tapOn: "Add a vault"
+- tapOn: "Create a new vault Starts empty"
 - tapOn: "Master password"
 - inputText: ${PASSWORD}
 - tapOn: "Confirm master password"
@@ -33,7 +34,8 @@ env:
 - tapOn: "Password"
 - inputText: "hunter2-c0rrect-h0rse"
 - tapOn: "Save Login"
-# The list, not the form: its Name field reads the same.
+# The new login opens; back is the list.
+- tapOn: "Go back"
 - assertVisible: "1 item"
 
 - tapOn: "Settings"
@@ -72,4 +74,4 @@ env:
 - tapOn: "Delete this vault"
 - inputText: ${PASSWORD}
 - pressKey: Enter
-- assertVisible: "Create your vault"
+- assertVisible: "Welcome to Bramble"

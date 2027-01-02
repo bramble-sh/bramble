@@ -4,14 +4,13 @@
 
 Someone leaving another password manager used to create an empty vault, save its emergency code,
 open the vault, and only then find **Import from another app**. Setup now offers the import
-itself: the setup screen's third tab, **Restore or import**, lists a Bramble backup first and every
-app the import screen reads after it.
+itself: **Restore or import**, the third choice under Add a vault, lists a Bramble backup first and
+every app the import screen reads after it.
 
-## One tab, two kinds of file
+## One list, two kinds of file
 
 - A **Bramble backup** restores as the vault it was, under its own master password: the restore
-  flow as before, now picked from this list. The welcome screen's link opens this tab too, and the
-  standalone restore page is gone.
+  flow as before, now picked from this list. The standalone restore page is gone.
 - **Another app's export** is read and previewed before any vault exists. The master-password form
   sits under the preview, and **Create vault** makes the vault that holds it. Duplicates are judged
   against the new, empty vault, never against whichever vault is open.
@@ -24,8 +23,8 @@ goes through that binding (the trap in [multiple-vaults.md](multiple-vaults.md))
 returns the new vault's id, and the import writes only once `activeId` is that id and the vault is
 open. The e2e that adds a vault from a KeePass file while another vault is open fails without it.
 
-While the import creates and writes, the setup screen stays as it was when it started: no Cancel,
-no tab change, and first vault or one more doesn't flip as the vault list grows. The emergency code
+While the import creates and writes, the setup screen stays as it was when it started: no
+Back, and first vault or one more doesn't flip as the vault list grows. The emergency code
 shows only after the write, then a finish screen that says what came in.
 
 ## Exports with several vaults

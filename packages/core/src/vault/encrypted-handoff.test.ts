@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { drainHandoff } from "./encrypted-handoff";
+import { drainHandoff, type EncryptedRecord, returnToHandoff } from "./encrypted-handoff";
 
 const rec = (ciphertext: string) => ({ iv: "IV", ciphertext });
 
@@ -36,5 +36,23 @@ describe("drainHandoff", () => {
 			(json) => json,
 		);
 		expect(out).toEqual([]);
+	});
+});
+
+describe("returnToHandoff", () => {
+	it("queues drained items again so the next drain reads them the same", async () => {
+		let queued: EncryptedRecord[] = [rec(JSON.stringify({ id: "a" })), rec('{"id":"b"}')];
+		const bridge = {
+			consume: async () => ({ pending: queued.splice(0) }),
+			restore: async ({ keep }: { keep: EncryptedRecord[] }) => {
+				queued = [...keep, ...queued];
+			},
+		};
+		const read = (json: unknown) => json;
+		const open = async (_iv: string, ct: string) => ct;
+		const drained = await drainHandoff(bridge, open, read);
+		expect(queued).toEqual([]);
+		await returnToHandoff(bridge, async (plaintext) => rec(plaintext), drained.slice(1));
+		expect(await drainHandoff(bridge, open, read)).toEqual([{ id: "b" }]);
 	});
 });

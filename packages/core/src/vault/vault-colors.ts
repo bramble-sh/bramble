@@ -40,6 +40,8 @@ interface VaultColorClass {
 	soft: string;
 	/** A solid swatch. */
 	swatch: string;
+	/** A light wash behind a group of its rows. Made for a dark surface. */
+	wash: string;
 }
 
 // Each key is a pastel tint (`.tint-<key>` in styles/theme.css); `tinted` recomputes the tint's
@@ -48,6 +50,7 @@ const tone = (key: VaultColor | "none"): VaultColorClass => ({
 	text: `tinted tint-${key} text-tint-ink`,
 	soft: `tinted tint-${key} bg-tint text-on-tint`,
 	swatch: `tinted tint-${key} bg-tint`,
+	wash: `tinted tint-${key} bg-tint/14`,
 });
 
 const CLASSES = Object.fromEntries(VAULT_COLORS.map((c) => [c, tone(c)])) as Record<

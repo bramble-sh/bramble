@@ -1,0 +1,13 @@
+# Sets Chrome to fill from Android's autofill service instead of its own passwords. For the emulator's
+# Chrome 133, started with the feature on: e2e/README.md has the commands. A newer Chrome keeps the
+# setting elsewhere, so set it by hand there.
+appId: com.android.chrome
+---
+- launchApp
+- tapOn: ".*More options"
+- scrollUntilVisible:
+    element: "Settings"
+- tapOn: "Settings"
+- tapOn: "Autofill services"
+- tapOn: "Autofill using another service"
+- tapOn: "Restart Chrome"

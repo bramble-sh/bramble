@@ -1,5 +1,7 @@
 import { t } from "../i18n";
 import { html, nest } from "../template";
+import type { PromptVault } from "../types";
+import { vaultField } from "./card-vault";
 
 export function saveLoginBody({
 	hostname,
@@ -8,6 +10,7 @@ export function saveLoginBody({
 	primaryAction,
 	primaryLabel,
 	elsewhere = false,
+	vault,
 }: {
 	hostname: string;
 	username: string;
@@ -16,6 +19,8 @@ export function saveLoginBody({
 	primaryLabel: string;
 	/** On a page other than the one that captured the login: no values in this document. */
 	elsewhere?: boolean;
+	/** Where it goes, once there is a choice. */
+	vault?: PromptVault;
 }) {
 	const passwordRow = elsewhere
 		? ""
@@ -41,6 +46,7 @@ export function saveLoginBody({
 			<input class="tp-input" id="tp-username" type="text" value="${elsewhere ? "" : username}" autocomplete="off" readonly ${elsewhere ? "hidden" : ""} />
 		</div>
 		${nest(passwordRow)}
+		${nest(vaultField(vault))}
 		<div class="tp-actions">
 			<button class="tp-overflow" data-tp-action="toggle-menu" aria-label="More">⋯</button>
 			<button class="tp-btn tp-btn-text" data-tp-action="dismiss">${t("notNow")}</button>

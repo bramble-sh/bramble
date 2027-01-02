@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DisplaySettingsPlugin.class);
         registerPlugin(FileSaverPlugin.class);
         registerPlugin(InstallSourcePlugin.class);
+        registerPlugin(LinkedAppsPlugin.class);
         registerPlugin(NativeCryptoPlugin.class);
         registerPlugin(NativeHttpPlugin.class);
         registerPlugin(NativeWebSocketPlugin.class);
@@ -34,6 +35,11 @@ public class MainActivity extends BridgeActivity {
         // A pause ends with the activity that started it, even when the process lives on.
         ScreenCapture.INSTANCE.endPause();
         ScreenCapture.INSTANCE.apply(this);
+    }
+
+    @Override
+    public Object getSystemService(String name) {
+        return OwnScreens.hides(this, name) ? null : super.getSystemService(name);
     }
 
     // Below 13, FLAG_SECURE while the app is away blanks the Recents card even with screenshots

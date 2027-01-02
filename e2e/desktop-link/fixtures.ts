@@ -176,11 +176,12 @@ async function waitForDesktop(app: ChildProcess, log: string): Promise<void> {
 async function setUpDesktopVault(): Promise<void> {
 	await desk(`
 		await front();
-		await waitFor(() => find(/^Create vault$/) || find(/Create your vault/), 20000).catch(() => {
+		await waitFor(() => find(/^Add a vault$/) || find(/^Create a new vault/), 20000).catch(() => {
 			throw new Error("unexpected first screen: " + text().slice(0, 300));
 		});
-		const start = find(/Create your vault/);
-		if (start) { start.click(); await waitFor(() => find(/^Create vault$/)); }
+		if (find(/^Add a vault$/)) await click(/^Add a vault$/);
+		await click(/^Create a new vault/);
+		await waitFor(() => find(/^Create vault$/));
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
 		await click(/^Create vault$/);
 		await click(/I've saved it/);
@@ -440,10 +441,11 @@ export function browserFiles(
 
 export const test = base.extend<
 	{ ext: Browser; ext2: Browser; borrowsPipe: boolean },
-	{ desktop: Desktop; ownApp: boolean }
+	{ desktop: Desktop; ownApp: string | false }
 >({
 	/** A spec that leaves the app in a state the others don't expect (more vaults, each on the
-	 * relay) sets this. A different worker option means a worker, and so an app, of its own. */
+	 * relay), or starts it with its own environment, sets this to its name. A worker option no other
+	 * spec has means a worker, and so an app, of its own. */
 	ownApp: [false, { scope: "worker", option: true }],
 	/** A second browser profile beside `ext`, for a desktop vault paired with more than one. */
 	ext2: async ({ desktop, borrowsPipe }, use) => {
@@ -454,8 +456,7 @@ export const test = base.extend<
 	/** See launchBrowser. Off by default: most tests are about the link, not the grant. */
 	borrowsPipe: [false, { option: true }],
 	desktop: [
-		// biome-ignore lint/correctness/noEmptyPattern: Playwright requires the fixtures destructuring param.
-		async ({}, use, workerInfo) => {
+		async ({ ownApp }, use, workerInfo) => {
 			if (!existsSync(DESKTOP_BIN)) {
 				throw new Error(`no desktop build at ${DESKTOP_BIN}: run pnpm test:e2e:desktop-link`);
 			}
@@ -463,8 +464,10 @@ export const test = base.extend<
 			let changed = false;
 			const home = scratchHome();
 			mkdirSync(workerInfo.project.outputDir, { recursive: true });
-			const log = path.join(workerInfo.project.outputDir, "desktop-app.log");
-			const out = openSync(log, "w");
+			// A log per app: they run one after another, and a later one would write over a failure's.
+			const name = ownApp ? `desktop-app-${ownApp}.log` : "desktop-app.log";
+			const log = path.join(workerInfo.project.outputDir, name);
+			const out = openSync(log, "a");
 			// The save panel can't be answered, so the debug build saves exports here instead.
 			const saves = path.join(home, "Saves");
 			mkdirSync(saves);

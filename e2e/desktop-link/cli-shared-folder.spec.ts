@@ -17,7 +17,14 @@ import { desktopAddLogin, desktopEntryText, desktopSyncRows } from "./steps";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 // An app of its own: this one ends up in a sync group, with its keys changed.
-test.use({ ownApp: true });
+test.use({ ownApp: "cli-shared-folder" });
+
+// macOS asks on screen before the app and the CLI may read these keys, `-A` or not, and each waits
+// until someone answers. So never in a run nobody is watching.
+test.skip(
+	!process.env.BRAMBLE_E2E_KEYCHAIN_PROMPTS,
+	"asks for the scratch keychain's password (scratch): BRAMBLE_E2E_KEYCHAIN_PROMPTS=1, and answer it",
+);
 
 /** The CLI as the desktop app's own device, or with a folder of its own as the laptop. One vault,
  * the app's, so one master password on both devices. */
@@ -104,7 +111,7 @@ async function shareTheAppsKeys(desktop: Desktop): Promise<void> {
 async function desktopLock(): Promise<void> {
 	await desk(`
 		await front();
-		await click(/^Lock vault$/);
+		await click(/^Lock (vault|all vaults)$/);
 		await waitFor(() => find(/^Unlock Vault$/));
 	`);
 }

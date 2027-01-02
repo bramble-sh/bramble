@@ -5,6 +5,8 @@ import android.os.Build
 import android.view.View
 import android.view.autofill.AutofillId
 import androidx.annotation.RequiresApi
+import kotlin.math.abs
+import uniffi.vault_crypto.hostOf
 
 // Walks an AssistStructure to find the autofillable fields (username / password / one-time
 // code) and the target identity: the browser web domain (getWebDomain) for web forms, else
@@ -14,7 +16,10 @@ import androidx.annotation.RequiresApi
 @RequiresApi(Build.VERSION_CODES.O)
 class ParsedStructure(
     val packageName: String?,
+    /** The host of every web page and frame in the structure, "null" for one with no site. */
     val webDomains: List<String>,
+    /** The one page or frame the fields below are in; null for an app's own fields. */
+    val origin: WebOrigin?,
     val usernameIds: List<AutofillId>,
     val passwordIds: List<AutofillId>,
     val otpIds: List<AutofillId>,
@@ -23,19 +28,47 @@ class ParsedStructure(
     val nodeCount: Int = 0,
     val truncated: Boolean = false,
 ) {
+    /** In a frame the browser says has no site: a sandboxed one, say. Nothing belongs in it. */
+    val isIsolated: Boolean get() = origin?.host == "null"
     val hasFields: Boolean get() = usernameIds.isNotEmpty() || passwordIds.isNotEmpty() || otpIds.isNotEmpty()
     val allIds: List<AutofillId> get() = usernameIds + passwordIds + otpIds
 
-    /** Hosts to match saved logins against. `webDomain` is attacker-controllable (any app can set
+    /** The host of the page or frame the fields are in. */
+    val fieldHost: String? get() = origin?.site?.let { hostOf(it) }?.ifEmpty { null }
+
+    /** Hosts to match saved logins against: the fields' own page or frame, never another one on
+     * screen, whose login they would receive. `webDomain` is attacker-controllable (any app can set
      * it on a virtual view structure) and the package name is not a web identity, so we honour a
      * webDomain ONLY from a verified browser (see TrustedBrowsers) and never derive a host from the
      * package. An untrusted caller gets no host-based auto-match; the user can still open the full
      * searchable list. */
+    /** The web pages in the form, which only a trusted browser vouches for. */
+    fun pageHosts(): List<String> = webDomains.map { hostOf(it) }.filter { it.isNotEmpty() }
+
     fun requestedHosts(isTrustedBrowser: Boolean): List<String> {
-        if (isTrustedBrowser && webDomains.isNotEmpty()) {
-            return webDomains.map { VaultReader.normalizeHost(it) }.filter { it.isNotEmpty() }
+        return if (isTrustedBrowser) listOfNotNull(fieldHost) else emptyList()
+    }
+}
+
+/** A page or frame's address, as the browser reports it. Two are the same place only if they are equal. */
+data class WebOrigin(val scheme: String?, val host: String?) {
+    /** Null for one with no site of its own. Chromium names a sandboxed frame's "null", and it could
+     * hold anything. */
+    val site: String? get() = host?.takeIf { it != "null" }
+
+    companion object {
+        /**
+         * The address a node names, or null for one that is where its parent is.
+         *
+         * Firefox and Chromium 145 and later name every field's own, so a [webField] with none belongs
+         * to no site. It is in a sandboxed frame, whose "null" Android 8 to 10 drop, or in an older
+         * Chromium, which gives only the page's address and doesn't say that a field is in a frame.
+         */
+        internal fun of(scheme: String?, host: String?, webField: Boolean): WebOrigin? = when {
+            !scheme.isNullOrEmpty() || !host.isNullOrEmpty() -> WebOrigin(scheme?.ifEmpty { null }, host?.ifEmpty { null })
+            webField -> WebOrigin(null, null)
+            else -> null
         }
-        return emptyList()
     }
 }
 
@@ -50,12 +83,17 @@ internal class FieldSignals(
     val idEntry: String? = null,
     val hint: String? = null,
     val contentDescription: CharSequence? = null,
+    val bounds: FieldBounds? = null,
 )
+
+/** Where a field sits in its parent, in pixels. */
+internal class FieldBounds(val left: Int, val top: Int, val width: Int, val height: Int)
 
 /** The parts of a node the walk reads: a ViewNode on device, a plain tree in tests. */
 internal interface NodeReader<N> {
-    fun webDomain(node: N): String?
-    fun idPackage(node: N): String?
+    /** Null when the node names no address of its own, and so is where its parent is. */
+    fun origin(node: N): WebOrigin?
+    fun isFocused(node: N): Boolean
 
     /** Null unless the node is an autofillable text field. */
     fun field(node: N): FieldSignals?
@@ -65,7 +103,8 @@ internal interface NodeReader<N> {
 
 internal class NodeScan<N>(
     val webDomains: List<String>,
-    val idPackage: String?,
+    /** The page or frame every field below is in; see [StructureScan.scan]. */
+    val origin: WebOrigin?,
     val usernames: List<N>,
     val passwords: List<N>,
     val otps: List<N>,
@@ -81,26 +120,45 @@ internal object StructureScan {
     // Field-name signals sit at the start of a label.
     const val MAX_SIGNAL_CHARS = 256
     private const val CANCEL_CHECK_EVERY = 256
+    private const val CODE_ROW_BOXES = 6
 
-    private class Field<N>(val node: N, var kind: Kind?, val editableText: Boolean)
+    /** [codeBox] is set on a field that could be one box of a code: see [codeRow]. */
+    private class Field<N>(
+        val node: N,
+        val origin: WebOrigin?,
+        var kind: Kind?,
+        val editableText: Boolean,
+        val codeBox: CodeBox?,
+    )
 
-    /** Pre-order walk of every window root. Null when [isCancelled] turns true mid-walk. */
+    /** A node to visit, with the page or frame it is in. */
+    private class Visit<N>(val node: N, val origin: WebOrigin?)
+
+    private class CodeBox(val label: String, val type: String, val bounds: FieldBounds)
+
+    /**
+     * Pre-order walk of every window root. Null when [isCancelled] turns true mid-walk.
+     *
+     * Fields come from one page or frame: the one with the focus. A page can hold a frame from
+     * anywhere, and a login offered for one must not fill the other. With no focus to go by, only a
+     * screen whose fields are all in one place has any.
+     */
     fun <N> scan(
         roots: List<N>,
         reader: NodeReader<N>,
         maxNodesPerWindow: Int = MAX_NODES_PER_WINDOW,
         isCancelled: () -> Boolean = { false },
     ): NodeScan<N>? {
-        val fields = ArrayList<Field<N>>()
+        val found = ArrayList<Field<N>>()
+        var focused: Visit<N>? = null
         val webDomains = LinkedHashSet<String>()
-        var idPackage: String? = null
         var visited = 0
         var truncated = false
         // Iterative, children pushed in reverse: the same pre-order as recursion, at any depth.
-        val stack = ArrayDeque<N>()
+        val stack = ArrayDeque<Visit<N>>()
         for (root in roots) {
             stack.clear()
-            stack.addLast(root)
+            stack.addLast(Visit(root, null))
             var budget = maxNodesPerWindow
             while (stack.isNotEmpty()) {
                 if (budget-- <= 0) {
@@ -108,19 +166,29 @@ internal object StructureScan {
                     break
                 }
                 if (++visited % CANCEL_CHECK_EVERY == 0 && isCancelled()) return null
-                val node = stack.removeLast()
-                reader.webDomain(node)?.takeIf { it.isNotEmpty() }?.let { webDomains.add(it) }
-                if (idPackage == null) {
-                    idPackage = reader.idPackage(node)?.takeIf { it.isNotEmpty() && it != "android" }
-                }
+                val visit = stack.removeLast()
+                val node = visit.node
+                val origin = reader.origin(node) ?: visit.origin
+                // An app's own files are its screens, not web pages.
+                if (origin != null && origin.scheme != "file") webDomains.add(origin.site ?: "null")
+                // The deepest: a page's view has the focus along with the field in it.
+                if (reader.isFocused(node)) focused = Visit(node, origin)
                 reader.field(node)?.let { signals ->
                     val kind = classify(signals)
                     val editable = isEditableText(signals)
-                    if (kind != null || editable) fields.add(Field(node, kind, editable))
+                    if (kind != null || editable) found.add(Field(node, origin, kind, editable, if (kind == null) codeBox(signals) else null))
                 }
-                for (i in reader.childCount(node) - 1 downTo 0) stack.addLast(reader.child(node, i))
+                for (i in reader.childCount(node) - 1 downTo 0) stack.addLast(Visit(reader.child(node, i), origin))
             }
         }
+        val origins = found.map { it.origin }.distinct()
+        val at = focused
+        val fields = when {
+            at != null && at.origin in origins -> found.filter { it.origin == at.origin }
+            origins.size == 1 -> found
+            else -> emptyList()
+        }
+        if (fields.none { it.kind == Kind.OTP }) codeRow(fields).forEach { it.kind = Kind.OTP }
         // A login form with a password but no signalled username: the editable text field
         // just before the first password is almost always the username.
         val firstPwIdx = fields.indexOfFirst { it.kind == Kind.PASSWORD }
@@ -135,7 +203,7 @@ internal object StructureScan {
         }
         return NodeScan(
             webDomains = webDomains.toList(),
-            idPackage = idPackage,
+            origin = fields.firstOrNull()?.origin,
             usernames = fields.filter { it.kind == Kind.USERNAME }.map { it.node },
             passwords = fields.filter { it.kind == Kind.PASSWORD }.map { it.node },
             otps = fields.filter { it.kind == Kind.OTP }.map { it.node },
@@ -143,6 +211,46 @@ internal object StructureScan {
             truncated = truncated,
         )
     }
+
+    /**
+     * Six matching boxes side by side that nothing marks as a code: a UniFi OS console's sign-in.
+     * Browsers leave out a field's inputmode and pattern, so its place and size are all there is.
+     */
+    private fun <N> codeRow(fields: List<Field<N>>): List<Field<N>> {
+        var start = 0
+        while (start < fields.size) {
+            var end = start + 1
+            while (end < fields.size && sideBySide(fields[end - 1].codeBox, fields[end].codeBox)) end++
+            if (end - start == CODE_ROW_BOXES) return fields.subList(start, end)
+            start = end
+        }
+        return emptyList()
+    }
+
+    /** A web text box with no name, id or placeholder, no wider than it is tall. */
+    private fun codeBox(signals: FieldSignals): CodeBox? {
+        val bounds = signals.bounds ?: return null
+        if (signals.htmlTag?.lowercase() != "input" || !signals.hint.isNullOrEmpty()) return null
+        fun attribute(name: String) = signals.htmlAttributes.firstOrNull { it.first == name }?.second.orEmpty()
+        if (attribute("name").isNotEmpty() || attribute("id").isNotEmpty()) return null
+        if ((attribute("maxlength").toIntOrNull() ?: -1) > 1) return null
+        if (bounds.height <= 0 || bounds.width > bounds.height + slack(bounds)) return null
+        return CodeBox(attribute("label"), attribute("type"), bounds)
+    }
+
+    private fun sideBySide(a: CodeBox?, b: CodeBox?): Boolean {
+        // A label they share is the text around the row; labels of their own make them separate fields.
+        if (a == null || b == null || a.label != b.label || a.type != b.type) return false
+        val slack = slack(a.bounds)
+        val step = abs(b.bounds.left - a.bounds.left)
+        return abs(a.bounds.top - b.bounds.top) <= slack &&
+            abs(a.bounds.height - b.bounds.height) <= slack &&
+            abs(a.bounds.width - b.bounds.width) <= slack &&
+            step >= a.bounds.width - slack && step <= a.bounds.width * 2
+    }
+
+    // The focused box reports itself a few pixels larger than the others.
+    private fun slack(bounds: FieldBounds): Int = bounds.height / 10
 
     fun isEditableText(signals: FieldSignals): Boolean {
         // EditText-like: has an input type, or is an HTML <input>.
@@ -211,13 +319,21 @@ internal object StructureScan {
 @RequiresApi(Build.VERSION_CODES.O)
 object StructureParser {
 
-    /** Null when [isCancelled] turns true mid-walk. */
-    fun parse(structure: AssistStructure, isCancelled: () -> Boolean = { false }): ParsedStructure? {
+    private val WEB_FIELD_TAGS = setOf("input", "textarea")
+
+    /** Null when [isCancelled] turns true mid-walk. [focusedId] is the field that was tapped. */
+    fun parse(
+        structure: AssistStructure,
+        focusedId: AutofillId?,
+        isCancelled: () -> Boolean = { false },
+    ): ParsedStructure? {
         val roots = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode }
-        val scan = StructureScan.scan(roots, ViewNodeReader, isCancelled = isCancelled) ?: return null
+        val scan = StructureScan.scan(roots, ViewNodeReader(focusedId), isCancelled = isCancelled) ?: return null
         return ParsedStructure(
-            packageName = structure.activityComponent?.packageName ?: scan.idPackage,
+            // The system checks this one. A view's own package is whatever the app says it is.
+            packageName = structure.activityComponent?.packageName,
             webDomains = scan.webDomains,
+            origin = scan.origin,
             usernameIds = scan.usernames.mapNotNull { it.autofillId },
             passwordIds = scan.passwords.mapNotNull { it.autofillId },
             otpIds = scan.otps.mapNotNull { it.autofillId },
@@ -234,10 +350,16 @@ object StructureParser {
         return node.text?.toString()
     }
 
-    private object ViewNodeReader : NodeReader<AssistStructure.ViewNode> {
-        override fun webDomain(node: AssistStructure.ViewNode): String? = node.webDomain
+    private class ViewNodeReader(private val focusedId: AutofillId?) : NodeReader<AssistStructure.ViewNode> {
+        override fun origin(node: AssistStructure.ViewNode): WebOrigin? =
+            WebOrigin.of(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null,
+                node.webDomain,
+                node.htmlInfo?.tag?.lowercase() in WEB_FIELD_TAGS,
+            )
 
-        override fun idPackage(node: AssistStructure.ViewNode): String? = node.idPackage
+        override fun isFocused(node: AssistStructure.ViewNode): Boolean =
+            if (focusedId != null) node.autofillId == focusedId else node.isFocused
 
         override fun field(node: AssistStructure.ViewNode): FieldSignals? {
             if (node.autofillId == null || node.autofillType != View.AUTOFILL_TYPE_TEXT) return null
@@ -250,6 +372,7 @@ object StructureParser {
                 idEntry = node.idEntry,
                 hint = node.hint,
                 contentDescription = node.contentDescription,
+                bounds = FieldBounds(node.left, node.top, node.width, node.height),
             )
         }
 

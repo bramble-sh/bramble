@@ -47,6 +47,11 @@ msgstr "{0, plural, one {# вложения нет в этой резервно�
 msgid "{0, plural, one {# attachment restored with it.} other {# attachments restored with it.}}"
 msgstr "{0, plural, one {# вложение восстановлено вместе с ней.} few {# вложения восстановлены вместе с ней.} many {# вложений восстановлено вместе с ней.} other {# вложения восстановлены вместе с ней.}}"
 
+#. placeholder {0}: e.left
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{0, plural, one {# backup couldn't be deleted.} other {# backups couldn't be deleted.}}"
+msgstr "{0, plural, one {Не удалось удалить # резервную копию.} few {Не удалось удалить # резервные копии.} many {Не удалось удалить # резервных копий.} other {Не удалось удалить # резервной копии.}}"
+
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{0, plural, one {# backup target couldn't be opened, so it wasn't brought over.} other {# backup targets couldn't be opened, so they weren't brought over.}}"
@@ -67,7 +72,7 @@ msgstr "{0, plural, one {# устройство ещё не подтвердил
 msgid "{0, plural, one {# entry goes into the file, with its passkeys and history.} other {# entries go into the file, with their passkeys and history.}}"
 msgstr "{0, plural, one {# запись будет добавлена в файл вместе с ключами доступа и историей.} few {# записи будут добавлены в файл вместе с ключами доступа и историей.} many {# записей будет добавлено в файл вместе с ключами доступа и историей.} other {# записи будут добавлены в файл вместе с ключами доступа и историей.}}"
 
-#. placeholder {0}: results.length
+#. placeholder {0}: choices.length
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "{0, plural, one {# icon} other {# icons}}"
 msgstr "{0, plural, one {# значок} few {# значка} many {# значков} other {# значка}}"
@@ -139,6 +144,10 @@ msgstr "{0} из {1} осталось"
 msgid "{0} used"
 msgstr "{0} использовано"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "{add} → {join}"
+msgstr "{add} → {join}"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "{affected, plural, one {Tag # entry} other {Tag # entries}}"
 msgstr "{affected, plural, one {Добавить тег к # записи} few {Добавить тег к # записям} many {Добавить тег к # записям} other {Добавить тег к # записи}}"
@@ -181,6 +190,10 @@ msgid "{caller} wants to sign in to a server with <0>{keyName}</0>"
 msgstr "{caller} хочет войти на сервер с помощью <0>{keyName}</0>"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
+msgid "{caller} wants to use <0>{keyName}</0> from <1>{vaultName}</1>."
+msgstr "{caller} хочет использовать <0>{keyName}</0> из <1>{vaultName}</1>."
+
+#: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "{caller} wants to use <0>{keyName}</0> from <1>{vaultName}</1>. <2>{openVault}</2> will lock."
 msgstr "{caller} хочет использовать <0>{keyName}</0> из <1>{vaultName}</1>. Хранилище <2>{openVault}</2> будет заблокировано."
 
@@ -210,6 +223,10 @@ msgstr "{count, plural, one {# устройство} few {# устройства
 msgid "{count, plural, one {# item} other {# items}}"
 msgstr "{count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {# older backup here still opens with your master password only.} other {# older backups here still open with your master password only.}}"
+msgstr "{count, plural, one {# старая резервная копия здесь по-прежнему открывается одним мастер-паролем.} few {# старые резервные копии здесь по-прежнему открываются одним мастер-паролем.} many {# старых резервных копий здесь по-прежнему открываются одним мастер-паролем.} other {# старой резервной копии здесь по-прежнему открывается одним мастер-паролем.}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {Выбрано: #} few {Выбрано: #} many {Выбрано: #} other {Выбрано: #}}"
@@ -222,6 +239,14 @@ msgstr "{count, plural, one {# хранилище на этом устройст
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
 msgstr "{count, plural, one {Копировать # запись в} few {Копировать # записи в} many {Копировать # записей в} other {Копировать # записей в}}"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {Delete # backup} other {Delete # backups}}"
+msgstr "{count, plural, one {Удалить # резервную копию} few {Удалить # резервные копии} many {Удалить # резервных копий} other {Удалить # резервной копии}}"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {Delete it} other {Delete them}}"
+msgstr "{count, plural, one {Удалить} few {Удалить} many {Удалить} other {Удалить}}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Move # entry to} other {Move # entries to}}"
@@ -264,6 +289,7 @@ msgid "{held, plural, one {# entry looks like one the desktop's vault already ha
 msgstr "{held, plural, one {# запись похожа на ту, что уже есть в хранилище настольного приложения, поэтому она не скопирована.} few {# записи похожи на те, что уже есть в хранилище настольного приложения, поэтому они не скопированы.} many {# записей похожи на те, что уже есть в хранилище настольного приложения, поэтому они не скопированы.} other {# записи похожи на те, что уже есть в хранилище настольного приложения, поэтому они не скопированы.}}"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
+#: packages/core/src/app/entry-modes/icon.tsx
 msgid "{hidden} more"
 msgstr "Ещё {hidden}"
 
@@ -280,6 +306,10 @@ msgstr "{hiddenCount, plural, one {# скрыто текущим фильтро�
 #: packages/core/src/app/bulk-actions/export.tsx
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {Текущий фильтр скрывает # из них.} few {Текущий фильтр скрывает # из них.} many {Текущий фильтр скрывает # из них.} other {Текущий фильтр скрывает # из них.}}"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} и его поддомены"
 
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -483,8 +513,12 @@ msgid "A device is trying to sync with this one."
 msgstr "Устройство пытается синхронизироваться с этим."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "A device used your pairing code. Approve only if it shows these exact symbols."
-msgstr "Устройство использовало ваш код сопряжения. Подтверждайте, только если на нём показаны именно эти символы."
+#~ msgid "A device used your pairing code. Approve only if it shows these exact symbols."
+#~ msgstr "Устройство использовало ваш код сопряжения. Подтверждайте, только если на нём показаны именно эти символы."
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "A file you save, or a code you write down"
+msgstr "Файл, который вы сохраняете, или код, который вы записываете"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "A new address needs its credentials entered again."
@@ -502,6 +536,7 @@ msgstr "Ключ доступа на «{name}» повреждён, поэтом
 msgid "A security code is 3 or 4 digits."
 msgstr "Код безопасности состоит из 3 или 4 цифр."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "A security key needs two taps."
 msgstr "К ключу безопасности нужно прикоснуться дважды."
@@ -521,6 +556,10 @@ msgstr "В поле появляется небольшой значок Bramble
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
 msgstr "Токен должен содержать не менее 16 букв, цифр, дефисов или подчёркиваний"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "A two-factor unlock method that no longer opened this vault was removed."
+msgstr "Был удалён способ двухфакторной разблокировки, который больше не открывал это хранилище."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -582,6 +621,7 @@ msgstr "Добавить код 2FA"
 msgid "Add a backup target"
 msgstr "Добавить место резервного копирования"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Add a device"
@@ -596,12 +636,20 @@ msgid "Add a key outside Bramble Desktop before you can turn off the master pass
 msgstr "Добавьте ключ вне Bramble Desktop, прежде чем отключать мастер-пароль."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Add a key under Tap to unlock before you can turn off the master password."
-msgstr "Добавьте ключ в разделе «Коснитесь, чтобы разблокировать», прежде чем отключать мастер-пароль."
+msgid "Add a key under Additional unlock methods before you can turn off the master password."
+msgstr "Добавьте ключ в разделе «Дополнительные способы разблокировки», прежде чем отключать мастер-пароль."
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#~ msgid "Add a key under Tap to unlock before you can turn off the master password."
+#~ msgstr "Добавьте ключ в разделе «Коснитесь, чтобы разблокировать», прежде чем отключать мастер-пароль."
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add a new login"
 msgstr "Добавить новый логин"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Add a second factor"
+msgstr "Добавить второй фактор"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Add a security key"
@@ -613,6 +661,9 @@ msgid "Add a tag"
 msgstr "Добавить тег"
 
 #: packages/core/src/app/components/VaultSwitcher.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Add a vault"
 msgstr "Добавить хранилище"
@@ -634,6 +685,10 @@ msgstr "Добавьте номер аккаунта, чтобы начать п
 msgid "Add an encrypted .bramble backup or export to this vault. Does not replace on conflict."
 msgstr "Добавьте в это хранилище зашифрованную резервную копию или экспорт .bramble. При конфликте данные не заменяются."
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Add another"
+msgstr "Добавить ещё"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Add another target"
 msgstr "Добавить ещё одно место"
@@ -651,6 +706,7 @@ msgid "Add it for me"
 msgstr "Добавить автоматически"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Add key"
 msgstr "Добавить ключ"
 
@@ -700,6 +756,7 @@ msgid "Add your first item"
 msgstr "Добавьте первый элемент"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added {added}"
 msgstr "Добавлено: {added}"
 
@@ -733,6 +790,10 @@ msgstr "Для добавления устройства нужен мастер
 msgid "Adding…"
 msgstr "Добавление…"
 
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
+msgid "Additional unlock methods"
+msgstr "Дополнительные способы разблокировки"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "address"
 msgstr "адрес"
@@ -752,6 +813,10 @@ msgstr "Addy нужен домен, чтобы создавать псевдон
 #: packages/core/src/app/components/ui/advanced-disclosure.tsx
 msgid "Advanced"
 msgstr "Дополнительно"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "Дополнительные параметры"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
@@ -822,6 +887,10 @@ msgstr "Разрешить вход по код-паролю как запасн
 msgid "Allow this use of {keyName}?"
 msgstr "Разрешить это использование {keyName}?"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Almost linked"
+msgstr "Почти привязано"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already have an account number?"
 msgstr "Уже есть номер аккаунта?"
@@ -829,6 +898,10 @@ msgstr "Уже есть номер аккаунта?"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already using it on your other devices?"
 msgstr "Уже используете его на других устройствах?"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Also stop using a server its owner runs:"
+msgstr "Также прекратить использовать сервер, которым управляет владелец устройства:"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -854,6 +927,10 @@ msgstr "Конечная точка, возвращающая ваши ICE-се�
 msgid "An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again."
 msgstr "Запись, к которой относятся эти вложения, была удалена на другом устройстве, поэтому ничего не было импортировано. Выберите файл заново."
 
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "An older version of Bramble had added a way to unlock without your second factor. It was removed."
+msgstr "Старая версия Bramble добавляла способ разблокировки без вашего второго фактора. Он был удалён."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Anchor"
 msgstr "Якорь"
@@ -869,6 +946,10 @@ msgstr "Этот пароль используется в другом логи�
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "Другое окно сохранения уже было открыто. Повторите попытку."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "В любом месте на сайте"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -956,8 +1037,8 @@ msgid "Ask to save a sign-in that Bramble doesn't have yet."
 msgstr "Предлагать сохранять данные для входа, которых ещё нет в Bramble."
 
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
-msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
-msgstr "Запрашивает у macOS не включать Bramble в снимки экрана и демонстрацию экрана. Многие приложения это игнорируют."
+#~ msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
+#~ msgstr "Запрашивает у macOS не включать Bramble в снимки экрана и демонстрацию экрана. Многие приложения это игнорируют."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "At most every 15 minutes"
@@ -1044,7 +1125,11 @@ msgstr "Подсказки автозаполнения"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "Не использовать похожие символы (0 O l 1)"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+#: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Back"
 msgstr "Назад"
 
@@ -1081,6 +1166,7 @@ msgstr "Резервное копирование при разблокиров�
 msgid "Backup folder (optional)"
 msgstr "Папка резервных копий (необязательно)"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Backup's master password"
 msgstr "Мастер-пароль резервной копии"
@@ -1101,6 +1187,10 @@ msgstr "Мяч"
 msgid "Banana"
 msgstr "Банан"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "Базовый домен"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
 msgstr "Колокольчик"
@@ -1114,7 +1204,6 @@ msgid "Bicycle"
 msgstr "Велосипед"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Biometric unlock"
 msgstr "Биометрическая разблокировка"
 
@@ -1244,6 +1333,10 @@ msgstr "Скомпрометирован"
 msgid "Bring your logins, cards and notes over from another manager"
 msgstr "Перенесите из другого менеджера свои логины, карты и заметки"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "только расширение браузера"
+
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
 msgstr "Браузеры"
@@ -1276,6 +1369,14 @@ msgstr "Кактус"
 msgid "Cake"
 msgstr "Торт"
 
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
+msgid "Can't confirm? Remove this device from another one instead."
+msgstr "Не удаётся подтвердить? Вместо этого удалите это устройство на другом устройстве."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Can't find {addVault}?"
+msgstr "Не видите «{addVault}»?"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Can't reach Bramble right now."
 msgstr "Сейчас не удаётся связаться с Bramble."
@@ -1287,6 +1388,10 @@ msgstr "Не удаётся связаться с почтовым ящиком;
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Can't save this code"
 msgstr "Не удаётся сохранить этот код"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Can't scan it?"
+msgstr "Не получается отсканировать?"
 
 #: packages/core/src/app/entry-modes/unknown.tsx
 msgid "Can't show this entry"
@@ -1300,6 +1405,7 @@ msgstr "Не удаётся использовать {0}: {1}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/components/SshAgentRequests.tsx
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
@@ -1308,7 +1414,9 @@ msgstr "Не удаётся использовать {0}: {1}"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
@@ -1317,6 +1425,7 @@ msgstr "Не удаётся использовать {0}: {1}"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -1426,6 +1535,10 @@ msgstr "Убедитесь, что они совпадают с настольн
 msgid "Check this matches"
 msgstr "Убедитесь, что совпадает"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Check your key file"
+msgstr "Проверить файл ключа"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Checked for breaches {when}"
 msgstr "Проверено на утечки {when}"
@@ -1438,6 +1551,7 @@ msgstr "Проверено на утечки только что"
 msgid "Checking for breaches…"
 msgstr "Проверка на утечки…"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checking…"
 msgstr "Проверка…"
@@ -1484,13 +1598,29 @@ msgstr "Выбрать хранилище для разблокировки"
 msgid "Choose another file"
 msgstr "Выбрать другой файл"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose key file"
+msgstr "Выбрать файл ключа"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose the file instead"
+msgstr "Выбрать файл вместо него"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Choose the vault these items should go into"
 msgstr "Выберите хранилище, в которое нужно поместить эти элементы"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Choose the vault's name at the top."
+msgstr "Нажмите на название хранилища вверху."
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Choose where to store encrypted backups."
 msgstr "Выберите, где хранить зашифрованные резервные копии."
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose your key file."
+msgstr "Выберите файл ключа."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Choose..."
@@ -1519,7 +1649,6 @@ msgstr "Часы"
 #: packages/core/src/app/components/ui/modal.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Close"
 msgstr "Закрыть"
 
@@ -1590,6 +1719,11 @@ msgstr "Компания"
 msgid "Compare versions"
 msgstr "Сравнить версии"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgctxt "kind of device"
+msgid "Computer"
+msgstr "Компьютер"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -1597,6 +1731,7 @@ msgid "Confirm"
 msgstr "Подтвердить"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Confirm here and approve in the desktop app, only if both show the same symbols."
 msgstr "Подтвердите здесь и одобрите в настольном приложении, только если на обоих устройствах отображаются одинаковые символы."
 
@@ -1619,6 +1754,7 @@ msgid "Confirm master password"
 msgstr "Подтвердите мастер-пароль"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Confirm new password"
 msgstr "Подтвердите новый пароль"
 
@@ -1655,8 +1791,12 @@ msgid "Confirm your new password"
 msgstr "Подтвердите новый пароль"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
-msgid "Confirmed. Sign in again on {rp}."
-msgstr "Подтверждено. Войдите снова на {rp}."
+msgid "Confirmed"
+msgstr "Подтверждено"
+
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+#~ msgid "Confirmed. Sign in again on {rp}."
+#~ msgstr "Подтверждено. Войдите снова на {rp}."
 
 #: packages/core/src/app/components/ReauthField.tsx
 msgid "Confirming with your key continues in a window."
@@ -1701,6 +1841,7 @@ msgstr "Подключено. Использовано {0} из {1} псевдо
 msgid "Connecting a browser needs a master password. Turn one on in Settings → Security first."
 msgstr "Для подключения браузера нужен мастер-пароль. Сначала включите его в разделе «Настройки» → «Безопасность»."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Connecting to your other device…"
 msgstr "Подключение к другому устройству…"
@@ -1718,6 +1859,7 @@ msgstr "Содержимое"
 msgid "contents"
 msgstr "содержимое"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -1739,6 +1881,7 @@ msgid "Controls which URLs this entry will offer credentials for."
 msgstr "Определяет, для каких URL эта запись будет предлагать учётные данные."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Copied"
 msgstr "Скопировано"
@@ -1778,7 +1921,6 @@ msgstr "Копирует код 2FA логина при автозаполнен
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy"
 msgstr "Копировать"
 
@@ -1799,6 +1941,10 @@ msgstr "Копировать коды 2FA при автозаполнении"
 msgid "Copy code {0}"
 msgstr "Копировать код {0}"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Copy full code"
+msgstr "Копировать полный код"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy log"
 msgstr "Скопировать журнал"
@@ -1815,7 +1961,7 @@ msgstr "Копировать предыдущий пароль"
 msgid "Copy shell line"
 msgstr "Копировать строку для оболочки"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Copy short code"
 msgstr "Копировать короткий код"
 
@@ -1855,6 +2001,7 @@ msgstr "Не удалось связаться с настольным прил�
 msgid "Could not sync with the desktop app."
 msgstr "Не удалось синхронизироваться с настольным приложением."
 
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Couldn't archive this entry. Try again."
 msgstr "Не удалось архивировать эту запись. Повторите попытку."
@@ -1863,7 +2010,7 @@ msgstr "Не удалось архивировать эту запись. Пов
 msgid "Couldn't check for breaches"
 msgstr "Не удалось проверить утечки данных"
 
-#. placeholder {0}: (e as Error).message
+#. placeholder {0}: errorMessage(e)
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Couldn't export the backup: {0}"
 msgstr "Не удалось экспортировать резервную копию: {0}"
@@ -1872,6 +2019,10 @@ msgstr "Не удалось экспортировать резервную ко
 msgid "Couldn't let it in."
 msgstr "Не удалось открыть ему доступ."
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Couldn't lock {label}."
+msgstr "Не удалось заблокировать {label}."
+
 #: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
 msgid "Couldn't open it. Try again."
 msgstr "Не удалось открыть. Повторите попытку."
@@ -1879,6 +2030,10 @@ msgstr "Не удалось открыть. Повторите попытку."
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "Не удалось открыть эту базу данных."
+
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Couldn't open this file."
+msgstr "Не удалось открыть этот файл."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't open this vault. The file may be missing or unreadable."
@@ -1917,6 +2072,7 @@ msgstr "Не удалось удалить. Данные изменились: �
 msgid "Couldn't restore this backup."
 msgstr "Не удалось восстановить эту резервную копию."
 
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Couldn't restore this entry. Try again."
 msgstr "Не удалось восстановить эту запись. Повторите попытку."
@@ -1949,6 +2105,7 @@ msgstr "Не удалось проверить ваш ключ. Повторит
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Couldn't write the file."
 msgstr "Не удалось записать файл."
 
@@ -1972,6 +2129,11 @@ msgstr "Округ"
 msgid "Create"
 msgstr "Создать"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Create a new vault"
+msgstr "Создать новое хранилище"
+
 #: packages/core/src/app/components/AliasGenerator.tsx
 msgid "Create alias"
 msgstr "Создать псевдоним"
@@ -1990,21 +2152,21 @@ msgid "Create and store passkeys for websites that offer them. Bramble becomes y
 msgstr "Создавайте и храните ключи доступа для сайтов, которые их поддерживают. Bramble станет вашим поставщиком ключей доступа."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Create another vault"
-msgstr "Создать ещё одно хранилище"
+#~ msgid "Create another vault"
+#~ msgstr "Создать ещё одно хранилище"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
-msgid "Create new vault"
-msgstr "Создать новое хранилище"
+#~ msgid "Create new vault"
+#~ msgstr "Создать новое хранилище"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Create vault"
 msgstr "Создать хранилище"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Create your vault"
-msgstr "Создайте своё хранилище"
+#~ msgid "Create your vault"
+#~ msgstr "Создайте своё хранилище"
 
 #. placeholder {0}: formatDateTime(entry.createdAt)
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2052,6 +2214,7 @@ msgid "Dark"
 msgstr "Тёмная"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -2123,6 +2286,7 @@ msgstr "Удаляет хранилище только с этого устро�
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -2166,6 +2330,10 @@ msgstr "Код-пароль устройства"
 msgid "Devices"
 msgstr "Устройства"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Did someone else use this vault?"
+msgstr "Кто-то ещё пользовался этим хранилищем?"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Digits"
 msgstr "Цифры"
@@ -2206,6 +2374,10 @@ msgstr "Отключите это устройство от синхрониза
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
 msgstr "Закрыть"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Does the other device show these?"
+msgstr "На другом устройстве те же символы?"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Doesn't renew"
@@ -2335,7 +2507,12 @@ msgstr "Эл. почта"
 msgid "Email alias"
 msgstr "Псевдоним электронной почты"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Email aliases: {aliasServer}"
+msgstr "Псевдонимы электронной почты: {aliasServer}"
+
 #: packages/core/src/app/components/ReauthField.tsx
+#: packages/core/src/app/components/VaultKeyFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
@@ -2376,6 +2553,19 @@ msgstr "Конечная точка"
 msgid "Enter a new password"
 msgstr "Введите новый пароль"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "Введите регулярное выражение."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a website, like example.com"
+msgstr "Введите сайт, например example.com"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Enter an email, like name@example.com"
+msgstr "Введите эл. почту, например name@example.com"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "Ввести код вместо этого"
@@ -2392,6 +2582,10 @@ msgstr "Введите только адрес сервера, например 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter master password"
 msgstr "Ввести мастер-пароль"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Enter the day, month and year"
+msgstr "Введите день, месяц и год"
 
 #. placeholder {0}: link.summary.name
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -2430,6 +2624,10 @@ msgstr "Введите аварийный код"
 msgid "Enter your emergency code. Older copies call it a recovery code."
 msgstr "Введите аварийный код. В более старых версиях он называется кодом восстановления."
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Enter your key file's code."
+msgstr "Введите код вашего файла ключа."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Enter your key's PIN. Then hold your key to your phone, or plug it in."
 msgstr "Введите PIN-код ключа. Затем поднесите ключ к телефону или подключите его."
@@ -2441,6 +2639,10 @@ msgstr "Введите мастер-пароль, чтобы это устрой
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "Enter your master password so your other devices can sync with this one."
 msgstr "Введите мастер-пароль, чтобы другие устройства могли синхронизироваться с этим."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Enter your master password there"
+msgstr "Введите там мастер-пароль"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to add the new device."
@@ -2454,6 +2656,7 @@ msgstr "Введите мастер-пароль, чтобы подключит�
 msgid "Enter your master password to finish securing sync"
 msgstr "Введите мастер-пароль, чтобы завершить защиту синхронизации"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
@@ -2486,6 +2689,10 @@ msgid "Everything in this file is already in your vault."
 msgstr "Всё из этого файла уже есть в вашем хранилище."
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "Точное совпадение"
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
 msgstr "Точное имя хоста (и порт, если он указан в URL)"
 
@@ -2506,9 +2713,14 @@ msgid "Expires"
 msgstr "Истекает"
 
 #. placeholder {0}: mmss(secondsLeft)
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Expires in {0}"
+msgstr "Истекает через {0}"
+
+#. placeholder {0}: mmss(secondsLeft)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Expires in {0} · keep this window open until pairing finishes"
-msgstr "Истекает через {0} · не закрывайте это окно, пока сопряжение не завершится"
+#~ msgid "Expires in {0} · keep this window open until pairing finishes"
+#~ msgstr "Истекает через {0} · не закрывайте это окно, пока сопряжение не завершится"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "expiry"
@@ -2665,6 +2877,10 @@ msgstr "Форматирование"
 msgid "Frequency"
 msgstr "Частота"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "From a backup or another app"
+msgstr "Из резервной копии или другого приложения"
+
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "General"
 msgstr "Общие"
@@ -2809,6 +3025,10 @@ msgstr "Скрыть закрытый ключ"
 msgid "Hide value"
 msgstr "Скрыть значение"
 
+#: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
+msgid "Hides Bramble from screenshots and screen sharing. Some apps can still capture it."
+msgstr "Скрывает Bramble на скриншотах и при демонстрации экрана. Некоторые приложения всё равно могут его захватить."
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "Hides them from the list and autofill."
 msgstr "Скрывает их из списка и автозаполнения."
@@ -2839,6 +3059,7 @@ msgstr "Мёд"
 msgid "Horse"
 msgstr "Лошадь"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Хост"
@@ -2855,6 +3076,18 @@ msgstr "Хосты"
 msgid "Hourglass"
 msgstr "Песочные часы"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can read this API key."
+msgstr "http:// не шифруется. Любой в сети может прочитать этот API-ключ."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can read this password."
+msgstr "http:// не шифруется. Любой в сети может прочитать этот пароль."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can see and change what is sent."
+msgstr "http:// не шифруется. Любой в сети может видеть и изменять отправляемые данные."
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Hyphen (-)"
 msgstr "Дефис (-)"
@@ -2870,6 +3103,10 @@ msgstr "Сохранено, продолжить"
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "Icon"
 msgstr "Значок"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Icons in this vault"
+msgstr "Значки в этом хранилище"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Identity"
@@ -2950,13 +3187,17 @@ msgid "In the Autofill tab, open your browser's developer tools, click Generate 
 msgstr "На вкладке Autofill откройте инструменты разработчика браузера, нажмите Generate Private Duck Address и скопируйте токен после авторизации: Bearer на вкладке Network."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
-msgstr "В расширении Bramble нажмите Связать на первом экране или откройте Настройки → Синхронизация → Настольное приложение."
+#~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
+#~ msgstr "В расширении Bramble нажмите Связать на первом экране или откройте Настройки → Синхронизация → Настольное приложение."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
 msgstr "В настольном приложении откройте Настройки → Синхронизация → Браузеры, выберите Подключить браузер, затем нажмите Связать здесь."
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "In this vault"
+msgstr "В этом хранилище"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "In use:"
@@ -2966,6 +3207,8 @@ msgstr "Используется:"
 msgid "Include a number"
 msgstr "Включить цифру"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/hooks/useVault.tsx
 msgid "Incorrect emergency code"
 msgstr "Неверный аварийный код"
@@ -2981,6 +3224,10 @@ msgstr "Неверный мастер-пароль"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Incorrect master password for this backup."
 msgstr "Неверный мастер-пароль для этой резервной копии."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "Incorrect master password, or it also needs your second factor."
+msgstr "Неверный мастер-пароль или также требуется ваш второй фактор."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Increase contrast"
@@ -2999,14 +3246,18 @@ msgstr "Прервано: Bramble был закрыт до подтвержде�
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "Прервано: Bramble был закрыт до подтверждения этой резервной копии. Нажмите «Создать резервную копию сейчас», чтобы повторить попытку."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "Недопустимое регулярное выражение."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Is this your device?"
-msgstr "Это ваше устройство?"
+#~ msgid "Is this your device?"
+#~ msgstr "Это ваше устройство?"
 
 #. placeholder {0}: approval.label
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "It calls itself \"{0}\". Only the symbols above prove who it is."
-msgstr "Оно называет себя «{0}». Только символы выше подтверждают его подлинность."
+#~ msgid "It calls itself \"{0}\". Only the symbols above prove who it is."
+#~ msgstr "Оно называет себя «{0}». Только символы выше подтверждают его подлинность."
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "It holds {extra} passkeys the version shown doesn't."
@@ -3031,6 +3282,11 @@ msgstr "Он остаётся в разделе «Устройства», пок
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "it's in an old encrypted format"
 msgstr "он в старом зашифрованном формате"
+
+#. It: the Link button, named in the title above
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "It's on the Bramble extension's first screen, or in Settings → Sync → Desktop app."
+msgstr "Кнопка находится на первом экране расширения Bramble или в разделе Настройки → Синхронизация → Настольное приложение."
 
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Italic"
@@ -3057,12 +3313,16 @@ msgid "Its address changed since its credentials were saved. Edit the target and
 msgstr "Адрес изменился после сохранения учётных данных. Измените цель и введите их заново."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
-msgstr "Учётные данные были введены в другом хранилище, поэтому это хранилище не может их открыть. Измените цель и введите их заново, чтобы сейчас сделать резервную копию."
+#~ msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
+#~ msgstr "Учётные данные были введены в другом хранилище, поэтому это хранилище не может их открыть. Измените цель и введите их заново, чтобы сейчас сделать резервную копию."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-msgid "Its light is blinking. Touch it to continue."
-msgstr "Индикатор мигает. Коснитесь его, чтобы продолжить."
+#~ msgid "Its light is blinking. Touch it to continue."
+#~ msgstr "Индикатор мигает. Коснитесь его, чтобы продолжить."
+
+#: packages/core/src/app/screens/Settings/components/CombineResult.tsx
+msgid "Its mailbox wasn't brought over. It is still set up in the old vault."
+msgstr "Почтовый ящик не был перенесён. Он по-прежнему настроен в старом хранилище."
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Its password is different from the version shown."
@@ -3076,15 +3336,15 @@ msgstr "его закрытый ключ находится на ключе бе
 msgid "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
 msgstr "Его способы разблокировки не совпадают с последними сохранёнными на этом устройстве. Возможно, была восстановлена более старая копия, чтобы вернуть пароль или ключ безопасности, который вы заменили."
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Join a device"
 msgstr "Подключиться к устройству"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Join from another device"
-msgstr "Подключить с другого устройства"
+#~ msgid "Join from another device"
+#~ msgstr "Подключить с другого устройства"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Join vault"
@@ -3093,6 +3353,10 @@ msgstr "Присоединиться к хранилищу"
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
 msgstr "Экспорт в KDBX здесь недоступен."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Keep"
+msgstr "Оставить"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Keep a copy in {here}"
@@ -3138,7 +3402,7 @@ msgstr "Держите этот экран открытым, пока сопря
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "Сохраните это в безопасном месте и держите офлайн. Любой, кто знает этот код, сможет открыть ваше хранилище, и это единственный способ снова получить доступ, если вы не можете открыть хранилище."
 
-#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
 msgstr "Мастер-пароль KeePass"
 
@@ -3154,9 +3418,18 @@ msgstr "Bramble не попадает на скриншоты, в демонст
 msgid "Key"
 msgstr "Ключ"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Key file"
+msgstr "Файл ключа"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Key file (optional)"
 msgstr "Файл ключа (необязательно)"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Key file code"
+msgstr "Код файла ключа"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Key name (optional)"
@@ -3301,6 +3574,8 @@ msgstr "Привязать его, а не создавать новое хра�
 msgid "Link the desktop app to attach files"
 msgstr "Привяжите настольное приложение, чтобы прикреплять файлы"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Link your desktop app"
 msgstr "Привяжите настольное приложение"
@@ -3315,6 +3590,15 @@ msgstr "Привязано"
 msgid "Linked {0}"
 msgstr "Привязано {0}"
 
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Linked app"
+msgstr "Привязанное приложение"
+
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+msgid "Linked apps"
+msgstr "Привязанные приложения"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Linking continues in a window."
 msgstr "Привязка продолжается в окне."
@@ -3328,9 +3612,22 @@ msgid "Lion"
 msgstr "Лев"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
-#: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
 msgstr "Замок"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+#: packages/core/src/app/components/VaultKeyHints.tsx
+msgctxt "lock the vault"
+msgid "Lock"
+msgstr "Заблокировать"
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Lock {label}"
+msgstr "Заблокировать {label}"
+
+#: packages/core/src/app/layouts/AppLayout.tsx
+msgid "Lock all vaults"
+msgstr "Заблокировать все хранилища"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -3404,6 +3701,10 @@ msgstr "Проверка почтового ящика: сегодня"
 msgid "Mailbox ended {date}"
 msgstr "Почтовый ящик закрыт {date}"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Mailbox: {mailboxServer}"
+msgstr "Почтовый ящик: {mailboxServer}"
+
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make Bramble your default password manager"
 msgstr "Сделать Bramble менеджером паролей по умолчанию"
@@ -3459,6 +3760,10 @@ msgstr "Мастер-пароль установлен."
 msgid "Master password updated."
 msgstr "Мастер-пароль обновлён."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "Правило совпадения"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "Совпадающие теги"
@@ -3508,6 +3813,7 @@ msgid "Moon"
 msgstr "Луна"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "Другие параметры"
 
@@ -3515,7 +3821,7 @@ msgstr "Другие параметры"
 msgid "Move"
 msgstr "Переместить"
 
-#: packages/core/src/app/entry-modes/custom-fields.tsx
+#: packages/core/src/app/components/ui/sort-row.tsx
 msgid "Move {name}"
 msgstr "Переместить {name}"
 
@@ -3575,9 +3881,17 @@ msgstr "Название (Я–А)"
 msgid "Name, address, phone and email"
 msgstr "Имя, адрес, телефон и email"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Need help?"
+msgstr "Нужна помощь?"
+
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "Требуется мастер-пароль"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "Никогда"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3590,6 +3904,10 @@ msgstr "{modeLabel}: новая запись"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "Новый логин"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "New master password (optional)"
+msgstr "Новый мастер-пароль (необязательно)"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "New password"
@@ -3608,6 +3926,10 @@ msgstr "Следующая попытка {0}"
 msgid "No archived items found matching your search."
 msgstr "В архиве нет записей, соответствующих вашему запросу."
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "No browsers linked"
+msgstr "Нет привязанных браузеров"
+
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "No built-in icon matches."
 msgstr "Нет подходящего встроенного значка."
@@ -3617,8 +3939,16 @@ msgid "No emergency code yet."
 msgstr "Аварийный код пока не создан."
 
 #: packages/core/src/app/entry-modes/icon.tsx
+msgid "No icon in this vault matches."
+msgstr "В этом хранилище нет подходящих значков."
+
+#: packages/core/src/app/entry-modes/icon.tsx
 msgid "No image"
 msgstr "Нет изображения"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No images in this vault yet."
+msgstr "В этом хранилище пока нет изображений."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
@@ -3660,6 +3990,10 @@ msgstr "Карточка сохранения не показывается на
 msgid "No save card on this site"
 msgstr "Карточка сохранения не показывается на этом сайте"
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "No security key answered. Try again."
+msgstr "Ключ безопасности не ответил. Повторите попытку."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
 msgstr "В этом хранилище не зарегистрирован ни один ключ безопасности."
@@ -3676,6 +4010,10 @@ msgstr "Ожидающих передач нет. Начните передач�
 #: packages/core/src/hooks/useVault.tsx
 msgid "No vault is selected."
 msgstr "Хранилище не выбрано."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "No, reject"
+msgstr "Нет, отклонить"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/identity.tsx
@@ -3728,12 +4066,25 @@ msgid "Not linked"
 msgstr "Не привязано"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Not now"
 msgstr "Не сейчас"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "Не на {hostLabel}"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "Ещё нет на этом устройстве. Ждём устройство, на котором оно есть."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "Не на этом сайте"
+
+#: packages/core/src/hooks/useSaveWait.tsx
+msgid "Not saved. Bramble is still writing another change to this vault. Try again in a moment."
+msgstr "Не сохранено. Bramble всё ещё записывает другое изменение в это хранилище. Повторите попытку через минуту."
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3804,6 +4155,10 @@ msgstr "Нечего импортировать"
 msgid "Nothing was linked."
 msgstr "Ничего не привязано."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "Больше нигде на сайте"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "Нумерованный список"
@@ -3834,15 +4189,28 @@ msgstr "Отключено. Вы разблокируете хранилище, 
 msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
 msgstr "Предлагать сохранённые логины, карты и сгенерированные пароли в выпадающем списке на странице."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "Предлагать этот вход"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "Предлагать сохранять логины"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Older key. Add it again for better protection."
+msgstr "Более старый ключ. Добавьте его заново для лучшей защиты."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Older version on the other device? Compare this instead:"
 msgstr "На другом устройстве более старая версия? Вместо этого сравните с этим:"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Older version there?"
+msgstr "Там старая версия?"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "On"
@@ -3852,9 +4220,37 @@ msgstr "Вкл."
 msgid "On · until {date}"
 msgstr "Вкл. · до {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "На адресах по шаблону"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "На адресах, начинающихся с этого"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "On for this vault, so its backups need it too"
+msgstr "Включена для этого хранилища, поэтому нужна и его резервным копиям"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "На этом компьютере"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "Только на этом точном адресе"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "Только на этом хосте"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "On your other devices, change the master password to your new one first."
+msgstr "На других устройствах сначала смените мастер-пароль на новый."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
+msgstr "Один из способов разблокировки этого хранилища нельзя перевести на новый пароль, поэтому ничего не изменилось. Обновите Bramble, затем повторите попытку."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
@@ -3864,10 +4260,22 @@ msgstr "Вход в {name} в один клик появится в одном �
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "Только {brand} сможет открывать хранилище. Добавление или удаление лица или отпечатка пальца отключает эту функцию."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "Только {hostLabel}"
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Only a security key works here. Try again with one."
+msgstr "Здесь работает только ключ безопасности. Повторите попытку с ключом безопасности."
+
 #. placeholder {0}: descriptor.label
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Только для самостоятельно размещённого {0}. Оставьте поле пустым, чтобы использовать облачный сервис."
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "Работает только в расширении браузера. Нативные приложения не будут предлагать этот URL."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
@@ -3876,6 +4284,10 @@ msgstr "Новые есть только вложения в этом файле
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "Только это устройство"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "Только этот хост"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -3894,6 +4306,10 @@ msgstr "Разблокировать может только ваш код-па�
 msgid "Open"
 msgstr "Открыть"
 
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+msgid "Open {appName}"
+msgstr "Открыть {appName}"
+
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Open {vaultName}"
 msgstr "Открыть {vaultName}"
@@ -3904,8 +4320,13 @@ msgstr "Открыть {vaultName}?"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
-msgstr "Открыть <0>{0}</0> как хранилище на этом устройстве. Введите его мастер-пароль."
+msgid "Open <0>{0}</0> as the vault on this device."
+msgstr "Откройте <0>{0}</0> как хранилище на этом устройстве."
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
+#~ msgstr "Открыть <0>{0}</0> как хранилище на этом устройстве. Введите его мастер-пароль."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Open a Bramble backup, or bring your passwords from another app."
@@ -3919,6 +4340,10 @@ msgstr "Открыть вложение"
 msgid "Open Bramble on that device and enter your master password there."
 msgstr "Откройте Bramble на том устройстве и введите там мастер-пароль."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Open Bramble on the other computer and choose {path}"
+msgstr "Откройте Bramble на другом компьютере и выберите {path}"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or enter it there."
 msgstr "Откройте Bramble на другом устройстве и отсканируйте код или введите его там."
@@ -3927,6 +4352,10 @@ msgstr "Откройте Bramble на другом устройстве и от�
 msgid "Open Bramble on your other devices and enter your master password there."
 msgstr "Откройте Bramble на других устройствах и введите там свой мастер-пароль."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Open Bramble on your phone and tap {path}"
+msgstr "Откройте Bramble на телефоне и нажмите {path}"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Open database"
 msgstr "Открыть базу данных"
@@ -3934,6 +4363,10 @@ msgstr "Открыть базу данных"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Open Email Protection settings"
 msgstr "Открыть настройки Email Protection"
+
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Open file"
+msgstr "Открыть файл"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
@@ -3947,8 +4380,13 @@ msgstr "Всё равно открыть"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/OptionsApp.tsx
-msgid "Open it from the {0} popup and unlock it with its master password."
-msgstr "Откройте его во всплывающем окне {0} и разблокируйте его мастер-паролем."
+msgid "Open it from the {0} popup and unlock it the way you opened the backup."
+msgstr "Откройте его во всплывающем окне {0} и разблокируйте так же, как открывали резервную копию."
+
+#. placeholder {0}: shell.appName
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "Open it from the {0} popup and unlock it with its master password."
+#~ msgstr "Откройте его во всплывающем окне {0} и разблокируйте его мастер-паролем."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Open on focus"
@@ -3962,8 +4400,13 @@ msgstr "Открыть это хранилище"
 msgid "Open website"
 msgstr "Открыть сайт"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Open your .bramble file"
+msgstr "Открыть ваш файл .bramble"
+
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Opening…"
 msgstr "Открывается…"
@@ -3993,8 +4436,8 @@ msgid "Or something honest, either works. Reviews are how people find Bramble."
 msgstr "Или напишите что-нибудь честное — подойдёт любой вариант. Отзывы помогают людям находить Bramble."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Or type this code on your other device:"
-msgstr "Или введите этот код на другом устройстве:"
+#~ msgid "Or type this code on your other device:"
+#~ msgstr "Или введите этот код на другом устройстве:"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Other vendors"
@@ -4010,7 +4453,7 @@ msgstr "Повторить сопряжение"
 msgid "Pairing again failed and nothing was changed. Unlock and try again."
 msgstr "Повторное сопряжение не удалось, и ничего не изменилось. Разблокируйте хранилище и повторите попытку."
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pairing code"
 msgstr "Код сопряжения"
@@ -4020,8 +4463,12 @@ msgid "Pairing devices needs a master password"
 msgstr "Для сопряжения устройств нужен мастер-пароль"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Pairing didn't complete."
-msgstr "Сопряжение не завершилось."
+msgid "Pairing didn't complete"
+msgstr "Сопряжение не завершено"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Pairing didn't complete."
+#~ msgstr "Сопряжение не завершилось."
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Panda"
@@ -4083,7 +4530,7 @@ msgstr "Пароль изменён {0}"
 msgid "Password for the file"
 msgstr "Пароль для файла"
 
-#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 msgid "Password for the file (a backup's is its master password)"
 msgstr "Пароль для файла (для резервной копии — её мастер-пароль)"
 
@@ -4112,8 +4559,17 @@ msgid "passwords don't match"
 msgstr "пароли не совпадают"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
 msgstr "Пароли не совпадают"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Paste the full code instead."
+msgstr "Вставьте вместо него полный код."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Paste this code"
+msgstr "Вставьте этот код"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Paste your codes"
@@ -4122,6 +4578,14 @@ msgstr "Вставьте свои коды"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Path prefix (optional)"
 msgstr "Префикс пути (необязательно)"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "Шаблон слишком сложный (вложенный квантификатор)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "Шаблон слишком сложный (повторяющееся чередование)."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
@@ -4149,6 +4613,11 @@ msgid "phone"
 msgstr "телефон"
 
 #: packages/core/src/app/entry-modes/identity.tsx
+msgid "Phone"
+msgstr "Телефон"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgctxt "kind of device"
 msgid "Phone"
 msgstr "Телефон"
 
@@ -4229,6 +4698,10 @@ msgstr "Нажмите Enter или запятую, чтобы добавить 
 msgid "Press keys…"
 msgstr "Нажмите клавиши…"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Press Link in your browser"
+msgstr "Нажмите «Привязать» в браузере"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Press the new shortcut"
 msgstr "Нажмите новое сочетание клавиш"
@@ -4273,7 +4746,8 @@ msgstr "открытый ключ"
 msgid "Public key"
 msgstr "Открытый ключ"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "QR code"
 msgstr "QR-код"
 
@@ -4336,9 +4810,13 @@ msgstr "Коды восстановления"
 msgid "Region"
 msgstr "Регион"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "Регулярное выражение"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Reject"
-msgstr "Отклонить"
+#~ msgid "Reject"
+#~ msgstr "Отклонить"
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
 msgid "Relay only"
@@ -4354,6 +4832,7 @@ msgstr "Запомните этот пароль, а затем сохранит
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -4370,6 +4849,10 @@ msgstr "Удалить {0}"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Remove {host} from never-save list"
 msgstr "Удалить {host} из списка «никогда не сохранять»"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Remove {label}"
+msgstr "Удалить {label}"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "Remove {name}"
@@ -4398,6 +4881,10 @@ msgstr "Удалить хост"
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "Remove image"
 msgstr "Удалить изображение"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Remove key file"
+msgstr "Удалить файл ключа"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove passkey"
@@ -4443,6 +4930,7 @@ msgstr "Удаление ключа доступа удалит его."
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Removing…"
@@ -4530,15 +5018,19 @@ msgstr "Восстановить"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
-msgstr "Восстановить <0>{0}</0> как новое хранилище. Введите его мастер-пароль."
+msgid "Restore <0>{0}</0> as a new vault."
+msgstr "Восстановите <0>{0}</0> как новое хранилище."
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
+#~ msgstr "Восстановить <0>{0}</0> как новое хранилище. Введите его мастер-пароль."
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore entry"
 msgstr "Восстановить запись"
 
-#: packages/core/src/app/screens/Auth/Auth.tsx
-#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Restore or import"
 msgstr "Восстановить или импортировать"
@@ -4554,6 +5046,14 @@ msgstr "Восстановить хранилище"
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Restored"
 msgstr "Восстановлено"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Restoring requires your master password and a second factor. Unlocking is not affected."
+msgstr "Для восстановления требуются мастер-пароль и второй фактор. На разблокировку это не влияет."
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Restoring your backup requires your master password and a second factor"
+msgstr "Для восстановления резервной копии требуются мастер-пароль и второй фактор"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4595,6 +5095,7 @@ msgid "Rose"
 msgstr "Роза"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Rotate secret"
 msgstr "Сменить секрет"
 
@@ -4635,6 +5136,7 @@ msgstr "Тот же пароль ({0})"
 msgid "Santa"
 msgstr "Санта"
 
+#: packages/core/src/app/components/VaultKeyHints.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -4658,9 +5160,17 @@ msgstr "Сохранить карту"
 msgid "Save an encrypted .bramble copy of your vault."
 msgstr "Сохранить зашифрованную копию вашего хранилища в формате .bramble."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Save anyway"
+msgstr "Всё равно сохранить"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Save attachment"
 msgstr "Сохранить вложение"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save file"
+msgstr "Сохранить файл"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Save it somewhere safe and offline now. It's the only way back in if you're locked out."
@@ -4670,9 +5180,17 @@ msgstr "Сохраните его в безопасном месте вне ин
 msgid "Save new login"
 msgstr "Сохранить новый логин"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save the file, or write the code down. Keep it away from your backups."
+msgstr "Сохраните файл или запишите код. Храните его отдельно от резервных копий."
+
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Save your emergency code"
 msgstr "Сохраните аварийный код"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save your key file"
+msgstr "Сохранить файл ключа"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Save your new emergency code now. You won't be able to see it again."
@@ -4725,6 +5243,10 @@ msgstr "Скажите что-нибудь приятное?"
 msgid "Scan authenticator QR code from current webpage"
 msgstr "Сканировать QR-код аутентификатора с текущей веб-страницы"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Scan its code"
+msgstr "Отсканировать его код"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scan QR code"
 msgstr "Сканировать QR-код"
@@ -4741,13 +5263,17 @@ msgstr "Сканировать QR-код вместо этого"
 msgid "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup key."
 msgstr "Отсканируйте QR-код на странице 2FA сайта или вставьте URI вида otpauth:// либо ключ настройки."
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private."
-msgstr "Отсканируйте это на другом устройстве или скопируйте код ниже. Не показывайте его никому."
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Scan this code"
+msgstr "Отсканируйте этот код"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or type the code below. Keep it private."
-msgstr "Отсканируйте это на другом устройстве или введите код ниже. Не показывайте его никому."
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private."
+#~ msgstr "Отсканируйте это на другом устройстве или скопируйте код ниже. Не показывайте его никому."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Scan this on your other device, or type the code below. Keep it private."
+#~ msgstr "Отсканируйте это на другом устройстве или введите код ниже. Не показывайте его никому."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
@@ -4786,6 +5312,10 @@ msgstr "Очистить метаданные"
 msgid "Search #{importedTag} to find them."
 msgstr "Выполните поиск по #{importedTag}, чтобы найти их."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Search by entry name"
+msgstr "Поиск по имени записи"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Search for the login to add the code to."
 msgstr "Найдите логин, к которому нужно добавить код."
@@ -4802,6 +5332,10 @@ msgstr "Поиск в хранилище"
 msgid "Search your logins"
 msgstr "Поиск по логинам"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Second factor for backups"
+msgstr "Второй фактор для резервных копий"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Secret access key"
 msgstr "Секретный ключ доступа"
@@ -4814,11 +5348,17 @@ msgstr "Защищённая заметка"
 msgid "Security"
 msgstr "Безопасность"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "security key"
+msgstr "ключ безопасности"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Security key"
 msgstr "Ключ безопасности"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Security key PIN"
@@ -4831,6 +5371,14 @@ msgstr "Ключи безопасности"
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Security keys and biometric unlock are turned off."
 msgstr "Ключи безопасности и разблокировка по биометрии отключены."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys and Touch ID"
+msgstr "Ключи безопасности и Touch ID"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys and Windows Hello"
+msgstr "Ключи безопасности и Windows Hello"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Security-key unlock failed (verifier mismatch)."
@@ -4847,6 +5395,10 @@ msgstr "Выбрать все"
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Select items"
 msgstr "Выбрать элементы"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Select your key file to check its validity"
+msgstr "Выберите файл ключа, чтобы проверить его корректность"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Self-hosted"
@@ -4939,12 +5491,17 @@ msgstr "Настроить синхронизацию заново"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Set up your {0} vault first, then come back to import."
-msgstr "Сначала настройте хранилище {0}, а затем вернитесь, чтобы выполнить импорт."
+#~ msgid "Set up your {0} vault first, then come back to import."
+#~ msgstr "Сначала настройте хранилище {0}, а затем вернитесь, чтобы выполнить импорт."
+
+#. placeholder {0}: shell.appName
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Set up your {0} vault, then come back to import."
+msgstr "Настройте своё хранилище {0}, затем вернитесь, чтобы выполнить импорт."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Set up your vault"
-msgstr "Настроить хранилище"
+#~ msgid "Set up your vault"
+#~ msgstr "Настроить хранилище"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Settings"
@@ -4954,11 +5511,11 @@ msgstr "Настройки"
 msgid "Settings sections"
 msgstr "Разделы настроек"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Share"
 msgstr "Поделиться"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Short code"
 msgstr "Короткий код"
 
@@ -5010,8 +5567,8 @@ msgid "Show everything tagged {tag}"
 msgstr "Показать всё с тегом {tag}"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Show full code (for older versions)"
-msgstr "Показать полный код (для старых версий)"
+#~ msgid "Show full code (for older versions)"
+#~ msgstr "Показать полный код (для старых версий)"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show items with attachments"
@@ -5071,6 +5628,10 @@ msgstr "Показывается в своей папке"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in"
 msgstr "Войти"
+
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Sign in again on {rp}."
+msgstr "Войдите снова на {rp}."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Sign in and Bramble stores encrypted backups in its own {name} folder."
@@ -5170,6 +5731,14 @@ msgstr "Запускать при входе в систему"
 msgid "Start Bramble at login"
 msgstr "Запускать Bramble при входе в систему"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "Starts empty"
+msgstr "Сначала пустое"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "Начинается с"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "Штат"
@@ -5195,7 +5764,7 @@ msgstr "Всё ещё идёт сохранение. Это занимает б�
 msgid "Stop"
 msgstr "Остановить"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stop syncing"
 msgstr "Прекратить синхронизацию"
 
@@ -5203,7 +5772,7 @@ msgstr "Прекратить синхронизацию"
 msgid "Stop syncing them"
 msgstr "Прекратить их синхронизацию"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stop syncing this device"
 msgstr "Прекратить синхронизацию этого устройства"
 
@@ -5220,7 +5789,7 @@ msgstr "Прекратить использование почтового ящ�
 msgid "Stopping…"
 msgstr "Остановка…"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stops syncing this device. Nothing is deleted."
 msgstr "Синхронизация этого устройства прекратится. Ничего не будет удалено."
 
@@ -5257,6 +5826,18 @@ msgid "Subdomain match"
 msgstr "Совпадение поддомена"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "Поддомены"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "Включая поддомены"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "Включая поддомены. По умолчанию."
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "Отправлять форму сразу после её заполнения."
 
@@ -5272,6 +5853,10 @@ msgstr "Вы подписаны. Почтовый ящик включится, �
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "Оформление подписки…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "Например, страницы внутри него"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -5298,6 +5883,10 @@ msgstr "Используемые символы"
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "Sync"
 msgstr "Синхронизация"
+
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "Sync a vault from your other device"
+msgstr "Синхронизировать хранилище с другого устройства"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -5327,6 +5916,10 @@ msgstr "Синхронизировать через ретранслятор и 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "Синхронизировать с настольным приложением"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Sync your devices"
+msgstr "Синхронизируйте устройства"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -5404,6 +5997,18 @@ msgstr "Сначала создайте резервную копию."
 msgid "Take your key away or unplug it, then try again."
 msgstr "Уберите ключ или отсоедините его, затем повторите попытку."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap {enterInstead} and paste the full code."
+msgstr "Нажмите {enterInstead} и вставьте полный код."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap {enterInstead} and type:"
+msgstr "Нажмите {enterInstead} и введите:"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap the vault's name at the top."
+msgstr "Нажмите на название хранилища вверху."
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Tap to confirm"
 msgstr "Коснитесь, чтобы подтвердить"
@@ -5413,8 +6018,6 @@ msgid "Tap to scan again"
 msgstr "Коснитесь для повторного сканирования"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Tap to unlock"
 msgstr "Коснитесь, чтобы разблокировать"
 
@@ -5467,6 +6070,10 @@ msgstr "Этот код относится к другому хранилищу.
 msgid "That didn't include a setup code. Open the site's 2FA page and add it from the login instead."
 msgstr "В этом не было кода настройки. Откройте страницу 2FA на сайте и добавьте его из логина."
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "That didn't open a test backup, so nothing was changed. Try again."
+msgstr "Тестовая резервная копия так не открылась, поэтому ничего не изменилось. Повторите попытку."
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "That doesn't look like a Bramble backup (.bramble) file."
 msgstr "Это не похоже на файл резервной копии Bramble (.bramble)."
@@ -5487,9 +6094,25 @@ msgstr "В этом изображении слишком много детал�
 msgid "That image is over 10 MB."
 msgstr "Размер изображения превышает 10 МБ."
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That isn't a Bramble key file, or its code has a typo."
+msgstr "Это не файл ключа Bramble или в его коде опечатка."
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "That isn't the key file you just saved."
+msgstr "Это не тот файл ключа, который вы только что сохранили."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "That isn't the right number of digits for this type of card."
 msgstr "Количество цифр не соответствует этому типу карты."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That key file doesn't open this vault."
+msgstr "Этот файл ключа не открывает это хранилище."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That key file needs a newer version of Bramble. Update Bramble, then try again."
+msgstr "Этому файлу ключа нужна новая версия Bramble. Обновите Bramble, а затем повторите попытку."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "That link holds several accounts. Add each one from its own site instead."
@@ -5525,6 +6148,10 @@ msgstr "Этот QR-код настраивает {0}, а не Bramble. На с�
 #: packages/core/src/hooks/useVault.tsx
 msgid "That relay address after @ isn't valid."
 msgstr "Адрес ретранслятора после @ недействителен."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That security key doesn't open this vault."
+msgstr "Этот ключ безопасности не открывает это хранилище."
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "That shortcut is taken or can't be used. Try another."
@@ -5612,6 +6239,14 @@ msgstr "Почтовый ящик хранит изменения для уст�
 msgid "The mailbox only delivers right now"
 msgstr "Почтовый ящик передаёт только то, что происходит прямо сейчас"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "The new key may already be in place. Unlock with your new master password, or the old one, then make a new emergency code."
+msgstr "Возможно, новый ключ уже действует. Разблокируйте новым мастер-паролем или прежним, затем создайте новый аварийный код."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "The new key may already be in place. Unlock, then make a new emergency code."
+msgstr "Возможно, новый ключ уже действует. Разблокируйте, затем создайте новый аварийный код."
+
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "The old vault stays"
 msgstr "Старое хранилище остаётся"
@@ -5643,6 +6278,10 @@ msgstr "Окно сохранения не открылось. Повторит�
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
 msgstr "сохранённая парольная фраза не открывает его"
+
+#: packages/core/src/app/components/VaultKeyFields.tsx
+msgid "The second factor this needs doesn't work here, and there's no emergency code. Update Bramble, or try another device."
+msgstr "Второй фактор, который для этого нужен, здесь не работает, и аварийного кода нет. Обновите Bramble или попробуйте другое устройство."
 
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The server didn't accept the access token"
@@ -5710,12 +6349,20 @@ msgid "They match"
 msgstr "Они совпадают"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "They match, approve"
-msgstr "Они совпадают, подтвердить"
+#~ msgid "They match, approve"
+#~ msgstr "Они совпадают, подтвердить"
 
 #: packages/core/src/app/bulk-actions/accept-risk.tsx
 msgid "They no longer count as at risk."
 msgstr "Они больше не считаются под угрозой."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "They still have a copy. Rotate its secret and choose a new master password."
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "They still have a copy. Rotate this vault's secret and choose a new master password."
+msgstr "У этого человека всё ещё есть копия. Смените секрет этого хранилища и выберите новый мастер-пароль."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "They're in your vault now."
@@ -5744,12 +6391,17 @@ msgid "This backup can't be read. It may be damaged, or not a Bramble backup."
 msgstr "Не удалось прочитать эту резервную копию. Возможно, она повреждена или это не резервная копия Bramble."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "This backup has no master password, so it can't be opened here."
-msgstr "В этой резервной копии нет мастер-пароля, поэтому её нельзя открыть здесь."
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "This backup has no master password or emergency code, so it can't be opened here."
+msgstr "В этой резервной копии нет ни мастер-пароля, ни аварийного кода, поэтому открыть её здесь нельзя."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "This backup has no master password, so it can't be opened here."
+#~ msgstr "В этой резервной копии нет мастер-пароля, поэтому её нельзя открыть здесь."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "This backup has no master password, so it can't be restored here."
-msgstr "В этой резервной копии нет мастер-пароля, поэтому её нельзя восстановить здесь."
+#~ msgid "This backup has no master password, so it can't be restored here."
+#~ msgstr "В этой резервной копии нет мастер-пароля, поэтому её нельзя восстановить здесь."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser already has that vault. Opening it switches you to it."
@@ -5792,8 +6444,12 @@ msgid "This can't be undone:"
 msgstr "Это действие нельзя отменить:"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "This code has expired."
-msgstr "Срок действия этого кода истёк."
+msgid "This code has expired"
+msgstr "Срок действия этого кода истёк"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "This code has expired."
+#~ msgstr "Срок действия этого кода истёк."
 
 #: packages/core/src/app/OptionsApp.tsx
 msgid "This code opens all {vaultCount} vaults you just made."
@@ -5860,9 +6516,18 @@ msgstr "На этом устройстве всё ещё используетс�
 msgid "This device stops syncing these vaults, and keeps everything in them:"
 msgstr "Это устройство перестанет синхронизировать эти хранилища и сохранит всё, что в них есть:"
 
+#. placeholder {0}: fingerprint(myPub)
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device's ID: <0>{0}</0>"
+msgstr "ID этого устройства: <0>{0}</0>"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "Этот домен и его поддомены"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "Этот домен и поддомены"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -5897,6 +6562,10 @@ msgstr "В этом файле было {0} {noun}, но ни одна не со
 msgid "This file is too large to import ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
 msgstr "Этот файл слишком большой для импорта ({sizeMb} МБ; максимум {MAX_IMPORT_FILE_MB} МБ)."
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "This key file is too large ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
+msgstr "Этот файл ключа слишком большой ({sizeMb} МБ; максимум {MAX_IMPORT_FILE_MB} МБ)."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "This key has a PIN now. Enter it to add the key."
 msgstr "Теперь у этого ключа есть PIN-код. Введите его, чтобы добавить ключ."
@@ -5930,9 +6599,18 @@ msgid "This password is weak. Anyone who gets this file could crack it offline."
 msgstr "Этот пароль слабый. Любой, кто получит этот файл, сможет подобрать его офлайн."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "Этот пароль слабый. Любой, кто получит файл вашего хранилища, сможет подобрать его офлайн."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This unlock method is damaged. Use another one, or your emergency code."
+msgstr "Этот способ разблокировки повреждён. Используйте другой или аварийный код."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This unlock method is out of date. Use another one, or your emergency code."
+msgstr "Этот способ разблокировки устарел. Используйте другой или аварийный код."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "This vault"
@@ -5941,6 +6619,18 @@ msgstr "Это хранилище"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault already syncs with the desktop app."
 msgstr "Это хранилище уже синхронизируется с настольным приложением."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This vault also needs your second factor."
+msgstr "Это хранилище также требует ваш второй фактор."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "This vault can't open its saved credentials. Edit the target and enter them again."
+msgstr "Это хранилище не может открыть свои сохранённые учётные данные. Измените цель и введите их заново."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "This vault can't open its saved sign-in. Reconnect the account."
+msgstr "Это хранилище не может открыть сохранённые данные для входа. Переподключите аккаунт."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no emergency code."
@@ -5957,6 +6647,10 @@ msgstr "В этом хранилище нет мастер-пароля. Вкл�
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no password set."
 msgstr "В этом хранилище не задан пароль."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "This vault needs a newer version of Bramble."
+msgstr "Это хранилище требует более новой версии Bramble."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault syncs with the desktop app."
@@ -5989,6 +6683,22 @@ msgstr "Папка этого хранилища: {folder}"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault's key was changed in the desktop app. What changed here comes along."
 msgstr "Ключ этого хранилища был изменён в настольном приложении. Изменения, внесённые здесь, будут перенесены."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "This vault's second factor doesn't work in this app."
+msgstr "Второй фактор этого хранилища не работает в этом приложении."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't check this vault's master password. Update Bramble, then try again."
+msgstr "Эта версия Bramble не может проверить мастер-пароль этого хранилища. Обновите Bramble, затем повторите попытку."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't do that for a vault that opens with more than one master password. Update Bramble, then try again."
+msgstr "Эта версия Bramble не может этого сделать для хранилища, которое открывается более чем одним мастер-паролем. Обновите Bramble, затем повторите попытку."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't do that for a vault with two-factor on. Update Bramble, then try again."
+msgstr "Эта версия Bramble не может сделать это для хранилища с включённым вторым фактором. Обновите Bramble, затем повторите попытку."
 
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Those passwords don't match."
@@ -6106,8 +6816,12 @@ msgid "Too many tries. Wait a minute and try again."
 msgstr "Слишком много попыток. Подождите минуту и попробуйте снова."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Too many wrong tries. Scan the QR code, or generate a new code."
-msgstr "Слишком много неверных попыток. Отсканируйте QR-код или создайте новый код."
+#~ msgid "Too many wrong tries. Scan the QR code, or generate a new code."
+#~ msgstr "Слишком много неверных попыток. Отсканируйте QR-код или создайте новый код."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Too many wrong tries. The code below has changed."
+msgstr "Слишком много неверных попыток. Код ниже изменился."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch 1 of 2"
@@ -6122,7 +6836,6 @@ msgid "Touch ID"
 msgstr "Touch ID"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Touch ID for your browser"
 msgstr "Touch ID для браузера"
 
@@ -6196,6 +6909,14 @@ msgstr "URL-адрес серверов TURN / ICE"
 msgid "Turn it on here"
 msgstr "Включите его здесь"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Turn off"
+msgstr "Выключить"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Turn on"
+msgstr "Включить"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Turn on master password"
 msgstr "Включить мастер-пароль"
@@ -6213,6 +6934,14 @@ msgstr "Отключает встроенный менеджер паролей 
 msgid "Turtle"
 msgstr "Черепаха"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Two-factor"
+msgstr "Двухфакторная защита"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Two-factor for backups"
+msgstr "Двухфакторная защита для резервных копий"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Type"
 msgstr "Тип"
@@ -6222,9 +6951,17 @@ msgstr "Тип"
 msgid "Type {0} to confirm"
 msgstr "Введите {0} для подтверждения"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Type its code instead"
+msgstr "Ввести его код вместо этого"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Type the 16-digit code, or paste the full code"
 msgstr "Введите 16-значный код или вставьте полный код"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Type this code"
+msgstr "Введите этот код"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Umbrella"
@@ -6250,6 +6987,10 @@ msgstr "Единорог"
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlock"
 msgstr "Разблокировать"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock in a window"
+msgstr "Разблокировать в окне"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -6369,6 +7110,10 @@ msgstr "Разблокируйте хранилище с помощью отпе
 msgid "Unlock your vault using your passcode"
 msgstr "Разблокируйте хранилище с помощью кода-пароля"
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Unlocked"
+msgstr "Разблокировано"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "Разблокировка считается подтверждением вашей личности, пока хранилище не будет заблокировано."
@@ -6484,6 +7229,15 @@ msgstr "Использовать текущий сайт"
 msgid "Use digits only."
 msgstr "Используйте только цифры."
 
+#: packages/core/src/app/components/VaultKeyFields.tsx
+msgid "Use emergency code instead"
+msgstr "Использовать аварийный код"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Use key file instead"
+msgstr "Использовать файл ключа"
+
+#: packages/core/src/app/components/VaultKeyFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Use master password"
 msgstr "Использовать мастер-пароль"
@@ -6499,6 +7253,10 @@ msgstr "Укажите только хост, например github.com или
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Use password"
 msgstr "Использовать пароль"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Use security key instead"
+msgstr "Использовать ключ безопасности"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Use the mailbox on this device"
@@ -6570,6 +7328,10 @@ msgstr "Имя пользователя"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "Имя пользователя или email"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "Использует настройку поддомена для входа"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Using Bramble desktop?"
@@ -6664,6 +7426,10 @@ msgstr "Ожидание завершения привязки {finishing}…"
 msgid "Waiting for a device to join…"
 msgstr "Ожидание подключения устройства…"
 
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting for a second factor"
+msgstr "Ожидание второго фактора"
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Waiting for another device to add this one"
 msgstr "Ожидание, пока другое устройство добавит это устройство"
@@ -6682,6 +7448,14 @@ msgstr "Ожидание настольного приложения…"
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Waiting for your key…"
 msgstr "Ожидание вашего ключа…"
+
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting: this vault has no master password"
+msgstr "Ожидание: у этого хранилища нет мастер-пароля"
+
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting: unlock once with your master password"
+msgstr "Ожидание: разблокируйте хранилище один раз с помощью мастер-пароля"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Warn me again"
@@ -6777,6 +7551,10 @@ msgstr "Неверный PIN-код."
 msgid "Year (YY)"
 msgstr "Год (ГГ)"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Yes, approve"
+msgstr "Да, подтвердить"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "You already share this vault"
 msgstr "Вы уже поделились этим хранилищем"
@@ -6799,8 +7577,16 @@ msgid "You have two vaults"
 msgstr "У вас два хранилища"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "You need a vault before you can import into it"
-msgstr "Сначала создайте хранилище, чтобы импортировать в него данные"
+#~ msgid "You need a vault before you can import into it"
+#~ msgstr "Сначала создайте хранилище, чтобы импортировать в него данные"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "You need a vault first"
+msgstr "Сначала нужно хранилище"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "You removed a device. If its owner knows your master password, choose a new one."
+msgstr "Вы удалили устройство. Если его владелец знает ваш мастер-пароль, выберите новый."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "You unlocked with your emergency code. If you've forgotten your master password, change it here."
@@ -6817,6 +7603,11 @@ msgstr "Вы использовали аварийный код. Теперь е
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "You won't be able to see this code again."
 msgstr "Вы больше не сможете увидеть этот код."
+
+#. Right after this button is pressed, the system asks the user to touch their security key
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "You'll be asked for your security key next."
+msgstr "Следом вас попросят приложить ключ безопасности."
 
 #: packages/core/src/app/components/ReauthField.tsx
 msgid "You'll confirm it's you with one of your keys first."
@@ -6934,6 +7725,10 @@ msgstr "На другом устройстве отображаются те ж�
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Your other devices still use the old master password. Change it there too."
 msgstr "На других устройствах по-прежнему используется старый мастер-пароль. Измените его там тоже."
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "Your other two-factor unlock methods now take your current master password."
+msgstr "Другие способы разблокировки с двумя факторами теперь используют ваш текущий мастер-пароль."
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Your subscription is on this account."

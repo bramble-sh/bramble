@@ -8,7 +8,9 @@ import {
 	framesPass,
 	markCenter,
 	markOn,
+	markPartSize,
 	openPopup,
+	savedToList,
 	seedExampleCard,
 	seedExampleLogin,
 	waitOutPickerClickGuard,
@@ -179,6 +181,7 @@ test("the update card's logins are read out, and the page can neither find nor s
 		await popup.getByLabel("Username or email", { exact: true }).fill(username);
 		await popup.getByLabel("Password", { exact: true }).fill(password);
 		await popup.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(popup);
 		await expect(popup.getByText(name, { exact: true })).toBeVisible();
 	}
 
@@ -255,6 +258,72 @@ test("the passkey card's accounts are read out, and the page's text search finds
 
 	await clickCornerAction(page, "passkey-dismiss");
 	expect(await signIn).toBe("NotAllowedError");
+});
+
+/** What the page can read of how big the parts of `host` are, restyled to let them spread. */
+function pageMeasures(page: Page, host: string): Promise<number[]> {
+	return page.evaluate((selector) => {
+		const el = document.querySelector<HTMLElement>(selector)!;
+		const box = el.getBoundingClientRect();
+		return [
+			box.width,
+			box.height,
+			el.scrollWidth,
+			el.scrollHeight,
+			document.documentElement.scrollWidth,
+			document.documentElement.scrollHeight,
+		];
+	}, host);
+}
+
+test("the page can't measure the row that is read out, or the name on the pick chip", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	// The chip rides a mark, which only the quiet mode draws.
+	await popup.evaluate(() => chrome.storage.local.set({ "pref.autofillTrigger": "icon" }));
+
+	const page = await context.newPage();
+	// Without the marks' entrance, which changes their size on its own.
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await serve(page, { "/login": LOGIN }, { "content-type": "text/html" });
+	await page.goto("https://example.com/login");
+	const user = page.locator("#user");
+	const mark = `#${await (await markOn(user)).getAttribute("id")}`;
+	await page.addStyleTag({
+		content: `
+			[id^="bml-"], ${mark} { overflow: visible !important; clip-path: none !important;
+				font-size: 40px !important; letter-spacing: 9px !important; contain: none !important }
+			[id^="bml-"] { width: max-content !important; height: max-content !important }
+			${mark} { direction: rtl !important; --mark-size: 3000px !important }`,
+	});
+	const quiet = await pageMeasures(page, '[id^="bml-"]');
+	await user.focus();
+	await page.keyboard.press("Alt+ArrowDown");
+	await expect(async () => {
+		await page.keyboard.press("ArrowDown");
+		await expect
+			.poll(() => accessibleNames(page), { timeout: 1000 })
+			.toContain("alice@example.com");
+	}).toPass();
+	expect(await pageMeasures(page, '[id^="bml-"]')).toEqual(quiet);
+
+	const plain = await pageMeasures(page, mark);
+	await page.keyboard.press("Enter");
+	await expect(user).toHaveValue("alice@example.com");
+	await expect
+		.poll(() =>
+			markPartSize(page, user, ".pick").then(
+				(size) => size.width,
+				() => 0,
+			),
+		)
+		.toBeGreaterThan(0);
+	expect(await pageMeasures(page, mark)).toEqual(plain);
 });
 
 // Every family name the page-side UI asks for or could fall back to, and the generic keywords as

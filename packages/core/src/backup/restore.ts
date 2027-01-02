@@ -6,37 +6,37 @@
 
 import type { CryptoAdapter } from "../adapters/crypto";
 import type { FileAdapter } from "../adapters/files";
-import { readPortableVaultFile } from "../export/portable-vault";
+import type { StorageAdapter } from "../adapters/storage";
 import { decodeEntriesPayload } from "../sync/entries-payload";
 import { liveFiles } from "../sync/vault-merge";
-import { bytesToBase64 } from "../util/bytes";
-import {
-	decodeVaultBlob,
-	findPasswordSlot,
-	type PasswordSlot,
-	verifierPrefix,
-} from "../vault-format";
+import type { SecondFactor } from "../vault/two-factor";
+import { decodeVaultBlob, type VaultBlob, verifierPrefix } from "../vault-format";
 import {
 	type ArchivedAttachment,
 	BackupArchiveError,
 	openBackup,
 	restoreAttachments,
 } from "./archive";
+import { type BackupAsks, type BackupKey, backupAsks, openBackupWith } from "./open-with";
+import { noteRestored } from "./restored";
 import type { RandomAccessSource } from "./zip";
 
-/** A picked backup file, checked and ready to restore once its password is verified. */
+/** A picked backup file, checked and ready to restore once it has been opened. */
 export interface PickedBackup {
 	/** The vault's own VLT1 bytes: the whole file for a plain backup, the inner vault of an
 	 * archive. This, not the file, is what gets written as the restored vault. */
 	vault: Uint8Array;
-	slot: PasswordSlot;
+	/** The same, decoded. */
+	blob: VaultBlob;
+	asks: BackupAsks;
 	/** Where the file is, for reading its attachments at restore time rather than now. */
 	source: RandomAccessSource;
 	/** An archive's attachments, located but not read. Empty for a plain backup. */
 	attachments: ArchivedAttachment[];
 }
 
-export type PickFailure = "not-a-backup" | "damaged" | "no-password";
+/** `no-way-in`: it has neither a master password nor an emergency code. */
+export type PickFailure = "not-a-backup" | "damaged" | "no-way-in";
 
 /** A picked file as a random-access source: read a slice at a time, never whole. */
 export function fileSource(file: Blob): RandomAccessSource {
@@ -63,50 +63,69 @@ export async function readPickedBackup(
 	} catch (e) {
 		return { ok: false, reason: e instanceof BackupArchiveError ? "damaged" : "not-a-backup" };
 	}
-	let slot: PasswordSlot | null;
+	let blob: VaultBlob;
 	try {
-		slot = findPasswordSlot(decodeVaultBlob(vault));
+		blob = decodeVaultBlob(vault);
 	} catch {
 		return { ok: false, reason: "not-a-backup" };
 	}
-	if (!slot) return { ok: false, reason: "no-password" };
-	return { ok: true, picked: { vault, slot, source, attachments } };
+	const asks = backupAsks(blob);
+	if (!asks.password && !asks.emergencyCode) return { ok: false, reason: "no-way-in" };
+	return { ok: true, picked: { vault, blob, asks, source, attachments } };
+}
+
+export interface CheckedBackup {
+	/** Attachments the vault lists that the file does not carry; null when that can't be told. */
+	notCarried: number | null;
+	/** The second factor it opened with, for the unlock that follows. */
+	held?: SecondFactor;
 }
 
 /**
- * Check a picked backup's password by opening its vault, and count what a restore from it will be
- * missing: attachments the vault lists that the file does not carry. A backup made while the vault
- * was locked carries what a cached list named, so a restore is where a short one shows. False for
- * a wrong password. Where the vault won't open this way, only the password is checked.
+ * Check what was given for a picked backup by opening its vault, and count what a restore from it
+ * will be missing. A backup made while the vault was locked carries what a cached list named, so a
+ * restore is where a short one shows. False when it doesn't open. Where the vault won't open this
+ * way, only the password or code is checked.
  */
-export async function checkBackupPassword(
-	crypto: Pick<CryptoAdapter, "openPortableVault" | "verifyPasswordSlot">,
+export async function checkBackupKey(
+	crypto: Pick<CryptoAdapter, "openPortableVault" | "verifyPasswordSlot" | "readKeyFile">,
 	picked: PickedBackup,
-	password: string,
-): Promise<false | { notCarried: number | null }> {
+	key: BackupKey,
+): Promise<false | CheckedBackup> {
 	const magicVersion = verifierPrefix();
-	const file = readPortableVaultFile(picked.vault);
-	if (file && crypto.openPortableVault) {
-		const json = await crypto
-			.openPortableVault({ file, password, magicVersion })
-			.catch(() => undefined);
-		if (json === null) return false;
-		if (json !== undefined) {
-			try {
-				const carried = new Set(picked.attachments.map((a) => a.hash));
-				const listed = new Set(liveFiles(decodeEntriesPayload(json)).map((r) => r.hash));
-				return { notCarried: [...listed].filter((hash) => !carried.has(hash)).length };
-			} catch {}
+	const got = await openBackupWith(crypto, picked.blob, key, async (file, password) => {
+		try {
+			if (!crypto.openPortableVault) throw new Error("opening a backup isn't available here");
+			const json = await crypto.openPortableVault({ file, password, magicVersion });
+			return json === null ? null : { json };
+		} catch (e) {
+			// A two-factor slot has no check but opening it.
+			if (file.twoFactor) throw e;
+			const ok = await crypto.verifyPasswordSlot({
+				password,
+				saltB64: file.salt,
+				slotIdB64: file.slotId,
+				verifierB64: file.verifier,
+				magicVersion,
+			});
+			return ok ? { json: null } : null;
 		}
-	}
-	const ok = await crypto.verifyPasswordSlot({
-		password,
-		saltB64: bytesToBase64(picked.slot.salt),
-		slotIdB64: bytesToBase64(picked.slot.slotId),
-		verifierB64: bytesToBase64(picked.slot.verifier),
-		magicVersion,
 	});
-	return ok ? { notCarried: null } : false;
+	if (!got) return false;
+	return {
+		notCarried: got.opened.json === null ? null : missingFrom(picked, got.opened.json),
+		...(got.held ? { held: got.held } : {}),
+	};
+}
+
+function missingFrom(picked: PickedBackup, json: string): number | null {
+	try {
+		const carried = new Set(picked.attachments.map((a) => a.hash));
+		const listed = new Set(liveFiles(decodeEntriesPayload(json)).map((r) => r.hash));
+		return [...listed].filter((hash) => !carried.has(hash)).length;
+	} catch {
+		return null;
+	}
 }
 
 export interface RestoreDeps {
@@ -115,10 +134,13 @@ export interface RestoreDeps {
 	hasVault: boolean;
 	createRecord(label?: string): Promise<string>;
 	writeVaultBlob(bytes: Uint8Array, vaultId: string): Promise<void>;
+	/** Where it notes a vault whose slots may only be its backup's (restored.ts). */
+	meta: Pick<StorageAdapter, "setMeta">;
 	/** Absent where the platform cannot store attachments. */
 	files?: FileAdapter;
 	resetSyncState?(): Promise<void>;
-	unlock(password: string, vaultId: string): Promise<void>;
+	/** Open the restored vault with what opened the backup. */
+	unlock(vaultId: string): Promise<void>;
 }
 
 export interface RestoreOutcome {
@@ -132,7 +154,7 @@ export interface RestoreOutcome {
 }
 
 /**
- * Restore a picked backup whose password has ALREADY been verified. The order is the point:
+ * Restore a picked backup that has ALREADY been opened (`checkBackupKey`). The order is the point:
  * the record and the vault first, then its attachments into that vault's own store, and only
  * then the unlock, so the first thing the restored vault sees is a complete set of files.
  *
@@ -142,11 +164,11 @@ export interface RestoreOutcome {
 export async function commitRestore(
 	deps: RestoreDeps,
 	picked: PickedBackup,
-	password: string,
 	label = "",
 ): Promise<RestoreOutcome> {
 	const newId = deps.hasVault ? await deps.createRecord(label.trim()) : await deps.createRecord();
 	await deps.writeVaultBlob(picked.vault, newId);
+	await noteRestored(deps.meta, newId, picked.blob);
 
 	let restored = 0;
 	let rejected = 0;
@@ -165,7 +187,7 @@ export async function commitRestore(
 
 	if (!deps.hasVault) {
 		await deps.resetSyncState?.(); // fresh sync identity; the restored vault isn't enrolled
-		await deps.unlock(password, newId);
+		await deps.unlock(newId);
 	}
 	return { addedNew: deps.hasVault, restored, rejected, unstorable };
 }

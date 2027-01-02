@@ -15,10 +15,12 @@ import {
 import { useEffect, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { useAutostart } from "../../../../hooks/useAutostart";
+import { useFlag } from "../../../../hooks/useFlag";
 import { type AutofillTrigger, isAutofillTrigger, usePrefs } from "../../../../hooks/usePrefs";
 import { useVaultActions } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
 import { parseVaultColor } from "../../../../vault/vault-colors";
+import { askForBreachChecks } from "../../../breach-sweep";
 import { Button } from "../../../components/ui/button";
 import { SelectField } from "../../../components/ui/select-field";
 import { TextField } from "../../../components/ui/text-field";
@@ -35,15 +37,14 @@ import { QuickAccessShortcutRow } from "./QuickAccessShortcutRow";
 // popup/window closes); "Never" holds the vault open until a manual lock or restart. On
 // Chromium, OS screen-lock is governed separately by the "Lock when the screen locks" toggle
 // below (default on), so "Never + toggle off" stays unlocked on a trusted device. On mobile
-// this one setting also drives the autofill provider's keep-unlocked window: Immediate -> 0
-// (require auth every fill), N minutes -> N, Never -> -1 (never expire).
-const keepUnlockedWindow = (autoLockMinutes: number) =>
-	autoLockMinutes < 0 ? 0 : autoLockMinutes > 0 ? autoLockMinutes : -1;
+// the phone's autofill stays unlocked by the same setting (`autoLockChanged`).
 
 /** General settings: auto-lock, clipboard clear, breach checks, and save-prompt prefs. */
 export function GeneralSection() {
 	const { prefs, loaded, update } = usePrefs();
 	const { autofill, shell, target } = usePlatform();
+	// With several vaults open, each has a timeout of its own, so it goes with the vault's name.
+	const perVault = useFlag("severalVaults");
 	const inBrowser = target === "chromium" || target === "firefox" || target === "safari";
 	const hasAutofillToggle = useCan("autofillToggle");
 	const hasPasskeyProviderToggle = useCan("passkeyProviderToggle");
@@ -80,11 +81,14 @@ export function GeneralSection() {
 		if (currentVault && next !== currentVault.label) void rename(next);
 	};
 
-	// On mobile the auto-lock timeout also governs the autofill provider's keep-unlocked
-	// window; push it whenever the setting changes. No-op where there's no native provider.
+	// Here too, for a phone whose autofill missed a change.
 	useEffect(() => {
-		if (loaded) void autofill.setKeepUnlocked?.(keepUnlockedWindow(prefs.autoLockMinutes));
-	}, [loaded, prefs.autoLockMinutes, autofill]);
+		void autofill.autoLockChanged?.();
+	}, [autofill]);
+	const saveTimeout = async (minutes: number) => {
+		await update("autoLockMinutes", minutes);
+		await autofill.autoLockChanged?.();
+	};
 
 	// Desktop only; `available` is the adapter's presence rather than a target check, since there
 	// is nothing to start on a platform whose host decides when we run.
@@ -102,6 +106,51 @@ export function GeneralSection() {
 			cancelled = true;
 		};
 	}, [autofill]);
+
+	const timeout = (
+		<Row
+			icon={<Clock className="w-4 h-4 text-primary" />}
+			title={t`Auto-lock timeout`}
+			subtitle={
+				// "Never" still ends with the session: the key is only ever held in memory (#146).
+				prefs.autoLockMinutes === 0
+					? inBrowser
+						? t`Stays unlocked until you lock it or quit the browser.`
+						: target === "desktop"
+							? t`Stays unlocked until you lock it or quit Bramble.`
+							: t`Stays unlocked until you lock it or the app is closed.`
+					: autofill.autoLockChanged
+						? t`Lock the vault and require autofill auth after inactivity`
+						: t`Lock vault after inactivity`
+			}
+		>
+			<div className="w-40">
+				<SelectField
+					label={t`Timeout`}
+					value={String(prefs.autoLockMinutes)}
+					onChange={(e) => void saveTimeout(Number(e.target.value))}
+				>
+					{/* Most secure: lock the instant the UI is no longer in use. On mobile that's
+					    the moment the app is backgrounded (require auth on every fill); on the
+					    extension it's when the last popup/window closes. */}
+					{hasImmediateAutoLock && <option value="-1">{t`Immediate`}</option>}
+					<option value="5">{t`5 minutes`}</option>
+					<option value="15">{t`15 minutes`}</option>
+					<option value="30">{t`30 minutes`}</option>
+					<option value="60">{t`1 hour`}</option>
+					{/* No timeout: hold the vault open until a manual lock or the session ends
+					    (#188). OS screen-lock is governed by the separate toggle below. */}
+					<option value="0">
+						{inBrowser
+							? t`Until browser closes`
+							: target === "desktop"
+								? t`Until Bramble quits`
+								: t`Until app closes`}
+					</option>
+				</SelectField>
+			</div>
+		</Row>
+	);
 
 	// Prefs come from a quick local-storage read; hold the section until it
 	// resolves so the selects don't flash their defaults before snapping over.
@@ -130,50 +179,10 @@ export function GeneralSection() {
 						</div>
 					</>
 				)}
+				{perVault && timeout}
 			</Section>
 			<Section title={t`Locking`}>
-				<Row
-					icon={<Clock className="w-4 h-4 text-primary" />}
-					title={t`Auto-lock timeout`}
-					subtitle={
-						// "Never" still ends with the session: the key is only ever held in memory (#146).
-						prefs.autoLockMinutes === 0
-							? inBrowser
-								? t`Stays unlocked until you lock it or quit the browser.`
-								: target === "desktop"
-									? t`Stays unlocked until you lock it or quit Bramble.`
-									: t`Stays unlocked until you lock it or the app is closed.`
-							: autofill.setKeepUnlocked
-								? t`Lock the vault and require autofill auth after inactivity`
-								: t`Lock vault after inactivity`
-					}
-				>
-					<div className="w-40">
-						<SelectField
-							label={t`Timeout`}
-							value={String(prefs.autoLockMinutes)}
-							onChange={(e) => void update("autoLockMinutes", Number(e.target.value))}
-						>
-							{/* Most secure: lock the instant the UI is no longer in use. On mobile that's
-							    the moment the app is backgrounded (require auth on every fill); on the
-							    extension it's when the last popup/window closes. */}
-							{hasImmediateAutoLock && <option value="-1">{t`Immediate`}</option>}
-							<option value="5">{t`5 minutes`}</option>
-							<option value="15">{t`15 minutes`}</option>
-							<option value="30">{t`30 minutes`}</option>
-							<option value="60">{t`1 hour`}</option>
-							{/* No timeout: hold the vault open until a manual lock or the session ends
-							    (#188). OS screen-lock is governed by the separate toggle below. */}
-							<option value="0">
-								{inBrowser
-									? t`Until browser closes`
-									: target === "desktop"
-										? t`Until Bramble quits`
-										: t`Until app closes`}
-							</option>
-						</SelectField>
-					</div>
-				</Row>
+				{!perVault && timeout}
 
 				{/* Chromium and desktop: lock on OS screen-lock, independent of the timeout. On by
 				    default; turning it off is what makes "Never" truly stay unlocked on a trusted
@@ -225,7 +234,10 @@ export function GeneralSection() {
 				>
 					<Toggle
 						checked={prefs.breachCheckEnabled}
-						onChange={(enabled) => void update("breachCheckEnabled", enabled)}
+						onChange={(enabled) => {
+							if (enabled) askForBreachChecks();
+							void update("breachCheckEnabled", enabled);
+						}}
 						label={t`Toggle breach checks`}
 					/>
 				</Row>

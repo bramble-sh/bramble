@@ -1927,156 +1927,166 @@
         }
       }
     },
-    "This vault has no master password. Use Apple Watch.": {
-      "extractionState": "manual",
+    "This vault can't be unlocked here with only a master password. Use Apple Watch, or unlock it in Bramble.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This vault can't be unlocked here with only a master password. Use Apple Watch, or unlock it in Bramble."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Tresor hat kein Master-Passwort. Verwenden Sie die Apple Watch."
+            "value": "Dieser Tresor kann hier nicht mit nur einem Master-Passwort entsperrt werden. Verwenden Sie die Apple Watch oder entsperren Sie ihn in Bramble."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta caja fuerte no tiene contraseña maestra. Use el Apple Watch."
+            "value": "Esta caja fuerte no se puede desbloquear aquí solo con la contraseña maestra. Use Apple Watch o desbloquéela en Bramble."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce coffre n’a pas de mot de passe principal. Utilisez l’Apple Watch."
+            "value": "Ce coffre ne peut pas être déverrouillé ici avec seulement un mot de passe principal. Utilisez Apple Watch ou déverrouillez-le dans Bramble."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este cofre não tem senha mestra. Use o Apple Watch."
+            "value": "Este cofre não pode ser desbloqueado aqui apenas com uma senha mestra. Use o Apple Watch ou desbloqueie-o no Bramble."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo archivio non ha una password principale. Usi Apple Watch."
+            "value": "Questo archivio non può essere sbloccato qui solo con la password principale. Usi Apple Watch, oppure lo sblocchi in Bramble."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 보관함에는 마스터 비밀번호가 없습니다. Apple Watch를 사용하세요."
+            "value": "이 보관함은 마스터 비밀번호만으로는 여기서 잠금 해제할 수 없습니다. Apple Watch를 사용하거나 Bramble에서 잠금 해제하세요."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "এই ভল্টে কোনো মাস্টার পাসওয়ার্ড নেই। Apple Watch ব্যবহার করুন।"
+            "value": "এই ভল্ট এখানে শুধু মাস্টার পাসওয়ার্ড দিয়ে আনলক করা যাবে না। Apple Watch ব্যবহার করুন, অথবা এটি Bramble-এ আনলক করুন।"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У этого хранилища нет мастер-пароля. Используйте Apple Watch."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذه الخزنة ليس بها كلمة مرور رئيسية. استخدم Apple Watch."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این گاوصندوق رمز عبور اصلی ندارد. از Apple Watch استفاده کنید."
+            "value": "Здесь нельзя разблокировать это хранилище только с помощью мастер-пароля. Используйте Apple Watch или разблокируйте его в Bramble."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此保险库没有主密码。请使用 Apple Watch。"
+            "value": "此保险库无法在此处仅使用主密码解锁。请使用 Apple Watch，或在 Bramble 中解锁。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن فتح هذه الخزنة هنا بكلمة المرور الرئيسية وحدها. استخدم Apple Watch، أو افتحها في Bramble."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این گاوصندوق را نمی‌توان اینجا فقط با رمز عبور اصلی باز کرد. از Apple Watch استفاده کنید، یا آن را در Bramble باز کنید."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "אין לכספת זו סיסמה ראשית. יש להשתמש ב-Apple Watch."
+            "value": "לא ניתן לפתוח את הכספת הזו כאן באמצעות סיסמה ראשית בלבד. יש להשתמש ב-Apple Watch, או לפתוח אותה ב-Bramble."
           }
         }
       }
     },
-    "This vault has no master password. Use Touch ID.": {
-      "extractionState": "manual",
+    "This vault can't be unlocked here with only a master password. Use Touch ID, or unlock it in Bramble.": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This vault can't be unlocked here with only a master password. Use Touch ID, or unlock it in Bramble."
+          }
+        },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Tresor hat kein Master-Passwort. Verwenden Sie Touch ID."
+            "value": "Dieser Tresor kann hier nicht mit nur einem Master-Passwort entsperrt werden. Verwenden Sie Touch ID oder entsperren Sie ihn in Bramble."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta caja fuerte no tiene contraseña maestra. Use Touch ID."
+            "value": "Esta caja fuerte no se puede desbloquear aquí solo con la contraseña maestra. Use Touch ID o desbloquéela en Bramble."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce coffre n’a pas de mot de passe principal. Utilisez Touch ID."
+            "value": "Ce coffre ne peut pas être déverrouillé ici avec seulement un mot de passe principal. Utilisez Touch ID ou déverrouillez-le dans Bramble."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este cofre não tem senha mestra. Use o Touch ID."
+            "value": "Este cofre não pode ser desbloqueado aqui apenas com uma senha mestra. Use o Touch ID ou desbloqueie-o no Bramble."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo archivio non ha una password principale. Usi Touch ID."
+            "value": "Questo archivio non può essere sbloccato qui solo con la password principale. Usi Touch ID, oppure lo sblocchi in Bramble."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 보관함에는 마스터 비밀번호가 없습니다. Touch ID를 사용하세요."
+            "value": "이 보관함은 마스터 비밀번호만으로는 여기서 잠금 해제할 수 없습니다. Touch ID를 사용하거나 Bramble에서 잠금 해제하세요."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "এই ভল্টে কোনো মাস্টার পাসওয়ার্ড নেই। Touch ID ব্যবহার করুন।"
+            "value": "এই ভল্ট এখানে শুধু মাস্টার পাসওয়ার্ড দিয়ে আনলক করা যাবে না। Touch ID ব্যবহার করুন, অথবা এটি Bramble-এ আনলক করুন।"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У этого хранилища нет мастер-пароля. Используйте Touch ID."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذه الخزنة ليس بها كلمة مرور رئيسية. استخدم Touch ID."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این گاوصندوق رمز عبور اصلی ندارد. از Touch ID استفاده کنید."
+            "value": "Здесь нельзя разблокировать это хранилище только с помощью мастер-пароля. Используйте Touch ID или разблокируйте его в Bramble."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此保险库没有主密码。请使用 Touch ID。"
+            "value": "此保险库无法在此处仅使用主密码解锁。请使用 Touch ID，或在 Bramble 中解锁。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن فتح هذه الخزنة هنا بكلمة المرور الرئيسية وحدها. استخدم Touch ID، أو افتحها في Bramble."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این گاوصندوق را نمی‌توان اینجا فقط با رمز عبور اصلی باز کرد. از Touch ID استفاده کنید، یا آن را در Bramble باز کنید."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "אין לכספת זו סיסמה ראשית. יש להשתמש ב-Touch ID."
+            "value": "לא ניתן לפתוח את הכספת הזו כאן באמצעות סיסמה ראשית בלבד. יש להשתמש ב-Touch ID, או לפתוח אותה ב-Bramble."
           }
         }
       }

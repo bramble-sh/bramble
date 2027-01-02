@@ -1,11 +1,12 @@
 name: Android release
+run-name: Android ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
 # Builds, signs and publishes the Android APK from GitHub, so a release needs neither a Mac nor a
 # YubiKey. docs/ci-releases.md has the whole trade; this file is the Android half of it.
 #
 # Two jobs, split deliberately along the line of the key:
 #
 # - **build** holds no secret at all, which is what lets it use third-party actions for the
-#   toolchain. It runs the release gate, bumps the version, builds an UNSIGNED apk, and hands it
+#   toolchain. It bumps the version, builds an UNSIGNED apk, and hands it
 #   over with the files the release commit will carry and the commit they were built from.
 # - **publish** is the only job the keystore ever reaches, and it runs first-party actions only:
 #   a third-party action running beside a permanent key makes its supply chain ours. It waits on
@@ -110,7 +111,7 @@ jobs:
       # No cache, unlike ci.yml: a restored target/ would put objects in the apk that did not come
       # from this checkout, and this apk is about to be signed with a key that cannot be rotated.
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
 
@@ -122,7 +123,7 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      - name: Gate, bump and build
+      - name: Bump and build
         env:
           VERSION: ${{ inputs.version }}
         run: |
@@ -147,7 +148,7 @@ jobs:
     name: Sign and publish
     needs: [tested, build]
     runs-on: ubuntu-24.04
-    # The approval gate. Its secrets reach this job only after a required reviewer approves it.
+    # The approval gate. Its secrets reach this job only once it's approved (docs/ci-releases.md).
     environment: android-release
     permissions:
       contents: write
@@ -182,7 +183,7 @@ jobs:
       # contents:write and nothing else, so it may commit and may do nothing else. docs/ci-releases.md.
       - name: Token that may commit to main
         id: commit-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

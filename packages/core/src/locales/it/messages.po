@@ -67,6 +67,11 @@ msgstr "{0, plural, one {# allegato ripristinato con esso.} other {# allegati ri
 #~ msgid "{0, plural, one {# attachment the vault lists isn't in this backup, so it wasn't restored. An older backup may have it.} other {# attachments the vault lists aren't in this backup, so they weren't restored. An older backup may have them.}}"
 #~ msgstr "{0, plural, one {# allegato elencato nella cassaforte non è presente in questo backup, quindi non è stato ripristinato. Un backup precedente potrebbe contenerlo.} other {# allegati elencati nella cassaforte non sono presenti in questo backup, quindi non sono stati ripristinati. Un backup precedente potrebbe contenerli.}}"
 
+#. placeholder {0}: e.left
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{0, plural, one {# backup couldn't be deleted.} other {# backups couldn't be deleted.}}"
+msgstr "{0, plural, one {Impossibile eliminare # backup.} other {Impossibile eliminare # backup.}}"
+
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{0, plural, one {# backup target couldn't be opened, so it wasn't brought over.} other {# backup targets couldn't be opened, so they weren't brought over.}}"
@@ -97,7 +102,7 @@ msgstr "{0, plural, one {# dispositivo non si è ancora confermato. Apra Bramble
 msgid "{0, plural, one {# entry goes into the file, with its passkeys and history.} other {# entries go into the file, with their passkeys and history.}}"
 msgstr "{0, plural, one {# voce va nel file, con le relative passkey e cronologia.} other {# voci vanno nel file, con le relative passkey e cronologia.}}"
 
-#. placeholder {0}: results.length
+#. placeholder {0}: choices.length
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "{0, plural, one {# icon} other {# icons}}"
 msgstr "{0, plural, one {# icona} other {# icone}}"
@@ -194,6 +199,10 @@ msgstr "{0} usati"
 #~ msgid "{0} wants to use {keyName} from {vaultName}. {openVault} will lock."
 #~ msgstr "{0} vuole usare {keyName} da {vaultName}. {openVault} si bloccherà."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "{add} → {join}"
+msgstr "{add} → {join}"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "{affected, plural, one {Tag # entry} other {Tag # entries}}"
 msgstr "{affected, plural, one {Aggiungere tag a # voce} other {Aggiungere tag a # voci}}"
@@ -260,6 +269,10 @@ msgid "{caller} wants to sign in to a server with <0>{keyName}</0>"
 msgstr "{caller} desidera accedere a un server con <0>{keyName}</0>"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
+msgid "{caller} wants to use <0>{keyName}</0> from <1>{vaultName}</1>."
+msgstr "{caller} desidera utilizzare <0>{keyName}</0> da <1>{vaultName}</1>."
+
+#: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "{caller} wants to use <0>{keyName}</0> from <1>{vaultName}</1>. <2>{openVault}</2> will lock."
 msgstr "{caller} desidera utilizzare <0>{keyName}</0> da <1>{vaultName}</1>. <2>{openVault}</2> si bloccherà."
 
@@ -293,6 +306,10 @@ msgstr "{count, plural, one {# dispositivo} other {# dispositivi}}"
 msgid "{count, plural, one {# item} other {# items}}"
 msgstr "{count, plural, one {# elemento} other {# elementi}}"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {# older backup here still opens with your master password only.} other {# older backups here still open with your master password only.}}"
+msgstr "{count, plural, one {# backup meno recente qui si apre ancora con la sola password principale.} other {# backup meno recenti qui si aprono ancora con la sola password principale.}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# selezionato} other {# selezionati}}"
@@ -306,9 +323,17 @@ msgstr "{count, plural, one {# vault su questo dispositivo} other {# vault su qu
 msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
 msgstr "{count, plural, one {Copiare # elemento in} other {Copiare # elementi in}}"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {Delete # backup} other {Delete # backups}}"
+msgstr "{count, plural, one {Eliminare # backup} other {Eliminare # backup}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 #~ msgid "{count, plural, one {Delete # entry?} other {Delete # entries?}}"
 #~ msgstr "{count, plural, one {Eliminare # voce?} other {Eliminare # voci?}}"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {Delete it} other {Delete them}}"
+msgstr "{count, plural, one {Eliminarlo} other {Eliminarli}}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Move # entry to} other {Move # entries to}}"
@@ -371,6 +396,7 @@ msgstr "{held, plural, one {# voce risulta già presente nella cassaforte del de
 #~ msgstr "{held} voci risultavano simili a quelle già presenti nella cassaforte dell'app desktop, quindi sono rimaste nella vecchia cassaforte."
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
+#: packages/core/src/app/entry-modes/icon.tsx
 msgid "{hidden} more"
 msgstr "{hidden} altri"
 
@@ -387,6 +413,10 @@ msgstr "{hiddenCount, plural, one {# nascosto dal filtro corrente} other {# nasc
 #: packages/core/src/app/bulk-actions/export.tsx
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, one {# di loro è nascosto dal filtro corrente.} other {# di loro sono nascosti dal filtro corrente.}}"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} e i suoi sottodomini"
 
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -548,7 +578,7 @@ msgstr "{who} vuole usare le sue chiavi SSH"
 #. placeholder {0}: shown.imported.length
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "<0>{0}</0> items ready to import"
-msgstr "{0} elementi pronti per l'importazione"
+msgstr "<0>{0}</0> elementi pronti per l'importazione"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #~ msgid "$2 a month"
@@ -646,8 +676,12 @@ msgid "A device is trying to sync with this one."
 msgstr "Un dispositivo sta tentando di sincronizzarsi con questo dispositivo."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "A device used your pairing code. Approve only if it shows these exact symbols."
-msgstr "Un dispositivo ha utilizzato il suo codice di abbinamento. Lo approvi solo se mostra esattamente questi simboli."
+#~ msgid "A device used your pairing code. Approve only if it shows these exact symbols."
+#~ msgstr "Un dispositivo ha utilizzato il suo codice di abbinamento. Lo approvi solo se mostra esattamente questi simboli."
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "A file you save, or a code you write down"
+msgstr "Un file da salvare o un codice da annotare"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "A new address needs its credentials entered again."
@@ -673,6 +707,7 @@ msgstr "Una passkey su \"{name}\" è danneggiata, quindi non può essere esporta
 msgid "A security code is 3 or 4 digits."
 msgstr "Il codice di sicurezza è di 3 o 4 cifre."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "A security key needs two taps."
 msgstr "Una chiave di sicurezza richiede due tocchi."
@@ -692,6 +727,10 @@ msgstr "Un piccolo segno Bramble appare nel campo. Fai clic per vedere gli acces
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
 msgstr "Un token è composto da almeno 16 tra lettere, cifre, trattini o trattini bassi"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "A two-factor unlock method that no longer opened this vault was removed."
+msgstr "Un metodo di sblocco a due fattori che non apriva più questa cassaforte è stato rimosso."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -757,6 +796,7 @@ msgstr "Aggiungere codice 2FA"
 msgid "Add a backup target"
 msgstr "Aggiungere una destinazione di backup"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Add a device"
@@ -775,12 +815,20 @@ msgid "Add a key outside Bramble Desktop before you can turn off the master pass
 msgstr "Aggiunga una chiave al di fuori di Bramble Desktop prima di poter disattivare la password principale."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Add a key under Tap to unlock before you can turn off the master password."
-msgstr "Aggiunga una chiave nella sezione Toccare per sbloccare prima di poter disattivare la password principale."
+msgid "Add a key under Additional unlock methods before you can turn off the master password."
+msgstr "Aggiunga una chiave nella sezione Metodi di sblocco aggiuntivi prima di poter disattivare la password principale."
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#~ msgid "Add a key under Tap to unlock before you can turn off the master password."
+#~ msgstr "Aggiunga una chiave nella sezione Toccare per sbloccare prima di poter disattivare la password principale."
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add a new login"
 msgstr "Aggiungi un nuovo accesso"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Add a second factor"
+msgstr "Aggiungere un secondo fattore"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Add a security key"
@@ -792,9 +840,12 @@ msgid "Add a tag"
 msgstr "Aggiungere un tag"
 
 #: packages/core/src/app/components/VaultSwitcher.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Add a vault"
-msgstr "Aggiungi un vault"
+msgstr "Aggiungi una cassaforte"
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Add again"
@@ -817,6 +868,10 @@ msgstr "Aggiunga un backup o un'esportazione .bramble crittografati a questa cas
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 #~ msgid "Add an encrypted .bramble backup or export to this vault. Entries you already have aren't added twice."
 #~ msgstr "Aggiunga un backup .bramble crittografato o un file di esportazione .bramble crittografato a questo vault. Le voci già presenti non vengono aggiunte due volte."
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Add another"
+msgstr "Aggiungerne un altro"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Add another device"
@@ -843,6 +898,7 @@ msgid "Add it for me"
 msgstr "Aggiungerla per me"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Add key"
 msgstr "Aggiungere chiave"
 
@@ -908,6 +964,7 @@ msgid "Add your first item"
 msgstr "Aggiungi il primo elemento"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added {added}"
 msgstr "Aggiunto {added}"
 
@@ -962,6 +1019,10 @@ msgstr "Aggiungere un dispositivo richiede una password principale"
 msgid "Adding…"
 msgstr "Aggiunta…"
 
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
+msgid "Additional unlock methods"
+msgstr "Metodi di sblocco aggiuntivi"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "address"
 msgstr "indirizzo"
@@ -981,6 +1042,10 @@ msgstr "Addy necessita di un dominio prima di poter creare un alias."
 #: packages/core/src/app/components/ui/advanced-disclosure.tsx
 msgid "Advanced"
 msgstr "Avanzate"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "Opzioni avanzate"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
@@ -1056,6 +1121,10 @@ msgstr "Consentire l'accesso alternativo con codice del dispositivo"
 msgid "Allow this use of {keyName}?"
 msgstr "Consentire questo utilizzo di {keyName}?"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Almost linked"
+msgstr "Quasi collegato"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already have an account number?"
 msgstr "Ha già un numero di account?"
@@ -1076,6 +1145,10 @@ msgstr "Lo sta già usando sugli altri dispositivi?"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Also lock the vault whenever your computer's screen locks, whatever the timeout."
 #~ msgstr "Blocca il caveau anche quando lo schermo del computer si blocca, indipendentemente dal timeout."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Also stop using a server its owner runs:"
+msgstr "Smettere di usare anche un server gestito dal proprietario del dispositivo:"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -1105,6 +1178,10 @@ msgstr "Un endpoint che restituisce i propri server ICE in formato JSON. Predefi
 msgid "An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again."
 msgstr "La voce a cui appartengono questi allegati è stata eliminata su un altro dispositivo, quindi non è stato importato nulla. Scelga di nuovo il file."
 
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "An older version of Bramble had added a way to unlock without your second factor. It was removed."
+msgstr "Una versione precedente di Bramble aveva aggiunto un modo per sbloccare senza il suo secondo fattore. È stato rimosso."
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Anchor"
 msgstr "Ancora"
@@ -1124,6 +1201,10 @@ msgstr "Un altro accesso usa questa password"
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "Un'altra finestra di salvataggio era già aperta. Riprovi."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "Ovunque sul sito"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -1235,8 +1316,8 @@ msgid "Ask to save a sign-in that Bramble doesn't have yet."
 msgstr "Chiedere di salvare un accesso che Bramble non ha ancora."
 
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
-msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
-msgstr "Chiede a macOS di tenere Bramble fuori dagli screenshot e dalla condivisione dello schermo. Molte app lo ignorano."
+#~ msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
+#~ msgstr "Chiede a macOS di tenere Bramble fuori dagli screenshot e dalla condivisione dello schermo. Molte app lo ignorano."
 
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
 #~ msgid "Asks once on the vault list."
@@ -1347,7 +1428,11 @@ msgstr "Suggerimenti AutoFill"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "Evitare caratteri simili (0 O l 1)"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+#: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Back"
 msgstr "Indietro"
 
@@ -1384,6 +1469,7 @@ msgstr "Eseguire il backup allo sblocco di questa cassaforte"
 msgid "Backup folder (optional)"
 msgstr "Cartella di backup (opzionale)"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Backup's master password"
 msgstr "Password principale del backup"
@@ -1412,6 +1498,10 @@ msgstr "Palla"
 msgid "Banana"
 msgstr "Banana"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "Dominio base"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Before you continue, three things change and none of them can be undone:"
 #~ msgstr "Prima di continuare, tre cose cambiano e nessuna può essere annullata:"
@@ -1429,7 +1519,6 @@ msgid "Bicycle"
 msgstr "Bicicletta"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Biometric unlock"
 msgstr "Sblocco biometrico"
 
@@ -1624,6 +1713,10 @@ msgstr "Trasferisci i tuoi login, carte e note da un altro gestore"
 #~ msgid "Browser extension"
 #~ msgstr "Estensione browser"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "solo estensione del browser"
+
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
 msgstr "Browser"
@@ -1660,6 +1753,14 @@ msgstr "Cactus"
 msgid "Cake"
 msgstr "Torta"
 
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
+msgid "Can't confirm? Remove this device from another one instead."
+msgstr "Non riesce a confermare? Rimuova questo dispositivo da un altro invece."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Can't find {addVault}?"
+msgstr "Non trova {addVault}?"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Can't reach Bramble right now."
 msgstr "Impossibile raggiungere Bramble al momento."
@@ -1671,6 +1772,10 @@ msgstr "Impossibile raggiungere la casella; nuovo tentativo a breve"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Can't save this code"
 msgstr "Impossibile salvare questo codice"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Can't scan it?"
+msgstr "Non può scansionarlo?"
 
 #: packages/core/src/app/entry-modes/unknown.tsx
 msgid "Can't show this entry"
@@ -1684,6 +1789,7 @@ msgstr "Impossibile usare {0}: {1}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/components/SshAgentRequests.tsx
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
@@ -1692,7 +1798,9 @@ msgstr "Impossibile usare {0}: {1}"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
@@ -1701,6 +1809,7 @@ msgstr "Impossibile usare {0}: {1}"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -1822,6 +1931,10 @@ msgstr "Verifica che questi corrispondano all'app desktop"
 msgid "Check this matches"
 msgstr "Verificare la corrispondenza"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Check your key file"
+msgstr "Controllare il file chiave"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Checked for breaches {when}"
 msgstr "Controllo violazioni eseguito {when}"
@@ -1834,6 +1947,7 @@ msgstr "Controllo violazioni appena eseguito"
 msgid "Checking for breaches…"
 msgstr "Verifica delle violazioni…"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checking…"
 msgstr "Verifica in corso…"
@@ -1888,9 +2002,21 @@ msgstr "Scegliere un altro file"
 #~ msgid "Choose built-in"
 #~ msgstr "Scegliere icona integrata"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose key file"
+msgstr "Scegliere file chiave"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose the file instead"
+msgstr "Scegliere il file invece"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Choose the vault these items should go into"
 msgstr "Scegliere la cassaforte in cui inserire questi elementi"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Choose the vault's name at the top."
+msgstr "Scelga il nome della cassaforte in alto."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Choose where to save this 2FA code."
@@ -1907,6 +2033,10 @@ msgstr "Scegliere dove conservare i backup crittografati."
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 #~ msgid "Choose where to store your encrypted vault and pick a master password."
 #~ msgstr "Scegliere dove archiviare il vault crittografato e impostare una password principale."
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose your key file."
+msgstr "Scelga il suo file chiave."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Choose..."
@@ -1935,7 +2065,6 @@ msgstr "Orologio"
 #: packages/core/src/app/components/ui/modal.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Close"
 msgstr "Chiudere"
 
@@ -2019,6 +2148,11 @@ msgstr "Azienda"
 msgid "Compare versions"
 msgstr "Confrontare versioni"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgctxt "kind of device"
+msgid "Computer"
+msgstr "Computer"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -2030,6 +2164,7 @@ msgstr "Conferma"
 #~ msgstr "Confermare la disconnessione"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Confirm here and approve in the desktop app, only if both show the same symbols."
 msgstr "Confermi qui e approvi nell'app desktop, solo se entrambe mostrano gli stessi simboli."
 
@@ -2052,6 +2187,7 @@ msgid "Confirm master password"
 msgstr "Confermare la password principale"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Confirm new password"
 msgstr "Confermare la nuova password"
 
@@ -2100,8 +2236,12 @@ msgid "Confirm your new password"
 msgstr "Confermare la nuova password"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
-msgid "Confirmed. Sign in again on {rp}."
-msgstr "Confermato. Acceda di nuovo su {rp}."
+msgid "Confirmed"
+msgstr "Confermato"
+
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+#~ msgid "Confirmed. Sign in again on {rp}."
+#~ msgstr "Confermato. Acceda di nuovo su {rp}."
 
 #: packages/core/src/app/components/ReauthField.tsx
 msgid "Confirming with your key continues in a window."
@@ -2167,6 +2307,7 @@ msgstr "Collegare un browser richiede una password principale. Prima ne attivi u
 #~ msgid "Connecting continues in a window, which stays open while you switch to the desktop app."
 #~ msgstr "La connessione continua in una finestra, che resta aperta mentre si passa all'app desktop."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Connecting to your other device…"
 msgstr "Connessione all'altro dispositivo in corso…"
@@ -2184,6 +2325,7 @@ msgstr "Contenuto"
 msgid "contents"
 msgstr "Contenuti"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -2205,6 +2347,7 @@ msgid "Controls which URLs this entry will offer credentials for."
 msgstr "Controlla gli URL per i quali questa voce fornirà le credenziali."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Copied"
 msgstr "Copiato"
@@ -2248,7 +2391,6 @@ msgstr "Copia il codice 2FA di un login quando lo si compila"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy"
 msgstr "Copia"
 
@@ -2273,6 +2415,10 @@ msgstr "Copiare i codici 2FA durante la compilazione"
 msgid "Copy code {0}"
 msgstr "Copiare il codice {0}"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Copy full code"
+msgstr "Copia il codice completo"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy log"
 msgstr "Copiare log"
@@ -2289,7 +2435,7 @@ msgstr "Copiare la password precedente"
 msgid "Copy shell line"
 msgstr "Copiare la riga shell"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Copy short code"
 msgstr "Copia codice breve"
 
@@ -2329,6 +2475,7 @@ msgstr "Impossibile raggiungere l'app desktop."
 msgid "Could not sync with the desktop app."
 msgstr "Impossibile sincronizzare con l'app desktop."
 
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Couldn't archive this entry. Try again."
 msgstr "Impossibile archiviare questa voce. Riprovare."
@@ -2337,7 +2484,7 @@ msgstr "Impossibile archiviare questa voce. Riprovare."
 msgid "Couldn't check for breaches"
 msgstr "Impossibile verificare le violazioni"
 
-#. placeholder {0}: (e as Error).message
+#. placeholder {0}: errorMessage(e)
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Couldn't export the backup: {0}"
 msgstr "Impossibile esportare il backup: {0}"
@@ -2346,6 +2493,10 @@ msgstr "Impossibile esportare il backup: {0}"
 msgid "Couldn't let it in."
 msgstr "Non è stato possibile autorizzarne l'accesso."
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Couldn't lock {label}."
+msgstr "Impossibile bloccare {label}."
+
 #: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
 msgid "Couldn't open it. Try again."
 msgstr "Non è stato possibile aprirlo. Riprovi."
@@ -2353,6 +2504,10 @@ msgstr "Non è stato possibile aprirlo. Riprovi."
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "Impossibile aprire questo database."
+
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Couldn't open this file."
+msgstr "Impossibile aprire questo file."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't open this vault. The file may be missing or unreadable."
@@ -2391,6 +2546,7 @@ msgstr "Non è stato possibile rimuoverlo. È cambiato: controlli di nuovo."
 msgid "Couldn't restore this backup."
 msgstr "Impossibile ripristinare questo backup."
 
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Couldn't restore this entry. Try again."
 msgstr "Impossibile ripristinare questa voce. Riprovare."
@@ -2435,6 +2591,7 @@ msgstr "Impossibile verificare la chiave. Riprovare."
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Couldn't write the file."
 msgstr "Impossibile scrivere il file."
 
@@ -2457,6 +2614,11 @@ msgstr "Contea"
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Create"
 msgstr "Crea"
+
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Create a new vault"
+msgstr "Crea una nuova cassaforte"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 #~ msgid "Create a new vault alongside your existing ones, with its own master password."
@@ -2488,21 +2650,21 @@ msgid "Create and store passkeys for websites that offer them. Bramble becomes y
 msgstr "Creare e archiviare passkey per i siti web che le offrono. Bramble diventa il suo fornitore di passkey."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Create another vault"
-msgstr "Creare un'altra vault"
+#~ msgid "Create another vault"
+#~ msgstr "Creare un'altra vault"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
-msgid "Create new vault"
-msgstr "Creare una nuova vault"
+#~ msgid "Create new vault"
+#~ msgstr "Creare una nuova vault"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Create vault"
 msgstr "Crea vault"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Create your vault"
-msgstr "Creare la propria cassaforte"
+#~ msgid "Create your vault"
+#~ msgstr "Creare la propria cassaforte"
 
 #. placeholder {0}: formatDateTime(entry.createdAt)
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2559,6 +2721,7 @@ msgid "Dark"
 msgstr "Scuro"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "Predefinito"
 
@@ -2643,6 +2806,7 @@ msgstr "Elimina la cassaforte solo da questo dispositivo. L'operazione non può 
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -2694,6 +2858,10 @@ msgstr "Codice di accesso del dispositivo"
 msgid "Devices"
 msgstr "Dispositivi"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Did someone else use this vault?"
+msgstr "Qualcun altro ha usato questa cassaforte?"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Digits"
 msgstr "Cifre"
@@ -2734,6 +2902,10 @@ msgstr "Disconnetta questo dispositivo dalla sincronizzazione prima di disattiva
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
 msgstr "Ignorare"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Does the other device show these?"
+msgstr "L'altro dispositivo mostra questi simboli?"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Doesn't renew"
@@ -2891,7 +3063,12 @@ msgstr "Email"
 msgid "Email alias"
 msgstr "Alias email"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Email aliases: {aliasServer}"
+msgstr "Alias email: {aliasServer}"
+
 #: packages/core/src/app/components/ReauthField.tsx
+#: packages/core/src/app/components/VaultKeyFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
@@ -2932,6 +3109,19 @@ msgstr "Endpoint"
 msgid "Enter a new password"
 msgstr "Inserisci una nuova password"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "Inserisci un'espressione regolare."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a website, like example.com"
+msgstr "Inserisca un sito web, come example.com"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Enter an email, like name@example.com"
+msgstr "Inserisca un'email, come nome@example.com"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "Inserire il codice"
@@ -2948,6 +3138,10 @@ msgstr "Inserire solo l'indirizzo del server, ad esempio https://mailbox.example
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter master password"
 msgstr "Inserire la password principale"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Enter the day, month and year"
+msgstr "Inserisca il giorno, il mese e l'anno"
 
 #. placeholder {0}: link.summary.name
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -2994,6 +3188,10 @@ msgstr "Inserisca il suo codice di emergenza"
 msgid "Enter your emergency code. Older copies call it a recovery code."
 msgstr "Inserisca il suo codice di emergenza. Le copie precedenti lo chiamano codice di ripristino."
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Enter your key file's code."
+msgstr "Inserisca il codice del suo file chiave."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Enter your key's PIN. Then hold your key to your phone, or plug it in."
 msgstr "Inserisca il PIN della sua chiave. Quindi avvicini la chiave al telefono o la colleghi."
@@ -3005,6 +3203,10 @@ msgstr "Inserisca la sua password principale per consentire a questo dispositivo
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "Enter your master password so your other devices can sync with this one."
 msgstr "Inserisca la sua password principale per consentire ai suoi altri dispositivi di sincronizzarsi con questo dispositivo."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Enter your master password there"
+msgstr "Inserisca lì la sua password principale"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to add the new device."
@@ -3042,6 +3244,7 @@ msgstr "Inserisca la sua password principale per completare la protezione della 
 #~ msgid "Enter your recovery code to unlock. After signing in, generate a new one in Settings."
 #~ msgstr "Inserisca il codice di ripristino per sbloccare. Dopo aver effettuato l'accesso, generi un nuovo codice nelle Impostazioni."
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
@@ -3086,6 +3289,10 @@ msgid "Everything in this file is already in your vault."
 msgstr "Tutto il contenuto di questo file è già nella sua cassaforte."
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "Esatta"
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
 msgstr "Hostname esatto (e porta, se presente nell'URL)"
 
@@ -3110,9 +3317,14 @@ msgid "Expires"
 msgstr "Scadica"
 
 #. placeholder {0}: mmss(secondsLeft)
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Expires in {0}"
+msgstr "Scade tra {0}"
+
+#. placeholder {0}: mmss(secondsLeft)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Expires in {0} · keep this window open until pairing finishes"
-msgstr "Scade tra {0} · Tenga questa finestra aperta fino al completamento dell'abbinamento"
+#~ msgid "Expires in {0} · keep this window open until pairing finishes"
+#~ msgstr "Scade tra {0} · Tenga questa finestra aperta fino al completamento dell'abbinamento"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Expires in {minutes}:{seconds}. It can only be used once."
@@ -3301,6 +3513,10 @@ msgstr "Formattazione"
 msgid "Frequency"
 msgstr "Frequenza"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "From a backup or another app"
+msgstr "Da un backup o da un'altra app"
+
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "General"
 msgstr "Generale"
@@ -3477,6 +3693,10 @@ msgstr "Nascondi la chiave privata"
 msgid "Hide value"
 msgstr "Nascondi il valore"
 
+#: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
+msgid "Hides Bramble from screenshots and screen sharing. Some apps can still capture it."
+msgstr "Nasconde Bramble dagli screenshot e dalla condivisione dello schermo. Alcune app possono comunque catturarlo."
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "Hides them from the list and autofill."
 msgstr "Li nasconde dall'elenco e dal riempimento automatico."
@@ -3511,6 +3731,7 @@ msgstr "Miele"
 msgid "Horse"
 msgstr "Cavallo"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "Host"
@@ -3535,6 +3756,18 @@ msgstr "Clessidra"
 #~ msgid "How will you unlock on this device?"
 #~ msgstr "Come desidera sbloccare su questo dispositivo?"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can read this API key."
+msgstr "http:// non è cifrato. Chiunque nella rete può leggere questa chiave API."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can read this password."
+msgstr "http:// non è cifrato. Chiunque nella rete può leggere questa password."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can see and change what is sent."
+msgstr "http:// non è cifrato. Chiunque nella rete può vedere e modificare ciò che viene inviato."
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Hyphen (-)"
 msgstr "Trattino (-)"
@@ -3550,6 +3783,10 @@ msgstr "Ho salvato, continua"
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "Icon"
 msgstr "Icona"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Icons in this vault"
+msgstr "Icone in questa cassaforte"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Identity"
@@ -3642,8 +3879,8 @@ msgstr "Nella scheda Compilazione automatica, apra gli strumenti di sviluppo del
 #~ msgstr "Nell'estensione Bramble, prema Link nella prima schermata oppure apra Impostazioni → App desktop. Entrambe le schermate mostreranno quindi gli stessi simboli."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
-msgstr "Nell'estensione Bramble, prema Collega nella prima schermata oppure apra Impostazioni → Sincronizzazione → App desktop."
+#~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
+#~ msgstr "Nell'estensione Bramble, prema Collega nella prima schermata oppure apra Impostazioni → Sincronizzazione → App desktop."
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app. Both screens will then show the same symbols."
@@ -3654,6 +3891,10 @@ msgstr "Nell'estensione Bramble, prema Collega nella prima schermata oppure apra
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
 msgstr "Nell'app desktop, apra Impostazioni → Sincronizzazione → Browser, scelga Collegare un browser, quindi prema Collega qui."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "In this vault"
+msgstr "In questa cassaforte"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "In use:"
 msgstr "In uso:"
@@ -3662,6 +3903,8 @@ msgstr "In uso:"
 msgid "Include a number"
 msgstr "Includere un numero"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/hooks/useVault.tsx
 msgid "Incorrect emergency code"
 msgstr "Codice di emergenza errato"
@@ -3677,6 +3920,10 @@ msgstr "Password principale errata"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Incorrect master password for this backup."
 msgstr "Password principale errata per questo backup."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "Incorrect master password, or it also needs your second factor."
+msgstr "Password principale errata, oppure richiede anche il suo secondo fattore."
 
 #: packages/core/src/hooks/useVault.tsx
 #~ msgid "Incorrect recovery code"
@@ -3699,9 +3946,13 @@ msgstr "Interrotto: Bramble è stato chiuso prima che questo backup fosse confer
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "Interrotto: Bramble è stato chiuso prima che questo backup fosse confermato. Tocchi Esegui backup ora per riprovare."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "Espressione regolare non valida."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Is this your device?"
-msgstr "È questo il suo dispositivo?"
+#~ msgid "Is this your device?"
+#~ msgstr "È questo il suo dispositivo?"
 
 #. placeholder {0}: approval.label
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -3710,8 +3961,8 @@ msgstr "È questo il suo dispositivo?"
 
 #. placeholder {0}: approval.label
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "It calls itself \"{0}\". Only the symbols above prove who it is."
-msgstr "Si fa chiamare \\\""
+#~ msgid "It calls itself \"{0}\". Only the symbols above prove who it is."
+#~ msgstr "Si fa chiamare \"{0}\". Solo i simboli qui sopra dimostrano chi è."
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "It holds {extra} passkeys the version shown doesn't."
@@ -3750,6 +4001,11 @@ msgstr "Resta in Dispositivi finché non viene rimosso da lì."
 msgid "it's in an old encrypted format"
 msgstr "è in un vecchio formato cifrato"
 
+#. It: the Link button, named in the title above
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "It's on the Bramble extension's first screen, or in Settings → Sync → Desktop app."
+msgstr "Si trova nella prima schermata dell'estensione Bramble, oppure in Impostazioni → Sincronizzazione → App desktop."
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Italic"
 msgstr "Corsivo"
@@ -3780,16 +4036,20 @@ msgid "Its address changed since its credentials were saved. Edit the target and
 msgstr "L'indirizzo è cambiato da quando sono state salvate le credenziali. Modifichi la destinazione e le inserisca nuovamente."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
-msgstr "Le sue credenziali sono state inserite in un altro archivio, quindi questo non può aprirle. Modifichi la destinazione e le inserisca di nuovo per eseguire subito il backup."
+#~ msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
+#~ msgstr "Le sue credenziali sono state inserite in un altro archivio, quindi questo non può aprirle. Modifichi la destinazione e le inserisca di nuovo per eseguire subito il backup."
 
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 #~ msgid "Its entries and files are in the desktop's vault now."
 #~ msgstr "Le sue voci e i suoi file sono ora nella cassaforte del desktop."
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-msgid "Its light is blinking. Touch it to continue."
-msgstr "La sua spia lampeggia. Tocchi la chiave per continuare."
+#~ msgid "Its light is blinking. Touch it to continue."
+#~ msgstr "La sua spia lampeggia. Tocchi la chiave per continuare."
+
+#: packages/core/src/app/screens/Settings/components/CombineResult.tsx
+msgid "Its mailbox wasn't brought over. It is still set up in the old vault."
+msgstr "La sua casella non è stata trasferita. È ancora configurata nella vecchia cassaforte."
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Its password is different from the version shown."
@@ -3803,15 +4063,15 @@ msgstr "la sua chiave privata è su una chiave di sicurezza"
 msgid "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
 msgstr "I metodi di sblocco di questa cassaforte non sono quelli salvati l'ultima volta su questo dispositivo. Potrebbe essere stata ripristinata una copia precedente per recuperare una password o una chiave di sicurezza che è stata sostituita."
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Join a device"
 msgstr "Unisciti a un dispositivo"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Join from another device"
-msgstr "Collegarsi da un altro dispositivo"
+#~ msgid "Join from another device"
+#~ msgstr "Collegarsi da un altro dispositivo"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Join vault"
@@ -3820,6 +4080,10 @@ msgstr "Aggiungi vault"
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
 msgstr "L'esportazione KDBX non è disponibile qui."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Keep"
+msgstr "Conservare"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Keep a copy in {here}"
@@ -3877,7 +4141,7 @@ msgstr "Tenga questa schermata aperta fino al completamento dell'abbinamento."
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "Conservi questo codice in un luogo sicuro e offline. Chiunque lo possieda può sbloccare la sua cassaforte ed è l'unico modo per accedere di nuovo se resta bloccato fuori."
 
-#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
 msgstr "Password principale KeePass"
 
@@ -3897,9 +4161,18 @@ msgstr "Mantiene Bramble fuori dagli screenshot, dalla condivisione dello scherm
 msgid "Key"
 msgstr "Chiave"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Key file"
+msgstr "File chiave"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Key file (optional)"
 msgstr "File chiave (opzionale)"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Key file code"
+msgstr "Codice del file chiave"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Key name (optional)"
@@ -4065,6 +4338,8 @@ msgstr "Colleghi la cassaforte invece di creare una nuova cassaforte."
 msgid "Link the desktop app to attach files"
 msgstr "Collegare l'app desktop per allegare file"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Link your desktop app"
 msgstr "Collega l'app desktop"
@@ -4078,6 +4353,15 @@ msgstr "Collegato"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Linked {0}"
 msgstr "Collegato {0}"
+
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Linked app"
+msgstr "App collegata"
+
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+msgid "Linked apps"
+msgstr "App collegate"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Linked to the Bramble desktop app."
@@ -4108,9 +4392,22 @@ msgid "Lion"
 msgstr "Leone"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
-#: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
-msgstr "Bloccare"
+msgstr "Lucchetto"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+#: packages/core/src/app/components/VaultKeyHints.tsx
+msgctxt "lock the vault"
+msgid "Lock"
+msgstr "Blocca"
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Lock {label}"
+msgstr "Blocca {label}"
+
+#: packages/core/src/app/layouts/AppLayout.tsx
+msgid "Lock all vaults"
+msgstr "Blocca tutte le casseforti"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -4208,6 +4505,10 @@ msgstr "Casella terminata il {date}"
 #~ msgid "Mailbox time ends {date}"
 #~ msgstr "Tempo della casella termina il {date}"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Mailbox: {mailboxServer}"
+msgstr "Casella: {mailboxServer}"
+
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make Bramble your default password manager"
 msgstr "Impostare Bramble come gestore di password predefinito"
@@ -4271,6 +4572,10 @@ msgstr "Password principale impostata."
 msgid "Master password updated."
 msgstr "Password principale aggiornata."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "Rilevamento corrispondenza"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "Tag corrispondenti"
@@ -4320,6 +4625,7 @@ msgid "Moon"
 msgstr "Luna"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "Altre opzioni"
 
@@ -4327,7 +4633,7 @@ msgstr "Altre opzioni"
 msgid "Move"
 msgstr "Spostare"
 
-#: packages/core/src/app/entry-modes/custom-fields.tsx
+#: packages/core/src/app/components/ui/sort-row.tsx
 msgid "Move {name}"
 msgstr "Spostare {name}"
 
@@ -4395,13 +4701,17 @@ msgstr "Nome Z-A"
 msgid "Name, address, phone and email"
 msgstr "Nome, indirizzo, telefono ed email"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Need help?"
+msgstr "Serve aiuto?"
+
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "Richiede la password principale"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-#~ msgid "Never"
-#~ msgstr "Mai"
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "Mai"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -4414,6 +4724,10 @@ msgstr "Nuova {modeLabel}"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "Nuovo login"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "New master password (optional)"
+msgstr "Nuova password principale (facoltativo)"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "New password"
@@ -4440,6 +4754,10 @@ msgstr "Nessun elemento archiviato trovato corrispondente alla ricerca."
 #~ msgid "No authenticator QR code found on the page. Make sure it's visible, then retry, or paste the setup key."
 #~ msgstr "Nessun codice QR dell'autenticatore trovato sulla pagina. Assicurati che sia visibile, quindi riprova o incolla la chiave di configurazione."
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "No browsers linked"
+msgstr "Nessun browser collegato"
+
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "No built-in icon matches."
 msgstr "Nessuna icona integrata corrisponde."
@@ -4453,8 +4771,16 @@ msgstr "Ancora nessun codice di emergenza."
 #~ msgstr "Non c'è ancora nessun codice di emergenza. Ne generi uno come metodo di accesso di riserva."
 
 #: packages/core/src/app/entry-modes/icon.tsx
+msgid "No icon in this vault matches."
+msgstr "Nessuna icona in questa cassaforte corrisponde."
+
+#: packages/core/src/app/entry-modes/icon.tsx
 msgid "No image"
 msgstr "Nessuna immagine"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No images in this vault yet."
+msgstr "Ancora nessuna immagine in questa cassaforte."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
@@ -4517,6 +4843,10 @@ msgstr "Nessuna proposta di salvataggio su questo sito"
 #~ msgid "No save card on this site. Remove to start prompting again."
 #~ msgstr "Nessuna carta salvata su questo sito. Rimuovi per ricominciare il prompt."
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "No security key answered. Try again."
+msgstr "Nessuna chiave di sicurezza ha risposto. Riprovi."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
 msgstr "Nessuna chiave di sicurezza è registrata per questa cassaforte."
@@ -4533,6 +4863,10 @@ msgstr "Nessun trasferimento in attesa. Avvii un trasferimento dall'altra app e 
 #: packages/core/src/hooks/useVault.tsx
 msgid "No vault is selected."
 msgstr "Nessun vault selezionato."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "No, reject"
+msgstr "No, rifiuta"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/identity.tsx
@@ -4593,12 +4927,25 @@ msgid "Not linked"
 msgstr "Non collegato"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Not now"
 msgstr "Non ora"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "Non su {hostLabel}"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "Non ancora su questo dispositivo. In attesa di un dispositivo che ce l'ha."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "Non su questo sito"
+
+#: packages/core/src/hooks/useSaveWait.tsx
+msgid "Not saved. Bramble is still writing another change to this vault. Try again in a moment."
+msgstr "Non salvato. Bramble sta ancora scrivendo un'altra modifica in questa cassaforte. Riprovi tra un momento."
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -4685,6 +5032,10 @@ msgstr "Niente da importare"
 msgid "Nothing was linked."
 msgstr "Non è stato collegato nulla."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "In nessun altro posto sul sito"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "Elenco numerato"
@@ -4731,15 +5082,28 @@ msgstr "Offrire accessi salvati, carte e password generate in un menu a discesa 
 #~ msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page. When off, copy from the vault instead."
 #~ msgstr "Offrire accessi salvati, carte e password generate in un menu a discesa sulla pagina. Quando è disattivata, copiare invece dalla cassaforte."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "Proponi questo accesso"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "Offerta di salvare i login"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Older key. Add it again for better protection."
+msgstr "Chiave meno recente. La aggiunga di nuovo per una protezione migliore."
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Older version on the other device? Compare this instead:"
 msgstr "Versione più vecchia sull’altro dispositivo? Confronti invece questo:"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Older version there?"
+msgstr "Lì c'è una versione precedente?"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "On"
@@ -4749,9 +5113,37 @@ msgstr "Attivo"
 msgid "On · until {date}"
 msgstr "Attivo · fino al {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "Sugli indirizzi che corrispondono a un pattern"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "Sugli indirizzi che iniziano con questo"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "On for this vault, so its backups need it too"
+msgstr "Attiva per questa cassaforte, quindi ne hanno bisogno anche i suoi backup"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "Su questo computer"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "Solo su questo indirizzo esatto"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "Solo su questo host"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "On your other devices, change the master password to your new one first."
+msgstr "Sugli altri dispositivi, cambi prima la password principale con quella nuova."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
+msgstr "Uno dei metodi di sblocco di questa cassaforte non può passare a una nuova password, quindi non è cambiato nulla. Aggiorni Bramble, e poi riprovi."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
@@ -4765,9 +5157,17 @@ msgstr "L'accesso con un clic per {name} sarà disponibile in un futuro aggiorna
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "Solo {brand} può eseguire lo sblocco. L'aggiunta o la rimozione di un volto o di un'impronta digitale disattiva questa funzione."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "Solo {hostLabel}"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only {name} can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
 #~ msgstr "Solo {name} può sbloccare. L'aggiunta o la rimozione di un volto o di un'impronta digitale disattiva questa funzione, che potrà essere riattivata con la password principale."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Only a security key works here. Try again with one."
+msgstr "Qui funziona solo una chiave di sicurezza. Riprovi con una chiave di sicurezza."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Only Face ID or a fingerprint can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
@@ -4782,6 +5182,10 @@ msgstr "Solo {brand} può eseguire lo sblocco. L'aggiunta o la rimozione di un v
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Solo per un {0} self-hosted. Lasciare vuoto per utilizzare il servizio ospitato."
 
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "Corrisponde solo nell'estensione del browser. Le app native non suggeriranno questo URL."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
 msgstr "Solo gli allegati in questo file sono nuovi. Colleghi questo browser all'app desktop Bramble per aggiungerli."
@@ -4789,6 +5193,10 @@ msgstr "Solo gli allegati in questo file sono nuovi. Colleghi questo browser all
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "Solo questo dispositivo"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "Solo questo host"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #~ msgid "Only used to add the key. Bramble never stores it."
@@ -4815,6 +5223,10 @@ msgstr "Solo il suo codice di accesso può eseguire lo sblocco. L'aggiunta o la 
 msgid "Open"
 msgstr "Aprire"
 
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+msgid "Open {appName}"
+msgstr "Apri {appName}"
+
 #: packages/core/src/app/components/EntryRow.tsx
 #~ msgid "Open {name}"
 #~ msgstr "Apri {name}"
@@ -4829,8 +5241,13 @@ msgstr "Aprire {vaultName}?"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
-msgstr "Apri <0>{0}</0> come archivio su questo dispositivo. Inserisci la sua password principale."
+msgid "Open <0>{0}</0> as the vault on this device."
+msgstr "Aprire <0>{0}</0> come cassaforte su questo dispositivo."
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
+#~ msgstr "Apri <0>{0}</0> come archivio su questo dispositivo. Inserisci la sua password principale."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Open a Bramble backup, or bring your passwords from another app."
@@ -4848,6 +5265,10 @@ msgstr "Aprire l'allegato"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on that device and enter your master password there."
 msgstr "Apra Bramble su quel dispositivo e vi inserisca la sua password principale."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Open Bramble on the other computer and choose {path}"
+msgstr "Apra Bramble sull'altro computer e scelga {path}"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #~ msgid "Open Bramble on this computer, go to Settings → Sync → Browsers and choose Connect a browser, then press Link. Both screens will show the same symbols."
@@ -4877,6 +5298,10 @@ msgstr "Apra Bramble sull'altro dispositivo e scansioni il codice, oppure lo ins
 msgid "Open Bramble on your other devices and enter your master password there."
 msgstr "Apra Bramble sui suoi altri dispositivi e inserisca lì la sua password principale."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Open Bramble on your phone and tap {path}"
+msgstr "Apra Bramble sul suo telefono e tocchi {path}"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Open database"
 msgstr "Apri database"
@@ -4884,6 +5309,10 @@ msgstr "Apri database"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Open Email Protection settings"
 msgstr "Aprire le impostazioni di Email Protection"
+
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Open file"
+msgstr "Aprire file"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
@@ -4897,8 +5326,13 @@ msgstr "Aprire comunque"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/OptionsApp.tsx
-msgid "Open it from the {0} popup and unlock it with its master password."
-msgstr "La apra dal popup di {0} e la sblocchi con la sua password principale."
+msgid "Open it from the {0} popup and unlock it the way you opened the backup."
+msgstr "La apra dal popup di {0} e la sblocchi come ha aperto il backup."
+
+#. placeholder {0}: shell.appName
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "Open it from the {0} popup and unlock it with its master password."
+#~ msgstr "La apra dal popup di {0} e la sblocchi con la sua password principale."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Open on focus"
@@ -4912,8 +5346,13 @@ msgstr "Aprire quella cassaforte"
 msgid "Open website"
 msgstr "Apri sito web"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Open your .bramble file"
+msgstr "Aprire il file .bramble"
+
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Opening…"
 msgstr "Avviando..."
@@ -4959,8 +5398,8 @@ msgid "Or something honest, either works. Reviews are how people find Bramble."
 msgstr "O qualcosa di sincero, va bene comunque. Le recensioni sono il modo in cui le persone trovano Bramble."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Or type this code on your other device:"
-msgstr "Oppure digiti questo codice sull'altro dispositivo:"
+#~ msgid "Or type this code on your other device:"
+#~ msgstr "Oppure digiti questo codice sull'altro dispositivo:"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Other vendors"
@@ -5000,7 +5439,7 @@ msgstr "Abbinare di nuovo"
 msgid "Pairing again failed and nothing was changed. Unlock and try again."
 msgstr "Il nuovo abbinamento non è riuscito e non è stato modificato nulla. Sblocchi e riprovi."
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pairing code"
 msgstr "Codice di abbinamento"
@@ -5018,8 +5457,12 @@ msgstr "L'abbinamento dei dispositivi richiede una password principale"
 #~ msgstr "L'associazione dei dispositivi richiede una password principale, quindi una cassaforte sincronizzata la mantiene. Disconnetta questo dispositivo dalla sincronizzazione per disattivarla."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Pairing didn't complete."
-msgstr "L'abbinamento non è stato completato."
+msgid "Pairing didn't complete"
+msgstr "L'abbinamento non è stato completato"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Pairing didn't complete."
+#~ msgstr "L'abbinamento non è stato completato."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Pairing gives the new device your vault, so it has to be authorized with your master password. Turn one on in Security, then come back to add the device."
@@ -5093,7 +5536,7 @@ msgstr "Password modificata {0}"
 msgid "Password for the file"
 msgstr "Password per il file"
 
-#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 msgid "Password for the file (a backup's is its master password)"
 msgstr "Password del file (per un backup è la sua password principale)"
 
@@ -5126,6 +5569,7 @@ msgid "passwords don't match"
 msgstr "Le password non corrispondono"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
 msgstr "Le password non corrispondono"
 
@@ -5137,9 +5581,17 @@ msgstr "Le password non corrispondono"
 #~ msgid "Paste the code from your other device's \"Add a device\" screen"
 #~ msgstr "Incolli il codice dalla schermata \"Aggiungere un dispositivo\" del suo altro dispositivo."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Paste the full code instead."
+msgstr "Incolli invece il codice completo."
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "Paste the pairing code from your other device."
 #~ msgstr "Incollare il codice di abbinamento dall'altro dispositivo."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Paste this code"
+msgstr "Incolli questo codice"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Paste your codes"
@@ -5148,6 +5600,14 @@ msgstr "Incollare i codici"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Path prefix (optional)"
 msgstr "Prefisso del percorso (opzionale)"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "Il pattern è troppo complesso (quantificatore annidato)."
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "Il pattern è troppo complesso (alternanza ripetuta)."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
@@ -5175,6 +5635,11 @@ msgid "phone"
 msgstr "telefono"
 
 #: packages/core/src/app/entry-modes/identity.tsx
+msgid "Phone"
+msgstr "Telefono"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgctxt "kind of device"
 msgid "Phone"
 msgstr "Telefono"
 
@@ -5275,6 +5740,10 @@ msgstr "Premere Invio o la virgola per aggiungere un tag. Premere la freccia sin
 msgid "Press keys…"
 msgstr "Premere i tasti…"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Press Link in your browser"
+msgstr "Premga «Collega» nel suo browser"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Press the new shortcut"
 msgstr "Premere la nuova scorciatoia"
@@ -5319,7 +5788,8 @@ msgstr "chiave pubblica"
 msgid "Public key"
 msgstr "Public key"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "QR code"
 msgstr "Codice QR"
 
@@ -5407,9 +5877,13 @@ msgstr "Regione"
 #~ msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 #~ msgstr "La registrazione con questo dispositivo richiede un tocco. Una chiave di sicurezza ne richiede due: uno per creare la chiave e uno per sbloccarne il segreto."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "Espressione regolare"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Reject"
-msgstr "Rifiutare"
+#~ msgid "Reject"
+#~ msgstr "Rifiutare"
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
 msgid "Relay only"
@@ -5433,6 +5907,7 @@ msgstr "Memorizzi questa password, quindi salvi il codice di emergenza nella sch
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -5449,6 +5924,10 @@ msgstr "Rimuovere {0}"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Remove {host} from never-save list"
 msgstr "Rimuovere {host} dalla lista di non salvare mai"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Remove {label}"
+msgstr "Rimuovere {label}"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "Remove {name}"
@@ -5477,6 +5956,10 @@ msgstr "Rimuovere host"
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "Remove image"
 msgstr "Rimuovere immagine"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Remove key file"
+msgstr "Rimuovere file chiave"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove passkey"
@@ -5526,6 +6009,7 @@ msgstr "Rimuovere una passkey la elimina."
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Removing…"
@@ -5626,8 +6110,13 @@ msgstr "Ripristina"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
-msgstr "Ripristini <0>{0}</0> come nuova cassaforte. Ne inserisca la password principale."
+msgid "Restore <0>{0}</0> as a new vault."
+msgstr "Ripristinare <0>{0}</0> come nuova cassaforte."
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
+#~ msgstr "Ripristini <0>{0}</0> come nuova cassaforte. Ne inserisca la password principale."
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -5656,8 +6145,7 @@ msgstr "Ripristinare elemento"
 #~ msgid "Restore from backup"
 #~ msgstr "Ripristinare da un backup"
 
-#: packages/core/src/app/screens/Auth/Auth.tsx
-#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Restore or import"
 msgstr "Ripristinare o importare"
@@ -5673,6 +6161,14 @@ msgstr "Ripristina vault"
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Restored"
 msgstr "Ripristinata"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Restoring requires your master password and a second factor. Unlocking is not affected."
+msgstr "Il ripristino richiede la password principale e un secondo fattore. Lo sblocco non cambia."
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Restoring your backup requires your master password and a second factor"
+msgstr "Il ripristino del suo backup richiede la password principale e un secondo fattore"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -5718,6 +6214,7 @@ msgid "Rose"
 msgstr "Rosa"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Rotate secret"
 msgstr "Ruotare segreto"
 
@@ -5774,6 +6271,7 @@ msgstr "Stessa password ({0})"
 msgid "Santa"
 msgstr "Babbo Natale"
 
+#: packages/core/src/app/components/VaultKeyHints.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -5805,6 +6303,10 @@ msgstr "Salvi una copia .bramble crittografata della sua cassaforte."
 #~ msgid "Save an encrypted .bramble copy of your vault. It still needs your master password to open."
 #~ msgstr "Salva una copia crittografata .bramble del tuo vault. Per aprirla è comunque necessaria la tua password principale."
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Save anyway"
+msgstr "Salvare comunque"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Save as a new login"
 #~ msgstr "Salvare come nuovo accesso"
@@ -5812,6 +6314,10 @@ msgstr "Salvi una copia .bramble crittografata della sua cassaforte."
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Save attachment"
 msgstr "Salvare allegato"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save file"
+msgstr "Salvare il file"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #~ msgid "Save it somewhere safe and offline now. It's the only way back in if you forget your master password and lose your security keys, and we can't recover it for you."
@@ -5829,6 +6335,10 @@ msgstr "Lo salvi subito in un luogo sicuro e offline. È l'unico modo per accede
 msgid "Save new login"
 msgstr "Salvare nuovo login"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save the file, or write the code down. Keep it away from your backups."
+msgstr "Salvi il file o annoti il codice. Lo tenga lontano dai suoi backup."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Save to a new login"
 #~ msgstr "Salvare in un nuovo login"
@@ -5836,6 +6346,10 @@ msgstr "Salvare nuovo login"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Save your emergency code"
 msgstr "Salvare il suo codice di emergenza"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save your key file"
+msgstr "Salvare il file chiave"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Save your new emergency code now. You won't be able to see it again."
@@ -5892,6 +6406,10 @@ msgstr "Vuole dire qualcosa di gentile?"
 msgid "Scan authenticator QR code from current webpage"
 msgstr "Scansiona il codice QR dell'autenticatore dalla pagina web corrente"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Scan its code"
+msgstr "Scansionare il codice"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scan QR code"
 msgstr "Scansiona il codice QR"
@@ -5908,6 +6426,10 @@ msgstr "Scansiona invece il codice QR"
 msgid "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup key."
 msgstr "Scansiona il QR sulla pagina di 2FA di un sito, oppure incolla un URI otpauth:// o la chiave di configurazione."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Scan this code"
+msgstr "Scansioni questo codice"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
 #~ msgstr "Scansionare questo sull'altro dispositivo o copiare il codice qui sotto. Mantenerlo privato: chiunque lo veda mentre questa finestra è aperta potrebbe tentare di unirsi. Confermerà un numero corrispondente su entrambi i dispositivi prima che venga inviata qualsiasi cosa."
@@ -5917,16 +6439,16 @@ msgstr "Scansiona il QR sulla pagina di 2FA di un sito, oppure incolla un URI ot
 #~ msgstr "Esegua la scansione di questo codice sull'altro dispositivo, oppure copi il codice sottostante. Lo tenga privato: chiunque lo veda mentre questa finestra è aperta potrebbe tentare di unirsi. Confermerà i simboli corrispondenti su entrambi i dispositivi prima che la cassaforte venga inviata."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private."
-msgstr "Scansioni questo codice con l'altro dispositivo oppure copi il codice riportato sotto. Lo mantenga privato."
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private."
+#~ msgstr "Scansioni questo codice con l'altro dispositivo oppure copi il codice riportato sotto. Lo mantenga privato."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Scan this on your other device, or type the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
 #~ msgstr "Scansioni questo codice sull'altro dispositivo oppure digiti il codice qui sotto. Lo tenga privato: chiunque lo veda mentre questa finestra è aperta potrebbe provare a unirsi. Dovrà confermare i simboli corrispondenti su entrambi i dispositivi prima dell'invio della cassaforte."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or type the code below. Keep it private."
-msgstr "Scansioni questo codice con l'altro dispositivo oppure digiti il codice riportato sotto. Lo mantenga privato."
+#~ msgid "Scan this on your other device, or type the code below. Keep it private."
+#~ msgstr "Scansioni questo codice con l'altro dispositivo oppure digiti il codice riportato sotto. Lo mantenga privato."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
@@ -5969,6 +6491,10 @@ msgstr "Rimuovere metadati"
 msgid "Search #{importedTag} to find them."
 msgstr "Cerchi #{importedTag} per trovarli."
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Search by entry name"
+msgstr "Cerca per nome dell'elemento"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Search for the login to add the code to."
 msgstr "Cerchi il login a cui aggiungere il codice."
@@ -5989,6 +6515,10 @@ msgstr "Cerca nel vault"
 msgid "Search your logins"
 msgstr "Cercare negli accessi"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Second factor for backups"
+msgstr "Secondo fattore per i backup"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Secret access key"
 msgstr "Chiave di accesso segreta"
@@ -6001,11 +6531,17 @@ msgstr "Nota sicura"
 msgid "Security"
 msgstr "Sicurezza"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "security key"
+msgstr "chiave di sicurezza"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Security key"
 msgstr "Chiave di sicurezza"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Security key PIN"
@@ -6022,6 +6558,14 @@ msgstr "Le chiavi di sicurezza e lo sblocco biometrico sono disattivati."
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
 #~ msgstr "Le chiavi di sicurezza e lo sblocco biometrico sono disattivati. La password principale continua a funzionare."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys and Touch ID"
+msgstr "Chiavi di sicurezza e Touch ID"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys and Windows Hello"
+msgstr "Chiavi di sicurezza e Windows Hello"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Security keys are removed from this vault and have to be added again. Your master password keeps working."
@@ -6042,6 +6586,10 @@ msgstr "Seleziona tutto"
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Select items"
 msgstr "Selezionare elementi"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Select your key file to check its validity"
+msgstr "Selezioni il file chiave per verificarne la validità"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Self-hosted"
@@ -6162,12 +6710,17 @@ msgstr "Configurare di nuovo la sincronizzazione"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Set up your {0} vault first, then come back to import."
-msgstr "Prima configuri il suo vault {0}, poi torni per l'importazione."
+#~ msgid "Set up your {0} vault first, then come back to import."
+#~ msgstr "Prima configuri il suo vault {0}, poi torni per l'importazione."
+
+#. placeholder {0}: shell.appName
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Set up your {0} vault, then come back to import."
+msgstr "Configuri la sua cassaforte {0}, poi torni qui per importare."
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Set up your vault"
-msgstr "Configura la tua vault"
+#~ msgid "Set up your vault"
+#~ msgstr "Configura la tua vault"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Settings"
@@ -6177,11 +6730,11 @@ msgstr "Impostazioni"
 msgid "Settings sections"
 msgstr "Sezioni delle impostazioni"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Share"
 msgstr "Condividi"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Short code"
 msgstr "Codice breve"
 
@@ -6245,8 +6798,8 @@ msgid "Show everything tagged {tag}"
 msgstr "Mostrare tutto ciò che ha il tag {tag}"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Show full code (for older versions)"
-msgstr "Mostrare codice completo (per versioni precedenti)"
+#~ msgid "Show full code (for older versions)"
+#~ msgstr "Mostrare codice completo (per versioni precedenti)"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show items with attachments"
@@ -6314,6 +6867,10 @@ msgstr "Mostrato nella sua cartella"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in"
 msgstr "Accedere"
+
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Sign in again on {rp}."
+msgstr "Acceda di nuovo su {rp}."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Sign in and Bramble stores encrypted backups in its own {name} app folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
@@ -6425,6 +6982,14 @@ msgstr "Avviare all'accesso"
 msgid "Start Bramble at login"
 msgstr "Avviare Bramble all'accesso"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "Starts empty"
+msgstr "Inizia vuota"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "Inizia con"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "Stato"
@@ -6462,7 +7027,7 @@ msgstr "Salvataggio ancora in corso. L'operazione sta richiedendo più tempo del
 msgid "Stop"
 msgstr "Interrompere"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stop syncing"
 msgstr "Interrompere la sincronizzazione"
 
@@ -6470,7 +7035,7 @@ msgstr "Interrompere la sincronizzazione"
 msgid "Stop syncing them"
 msgstr "Interrompere la sincronizzazione"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stop syncing this device"
 msgstr "Interrompere la sincronizzazione su questo dispositivo"
 
@@ -6499,7 +7064,7 @@ msgstr "Interruzione…"
 #~ msgid "Stops syncing this device and keeps it offline-only. Your entries stay here; your other devices aren't affected."
 #~ msgstr "Smette di sincronizzare questo dispositivo e lo mantiene solo offline. Le tue voci rimangono qui; gli altri dispositivi non sono interessati."
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stops syncing this device. Nothing is deleted."
 msgstr "Interrompe la sincronizzazione di questo dispositivo. Non viene eliminato nulla."
 
@@ -6536,6 +7101,18 @@ msgid "Subdomain match"
 msgstr "Corrispondenza sottodominio"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "Sottodomini"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "Sottodomini inclusi"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "Sottodomini inclusi. Predefinito."
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "Invia il modulo subito dopo la compilazione."
 
@@ -6551,6 +7128,10 @@ msgstr "Abbonamento attivato. La casella si attiva dopo aver aggiunto un altro d
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "Abbonamento in corso…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "Come le pagine sottostanti"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -6581,6 +7162,10 @@ msgstr "Simboli da utilizzare"
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "Sync"
 msgstr "Sincronizzazione"
+
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "Sync a vault from your other device"
+msgstr "Sincronizza una cassaforte dal suo altro dispositivo"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #~ msgid "Sync even when your devices are never online at the same time. The server only holds encrypted changes, and deletes them once every device has them."
@@ -6618,6 +7203,10 @@ msgstr "Sincronizza tramite il relay e non si connette mai direttamente ai tuoi 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "Sincronizzare con l’app desktop"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Sync your devices"
+msgstr "Sincronizza i suoi dispositivi"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -6704,9 +7293,21 @@ msgstr "Esegua prima un backup."
 msgid "Take your key away or unplug it, then try again."
 msgstr "Allontani la chiave o la scolleghi, quindi riprovi."
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap {enterInstead} and paste the full code."
+msgstr "Tocchi {enterInstead} e incolli il codice completo."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap {enterInstead} and type:"
+msgstr "Tocchi {enterInstead} e digiti:"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Tap a security key to unlock instead of typing the master password."
 #~ msgstr "Tappi una chiave di sicurezza per sbloccare invece di digitare la password principale."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap the vault's name at the top."
+msgstr "Tocchi il nome della cassaforte in alto."
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Tap to confirm"
@@ -6717,8 +7318,6 @@ msgid "Tap to scan again"
 msgstr "Tocca per scansionare di nuovo"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Tap to unlock"
 msgstr "Toccare per sbloccare"
 
@@ -6791,6 +7390,10 @@ msgstr "Quel codice è per una cassaforte diversa. Per aggiungere quella cassafo
 msgid "That didn't include a setup code. Open the site's 2FA page and add it from the login instead."
 msgstr "Non includeva un codice di configurazione. Apra la pagina 2FA del sito e lo aggiunga dal login."
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "That didn't open a test backup, so nothing was changed. Try again."
+msgstr "Il backup di prova non si è aperto, quindi nulla è stato modificato. Riprovi."
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 #~ msgid "That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://"
 #~ msgstr "Non sembra un dominio. Lo inserisca da solo, come example.com, senza @ e senza https://"
@@ -6815,9 +7418,25 @@ msgstr "Quell'immagine ha troppi dettagli per essere un'icona. Provi con una pi�
 msgid "That image is over 10 MB."
 msgstr "Quell'immagine supera i 10 MB."
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That isn't a Bramble key file, or its code has a typo."
+msgstr "Questo non è un file chiave di Bramble, oppure il suo codice contiene un errore di battitura."
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "That isn't the key file you just saved."
+msgstr "Questo non è il file chiave che ha appena salvato."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "That isn't the right number of digits for this type of card."
 msgstr "Non è il numero corretto di cifre per questo tipo di carta."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That key file doesn't open this vault."
+msgstr "Quel file chiave non apre questa cassaforte."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That key file needs a newer version of Bramble. Update Bramble, then try again."
+msgstr "Questo file chiave richiede una versione più recente di Bramble. Aggiorni Bramble, poi riprovi."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "That link holds several accounts. Add each one from its own site instead."
@@ -6875,6 +7494,10 @@ msgstr "Quel QR configura {0}, non Bramble. Sul sito, scelga un'altra app di aut
 #: packages/core/src/hooks/useVault.tsx
 msgid "That relay address after @ isn't valid."
 msgstr "L'indirizzo relay dopo il simbolo @ non è valido."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That security key doesn't open this vault."
+msgstr "Questa chiave di sicurezza non apre questa cassaforte."
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "That shortcut is taken or can't be used. Try another."
@@ -6991,6 +7614,14 @@ msgstr "La casella conserva le modifiche per i dispositivi offline."
 msgid "The mailbox only delivers right now"
 msgstr "La casella al momento effettua solo consegne"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "The new key may already be in place. Unlock with your new master password, or the old one, then make a new emergency code."
+msgstr "La nuova chiave potrebbe essere già attiva. Sblocchi con la nuova password principale, o con quella precedente, poi crei un nuovo codice di emergenza."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "The new key may already be in place. Unlock, then make a new emergency code."
+msgstr "La nuova chiave potrebbe essere già attiva. Sblocchi, poi crei un nuovo codice di emergenza."
+
 #: packages/core/src/app/screens/Settings/components/HiddenVaultRow.tsx
 #~ msgid "The old vault"
 #~ msgstr "La vecchia cassaforte"
@@ -7034,6 +7665,10 @@ msgstr "La finestra di salvataggio non si è aperta. Riprovi."
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
 msgstr "la passphrase salvata non riesce ad aprirla"
+
+#: packages/core/src/app/components/VaultKeyFields.tsx
+msgid "The second factor this needs doesn't work here, and there's no emergency code. Update Bramble, or try another device."
+msgstr "Il secondo fattore richiesto non funziona qui e non è disponibile un codice di emergenza. Aggiorni Bramble, oppure provi un altro dispositivo."
 
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The server didn't accept the access token"
@@ -7133,8 +7768,8 @@ msgid "They match"
 msgstr "Corrispondono"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "They match, approve"
-msgstr "Corrispondono: approvi"
+#~ msgid "They match, approve"
+#~ msgstr "Corrispondono: approvi"
 
 #: packages/core/src/app/bulk-actions/accept-risk.tsx
 msgid "They no longer count as at risk."
@@ -7147,6 +7782,14 @@ msgstr "Non vengono più considerati a rischio."
 #: packages/core/src/app/bulk-actions/archive.tsx
 #~ msgid "They stay in your vault and in exports, but leave the list and are never offered for autofill. You can restore them at any time."
 #~ msgstr "Restano nel vault e nelle esportazioni, ma escono dall'elenco e non vengono mai proposti per il riempimento automatico. Può ripristinarli in qualsiasi momento."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "They still have a copy. Rotate its secret and choose a new master password."
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "They still have a copy. Rotate this vault's secret and choose a new master password."
+msgstr "Quella persona ne ha ancora una copia. Ruoti il segreto di questa cassaforte e scelga una nuova password principale."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "They're in your vault now."
@@ -7195,12 +7838,17 @@ msgid "This backup can't be read. It may be damaged, or not a Bramble backup."
 msgstr "Questo backup non può essere letto. Potrebbe essere danneggiato o non essere un backup Bramble."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "This backup has no master password, so it can't be opened here."
-msgstr "Questo backup non ha una password principale, quindi non può essere aperto qui."
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "This backup has no master password or emergency code, so it can't be opened here."
+msgstr "Questo backup non ha una password principale o un codice di emergenza, quindi non può essere aperto qui."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "This backup has no master password, so it can't be opened here."
+#~ msgstr "Questo backup non ha una password principale, quindi non può essere aperto qui."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "This backup has no master password, so it can't be restored here."
-msgstr "Questo backup non ha una password principale, quindi non può essere ripristinato qui."
+#~ msgid "This backup has no master password, so it can't be restored here."
+#~ msgstr "Questo backup non ha una password principale, quindi non può essere ripristinato qui."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser already has that vault. Opening it switches you to it."
@@ -7259,8 +7907,12 @@ msgstr "Non è possibile annullare questa operazione:"
 #~ msgstr "Questa azione non può essere annullata. Eventuali passkey in esse memorizzate vengono eliminate insieme a esse e la cancellazione viene sincronizzata con gli altri dispositivi."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "This code has expired."
-msgstr "Questo codice è scaduto."
+msgid "This code has expired"
+msgstr "Questo codice è scaduto"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "This code has expired."
+#~ msgstr "Questo codice è scaduto."
 
 #: packages/core/src/app/OptionsApp.tsx
 msgid "This code opens all {vaultCount} vaults you just made."
@@ -7364,9 +8016,18 @@ msgstr "Questo dispositivo interrompe la sincronizzazione di queste casseforti e
 #~ msgid "This device uses the mailbox for another vault. Turn it off there to use it here."
 #~ msgstr "Questo dispositivo utilizza la casella per un'altra cassaforte. La disattivi lì per usarla qui."
 
+#. placeholder {0}: fingerprint(myPub)
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device's ID: <0>{0}</0>"
+msgstr "ID di questo dispositivo: <0>{0}</0>"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "Questo dominio e i suoi sottodomini"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "Questo dominio e i sottodomini"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -7405,6 +8066,10 @@ msgstr "Questo file conteneva {0} {noun}, ma nessuno corrisponde a un formato su
 msgid "This file is too large to import ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
 msgstr "Questo file è troppo grande per essere importato ({sizeMb} MB; massimo {MAX_IMPORT_FILE_MB} MB)."
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "This key file is too large ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
+msgstr "Questo file chiave è troppo grande ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "This key has a PIN now. Enter it to add the key."
 msgstr "Questa chiave ora ha un PIN. Per aggiungerla, inserisca il PIN."
@@ -7438,6 +8103,7 @@ msgid "This password is weak. Anyone who gets this file could crack it offline."
 msgstr "Questa password è debole. Chiunque ottenga questo file potrebbe forzarla offline."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "Questa password è debole. Chiunque entri in possesso del file della cassaforte potrebbe decifrarlo offline."
@@ -7446,6 +8112,14 @@ msgstr "Questa password è debole. Chiunque entri in possesso del file della cas
 #~ msgid "This removes the vault from this device. Synced copies on your other devices aren't affected, and this can't be undone here. Confirm to continue."
 #~ msgstr "Questa operazione rimuove il vault da questo dispositivo. Le copie sincronizzate sugli altri dispositivi non vengono influenzate e questa azione non può essere annullata qui. Conferma per continuare."
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This unlock method is damaged. Use another one, or your emergency code."
+msgstr "Questo metodo di sblocco è danneggiato. Ne usi un altro, oppure il suo codice di emergenza."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This unlock method is out of date. Use another one, or your emergency code."
+msgstr "Questo metodo di sblocco non è più aggiornato. Ne usi un altro, oppure il suo codice di emergenza."
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "This vault"
 msgstr "Questa cassaforte"
@@ -7453,6 +8127,18 @@ msgstr "Questa cassaforte"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault already syncs with the desktop app."
 msgstr "Questa cassaforte si sincronizza già con l'app desktop."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This vault also needs your second factor."
+msgstr "Questa cassaforte richiede anche il suo secondo fattore."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "This vault can't open its saved credentials. Edit the target and enter them again."
+msgstr "Questa cassaforte non riesce ad aprire le credenziali salvate. Modifichi la destinazione e le inserisca nuovamente."
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "This vault can't open its saved sign-in. Reconnect the account."
+msgstr "Questa cassaforte non riesce ad aprire l'accesso salvato. Ricolleghi l'account."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no emergency code."
@@ -7473,6 +8159,10 @@ msgstr "Questo vault non ha una password impostata."
 #: packages/core/src/hooks/useVault.tsx
 #~ msgid "This vault has no recovery code."
 #~ msgstr "Questo vault non ha un codice di recupero."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "This vault needs a newer version of Bramble."
+msgstr "Questa cassaforte richiede una versione più recente di Bramble."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault syncs with the desktop app."
@@ -7509,6 +8199,22 @@ msgstr "Cartella di questa cassaforte: {folder}"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault's key was changed in the desktop app. What changed here comes along."
 msgstr "La chiave di questa cassaforte è stata modificata nell'app desktop. Le modifiche apportate qui verranno integrate."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "This vault's second factor doesn't work in this app."
+msgstr "Il secondo fattore di questa cassaforte non funziona in questa app."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't check this vault's master password. Update Bramble, then try again."
+msgstr "Questa versione di Bramble non può verificare la password principale di questa cassaforte. Aggiorni Bramble, poi riprovi."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't do that for a vault that opens with more than one master password. Update Bramble, then try again."
+msgstr "Questa versione di Bramble non può farlo per una cassaforte che si apre con più di una password principale. Aggiorni Bramble, poi riprovi."
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't do that for a vault with two-factor on. Update Bramble, then try again."
+msgstr "Questa versione di Bramble non può farlo per una cassaforte con il secondo fattore attivo. Aggiorni Bramble, poi riprovi."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -7639,8 +8345,12 @@ msgid "Too many tries. Wait a minute and try again."
 msgstr "Troppi tentativi. Attenda un minuto e riprovi."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Too many wrong tries. Scan the QR code, or generate a new code."
-msgstr "Troppi tentativi errati. Scansioni il codice QR o generi un nuovo codice."
+#~ msgid "Too many wrong tries. Scan the QR code, or generate a new code."
+#~ msgstr "Troppi tentativi errati. Scansioni il codice QR o generi un nuovo codice."
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Too many wrong tries. The code below has changed."
+msgstr "Troppi tentativi errati. Il codice qui sotto è cambiato."
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 #~ msgid "Total Items"
@@ -7663,7 +8373,6 @@ msgstr "Touch ID"
 #~ msgstr "Touch ID è cambiato. Configuri di nuovo lo sblocco di Bramble Desktop."
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Touch ID for your browser"
 msgstr "Touch ID per il suo browser"
 
@@ -7745,6 +8454,14 @@ msgstr "URL dei server TURN / ICE"
 msgid "Turn it on here"
 msgstr "Attivarlo qui"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Turn off"
+msgstr "Disattivare"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Turn on"
+msgstr "Attivare"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Turn on master password"
 msgstr "Attivare la password principale"
@@ -7767,6 +8484,14 @@ msgstr "Disattiva il gestore di password integrato del browser"
 msgid "Turtle"
 msgstr "Tartaruga"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Two-factor"
+msgstr "Protezione a due fattori"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Two-factor for backups"
+msgstr "Protezione a due fattori per i backup"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Type"
 msgstr "Tipo"
@@ -7776,9 +8501,17 @@ msgstr "Tipo"
 msgid "Type {0} to confirm"
 msgstr "Digitare {0} per confermare"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Type its code instead"
+msgstr "Inserire il suo codice in alternativa"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Type the 16-digit code, or paste the full code"
 msgstr "Digiti il codice a 16 cifre o incolli il codice completo"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Type this code"
+msgstr "Digiti questo codice"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Umbrella"
@@ -7808,6 +8541,10 @@ msgstr "Unicorno"
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlock"
 msgstr "Sbloccare"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock in a window"
+msgstr "Sbloccare in una finestra"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -7979,6 +8716,10 @@ msgstr "Sblocchi la sua cassaforte con il suo codice di accesso"
 #~ msgid "Unlock your vault with your security key"
 #~ msgstr "Sblocchiate la vostra cassaforte con la chiave di sicurezza."
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Unlocked"
+msgstr "Sbloccata"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "Lo sblocco equivale a confermare l'identità finché la cassaforte non si blocca."
@@ -8114,10 +8855,19 @@ msgstr "Usare il sito corrente"
 msgid "Use digits only."
 msgstr "Usare solo cifre."
 
+#: packages/core/src/app/components/VaultKeyFields.tsx
+msgid "Use emergency code instead"
+msgstr "Usare il codice di emergenza"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Use key file instead"
+msgstr "Usare il file chiave"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 #~ msgid "Use light, dark, or match your system"
 #~ msgstr "Utilizza chiaro, scuro o quello del sistema"
 
+#: packages/core/src/app/components/VaultKeyFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Use master password"
 msgstr "Utilizzare la password principale"
@@ -8141,6 +8891,10 @@ msgstr "Usare password"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #~ msgid "Use security key"
 #~ msgstr "Usare la chiave di sicurezza"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Use security key instead"
+msgstr "Usare la chiave di sicurezza"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Use the mailbox on this device"
@@ -8224,6 +8978,10 @@ msgstr "Nome utente"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "Nome utente o email"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "Usa l'impostazione dei sottodomini dell'accesso"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #~ msgid "Using an older extension? Show a code instead"
@@ -8330,6 +9088,10 @@ msgstr "In attesa che {finishing} completi il collegamento…"
 msgid "Waiting for a device to join…"
 msgstr "In attesa che un dispositivo si unisca..."
 
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting for a second factor"
+msgstr "In attesa di un secondo fattore"
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Waiting for another device to add this one"
 msgstr "In attesa che un altro dispositivo lo aggiunga"
@@ -8348,6 +9110,14 @@ msgstr "In attesa dell'app desktop…"
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Waiting for your key…"
 msgstr "In attesa della chiave…"
+
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting: this vault has no master password"
+msgstr "In attesa: questa cassaforte non ha una password principale"
+
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting: unlock once with your master password"
+msgstr "In attesa: sblocchi una volta con la password principale"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Warn me again"
@@ -8455,6 +9225,10 @@ msgstr "PIN errato."
 msgid "Year (YY)"
 msgstr "Anno (AA)"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Yes, approve"
+msgstr "Sì, approva"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "You already share this vault"
 msgstr "Lei condivide già questa cassaforte"
@@ -8477,8 +9251,16 @@ msgid "You have two vaults"
 msgstr "Lei dispone di due casseforti."
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "You need a vault before you can import into it"
-msgstr "È necessario un vault prima di poter importare i dati in esso."
+#~ msgid "You need a vault before you can import into it"
+#~ msgstr "È necessario un vault prima di poter importare i dati in esso."
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "You need a vault first"
+msgstr "Prima serve una cassaforte"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "You removed a device. If its owner knows your master password, choose a new one."
+msgstr "Ha rimosso un dispositivo. Se il proprietario conosce la Sua password principale, ne scelga una nuova."
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "You unlocked with your emergency code. If you've forgotten your master password, change it here."
@@ -8511,6 +9293,11 @@ msgstr "Ha utilizzato il suo codice di emergenza. Ora può reimpostarlo."
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "You won't be able to see this code again."
 msgstr "Non potrà più vedere questo codice."
+
+#. Right after this button is pressed, the system asks the user to touch their security key
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "You'll be asked for your security key next."
+msgstr "Il passaggio successivo richiederà la sua chiave di sicurezza."
 
 #: packages/core/src/app/components/ReauthField.tsx
 msgid "You'll confirm it's you with one of your keys first."
@@ -8701,6 +9488,10 @@ msgstr "I suoi altri dispositivi utilizzano ancora la vecchia password principal
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
 #~ msgstr "I suoi altri dispositivi smetteranno di poter leggere questo Vault. Condividono tutti la chiave che viene sostituita, per cui ognuno dovrà essere associato di nuovo da Sincronizzazione dispositivi."
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "Your other two-factor unlock methods now take your current master password."
+msgstr "I suoi altri metodi di sblocco a due fattori usano ora la sua password principale."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "your passcode"

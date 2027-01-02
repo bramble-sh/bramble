@@ -37,8 +37,8 @@ against the ceiling, for example
 That is what shows whether the limits turn away real users, when to require tickets, and whether a
 few devices make most of the requests.
 
-Whenever TURN is withheld (ceiling, rate limit, block, or any failure in the guard or the mint),
-the answer is still a 200 carrying Cloudflare's free STUN servers. Clients read anything else as no
+Whenever TURN is withheld (ceiling, rate limit, block, any failure in the guard or the mint, or a
+mint that takes over 5 seconds), the answer is still a 200 carrying Cloudflare's free STUN servers. Clients read anything else as no
 servers at all, which would cost them NAT traversal too; with STUN, devices that can connect
 directly still do.
 

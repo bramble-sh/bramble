@@ -11,6 +11,7 @@ import { planBackup } from "@core/backup/archive";
 import {
 	type BackupTargetConfig,
 	backupTargetsKeyFor,
+	FOREIGN_CREDS_ERROR,
 	keyVaultIdFor,
 	metaListCache,
 	migrateBackupTargetsToVaults,
@@ -27,13 +28,15 @@ import {
 	type VaultBackup,
 } from "@core/backup/run";
 import { isAutomatic } from "@core/backup/schedule";
+import { backupProtection } from "@core/backup/two-factor";
+import { flagValue } from "@core/dev-flags";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { idbBlobStore } from "../files/idb";
 import { api } from "../platform-api";
 import { extensionStorage } from "../storage";
 import { hostHttp } from "./host-http";
 import { sendToOffscreen } from "./offscreen-client";
-import { unlockedVaultIds, vaultLocked } from "./session";
+import { anyVaultOpen, unlockedVaultIds } from "./session";
 
 export const BACKUP_ALARM = "backup:scheduled";
 // A cheap poke; the handler no-ops unless a target is due + changed + unlocked.
@@ -102,10 +105,10 @@ export async function sealCreds(
 // Open a target's VEK-wrapped credentials via the offscreen crypto host. A target belongs to one
 // vault, so its own vek comes first; targets carried over from the old device-global list were
 // wrapped under whichever vault happened to be active back then, so fall back to the other
-// unlocked veks (bounded) rather than dropping those backups. Null means no resident vek opened
-// them — that vault is locked, which is a skip, not a failure. The durable fix (wrap under a
+// unlocked veks (bounded) rather than dropping those backups. Null while its own vault is locked,
+// which is a skip, not a failure. The durable fix (wrap under a
 // device key, not a vault VEK) is deferred; see docs/multiple-vaults.md "Backup cred decrypt".
-async function openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCreds | null> {
+export async function openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCreds | null> {
 	const unlocked = unlockedVaultIds();
 	const candidates = [
 		...(unlocked.includes(vaultId) ? [vaultId] : []),
@@ -121,7 +124,14 @@ async function openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCr
 			return { plaintext: dec.data };
 		}
 	}
-	return null;
+	// The host's reply doesn't tell a key that doesn't fit from a host that is gone or a vault that
+	// locked meanwhile. Sealing something with that key does.
+	const answers = await sealCreds(vaultId, "").then(
+		() => true,
+		() => false,
+	);
+	if (!answers) return null;
+	throw new Error(FOREIGN_CREDS_ERROR);
 }
 
 // Tags each vault's cached attachment list. Session storage is memory only, so nothing that writes
@@ -171,23 +181,19 @@ async function listVaults(): Promise<VaultBackup[]> {
 	return out;
 }
 
-/** Run any due+changed backup headlessly while unlocked. No-op if locked or nothing due. */
-export async function runDueBackups(
-	sessionCurrent: () => boolean = () => !vaultLocked(),
-): Promise<void> {
+/** Run any due+changed backup headlessly while a vault is open, on screen or not. */
+export async function runDueBackups(sessionCurrent: () => boolean = anyVaultOpen): Promise<void> {
 	if (running || !sessionCurrent()) return;
 	running = true;
 	// A large upload outlasts the background's idle window, and nothing else may be calling an
 	// extension API meanwhile. Each call resets the timer (Chrome's worker, Firefox's event page).
 	const keepAlive = setInterval(() => void api.runtime.getPlatformInfo().catch(() => {}), 20_000);
-	const planner = backupPlanner((vault) =>
-		planBackup({
-			vault: vault.blob,
-			blobs: idbBlobStore(vault.id),
-			// That vault's own key. A locked vault's list is the one cached at its last unlock, valid
-			// only while its bytes are unchanged; without it the vault waits rather than going up
-			// without attachments its sealed list may name.
-			decryptWithVek: async (iv, ciphertext) => {
+	const planner = backupPlanner((vault) => {
+		// That vault's own key. A locked vault's list is the one cached at its last unlock, valid
+		// only while its bytes are unchanged; without it the vault waits rather than going up
+		// without attachments its sealed list may name.
+		const crypto = {
+			decryptWithVek: async (iv: string, ciphertext: string) => {
 				const dec = await sendToOffscreen({
 					type: "CRYPTO_DECRYPT_OUTER",
 					vaultId: vault.id,
@@ -196,9 +202,16 @@ export async function runDueBackups(
 				if (!dec.ok || typeof dec.data !== "string") throw new Error(dec.error ?? "locked");
 				return dec.data;
 			},
+			encryptWithVek: (plaintext: string) => sealCreds(vault.id, plaintext),
+		};
+		return planBackup({
+			vault: vault.blob,
+			blobs: idbBlobStore(vault.id),
+			decryptWithVek: crypto.decryptWithVek,
 			listCache: metaListCache(extensionStorage, vault.id, listTagKey),
-		}),
-	);
+			protection: backupProtection({ meta: extensionStorage, crypto }, vault.id),
+		});
+	});
 	try {
 		const result = await runScheduledBackups(
 			{
@@ -218,6 +231,11 @@ export async function runDueBackups(
 					// A lock while planning is the run ending, not something the vault is missing.
 					return sessionCurrent() ? why : undefined;
 				},
+				// With several vaults kept open. Otherwise opening one locks the last, and no other's key is
+				// ever there to try.
+				othersLocked: async () =>
+					flagValue("severalVaults") &&
+					(await registeredVaults()).some((v) => !unlockedVaultIds().includes(v.id)),
 				openCreds: async (vaultId, creds) => (sessionCurrent() ? openCreds(vaultId, creds) : null),
 				upload: async (_vaultId, t, secrets, vault) => {
 					// Null means the platform holds the credentials outside the vault, which only
@@ -233,6 +251,7 @@ export async function runDueBackups(
 						keep: t.keep,
 						vaultId: keyVaultIdFor(t, vault.id),
 						record: t,
+						twoFactor: await planner.twoFactor(vault),
 					});
 					return done.record;
 				},

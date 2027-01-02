@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { popupUrl } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	deviceRows,
 	expect,
@@ -56,8 +58,8 @@ async function joinWith(joiner: Page, code: string): Promise<void> {
 }
 
 async function approve(inviter: Page): Promise<void> {
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 }
 
 test.describe("with admission required", () => {
@@ -100,7 +102,7 @@ test.describe("with admission required", () => {
 				await current.goto(popupUrl(ext.extensionId));
 				await gotoSync(current);
 				const code = await inviteWith(current, PW);
-				await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+				await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 				await joinWith(mobile.page, code);
 				await approve(current);
 			});
@@ -195,7 +197,7 @@ test.describe("with admission required", () => {
 					"That device is running an older version of Bramble: update it there, then generate a new code.",
 				),
 			).toBeVisible({ timeout: 90_000 });
-			await expect(ext.page.getByText(/Is this your device\?/i)).toHaveCount(0);
+			await expect(ext.page.getByText(APPROVE_QUESTION)).toHaveCount(0);
 		} finally {
 			await close(joiner);
 		}

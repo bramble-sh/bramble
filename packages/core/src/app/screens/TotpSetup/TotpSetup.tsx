@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { AlertTriangle, KeyRound, type LucideIcon, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { AlertTriangle, KeyRound, type LucideIcon, Search, SearchX } from "lucide-react";
+import { useState } from "react";
 import type { ParsedTotp, QrScanFailure } from "../../../util/totp";
 import { RowTile } from "../../components/list-row";
+import { StateScreen } from "../../components/StateScreen";
 import { TotpCode } from "../../components/TotpCode";
 import { Button } from "../../components/ui/button";
 import { InlineConfirm } from "../../components/ui/inline-confirm";
@@ -126,9 +127,12 @@ export function TotpSetup({
 							results.length > 0 ? (
 								<TargetList targets={results} busy={busy} onAdd={add} />
 							) : (
-								<Hint>
-									<Trans>No logins match.</Trans>
-								</Hint>
+								<StateScreen
+									quiet
+									className="min-h-full"
+									icon={SearchX}
+									text={<Trans>No logins match.</Trans>}
+								/>
 							)
 						) : suggested.length > 0 ? (
 							<>
@@ -138,9 +142,12 @@ export function TotpSetup({
 								<TargetList targets={suggested} busy={busy} onAdd={add} />
 							</>
 						) : (
-							<Hint>
-								<Trans>Search for the login to add the code to.</Trans>
-							</Hint>
+							<StateScreen
+								quiet
+								className="min-h-full"
+								icon={Search}
+								text={<Trans>Search for the login to add the code to.</Trans>}
+							/>
 						)}
 					</div>
 				</>
@@ -176,10 +183,6 @@ export function TotpSetup({
 			)}
 		</main>
 	);
-}
-
-function Hint({ children }: { children: ReactNode }) {
-	return <p className="py-8 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
 function TargetList({

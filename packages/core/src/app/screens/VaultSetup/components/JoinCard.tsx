@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import type { JoinUnlock } from "../../../../hooks/useVault";
 import { SyncKeysLostError } from "../../../../sync/host/device-keys";
+import { errorMessage } from "../../../../util/error-message";
 import { SyncKeysLost } from "../../../components/SyncKeysLost";
 import { Button } from "../../../components/ui/button";
 import { FIELD_BOX } from "../../../components/ui/field-outline";
@@ -74,7 +75,7 @@ export function JoinCard({ onJoin, busy, error, again, onCancel }: JoinCardProps
 			await onJoin(code.trim(), { kind: "password", password });
 		} catch (err) {
 			if (err instanceof SyncKeysLostError) setKeysLost(err.vaultIds);
-			else setLocalError((err as Error).message);
+			else setLocalError(errorMessage(err));
 		} finally {
 			setSubmitting(false);
 		}

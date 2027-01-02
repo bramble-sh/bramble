@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, openPopup } from "./helpers";
+import { createVault, NOT_IN_A_BREACH, openPopup, savedToList } from "./helpers";
 
 // #294: the Overview's Strong counted every login that wasn't breached or reused, test / letr0237
 // included. And a
@@ -21,6 +21,7 @@ async function addLogin(popup: Page, name: string, password: string) {
 		.first()
 		.fill(password);
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText(name, { exact: true })).toBeVisible();
 }
 
@@ -69,7 +70,12 @@ test("a breach check the service refuses says so, and Try again gets through", a
 			return route.fulfill({ status: 204, headers: cors });
 		return refuse
 			? route.fulfill({ status: 429, headers: cors, body: "Too many requests" })
-			: route.fulfill({ status: 200, headers: cors, contentType: "text/plain", body: "" });
+			: route.fulfill({
+					status: 200,
+					headers: cors,
+					contentType: "text/plain",
+					body: NOT_IN_A_BREACH,
+				});
 	});
 
 	await createVault(await context.newPage(), extensionId);

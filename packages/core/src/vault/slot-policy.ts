@@ -9,6 +9,7 @@ import {
 	type VaultBlob,
 	type WebauthnSlot,
 } from "../vault-format";
+import { isShared, isUsableTwoFactor } from "./two-factor-slot";
 import type { WebauthnKeyKind } from "./webauthn-ceremony";
 
 // Pure slot-mutation policy for unlock methods.
@@ -21,9 +22,14 @@ function uint8Equal(a: Uint8Array, b: Uint8Array): boolean {
 	return true;
 }
 
+/** Opens the vault by itself, unlike a two-factor slot. */
+export function isLoneKey(slot: Slot): boolean {
+	return slot.kind === SLOT_KIND_PASSWORD || slot.kind === SLOT_KIND_WEBAUTHN;
+}
+
 // recovery codes are not a primary unlock method (invariant B)
 function isPrimaryUnlock(slot: Slot): boolean {
-	return slot.kind === SLOT_KIND_PASSWORD || slot.kind === SLOT_KIND_WEBAUTHN;
+	return isLoneKey(slot) || isUsableTwoFactor(slot);
 }
 
 // core-rust passkey.rs UNLOCK_CREDENTIAL_ID_PREFIX: Bramble Desktop's AutoFill extension made it.
@@ -39,6 +45,12 @@ function isIndependentUnlock(slot: Slot): boolean {
 	if (slot.kind === SLOT_KIND_WEBAUTHN)
 		return !isHeldByBramble((slot as WebauthnSlot).credentialId);
 	return isPrimaryUnlock(slot);
+}
+
+/** Whether a key that opens the vault alone may join the file. Not beside a two-factor slot, nor a
+ * kind this build doesn't know, which may be there so that no key does. */
+export function takesLoneKeys(blob: VaultBlob): boolean {
+	return blob.slots.every((slot) => isLoneKey(slot) || slot.kind === SLOT_KIND_RECOVERY);
 }
 
 const HELD_ONLY = "Bramble Desktop holds your only other key. Add a security key or passkey first.";
@@ -117,6 +129,8 @@ export interface WebauthnKeyMeta {
 	keptHere?: true;
 	/** A Chrome security key from before the shared rpID: it unlocks in Chrome only. */
 	browserOnly?: true;
+	/** Under the rpID from before the unlock keys had their own (`markOldKeys`). */
+	olderKey?: true;
 	/** From another device, and not yet used to unlock here (StoredKeyLabel.untried). */
 	untried?: true;
 }
@@ -189,14 +203,21 @@ export function removeWebauthnSlot(blob: VaultBlob, slotId: Uint8Array): VaultBl
 	return { ...blob, slots: filtered };
 }
 
+/** Both of these take every password slot for the same person's. */
+function refuseShared(blob: VaultBlob): void {
+	if (isShared(blob)) throw new Error("This vault opens with more than one master password.");
+}
+
 /** Add or re-wrap the password slot (covers first-time enable and password change). */
 export function upsertPasswordSlot(blob: VaultBlob, slot: PasswordSlot): VaultBlob {
+	refuseShared(blob);
 	const others = blob.slots.filter((s) => s.kind !== SLOT_KIND_PASSWORD);
 	return withSlotLimit({ ...blob, slots: [...others, slot] });
 }
 
 /** Remove the password slot. Refuses if absent or if it would leave no primary unlock method (invariant B). */
 export function removePasswordSlot(blob: VaultBlob): VaultBlob {
+	refuseShared(blob);
 	if (!blob.slots.some((s) => s.kind === SLOT_KIND_PASSWORD)) {
 		throw new Error("This vault has no master password to disable.");
 	}

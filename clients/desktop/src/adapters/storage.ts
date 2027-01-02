@@ -24,6 +24,8 @@ export const desktopStorage: StorageAdapter = {
 	readVaultBlob: async (vaultId) =>
 		Uint8Array.from(await invoke<number[]>("storage_read_vault", { vaultId })),
 
+	readVaultSeal: (vaultId) => invoke<string | null>("storage_read_vault_seal", { vaultId }),
+
 	writeVaultBlob: async (blob, vaultId) => {
 		await invoke<void>("storage_write_vault", { blob: Array.from(blob), vaultId });
 		// The shell resolves an absent id to the only vault; only a named one can be followed.

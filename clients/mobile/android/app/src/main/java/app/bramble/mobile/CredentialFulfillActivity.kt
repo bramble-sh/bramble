@@ -16,6 +16,7 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnknownException
+import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
@@ -25,6 +26,7 @@ import androidx.credentials.provider.ProviderCreateCredentialRequest
 import androidx.credentials.provider.ProviderGetCredentialRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import org.json.JSONObject
+import uniffi.vault_crypto.exportVek
 import uniffi.vault_crypto.passkeyGetAssertion
 import uniffi.vault_crypto.passkeyMakeCredential
 import uniffi.vault_crypto.passkeyPrfEval
@@ -32,7 +34,8 @@ import uniffi.vault_crypto.passkeyPrfEval
 // Fulfills a Credential Manager passkey GET, launched by BrambleCredentialService via a
 // PendingIntent. Two modes after the shared unlock (BrambleUnlockActivity):
 //   MODE_GET   - from the provider's AuthenticationAction: list the passkeys matching the
-//                request's rpId as entries; the system then renders the picker.
+//                request's rpId, from every open vault, as entries, and an action to unlock each
+//                closed one; the system then renders the picker.
 //   MODE_ASSERT- from a picked entry: sign authData||clientDataHash with that passkey's key
 //                and return the assertion.
 // The vault is read directly (same app); nothing is revealed before unlock. A caller only gets an
@@ -48,19 +51,29 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
         const val MODE_ASSERT = "assert"
         const val MODE_CREATE = "create"
         const val EXTRA_CREDENTIAL_ID = "app.bramble.credential.CREDENTIAL_ID" // STANDARD base64
+        /** The vault to keep to: the picked passkey's, or the one to unlock and list. */
         const val EXTRA_VAULT_ID = "app.bramble.credential.VAULT_ID"
         private const val TAG = "BrambleCredential"
 
-        // PendingIntent that signs a specific credential (MODE_ASSERT). Mutable so the framework
-        // can attach the ProviderGetCredentialRequest extras.
-        fun assertPendingIntent(context: Context, requestCode: Int, credentialIdStdB64: String, vaultId: String?): PendingIntent {
+        /** Lists `vaultId`'s passkeys, unlocking it; every open vault's for null. */
+        fun listPendingIntent(context: Context, vaultId: String?): PendingIntent =
+            pendingIntent(context, MODE_GET, vaultId, null, "")
+
+        /** Signs with a specific credential. */
+        fun assertPendingIntent(context: Context, vaultId: String?, credentialIdStdB64: String, option: Int): PendingIntent =
+            pendingIntent(context, MODE_ASSERT, vaultId, credentialIdStdB64, "$option")
+
+        fun createPendingIntent(context: Context): PendingIntent = pendingIntent(context, MODE_CREATE, null, null, "")
+
+        // Mutable so the framework can attach the request extras. The identifier keeps each distinct:
+        // the picker can hold several vaults' answers, and one intent would cancel another like it.
+        private fun pendingIntent(context: Context, mode: String, vaultId: String?, credentialId: String?, which: String): PendingIntent {
             val intent = Intent(context, CredentialFulfillActivity::class.java)
-                .putExtra(EXTRA_MODE, MODE_ASSERT)
-                .putExtra(EXTRA_CREDENTIAL_ID, credentialIdStdB64)
+                .setIdentifier(listOf(mode, vaultId.orEmpty(), credentialId.orEmpty(), which).joinToString("|"))
+                .putExtra(EXTRA_MODE, mode)
                 .putExtra(EXTRA_VAULT_ID, vaultId)
-            var flags = PendingIntent.FLAG_CANCEL_CURRENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
-            return PendingIntent.getActivity(context, requestCode, intent, flags)
+                .putExtra(EXTRA_CREDENTIAL_ID, credentialId)
+            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE)
         }
     }
 
@@ -70,7 +83,9 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
     private var providerGet: ProviderGetCredentialRequest? = null
     private var providerCreate: ProviderCreateCredentialRequest? = null
     private var needsVerification = false
-    private var bridgedVerified = false
+
+    /** The open vaults, the one used last first. */
+    private var open: List<String?> = emptyList()
 
     override fun onPrepare() {
         mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_GET
@@ -89,59 +104,62 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
                 beginGet?.beginGetCredentialOptions.orEmpty().filterIsInstance<BeginGetPublicKeyCredentialOption>().map { it.requestJson to false }
             }
         }
+        // A request starts here, unless a vault is named: that is a later step of one. An unlock given for
+        // the last request, and never used, doesn't verify the user for this one.
+        if (mode != MODE_ASSERT && pinnedVault() == null) KeepUnlockedStore.clearCeremonies(this)
         needsVerification = requests.any { (json, create) ->
             runCatching { WebauthnJson.needsVerification(JSONObject(json), create) }.getOrDefault(false)
         }
     }
 
-    override fun requiresFreshUnlock(): Boolean = needsVerification
+    // A list needs none: the sign hop, which says the user was verified, asks for the picked passkey's vault.
+    // A list of one vault asks for it first: the unlock is handed to that hop (bridgedVek).
+    override fun requiresFreshUnlock(): Boolean = needsVerification && !(several && mode == MODE_GET)
 
-    // The sign hop signs with the passkey the list hop found, in the vault it had open.
-    override fun pinnedVault(): String? = if (mode == MODE_ASSERT) intent.getStringExtra(EXTRA_VAULT_ID) else null
+    override fun opensEveryVault(): Boolean = mode == MODE_GET && pinnedVault() == null
 
-    // The sign hop reuses the list hop's unlock via the one-shot ceremony handoff, so the user
-    // authenticates only once for the whole get() (no double-auth, even with "Immediately" lock).
-    override fun bridgeSessionVek(): String? {
-        if (mode != MODE_ASSERT) return null
-        val ceremony = KeepUnlockedStore.loadCeremony(this) ?: return null
-        if (needsVerification && !ceremony.verified) return null
-        bridgedVerified = ceremony.verified
-        return ceremony.vekB64
-    }
+    override fun pinnedVault(): String? = if (mode == MODE_CREATE) null else intent.getStringExtra(EXTRA_VAULT_ID)
+
+    // The sign hop reuses an unlock the list hop asked for, via the one-shot ceremony handoff, so the
+    // user authenticates only once for the whole get() (no double-auth, even with "Immediately" lock).
+    override fun bridgedVek(): String? =
+        if (mode == MODE_ASSERT) KeepUnlockedStore.loadCeremony(this, vaultId) else null
 
     // Whether the user was verified in this ceremony: here, or by the list hop that bridged the VEK.
-    private val verified get() = unlockedNow || bridgedVerified
+    private val verified get() = isVerified(vaultId)
 
-    override fun onVekReady(vekB64: String) {
-        // List hop hands its VEK to the sign hop; the sign hop consumes (clears) it.
+    override fun onOpened(ids: List<String?>) {
+        open = if (several) ids + open else ids
         when (mode) {
-            MODE_GET -> KeepUnlockedStore.saveCeremony(this, vekB64, verified)
-            MODE_ASSERT -> KeepUnlockedStore.clearCeremony(this)
+            MODE_ASSERT -> {
+                KeepUnlockedStore.clearCeremonies(this)
+                answer(::fillAssertion)
+            }
+            MODE_CREATE -> answer(::fillCreate)
+            else -> listPasskeys()
         }
-        Thread {
-            val resultIntent = Intent()
-            val ok = try {
-                when (mode) {
-                    MODE_ASSERT -> fillAssertion(resultIntent)
-                    MODE_CREATE -> fillCreate(resultIntent)
-                    else -> fillEntryList(resultIntent)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "credential $mode failed", e)
-                false
+    }
+
+    // Off the main thread: fill in the result, and finish with it.
+    private fun answer(fill: (Intent) -> Boolean) = background({
+        val resultIntent = Intent()
+        val ok = try {
+            fill(resultIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "credential $mode failed", e)
+            false
+        }
+        resultIntent to ok
+    }) { (resultIntent, ok) ->
+        if (!ok) {
+            if (mode == MODE_CREATE) {
+                PendingIntentHandler.setCreateCredentialException(resultIntent, CreateCredentialUnknownException())
+            } else {
+                PendingIntentHandler.setGetCredentialException(resultIntent, GetCredentialUnknownException())
             }
-            runOnUiThread {
-                if (!ok) {
-                    if (mode == MODE_CREATE) {
-                        PendingIntentHandler.setCreateCredentialException(resultIntent, CreateCredentialUnknownException())
-                    } else {
-                        PendingIntentHandler.setGetCredentialException(resultIntent, GetCredentialUnknownException())
-                    }
-                }
-                setResult(RESULT_OK, resultIntent)
-                finishCore()
-            }
-        }.start()
+        }
+        setResult(RESULT_OK, resultIntent)
+        finishCore()
     }
 
     override fun onUnlockCancelled() {
@@ -154,41 +172,74 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
         setResult(RESULT_OK, resultIntent)
     }
 
-    // Unlock -> list the passkeys each option allows (its rpId, its allowCredentials) as
-    // PublicKeyCredentialEntry items, for a caller entitled to that rpId. The system renders the
-    // picker; picking one relaunches this in MODE_ASSERT (assertPendingIntent).
-    private fun fillEntryList(resultIntent: Intent): Boolean {
-        val request = beginGet ?: return false
+    // List the open vaults' passkeys. With none for this site, it may be in a vault that is closed: ask
+    // for one, once, rather than answer that there is nothing.
+    private fun listPasskeys() = background({
+        try {
+            passkeyEntries()
+        } catch (e: Exception) {
+            Log.e(TAG, "listing passkeys failed", e)
+            null
+        }
+    }) { entries ->
+        val next = closed.firstOrNull { it.first == vaultId } ?: closed.firstOrNull()
+        if (entries?.isEmpty() == true && next != null && open.none { isVerified(it) }) {
+            unlockVault(next.first, back = null)
+        } else {
+            answer { resultIntent ->
+                if (entries != null) {
+                    val response = BeginGetCredentialResponse(
+                        credentialEntries = entries,
+                        authenticationActions = closed.map { (id, name) -> AuthenticationAction(name, listPendingIntent(this, id)) },
+                    )
+                    PendingIntentHandler.setBeginGetCredentialResponse(resultIntent, response)
+                }
+                entries != null
+            }
+        }
+    }
+
+    // The passkeys each option allows (its rpId, its allowCredentials) as PublicKeyCredentialEntry
+    // items, for a caller entitled to that rpId. The system renders the picker; picking one relaunches
+    // this in MODE_ASSERT (assertPendingIntent), in the passkey's own vault.
+    private fun passkeyEntries(): List<PublicKeyCredentialEntry> {
+        val request = checkNotNull(beginGet)
         // Only present when the caller asked for it (alwaysSendAppInfoToProvider); the sign hop
         // always has it and enforces callerMayUse again, so this only spares a doomed pick.
         val info = request.callingAppInfo
         val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
-        if (options.isEmpty()) return false
-        var code = 100 // keep clear of the service's get(1)/create(2) action request codes
-        // Vault + not-yet-drained pending passkeys, so a freshly-created one is usable immediately.
-        val all = (VaultReader.readPasskeys(this, vaultId) + VaultReader.readPendingPasskeys(this))
-            .distinctBy { it.credentialId to it.rpId }
-        val entries = options.flatMap { option ->
-            val opts = runCatching { JSONObject(option.requestJson) }.getOrNull() ?: return@flatMap emptyList()
+        check(options.isNotEmpty())
+        val read = open.mapNotNull { id ->
+            runCatching { passkeysOf(id).map { id to it } }.onFailure { Log.e(TAG, "reading an open vault failed", it) }.getOrNull()
+        }
+        check(read.isNotEmpty())
+        open.filter { isVerified(it) }.forEach { KeepUnlockedStore.saveCeremony(this, exportVek(it), it) }
+        // One that is in two vaults is offered once.
+        val all = read.flatten().distinctBy { (_, pk) -> pk.credentialId to pk.rpId }
+        // The system's sheet keeps what each vault answered, so with several each passkey names its own.
+        val named = pinnedVault() != null || open.size + closed.size > 1
+        return options.flatMapIndexed { n, option ->
+            val opts = runCatching { JSONObject(option.requestJson) }.getOrNull() ?: return@flatMapIndexed emptyList()
             val rpId = opts.optString("rpId")
-            if (rpId.isEmpty() || (info != null && !callerMayUse(info, rpId))) return@flatMap emptyList()
+            if (rpId.isEmpty() || (info != null && !callerMayUse(info, rpId))) return@flatMapIndexed emptyList()
             val allowed = WebauthnJson.allowCredentialIds(opts)
-            all.filter { it.rpId == rpId && PasskeyPolicy.offers(allowed, it.credentialId) }
-                .map { pk ->
+            all.filter { (_, pk) -> pk.rpId == rpId && PasskeyPolicy.offers(allowed, pk.credentialId) }
+                .map { (id, pk) ->
                     PublicKeyCredentialEntry.Builder(
                         this,
                         pk.userName.ifEmpty { pk.rpId },
-                        assertPendingIntent(this, code++, pk.credentialId, vaultId),
+                        assertPendingIntent(this, id, pk.credentialId, n),
                         option,
-                    ).build()
+                    )
+                        .setDisplayName(if (named) VaultReader.vaultName(this, id) else null)
+                        .build()
                 }
         }
-        PendingIntentHandler.setBeginGetCredentialResponse(
-            resultIntent,
-            BeginGetCredentialResponse(credentialEntries = entries),
-        )
-        return true
     }
+
+    // A vault's + its not-yet-drained pending passkeys, so a freshly-created one is usable immediately.
+    private fun passkeysOf(id: String?) =
+        VaultReader.readPasskeys(this, id) + VaultReader.readPendingPasskeys(this, id)
 
     // Unlock -> sign authData||clientDataHash for the chosen credential and return the assertion.
     private fun fillAssertion(resultIntent: Intent): Boolean {
@@ -201,8 +252,7 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
         val rpId = opts.optString("rpId")
         if (challenge.isEmpty() || rpId.isEmpty()) return false
         // By rpId too: an imported passkey can reuse another site's credential id.
-        val pk = (VaultReader.readPasskeys(this, vaultId) + VaultReader.readPendingPasskeys(this))
-            .firstOrNull { it.credentialId == id && it.rpId == rpId } ?: return false
+        val pk = passkeysOf(vaultId).firstOrNull { it.credentialId == id && it.rpId == rpId } ?: return false
         // The id rides in our own PendingIntent extra, so check again that this request allows it.
         if (!PasskeyPolicy.offers(WebauthnJson.allowCredentialIds(opts), id)) {
             Log.w(TAG, "declined assertion: the picked passkey isn't one this request allows")
@@ -265,7 +315,7 @@ class CredentialFulfillActivity : BrambleUnlockActivity() {
         )
         // user.id is base64url in the request; we store userHandle as STANDARD base64 like the rest.
         val userHandleStd = user.optString("id").takeIf { it.isNotEmpty() }?.let { WebauthnJson.urlToStd(it) }.orEmpty()
-        PendingPasskey.write(this, pendingCredentialJson(reg, rpId, userHandleStd, user.optString("name", "")))
+        PendingPasskey.write(this, pendingCredentialJson(reg, rpId, userHandleStd, user.optString("name", "")), vaultId)
         PendingIntentHandler.setCreateCredentialResponse(resultIntent, CreatePublicKeyCredentialResponse(json))
         return true
     }

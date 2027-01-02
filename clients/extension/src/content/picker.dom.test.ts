@@ -20,11 +20,22 @@ vi.mock("./content-api", () => ({
 	},
 }));
 
-const vouch = vi.hoisted(() => ({ visible: true, justVisible: false }));
-vi.mock("./visibility-vouch", () => ({
-	vouchVisibility: () => ({
+const vouch = vi.hoisted(() => ({
+	visible: true,
+	justVisible: false,
+	raised: false,
+	wait: null as ((answer: (ok: boolean) => void) => void) | null,
+}));
+vi.mock("./on-top", () => ({
+	keepOnTop: () => ({
+		drawn: () => {},
+		keep: () => vouch.raised,
 		visible: () => vouch.visible,
 		justVisible: () => vouch.justVisible,
+		forKey: (answer: (ok: boolean) => void) => {
+			if (vouch.wait) vouch.wait(answer);
+			else answer(vouch.visible && !vouch.justVisible);
+		},
 		stop: () => {},
 	}),
 }));
@@ -34,6 +45,7 @@ vi.mock("./lifecycle", () => ({
 	onTeardown: (cb: () => void) => {
 		teardown = cb;
 	},
+	safeRequest: async () => undefined,
 }));
 
 const { picker } = await import("./picker");
@@ -455,6 +467,17 @@ describe("picker: only the iframe's port can pick", () => {
 		);
 	});
 
+	it("passes the vaults the rows are grouped under to the iframe", async () => {
+		const { posts, field } = await setup();
+		const vaults = [{ name: "Home", color: "leaf" }, { name: "Work" }];
+		const matches = [{ ...MATCH, vault: 1 }];
+		picker.showMatches(matches, field, { vaults });
+		await settle();
+		expect(posts).toContainEqual(
+			expect.objectContaining({ type: "RENDER_MATCHES", matches, vaults }),
+		);
+	});
+
 	// #213: the new-login row rides the same port, and a render with it counts one more row.
 	it("passes the new-login row to the iframe and reports its choice", async () => {
 		const { uiPort, posts, field } = await setup();
@@ -593,12 +616,111 @@ describe("picker: early clicks", () => {
 		expect(picks).toEqual([]);
 	});
 
+	it("holds a click on New login to the same rules", async () => {
+		const { uiPort, field, posts } = await setup();
+		let opened = 0;
+		picker.onNewLogin(() => opened++);
+		picker.showMatches([MATCH], field, { newLogin: true });
+		const newLogin = { type: "UI_NEW_LOGIN", pointer: true };
+		clock += 300;
+		uiPort.postMessage(newLogin);
+		await settle();
+		expect(opened).toBe(0);
+
+		clock += 600;
+		vouch.visible = false;
+		try {
+			uiPort.postMessage(newLogin);
+			await vi.waitFor(() => expect(posts).toContainEqual({ type: "UI_REFUSED" }));
+		} finally {
+			vouch.visible = true;
+		}
+		expect(opened).toBe(0);
+
+		clock += 600;
+		uiPort.postMessage(newLogin);
+		await vi.waitFor(() => expect(opened).toBe(1));
+	});
+
+	it("holds the locked row to the same rules, for a click and for Enter", async () => {
+		const { uiPort, field, posts } = await setup();
+		const asked: (HTMLInputElement | null)[] = [];
+		picker.onUnlockRequest((from) => asked.push(from));
+		picker.showLocked(field);
+		const popout = { type: "UI_POPOUT", pointer: true };
+		clock += 300;
+		uiPort.postMessage(popout);
+		await settle();
+		expect(asked).toEqual([]);
+
+		clock += 600;
+		vouch.visible = false;
+		try {
+			for (const pick of [popout, { type: "UI_POPOUT" }]) {
+				posts.length = 0;
+				uiPort.postMessage(pick);
+				await vi.waitFor(() => expect(posts).toContainEqual({ type: "UI_REFUSED" }));
+			}
+		} finally {
+			vouch.visible = true;
+		}
+		expect(asked).toEqual([]);
+		expect(pickerIsShowing()).toBe(true);
+
+		clock += 600;
+		uiPort.postMessage(popout);
+		await vi.waitFor(() => expect(asked).toEqual([field]));
+		expect(pickerIsShowing()).toBe(false);
+	});
+
 	it("does not time keyboard picks", async () => {
 		const { uiPort, picks } = await setup();
 
 		uiPort.postMessage({ ...click, pointer: undefined });
 
 		await vi.waitFor(() => expect(picks).toEqual([[MATCH.id, false]]));
+	});
+
+	it.each([
+		["a click", click],
+		["Enter", { ...click, pointer: undefined }],
+	])("refuses %s while the page covers the menu, and has it say so", async (_, pick) => {
+		const { uiPort, picks, posts } = await setup();
+		clock += 600;
+		vouch.visible = false;
+		try {
+			uiPort.postMessage(pick);
+			await vi.waitFor(() => expect(posts).toContainEqual({ type: "UI_REFUSED" }));
+			expect(picks).toEqual([]);
+		} finally {
+			vouch.visible = true;
+		}
+	});
+
+	it("drops an Enter that had to wait if the rows change meanwhile", async () => {
+		const { uiPort, picks, field } = await setup();
+		const waiting: ((ok: boolean) => void)[] = [];
+		vouch.wait = (answer) => waiting.push(answer);
+		try {
+			uiPort.postMessage({ ...click, pointer: undefined });
+			await vi.waitFor(() => expect(waiting).toHaveLength(1));
+			picker.showMatches([{ ...MATCH, id: "entry-2" }], field);
+			waiting[0]!(true);
+			expect(picks).toEqual([]);
+		} finally {
+			vouch.wait = null;
+		}
+	});
+
+	it("has the frame look again when the menu is raised", async () => {
+		const { posts } = await setup();
+		vouch.raised = true;
+		try {
+			await frame();
+			await vi.waitFor(() => expect(posts).toContainEqual({ type: "UI_RAISED" }));
+		} finally {
+			vouch.raised = false;
+		}
 	});
 });
 
@@ -676,7 +798,13 @@ describe("picker: the shadow fallback", () => {
 	/** Fall back to the shadow renderer on `field`, returning its row and the mousedown handler. */
 	function fallBack(
 		field: HTMLInputElement,
-		opts?: { scheme?: "light" | "dark"; locked?: boolean },
+		opts?: {
+			scheme?: "light" | "dark";
+			locked?: boolean;
+			newLogin?: boolean;
+			vaults?: { name: string }[];
+		},
+		match: Parameters<typeof picker.showMatches>[0][number] = MATCH,
 	): {
 		host: HTMLElement;
 		row: Element;
@@ -706,14 +834,16 @@ describe("picker: the shadow fallback", () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
 			if (opts?.locked) picker.showLocked(field, undefined, opts.scheme);
-			else picker.showMatches([MATCH], field, opts);
+			else picker.showMatches([match], field, opts);
 			vi.advanceTimersByTime(700);
 		} finally {
 			vi.useRealTimers();
 		}
 		const host = document.getElementById("bramble-autofill-dropdown");
 		const shadow = host && shadows.get(host);
-		const row = shadow?.querySelector(opts?.locked ? ".tp-item" : "[data-entry-id]");
+		const row = shadow?.querySelector(
+			opts?.locked ? ".tp-item" : opts?.newLogin ? "[data-tp-new-login]" : "[data-entry-id]",
+		);
 		const mousedown = shadow && mousedowns.get(shadow);
 		if (!host || !row || !mousedown) throw new Error("never fell back to the shadow renderer");
 		return { host, row, mousedown };
@@ -740,6 +870,16 @@ describe("picker: the shadow fallback", () => {
 		picker.onPick((id, otpOnly) => picks.push([id, otpOnly]));
 		return { field, picks };
 	}
+
+	it("groups its rows under their vault", () => {
+		const { field } = setup();
+		const { row } = fallBack(
+			field,
+			{ vaults: [{ name: "Home" }, { name: "Work" }] },
+			{ ...MATCH, vault: 1 },
+		);
+		expect(row.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Work");
+	});
 
 	it("draws in the Theme setting's scheme, which with nothing stored follows the OS", () => {
 		vi.stubGlobal("matchMedia", (query: string) => ({
@@ -813,6 +953,40 @@ describe("picker: the shadow fallback", () => {
 		expect(picks).toEqual([]);
 	});
 
+	it.each([
+		["the locked row", { locked: true }],
+		["New login", { newLogin: true }],
+	])("holds a click on %s to the same rules", (_, opts) => {
+		const { field } = setup();
+		let acted = 0;
+		picker.onUnlockRequest(() => acted++);
+		picker.onNewLogin(() => acted++);
+		freezeClock();
+		const { host, row, mousedown } = fallBack(field, opts);
+		trustHost(field, () => ({}), host);
+		clock += 300;
+		mousedown(trustedMousedown(row));
+		expect(acted).toBe(0);
+
+		clock += 300;
+		vouch.visible = false;
+		try {
+			mousedown(trustedMousedown(row));
+		} finally {
+			vouch.visible = true;
+		}
+		expect(acted).toBe(0);
+		expect(row.closest(".tp-dropdown")?.querySelector(".tp-hint")?.textContent).toBe(
+			"pickerCovered",
+		);
+
+		// The line under the rows moved the menu, which starts the wait again.
+		clock += 600;
+		mousedown(trustedMousedown(row));
+		expect(acted).toBe(1);
+		expect(host.isConnected).toBe(false);
+	});
+
 	// A page can hide the shadow dropdown (COEP forces this renderer), and the keyboard path used
 	// to pick without the click path's gate: ArrowDown, Enter filled from a menu no one could see.
 	const key = (k: string) => new KeyboardEvent("keydown", { key: k, cancelable: true });
@@ -853,8 +1027,8 @@ describe("picker: the shadow fallback", () => {
 	});
 
 	// A pointer-events: none decoy painted over the menu passes every hit test; only the browser's
-	// own visibility check sees it. Keys still fill.
-	it("refuses a click the browser can't vouch for, says to use the keyboard, and takes Enter", () => {
+	// own visibility check sees it.
+	it("refuses a click and Enter the browser can't vouch for, and says so", () => {
 		const { field, picks } = setup();
 		freezeClock();
 		const { host, row, mousedown } = fallBack(field);
@@ -866,14 +1040,16 @@ describe("picker: the shadow fallback", () => {
 			mousedown(trustedMousedown(row));
 			expect(picks).toEqual([]);
 			const hint = row.closest(".tp-dropdown")?.querySelector(".tp-hint");
-			expect(hint?.textContent).toBe("pickerUseKeyboard");
+			expect(hint?.textContent).toBe("pickerCovered");
 
 			expect(picker.handleKey(key("ArrowDown"))).toBe(true);
 			expect(picker.handleKey(key("Enter"))).toBe(true);
-			expect(picks).toEqual([[MATCH.id, false]]);
+			expect(picks).toEqual([]);
 		} finally {
 			vouch.visible = true;
 		}
+		expect(picker.handleKey(key("Enter"))).toBe(true);
+		expect(picks).toEqual([[MATCH.id, false]]);
 	});
 
 	// A decoy lifted a moment before the click: the browser vouches again, but the user aimed at

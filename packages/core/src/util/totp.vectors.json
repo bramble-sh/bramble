@@ -1,0 +1,505 @@
+{
+	"times": [59, 1111111109, 1234567890, 2000000000, 20000000000],
+	"cases": [
+		{
+			"name": "bare base32",
+			"key": "JBSWY3DPEHPK3PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "bare, spaced and lower case",
+			"key": "jbsw y3dp-ehpk 3pxp",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "bare, non-breaking spaces",
+			"key": "JBSW\u00a0Y3DP\u00a0EHPK\u00a03PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "bare, padded",
+			"key": "JBSWY3DPEHPK3PXP====",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "bare, surrounding whitespace",
+			"key": " \tJBSWY3DPEHPK3PXP\n",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "bare, RFC 6238 seed",
+			"key": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+			"codes": ["287082", "081804", "005924", "279037", "353130"]
+		},
+		{
+			"name": "bare, leftover bits dropped",
+			"key": "JBSWY3DPE",
+			"codes": ["409098", "618649", "317958", "491232", "607509"]
+		},
+		{
+			"name": "bare, too short for one byte",
+			"key": "A",
+			"codes": ["812658", "743009", "712049", "543824", "373122"]
+		},
+		{
+			"name": "RFC 6238 SHA-1",
+			"key": "otpauth://totp/X?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8",
+			"codes": ["94287082", "07081804", "89005924", "69279037", "65353130"]
+		},
+		{
+			"name": "RFC 6238 SHA-256",
+			"key": "otpauth://totp/X?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8",
+			"codes": ["46119246", "68084774", "91819424", "90698825", "77737706"]
+		},
+		{
+			"name": "RFC 6238 SHA-512",
+			"key": "otpauth://totp/X?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&algorithm=SHA512&digits=8",
+			"codes": ["90693936", "25091201", "93441116", "38618901", "47863826"]
+		},
+		{
+			"name": "usual URI",
+			"key": "otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "upper case scheme and type",
+			"key": "OTPAUTH://TOTP/X?secret=JBSWY3DPEHPK3PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "no label, no slash",
+			"key": "otpauth://totp?secret=JBSWY3DPEHPK3PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "empty label, spaced secret, decimal period",
+			"key": "otpauth://totp/?secret=JBSW%20Y3DP%20EHPK%203PXP&period=30.0",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "plus signs for spaces",
+			"key": "otpauth://totp/X?secret=JBSW+Y3DP+EHPK+3PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "broken percent escape elsewhere",
+			"key": "otpauth://totp/X?issuer=100%&secret=JBSWY3DPEHPK3PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "parameter names in any case",
+			"key": "otpauth://totp/X?SECRET=JBSWY3DPEHPK3PXP&Algorithm=SHA2-384&digits=10",
+			"codes": ["1124302495", "0713639456", "1930228093", "1186539320", "0154098039"]
+		},
+		{
+			"name": "line break inside a parameter name",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algor\nithm=SHA256&digits=8",
+			"codes": ["36344551", "03650964", "32488545", "25916370", "46325319"]
+		},
+		{
+			"name": "tab and CRLF inside parameters",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA\t256&dig\r\nits=8",
+			"codes": ["36344551", "03650964", "32488545", "25916370", "46325319"]
+		},
+		{
+			"name": "line break inside the type",
+			"key": "otpauth://to\ntp/X?secret=JBSWY3DPEHPK3PXP&digits=8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "line break inside a percent escape",
+			"key": "otpauth://totp/X?secret=JBSW%2\n0Y3DPEHPK3PXP&digits=8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "encoded line break inside a parameter name",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algor%0Aithm=SHA256&digits=8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "escaped parameter name",
+			"key": "otpauth://totp/X?%73ecret=JBSWY3DPEHPK3PXP",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "? inside a value",
+			"key": "otpauth://totp/ACME:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&image=https://x.test/i.png?s=1",
+			"codes": ["287082", "081804", "005924", "279037", "353130"]
+		},
+		{
+			"name": "stray % in the label",
+			"key": "otpauth://totp/100%:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+			"codes": ["287082", "081804", "005924", "279037", "353130"]
+		},
+		{
+			"name": "fragment dropped",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=8#frag&digits=6",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "empty pairs skipped",
+			"key": "otpauth://totp/X?&&secret=JBSWY3DPEHPK3PXP&",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "repeated period, last wins",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=60&PERIOD=30",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "repeated secret and digits, last wins",
+			"key": "otpauth://totp/X?secret=AAAA&digits=8&SECRET=JBSWY3DPEHPK3PXP&Digits=6",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "Steam, own scheme",
+			"key": "steam://JBSWY3DPEHPK3PXP",
+			"codes": ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]
+		},
+		{
+			"name": "Steam, a second key",
+			"key": "steam://GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+			"codes": ["PV9M4", "PY4YB", "VHHQY", "9N776", "R5DMB"]
+		},
+		{
+			"name": "Steam, own scheme upper case",
+			"key": "STEAM://JBSWY3DPEHPK3PXP",
+			"codes": ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]
+		},
+		{
+			"name": "Steam, otpauth type",
+			"key": "otpauth://steam/me?secret=JBSWY3DPEHPK3PXP",
+			"codes": ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]
+		},
+		{
+			"name": "Steam, encoder",
+			"key": "otpauth://totp/Steam:me?secret=JBSWY3DPEHPK3PXP&encoder=steam",
+			"codes": ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]
+		},
+		{
+			"name": "Steam, encoder upper case on a HOTP key",
+			"key": "otpauth://hotp/me?secret=JBSWY3DPEHPK3PXP&encoder=STEAM",
+			"codes": ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]
+		},
+		{
+			"name": "Steam ignores digits, period and algorithm",
+			"key": "otpauth://steam/me?secret=JBSWY3DPEHPK3PXP&digits=8&period=60&algorithm=SHA256",
+			"codes": ["2YXGV", "CWDGV", "K8G5W", "HNCVQ", "M9WG3"]
+		},
+		{
+			"name": "algorithm sha1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=sha1&digits=8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "algorithm SHA-1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA-1&digits=8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "algorithm SSL3-SHA1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SSL3-SHA1&digits=8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "algorithm SHA2-256",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA2-256&digits=8",
+			"codes": ["36344551", "03650964", "32488545", "25916370", "46325319"]
+		},
+		{
+			"name": "algorithm sha-512",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=sha-512&digits=8",
+			"codes": ["31439887", "37365709", "03136418", "00813052", "03029402"]
+		},
+		{
+			"name": "algorithm SHA384",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA384&digits=8",
+			"codes": ["24302495", "13639456", "30228093", "86539320", "54098039"]
+		},
+		{
+			"name": "algorithm SHA224",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA224&digits=8",
+			"codes": ["65984076", "51274389", "08026864", "02714828", "04392996"]
+		},
+		{
+			"name": "algorithm SHA3-256",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA3-256&digits=8",
+			"codes": ["58061432", "01745321", "41181351", "53116210", "03106884"],
+			"except": {
+				"native": null
+			}
+		},
+		{
+			"name": "algorithm SHA3-512",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA3-512&digits=8",
+			"codes": ["41683604", "08289562", "96874372", "97456034", "74082391"],
+			"except": {
+				"native": null
+			}
+		},
+		{
+			"name": "algorithm MD5",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=MD5&digits=8",
+			"codes": null
+		},
+		{
+			"name": "algorithm SHA2-1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA2-1&digits=8",
+			"codes": null
+		},
+		{
+			"name": "algorithm HMACSHA1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=HMACSHA1&digits=8",
+			"codes": null
+		},
+		{
+			"name": "algorithm SHA512/256",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=SHA512/256&digits=8",
+			"codes": null
+		},
+		{
+			"name": "algorithm empty",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&algorithm=&digits=8",
+			"codes": null
+		},
+		{
+			"name": "digits 1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=1",
+			"codes": ["4", "1", "5", "9", "4"]
+		},
+		{
+			"name": "digits 7",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=7",
+			"codes": ["1996554", "3071271", "4742275", "8890699", "4752434"]
+		},
+		{
+			"name": "digits 10",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=10",
+			"codes": ["2041996554", "1733071271", "0794742275", "0828890699", "0594752434"]
+		},
+		{
+			"name": "digits 0",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=0",
+			"codes": null
+		},
+		{
+			"name": "digits 11",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=11",
+			"codes": null
+		},
+		{
+			"name": "digits abc",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=abc",
+			"codes": null
+		},
+		{
+			"name": "digits empty",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=",
+			"codes": null
+		},
+		{
+			"name": "digits 6.5",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=6.5",
+			"codes": null
+		},
+		{
+			"name": "digits %2B8",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&digits=%2B8",
+			"codes": ["41996554", "33071271", "94742275", "28890699", "94752434"]
+		},
+		{
+			"name": "period 15",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=15",
+			"codes": ["143627", "889405", "434379", "476962", "941843"]
+		},
+		{
+			"name": "period 60",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=60",
+			"codes": ["282760", "912772", "997474", "949556", "173196"]
+		},
+		{
+			"name": "period 1e1",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=1e1",
+			"codes": ["768897", "559752", "010058", "256279", "650077"]
+		},
+		{
+			"name": "period %2030",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=%2030",
+			"codes": ["996554", "071271", "742275", "890699", "752434"]
+		},
+		{
+			"name": "period 1e15",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=1e15",
+			"codes": ["282760", "282760", "282760", "282760", "282760"]
+		},
+		{
+			"name": "period 0",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0",
+			"codes": null
+		},
+		{
+			"name": "period empty",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=",
+			"codes": null
+		},
+		{
+			"name": "period 0.5",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0.5",
+			"codes": null
+		},
+		{
+			"name": "period 30.5",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30.5",
+			"codes": null
+		},
+		{
+			"name": "period -30",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=-30",
+			"codes": null
+		},
+		{
+			"name": "period 30d",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30d",
+			"codes": null
+		},
+		{
+			"name": "period abc",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=abc",
+			"codes": null
+		},
+		{
+			"name": "period 1e-300",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=1e-300",
+			"codes": null
+		},
+		{
+			"name": "period 1e20",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=1e20",
+			"codes": ["282760", "282760", "282760", "282760", "282760"],
+			"except": {
+				"native": null
+			}
+		},
+		{
+			"name": "period 0x1e",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0x1e",
+			"codes": ["996554", "071271", "742275", "890699", "752434"],
+			"except": {
+				"native": null
+			}
+		},
+		{
+			"name": "period 0x1p4",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0x1p4",
+			"codes": null
+		},
+		{
+			"name": "period 0b11",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=0b11",
+			"codes": ["336413", "752386", "676816", "752434", "398938"],
+			"except": {
+				"native": null
+			}
+		},
+		{
+			"name": "period inf",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=inf",
+			"codes": null
+		},
+		{
+			"name": "period Infinity",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=Infinity",
+			"codes": null
+		},
+		{
+			"name": "period NaN",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=NaN",
+			"codes": null
+		},
+		{
+			"name": "repeated period, last one bad",
+			"key": "otpauth://totp/X?secret=JBSWY3DPEHPK3PXP&period=30&period=0.001",
+			"codes": null
+		},
+		{
+			"name": "empty",
+			"key": "",
+			"codes": null
+		},
+		{
+			"name": "blank",
+			"key": "   ",
+			"codes": null
+		},
+		{
+			"name": "not base32",
+			"key": "not base32!",
+			"codes": null
+		},
+		{
+			"name": "digits base32 lacks",
+			"key": "JBSWY3DPEHPK3PX0",
+			"codes": null
+		},
+		{
+			"name": "padding in the middle",
+			"key": "JBSW=Y3DP",
+			"codes": null
+		},
+		{
+			"name": "only padding",
+			"key": "====",
+			"codes": null
+		},
+		{
+			"name": "HOTP",
+			"key": "otpauth://hotp/X?secret=JBSWY3DPEHPK3PXP&counter=1",
+			"codes": null
+		},
+		{
+			"name": "unknown type",
+			"key": "otpauth://yaotp/X?secret=JBSWY3DPEHPK3PXP",
+			"codes": null
+		},
+		{
+			"name": "no secret",
+			"key": "otpauth://totp/X?issuer=Y",
+			"codes": null
+		},
+		{
+			"name": "secret that is only padding",
+			"key": "otpauth://totp/X?secret====",
+			"codes": null
+		},
+		{
+			"name": "secret not base32",
+			"key": "otpauth://totp/X?secret=not!base32",
+			"codes": null
+		},
+		{
+			"name": "? inside the label",
+			"key": "otpauth://totp/a?b?secret=JBSWY3DPEHPK3PXP",
+			"codes": null
+		},
+		{
+			"name": "Steam without a secret",
+			"key": "steam://",
+			"codes": null
+		},
+		{
+			"name": "Steam secret not base32",
+			"key": "steam://not!base32",
+			"codes": null
+		},
+		{
+			"name": "authenticator export",
+			"key": "otpauth-migration://offline?data=CjEKCkhlbGxvId6tvu8",
+			"codes": null
+		},
+		{
+			"name": "web address",
+			"key": "https://example.com/setup",
+			"codes": null
+		}
+	]
+}

@@ -403,7 +403,7 @@ async fn serve_connection(
         .await
         .unwrap_or_else(|_| Err("no request from the client".into()));
     let request: Request = match received {
-        Ok(ToAgent::Request(r)) => r,
+        Ok(ToAgent::Request(r)) => *r,
         Ok(ToAgent::Answer { .. }) => return client.refuse("expected a request").await,
         Err(e) => {
             log.write("warn", &e);
@@ -445,6 +445,7 @@ async fn serve_connection(
         "interactive": request.interactive,
         "vault": request.vault,
         "password": request.password,
+        "keyFile": request.key_file,
         "pickers": request.pickers,
         "locale": request.locale,
         "maxUnlock": client.time.max().map(|max| max.as_secs()),

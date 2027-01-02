@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 import { applyResealed, type BackupTargetConfig, backupTargetsKeyFor } from "../../backup/config";
 import { bindOldFormCreds } from "../../backup/old-form-creds";
+import { changeTargets } from "../../backup/target-list";
 import { usePlatform } from "../../context/PlatformContext";
 import { useSyncedSettings } from "../../hooks/synced-settings";
+import { useVaultCrypto } from "../../hooks/useVaultCrypto";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 
 /**
@@ -13,7 +15,8 @@ import { useVaultRegistry } from "../../hooks/useVaultRegistry";
  * sealed under this vault's key in another's. No backup takes that form meanwhile.
  */
 export function useOldFormBackupCreds(): void {
-	const { storage, crypto } = usePlatform();
+	const { storage } = usePlatform();
+	const crypto = useVaultCrypto();
 	const { vaults } = useVaultRegistry();
 	const { ready, settings, set } = useSyncedSettings();
 	const busy = useRef(false);
@@ -33,9 +36,8 @@ export function useOldFormBackupCreds(): void {
 					resealed: (k) => settings?.[k]?.value === true,
 				});
 				if (outcomes.size === 0) continue;
-				// Read again, so a change made meanwhile wins over this.
-				const latest = (await storage.getMeta<BackupTargetConfig[]>(key)) ?? [];
-				await storage.setMeta(key, applyResealed(latest, outcomes));
+				// To the list as it is by then, so a change made meanwhile wins over this.
+				await changeTargets(storage, id, (latest) => applyResealed(latest, outcomes));
 				// After the list: stopped between the two, the credentials sealed again are already
 				// out of it, and nothing the user has is refused.
 				for (const k of keys) await set(k, true);

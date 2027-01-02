@@ -295,7 +295,10 @@ export async function sweep(deps: AppDeps, opts: SweepOptions = {}): Promise<Swe
 		}
 	}
 
-	// 6. Orphan bodies: no row, and old enough not to be a post still being written. Asked of D1 a
+	// 6. Uploads a crash cut short, which no row names and `keys` doesn't list.
+	report.orphans += (await bodies.dropPartial?.(settled)) ?? 0;
+
+	// 7. Orphan bodies: no row, and old enough not to be a post still being written. Asked of D1 a
 	// mailbox's run of keys at a time (stores list in key order), on a budget of its own so an
 	// expiry backlog can't starve it. A run lists at most `orphanKeys` from where the last one
 	// stopped, and records its place after each run of keys it settles, so a run cut short carries

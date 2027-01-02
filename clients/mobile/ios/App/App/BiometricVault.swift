@@ -196,18 +196,17 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 		return status
 	}
 
-	// Arm this vault's gate with the key of the open session. The key comes straight from the Rust
+	// Arm this vault's gate with its key, while it's open. The key comes straight from the Rust
 	// core (uniffi, in this module), so it never crosses to the WebView.
 	@objc func enable(_ call: CAPPluginCall) {
 		guard let vaultId = call.getString("vaultId") else {
 			call.reject("Missing vaultId")
 			return
 		}
-		// Read here, not on the queue below: a locked vault then keeps the gate it has, and a lock or
-		// a vault switch that lands before the write can't change which key is stored.
+		// Read here, not on the queue below: a locked vault then keeps the gate it has.
 		let data: Data
 		do {
-			data = Data(try exportVek().utf8)
+			data = Data(try exportVek(vault: vaultId).utf8)
 		} catch {
 			call.reject("Couldn't read the vault's key", nil, error)
 			return
@@ -275,7 +274,7 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 		promptLock.unlock()
 	}
 
-	// Prompt, then load the released key into the Rust core's session. Whether it still opens the
+	// Prompt, then open the vault in the Rust core with the released key. Whether it still opens the
 	// vault is the caller's next step (loading entries).
 	@objc func unlock(_ call: CAPPluginCall) {
 		guard let vaultId = call.getString("vaultId") else {
@@ -333,7 +332,7 @@ public class BiometricVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 						let vek = String(data: data, encoding: .utf8)
 					{
 						do {
-							try unlockWithVek(vekB64: vek)
+							try unlockWithVek(vekB64: vek, vault: vaultId)
 							call.resolve()
 						} catch {
 							call.reject("Couldn't load the stored key", "auth-failed", error)

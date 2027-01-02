@@ -34,7 +34,6 @@ const setupScreen = (page: Page) => page.getByRole("heading", { name: "Add 2FA c
 /** A fresh mobile vault. The welcome screen renders after the page loads, and createVault only
  * clicks through it if it is already there. */
 async function freshVault(page: Page): Promise<void> {
-	await page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(page);
 	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
 }

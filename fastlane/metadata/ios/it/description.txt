@@ -13,8 +13,14 @@ FUNZIONALITÀ
 - Codice di emergenza: backup stampabile ad alta entropia che sblocca la cassaforte indipendentemente dalla password principale.
 - Controllo facoltativo delle violazioni con k-anonimato: viene inviato solo un breve prefisso dell'hash della password, mai la password.
 - Blocco automatico dopo inattività.
-- Sincronizzazione tra i propri dispositivi, crittografata end-to-end: direttamente peer-to-peer oppure tramite un server mailbox facoltativo che conserva solo dati sigillati.
+- Sincronizzazione tra i propri dispositivi, crittografata end-to-end: direttamente peer-to-peer oppure tramite un server Casella facoltativo che conserva solo dati sigillati.
 - Backup crittografati facoltativi su uno spazio di archiviazione a scelta, come un bucket compatibile con S3 o un server WebDAV.
 
 PRIVACY
 Bramble è gratuito e open source (GPLv3) e non include alcuna telemetria. Non serve un account, tutta la crittografia avviene sul dispositivo e solo i dispositivi dell'utente possono leggere la cassaforte. L'unica richiesta che Bramble effettua autonomamente è un controllo giornaliero degli aggiornamenti, che si può disattivare nelle Impostazioni.
+
+ABBONAMENTO
+La casella è un abbonamento facoltativo di 6 mesi o 1 anno, che si rinnova automaticamente fino alla disdetta. Tutto il resto nell'app è gratuito.
+
+Condizioni d'uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Informativa sulla privacy: https://bramble.sh/privacy

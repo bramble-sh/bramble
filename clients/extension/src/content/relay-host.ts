@@ -11,8 +11,12 @@ import { hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { markMetrics } from "./mark";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
+import { keepOnTop, type OnTop } from "./on-top";
 import { centeredLeft, flipsAbove, maxMenuHeight, relayWidth } from "./placement";
+import { styleShadow } from "./shadow-style";
 import { currentTextScale, watchTextScale } from "./text-scale";
+import { NO_BACKDROP, placeHost } from "./top-layer";
+import { TRACKS_VISIBILITY } from "./visibility-vouch";
 
 const AUTOFILL_UI_URL = (() => {
 	try {
@@ -29,6 +33,8 @@ type Hosted = {
 	host: HTMLElement;
 	frame: HTMLIFrameElement;
 	rect: RelayRect;
+	/** Keeps the menu over this page. */
+	onTop: OnTop;
 	/** The larger of the two gaps around the field, so the UI can cap its list. */
 	cap?: number;
 	/** The transform last written to the host. */
@@ -100,6 +106,7 @@ export function destroyRelayHost(): void {
 	cancelRelayExit();
 	stopWatchdog();
 	if (hosted) {
+		hosted.onTop.stop();
 		hosted.host.remove();
 		hosted = null;
 	}
@@ -107,17 +114,22 @@ export function destroyRelayHost(): void {
 
 // A zero-height frame is the normal pre-render state, so the guard only starts
 // policing once the UI has reported a real height. The pick goes straight from the UI to the
-// field's frame, so this frame's watchdog is the page-side check and must run every frame:
-// Firefox has no IntersectionObserver vouch behind it.
+// field's frame, so this frame's watchdog is the page-side check and must run every frame. Where
+// the UI has no IntersectionObserver vouch (Firefox) nothing else checks a pick, so there a menu
+// that gets covered closes; in Chromium the UI refuses the pick and the menu is raised again.
 function startWatchdog(): void {
 	if (watchdog !== null) return;
 	const tick = (): void => {
 		watchdog = null;
 		if (!hosted) return;
 		const measurable = hosted.frame.getBoundingClientRect().height >= 20;
-		if (measurable && !hostIsTrustworthy(hosted.host)) {
-			destroyRelayHost();
-			return;
+		if (measurable) {
+			const { host, frame, onTop } = hosted;
+			if (!hostIsTrustworthy(host) || (!TRACKS_VISIBILITY && !onTop.seen())) {
+				destroyRelayHost();
+				return;
+			}
+			if (onTop.keep()) frame.contentWindow?.postMessage({ type: "UI_RAISED" }, "*");
 		}
 		watchdog = requestAnimationFrame(tick);
 	};
@@ -150,8 +162,9 @@ export function showRelayHost(anchor: RelayedAnchor): void {
 	frame.style.cssText =
 		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark; border-radius: 20px; box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.06);";
 	shadow.appendChild(frame);
-	document.body.appendChild(host);
-	hosted = { relayId: anchor.relayId, host, frame, rect: anchor.rect };
+	styleShadow(shadow, NO_BACKDROP);
+	placeHost(host, anchor.frame, "absolute");
+	hosted = { relayId: anchor.relayId, host, frame, rect: anchor.rect, onTop: keepOnTop(host) };
 	position(hosted);
 	startWatchdog();
 }
@@ -211,6 +224,7 @@ window.addEventListener("message", (e) => {
 	if (msg?.type !== "UI_RESIZE") return;
 	const height = Math.max(0, Math.min(MAX_HEIGHT * currentTextScale(), Number(msg.height) || 0));
 	hosted.frame.style.height = `${height}px`;
+	if (height > 0) hosted.onTop.drawn();
 	// The first placement ran while the frame was 0 tall; now that the menu has a height, choose
 	// above/below again so a field near the bottom does not leave the card cut off. This also
 	// re-posts the gap cap once the UI document exists to receive it.

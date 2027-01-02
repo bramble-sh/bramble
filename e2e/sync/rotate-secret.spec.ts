@@ -4,9 +4,13 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { lock, popupUrl, toVaultList, unlock } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
+	deviceRows,
 	expect,
+	expectPaired,
 	gotoSync,
 	invite,
 	openAdvanced,
@@ -52,8 +56,8 @@ async function pairAgain(page: Page, code: string): Promise<void> {
 
 /** Approve the joiner on the inviter's Sync panel. */
 async function approve(inviter: Page): Promise<void> {
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 }
 
 const toList = (page: Page) => page.getByRole("button", { name: "Go to vault" }).click();
@@ -106,7 +110,7 @@ test("a device cut off by a rotation pairs again and keeps what it changed", asy
 
 	// Joining from the vault picker would leave the phone's changes behind in its old vault.
 	await mobile.page.getByRole("button", { name: "Lock vault", exact: true }).click();
-	await mobile.page.getByRole("button", { name: /Create another vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page
 		.getByRole("button", { name: /Join a device/i })
 		.first()
@@ -148,6 +152,46 @@ test("a device cut off by a rotation pairs again and keeps what it changed", asy
 	// And they sync from here on.
 	await addLogin(popup, "After pairing again");
 	await expect(mobile.page.getByText("After pairing again")).toBeVisible({ timeout: 60_000 });
+});
+
+test("removing a device leads to a new secret and a new master password", async ({
+	ext,
+	mobile,
+}) => {
+	const NEW_PW = "walnut-harbor-violet-93-kettle";
+	const popup = await pairWithPhone(ext, mobile);
+	const page = ext.page;
+	// The popup's own size (popup.html).
+	await page.setViewportSize({ width: 500, height: 550 });
+	await page.goto(popupUrl(ext.extensionId));
+	await gotoSync(page);
+	await expectPaired(page, 2);
+	// This device sorts first, so the phone is the second row.
+	await deviceRows(page).nth(1).click();
+	await page.getByRole("menuitem", { name: "Remove" }).click();
+	await page.getByRole("button", { name: "Remove", exact: true }).click();
+	await expect(page.getByText("Did someone else use this vault?")).toBeVisible();
+	await page.getByRole("button", { name: "Rotate secret" }).click();
+
+	// The form is open and on screen, with the new password asked for.
+	const newPassword = page.getByLabel("New master password (optional)");
+	await expect(newPassword).toBeVisible();
+	await expect(page.getByRole("button", { name: "Rotate secret" })).toBeInViewport({ ratio: 0.9 });
+	await page.getByLabel("Master password", { exact: true }).fill(PW);
+	await newPassword.fill(NEW_PW);
+	await page.getByLabel("Confirm new password").fill(NEW_PW);
+	await page.getByRole("button", { name: "Rotate secret" }).click();
+	await expect(page.getByText("change the master password to your new one first")).toBeVisible({
+		timeout: 60_000,
+	});
+	await page.getByRole("button", { name: /I've saved it/i }).click();
+	// The link opened the form once, not on every visit.
+	await page.getByRole("button", { name: "General", exact: true }).click();
+	await page.getByRole("button", { name: "Security", exact: true }).click();
+	await expect(page.getByRole("button", { name: /Rotate this vault's secret/i })).toBeVisible();
+
+	await lock(popup);
+	await unlock(popup, NEW_PW);
 });
 
 const FILE = {

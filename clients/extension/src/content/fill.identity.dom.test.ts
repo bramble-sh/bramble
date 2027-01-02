@@ -270,6 +270,103 @@ describe("fillIdentity", () => {
 		]);
 	});
 
+	/** What a hit test answers, topmost first: the box drawn there, under `over` where that covers it. */
+	function drawn(over: (at: Element) => Element | null): void {
+		Object.defineProperty(document, "elementsFromPoint", {
+			configurable: true,
+			value: (x: number, y: number) => {
+				const at = [...document.querySelectorAll("input, select")].find((el) => {
+					if (el.closest('[style*="overflow"]')) return false;
+					const r = el.getBoundingClientRect();
+					return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+				});
+				const cover = at ? over(at) : null;
+				return [cover, at, document.body].filter((el) => !!el);
+			},
+		});
+	}
+	/** Each box on its own row, 30 pixels apart. */
+	function inRows(ids: string[]): void {
+		ids.forEach((id, i) => {
+			boxes.set($(id), { top: 10 + i * 30, y: 10 + i * 30 });
+		});
+	}
+	const ADDRESS =
+		`<form><input id="f" autocomplete="given-name"><input id="l" autocomplete="family-name">` +
+		`<input id="a" autocomplete="address-line1"><input id="c" autocomplete="address-level2">` +
+		`<input id="z" autocomplete="postal-code"><select id="co" autocomplete="country">${COUNTRIES}</select></form>`;
+	const ROWS = ["f", "l", "a", "c", "z", "co"];
+
+	async function fillLaidOut(): Promise<void> {
+		invalidatePageFields();
+		const anchor = $("f");
+		const section = sectionOf(getPageFields(), anchor)!;
+		const slots = section.fields.map((f) => f.slot);
+		const done = fillIdentity(
+			section,
+			identityFillValues(JANE, slots, ["en"]),
+			anchor,
+			new WeakSet(),
+			background(JANE, slots),
+		);
+		await vi.advanceTimersByTimeAsync(3000);
+		await done;
+	}
+
+	it("writes no box parked to the right of the page, collapsed, or drawn over", async () => {
+		document.body.innerHTML = ADDRESS;
+		inRows(ROWS);
+		boxes.set($("a"), { left: 4000, x: 4000, top: 70 });
+		const shut = document.createElement("div");
+		shut.style.overflow = "hidden";
+		boxes.set(shut, { top: 90, y: 90, height: 0 });
+		$("c").replaceWith(shut);
+		shut.innerHTML = '<input id="c" autocomplete="address-level2">';
+		boxes.set($("c"), { top: 100, y: 100 });
+		const sheet = document.createElement("div");
+		document.body.append(sheet);
+		drawn((at) => (at.id === "z" ? sheet : null));
+		try {
+			await fillLaidOut();
+		} finally {
+			Reflect.deleteProperty(document, "elementsFromPoint");
+		}
+		expect(ROWS.map((id) => $(id).value)).toEqual(["Jane", "Doe", "", "", "", "CA"]);
+	});
+
+	it("goes on filling under a sheet the page puts over the form while it works", async () => {
+		document.body.innerHTML = ADDRESS;
+		inRows(ROWS);
+		const sheet = document.createElement("div");
+		const under = new Set<string>();
+		$("co").addEventListener("change", () => {
+			for (const id of [...ROWS, "r"]) under.add(id);
+			// A province list the change brings in, under the sheet for a second.
+			const list = document.createElement("select");
+			list.id = "r";
+			list.setAttribute("autocomplete", "address-level1");
+			list.innerHTML = PROVINCES;
+			boxes.set(list, { top: 190, y: 190 });
+			$("co").after(list);
+			setTimeout(() => under.delete("r"), 1000);
+		});
+		drawn((at) => (under.has(at.id) ? sheet : null));
+		try {
+			await fillLaidOut();
+		} finally {
+			Reflect.deleteProperty(document, "elementsFromPoint");
+		}
+		expect([...ROWS, "r"].map((id) => $(id).value)).toEqual([
+			"Jane",
+			"Doe",
+			"1 Main St, Apt 4",
+			"Toronto",
+			"M5V 2T6",
+			"CA",
+			"ON",
+		]);
+	});
+
 	it("writes the country first, and the region from the list the country change put in", async () => {
 		const html =
 			`<form><input id="f" autocomplete="given-name"><input id="l" autocomplete="family-name">` +

@@ -13,10 +13,11 @@ import "./styles/index.css";
 import "./styles/desktop.css";
 import { desktopAutofill } from "./adapters/autofill";
 import { desktopBackupCreds } from "./adapters/backup-creds";
+import { desktopBackupSlotKeys } from "./adapters/backup-slot-keys";
 import { desktopBiometric } from "./adapters/biometric";
 import { desktopClipboard } from "./adapters/clipboard";
 import { desktopCrypto } from "./adapters/crypto";
-import { desktopFiles, startOpenedCopySweeps } from "./adapters/files";
+import { desktopFiles, sweepOpenedCopies } from "./adapters/files";
 import { desktopHttp } from "./adapters/http";
 import { desktopPairing } from "./adapters/pairing";
 import { installSecurityKeys } from "./adapters/security-key";
@@ -24,7 +25,7 @@ import { desktopShell, registerOpenSetup, resolveAppVersion } from "./adapters/s
 import { desktopSlotMarks } from "./adapters/slot-marks";
 import { desktopSshAgent } from "./adapters/ssh-agent";
 import { desktopStorage } from "./adapters/storage";
-import { onVaultStateChange } from "./adapters/vault-session";
+import { onVaultStateChange, startKeepingOneOpen } from "./adapters/vault-session";
 import { startAutoLock } from "./auto-lock";
 import { startBackupSchedule } from "./backup";
 import { forgetEmptyVaults } from "./empty-vaults";
@@ -38,20 +39,14 @@ import { initRosterSync } from "./sync/roster";
 import { endInviteOnLock } from "./sync/transport";
 import { onTotpHandoff } from "./totp-handoff";
 import { listenForMenuUpdateCheck, startUpdateChecks } from "./updates-prompt";
-import {
-	ignoreStrayDrops,
-	installWindowShortcuts,
-	sizeWindowToVault,
-	syncTrayTheme,
-} from "./window-chrome";
+import { ignoreStrayDrops, installWindowShortcuts, syncTrayTheme } from "./window-chrome";
 
 // The e2e harness's bridge: dev server only, opt-in. See scripts/vite-e2e-bridge.mjs.
 if (import.meta.env.DEV && import.meta.env.VITE_E2E_BRIDGE === "1") void import("./e2e-bridge");
 
-// Decrypted attachment copies (opened in another app) are deleted at startup and on every lock,
-// so none outlives the session it was opened in. See ./adapters/files.ts.
-startOpenedCopySweeps();
+sweepOpenedCopies();
 openLinksInBrowser();
+startKeepingOneOpen();
 // Before anything can write: the command-line app may share these vault files. See ./shared-writes.
 shareVaultWrites();
 
@@ -70,6 +65,7 @@ const platform: Platform = {
 	// Touch ID now, Windows Hello next; Linux reports unavailable. docs/desktop-biometric-unlock.md.
 	biometric: desktopBiometric,
 	slotMarks: desktopSlotMarks,
+	backupSlotKeys: desktopBackupSlotKeys,
 	// exchange: iOS only.
 };
 
@@ -99,8 +95,6 @@ function Root() {
 	// The auto-lock clock runs in the shell; this window reports input and follows its lock.
 	useEffect(() => startAutoLock(), []);
 
-	useEffect(() => sizeWindowToVault(), []);
-
 	// Changes the command-line app made while this window was in the background.
 	useEffect(() => reloadOnOtherWrites(), []);
 
@@ -111,9 +105,9 @@ function Root() {
 	// The menu's "Check for Updates…", which is where people look for it rather than in Settings.
 	useEffect(() => listenForMenuUpdateCheck(), []);
 
-	// Locking clears the search index, so a panel left open would go on accepting typing and
-	// answering "No matches" to everything the vault still holds. Dismiss it instead: the hotkey
-	// already routes to this window while locked, so there is a way back.
+	// Locking the last vault leaves the search nothing, so a panel left open would go on accepting
+	// typing and answering "No matches" to everything they still hold. Dismiss it instead: the
+	// hotkey already routes to this window while locked, so there is a way back.
 	useEffect(
 		() =>
 			onVaultStateChange((locked) => {

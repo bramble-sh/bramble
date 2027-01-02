@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { KeyRound, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useVault } from "../../../../hooks/useVault";
+import { errorMessage } from "../../../../util/error-message";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
 import { useWebauthnHandoff } from "../../../hooks/useWebauthnHandoff";
@@ -31,7 +32,7 @@ export function DeleteVaultSection() {
 		try {
 			if (!(await deleteVault({ password }))) setError(t`That password is incorrect.`);
 		} catch (err) {
-			setError((err as Error).message);
+			setError(errorMessage(err));
 		} finally {
 			setBusy(false);
 		}
@@ -43,7 +44,7 @@ export function DeleteVaultSection() {
 		try {
 			if (!(await deleteVault({ webauthnKey: true }))) setError(t`Couldn't verify your key.`);
 		} catch (err) {
-			setError((err as Error).message);
+			setError(errorMessage(err));
 		} finally {
 			setBusy(false);
 		}

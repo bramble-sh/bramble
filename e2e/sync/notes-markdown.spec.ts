@@ -6,7 +6,6 @@ import { createVault, expect, test } from "./fixtures";
 // execCommand edits the toolbar relies on for undo.
 
 async function freshVault(page: Page): Promise<void> {
-	await page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(page);
 	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
 }

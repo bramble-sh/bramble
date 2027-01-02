@@ -1,0 +1,58 @@
+# With Auto-lock timeout at "Until app closes", autofill in Chrome locks with the app. Unlocked for a
+# fill, it fills again without asking while the app stays open. It asks again once the app was closed
+# and opened on its lock screen, and after the next look at an app that is running but locked.
+#
+# Needs the pages in ../../ios/maestro/site served, Bramble as the autofill service of Android and of
+# Chrome, and an app with no vault yet: e2e/README.md says how. It deletes the vault it made at the end.
+appId: app.bramble.mobile
+env:
+  PASSWORD: "Zx9-mQ2-vLp7-wK4-tR8"
+  SITE: "http://localhost:8770"
+  USERNAME: "ada@example.com"
+  LOGIN_PASSWORD: "first-c0rrect-h0rse"
+---
+- runFlow: ../../ios/maestro/common/create-vault.yaml
+- runFlow:
+    file: ../../ios/maestro/common/add-login.yaml
+    env:
+      NAME: "First"
+      URL: ${SITE}
+- tapOn: "Settings"
+- tapOn: "General"
+- tapOn: "Timeout"
+- tapOn: "Until app closes"
+- assertVisible: "Stays unlocked until you lock it or the app is closed."
+
+- runFlow:
+    file: common/chrome-asks.yaml
+    env:
+      VISIT: "setting"
+- runFlow:
+    file: common/chrome-fills.yaml
+    env:
+      VISIT: "unlock"
+
+# Closed, then opened on its lock screen.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Locked"
+    timeout: 60000
+- runFlow:
+    file: common/chrome-asks.yaml
+    env:
+      VISIT: "closed"
+
+# Still running, still locked: autofill was unlocked for the last fill.
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Locked"
+    timeout: 15000
+- runFlow:
+    file: common/chrome-asks.yaml
+    env:
+      VISIT: "look"
+
+- runFlow: common/unlock-app.yaml
+- runFlow: ../../ios/maestro/common/delete-vault.yaml

@@ -72,8 +72,7 @@ Code: `seal_portable_vault` / `open_portable_vault` in
 - **Wrong password is not an error.** The core answers `None`/`null`, kept distinct
   from a corrupt or non-Bramble file so the UI can say which happened.
 
-The password prompt is the shared credential step (`KdbxUnlock`), with the key-file
-field off: only KeePass has those.
+The prompt (`BrambleUnlock`) takes the file's password, or a backup's emergency code.
 
 ## Importing a full backup
 
@@ -85,9 +84,9 @@ A backup (plain VLT1, or the ZIP with attachments) merges like an export. Code:
   are `{ id, ciphertext, ... }` records still sealed under per-entry DEKs, which is how
   the opener knows to take the second step.
 - **The backup's key never becomes the session key.** `open_vault_backup` unwraps it
-  from the backup's password slot, opens each entry's DEK with it and drops it on return,
-  so the vault that is open stays open and unchanged (the issue #27 hazard again). The
-  password is derived twice, once per call; that is the price of keeping both calls
+  from the backup's password or emergency-code slot, opens each entry's DEK with it and drops it
+  on return, so the vault that is open stays open and unchanged (the issue #27 hazard again).
+  The password is derived twice, once per call; that is the price of keeping both calls
   free of payload parsing in Rust.
 - **Attachments are moved, not re-sealed.** Each file key is unwrapped under the backup's
   key and wrapped again under the session VEK, so the sealed blob and its sealed name
@@ -157,6 +156,8 @@ Following KeePass rules exactly:
   wrong key.
 - **Key file** resolution: an XML key file (v2.0 hex, v1.0 base64), else raw 32
   bytes, else 64 hex characters, else `SHA-256` of the file contents.
+  KeePass takes any file at all, so the app refuses only one over 200 MB, the cap on
+  the database itself, and says so without reading it.
 - **Transform**: Argon2 (d or id, per the KDF `$UUID`) over the composite key with
   the parameters from the header's VariantDictionary.
 - **Final keys**: `cipher_key = SHA256(master_seed || transformed)`;

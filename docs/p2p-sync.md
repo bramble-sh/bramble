@@ -301,10 +301,11 @@ released apps keep syncing, and on every other relay it signs the id. `nostr_sig
 Once older apps have aged out, delete `isHostedRelay` and the second form. A relay's `OK false` is
 written to the sync status log, once per session.
 
-**Multi-relay + QR floor:** the client hits several relays at once and needs only one to
+**Multi-relay:** the client hits several relays at once and needs only one to
 deliver a small message once, which makes a flaky public commons reliable enough for a
 seconds-long handshake (the actual vault transfer is LAN-direct and touches no relay). If no
-relay is reachable, **manual QR pairing** is the always-works fallback with zero infrastructure.
+relay is reachable, devices can't pair or sync: they keep trying until one is. Pairing by QR with no
+relay was planned here and never built.
 
 ## Transport: WebRTC data channel
 
@@ -571,7 +572,7 @@ change, not a check moved around.
   device 2026-09-01: a webauthn key registered on one browser is absent from a vault joined from
   it.
 
-  Security keys are the exception with the `securityKeySync` flag on (built 2026-12, off): each travels as a record in the synced settings
+  Security keys are the exception with the `securityKeySync` flag on (it is, since 2026-12-29): each travels as a record in the synced settings
   and each device writes it into its own file ([security-key-sync.md](security-key-sync.md)). The
   rest of this note still holds for every other slot.
 
@@ -647,8 +648,8 @@ Settings → Sync lists the ways a vault syncs (Devices, Mailbox, and the deskto
 in the extension, Browsers in the desktop app), each a row with a line of status and a page of its
 own (`screens/Settings/sync/`, the `page` search param). The Devices page (shared
 `SyncConnectSection`, so every platform gets it) draws nothing until the group is read, then is
-state-aware: not-in-a-group shows one line, Add a device and, on the extension, Join a device
-(setup's join, since joining makes a vault of its own); in-a-group shows any waiting device as a
+state-aware: not-in-a-group shows one line and Add a device (joining is under Add a vault, since it
+makes a vault of its own); in-a-group shows any waiting device as a
 card, a status line with Sync now, the **devices list** (label, key fingerprint, added date, a
 "this device" marker keyed by public key, Rename and Remove in a ⋯ menu), Add a device, Advanced
 (the relays, the sync log, Pair again) and **Stop syncing this device** (leave the group, go
@@ -677,6 +678,11 @@ offline-only). Source of truth is the persisted `sync.group` roster.
   **group VEK rotation** makes revoke a true lockout (then "silently revoke the owner's other
   devices" becomes a takeover move worth gating; reuse the device's existing unlock factor). The
   manual rotation already asks for the master password.
+- **Stop syncing this device asks for the master password** (`StopSyncing`, through `reauthorize`; a
+  vault without one takes a tap of one of its keys, or its emergency code). Nothing on the other
+  devices would tell the owner that this one was cut off. It asks nothing on a device that syncs with
+  nobody: the only one in its group, one the others removed, or one that can't read its sync key. So
+  someone who can't answer removes the device from another one, and stops here after that.
 - **Revoke is not a remote wipe.** Per "Group VEK rotation is deferred", a revoked device still
   holds the VEK + a local vault copy offline. Keeping it out of what comes next takes a rotation
   ([vault-key-rotation.md](vault-key-rotation.md)); doing that without pairing every other device
@@ -772,8 +778,8 @@ device management). Notes on how it maps to code:
   runs `roster-sync` continuously; the merge runs in the background via `vault-io`
   (`SYNC_LOCAL_PAYLOAD` / `SYNC_APPLY_REMOTE`). Each ~4 s tick sends a peer the whole
   envelope if it changed since that peer's last copy and a heartbeat if not, plus on connect,
-  on a resend request after a failed merge, and every 10 minutes regardless (see
-  [sync-rebroadcast.md](sync-rebroadcast.md)).
+  on a resend request after a failed merge, and every 10 minutes regardless. `SYNC_LOCAL_SEAL`
+  tells it an unchanged vault without opening it (see [sync-rebroadcast.md](sync-rebroadcast.md)).
 - **Fully headless writes:** the vault lives in `chrome.storage.local` (see
   [storage.md](storage.md)), which the background reads and writes with no gesture and no
   permission, so headless merge just writes through. The `canReadFromBackground` /

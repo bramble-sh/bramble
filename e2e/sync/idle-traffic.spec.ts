@@ -1,6 +1,8 @@
 import { REBROADCAST_MS } from "../../packages/core/src/sync/transport/sync-timing";
-import { popupUrl } from "../extension/helpers";
+import { popupUrl, savedToList } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
@@ -41,17 +43,18 @@ test("an idle vault costs the relay less than one envelope a minute", async ({ e
 	await popup.getByLabel(/Username or email/i).fill("me@example.com");
 	await popup.getByLabel(/Notes/i).fill(NOTE);
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Big note")).toBeVisible();
 
 	await ext.page.goto(popupUrl(ext.extensionId));
 	await gotoSync(ext.page);
 	await useLocalRelay(ext.page);
 	const code = await invite(ext.page);
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(mobile.page, code);
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	await expect(mobile.page.getByText("Big note")).toBeVisible({ timeout: 90_000 });
 
 	// Let the first exchanges after joining settle, then watch a quiet minute of the app's ticks.

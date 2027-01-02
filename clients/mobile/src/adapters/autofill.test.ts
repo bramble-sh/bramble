@@ -1,19 +1,23 @@
-import { PREF_AUTOFILL_QUICKTYPE } from "@core/hooks/usePrefs";
+import { clearOverrides, setOverride } from "@core/dev-flags";
 import type { IndexEntry } from "@core/index";
+import { PREF_AUTOFILL_QUICKTYPE } from "@core/vault/own-switches";
 import { VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Everything setIndex touches: the native bridge, the VEK crypto, and the meta store the
 // QuickType opt-in lives in. sync-manager is stubbed too (importing it would drag in the
 // whole WebRTC/wasm stack for one constant).
-const { bridge, meta, platform, readVaultBlob } = vi.hoisted(() => ({
+const { app, bridge, meta, platform, readVaultBlob } = vi.hoisted(() => ({
+	/** The vaults open in the app, and its return to the front. */
+	app: { open: [] as string[], resume: () => {} },
 	bridge: {
 		sync: vi.fn(async (_payload: unknown) => {}),
 		clear: vi.fn(),
-		setKeepUnlocked: vi.fn(),
-		lock: vi.fn(async () => {}),
+		setKeepUnlocked: vi.fn(async (_payload: unknown) => {}),
+		lock: vi.fn(async (_payload?: unknown) => {}),
 		opened: vi.fn(async (_payload: unknown) => {}),
 		setVaultIdentity: vi.fn(async (_payload: unknown) => {}),
+		setSeveralVaults: vi.fn(async (_payload: unknown) => {}),
 	},
 	meta: new Map<string, unknown>(),
 	platform: { value: "ios" },
@@ -24,23 +28,40 @@ const { bridge, meta, platform, readVaultBlob } = vi.hoisted(() => ({
 }));
 
 vi.mock("@capacitor/core", () => ({
-	Capacitor: { getPlatform: () => platform.value },
+	Capacitor: { getPlatform: () => platform.value, isNativePlatform: () => true },
 	registerPlugin: () => bridge,
+}));
+vi.mock("@capacitor/app", () => ({
+	App: {
+		addListener: async (event: string, cb: () => void) => {
+			if (event === "resume") app.resume = cb;
+			return {
+				remove: async () => {
+					app.resume = () => {};
+				},
+			};
+		},
+	},
+}));
+vi.mock("../native-crypto", () => ({
+	loadNativeCrypto: async () => ({ open_vaults: async () => [...app.open] }),
 }));
 vi.mock("@capacitor/device", () => ({ Device: { getInfo: async () => ({ osVersion: "18.0" }) } }));
 vi.mock("../sync/sync-manager", () => ({ ACTIVE_VAULT_KEY: "active-vault" }));
 vi.mock("./crypto", () => ({
-	mobileCrypto: {
-		encryptWithVek: async (plaintext: string) => ({ iv: "IV", ciphertext: plaintext }),
-	},
+	cryptoFor: (vaultId: string) => ({
+		encryptWithVek: async (plaintext: string) => ({ iv: `IV-${vaultId}`, ciphertext: plaintext }),
+	}),
 }));
 vi.mock("./storage", () => ({
 	mobileStorage: { getMeta: async (k: string) => meta.get(k), readVaultBlob },
 }));
 
-const { mobileAutofill, startAutofillLockSync } = await import("./autofill");
+const { mobileAutofill, startAutofillLockSync, startSeveralVaultsSync } = await import(
+	"./autofill"
+);
 const personal = () => mobileAutofill.withVault?.("v1") ?? mobileAutofill;
-const { markLocked, markUnlocked } = await import("./vault-session");
+const { closed, opened } = await import("./vault-session");
 
 function login(over: Partial<IndexEntry> = {}): IndexEntry {
 	return {
@@ -73,6 +94,7 @@ function lastSync() {
 beforeEach(() => {
 	vi.clearAllMocks();
 	meta.clear();
+	app.open = [];
 });
 
 // The seed rides the VEK-encrypted bundle (the extension generates the digits itself); only
@@ -107,6 +129,29 @@ describe("setIndex one-time-code identities", () => {
 		const sent = lastSync();
 		expect(sent.oneTimeCodeIdentities).toEqual([]);
 		expect(sent.identities).toEqual([]);
+	});
+
+	it("goes by the vault's own opt-in, not another vault's", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: [
+				{ id: "v1", label: "Personal", createdAt: 1 },
+				{ id: "v2", label: "Work", createdAt: 2 },
+			],
+		});
+		meta.set(`${PREF_AUTOFILL_QUICKTYPE}:v2`, true);
+		await personal().setIndex([login()]);
+		expect(lastSync().identities).toEqual([]);
+		// Off here, but the other vault's stay in the store: only with every vault off do all go.
+		expect(lastSync().suggestLogins).toBe(true);
+
+		meta.set(`${PREF_AUTOFILL_QUICKTYPE}:v2`, false);
+		await personal().setIndex([login()]);
+		expect(lastSync().suggestLogins).toBe(false);
+
+		meta.set(`${PREF_AUTOFILL_QUICKTYPE}:v1`, true);
+		await personal().setIndex([login()]);
+		expect(lastSync().identities).toHaveLength(1);
+		expect(lastSync().suggestLogins).toBe(true);
 	});
 
 	it("falls back to the entry name when the login has no username", async () => {
@@ -288,25 +333,57 @@ describe("setIndex passkey bundle", () => {
 // The provider keeps its own copy of the VEK for the keep-unlocked window. Locking the app has to
 // end it, or autofill keeps filling without auth after the user locked.
 describe("provider lock", () => {
-	it("locks the provider whenever the app locks", () => {
+	it("locks the provider when the app locks, and for one vault when only that is locked", () => {
 		const stop = startAutofillLockSync();
-		markUnlocked();
-		expect(bridge.lock).not.toHaveBeenCalled();
-		markLocked();
-		expect(bridge.lock).toHaveBeenCalledTimes(1);
+		opened("v1");
+		opened("v2");
+		closed({ vaultId: "v2", othersOpen: true });
+		expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v2" }]]);
+		closed();
+		expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v2" }], []]);
 		stop();
-		markLocked();
-		expect(bridge.lock).toHaveBeenCalledTimes(1);
+		opened("v1");
+		closed({ vaultId: "v2", othersOpen: true });
+		closed();
+		expect(bridge.lock).toHaveBeenCalledTimes(2);
+	});
+
+	it("ends one vault's session when it was the last one open in the app", () => {
+		// Others may still be open in autofill, which has its own unlock.
+		const stop = startAutofillLockSync();
+		closed({ vaultId: "v2", othersOpen: false });
+		expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v2" }]]);
+		stop();
 	});
 
 	it("leaves the provider unlocked when the app auto-locks", () => {
 		// The provider keeps its own timer, which fills keep alive; the app's can't see them.
 		const stop = startAutofillLockSync();
-		markUnlocked();
-		markLocked("auto");
+		opened("v1");
+		closed({ vaultId: "v2", othersOpen: true, cause: "auto" });
+		closed({ cause: "auto" });
 		expect(bridge.lock).not.toHaveBeenCalled();
-		markLocked("user");
+		closed({ cause: "user" });
 		expect(bridge.lock).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	// "Until app closes" has no timer to end the session, which outlives the app's process.
+	it("locks a vault with no timeout that the app has locked, at start and each time it comes back", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: ["v1", "v2", "v3"].map((id) => ({ id, label: id, createdAt: 1 })),
+		});
+		meta.set("pref.autoLockMinutes", 0);
+		meta.set("pref.autoLockMinutes:v2", 60);
+		const stop = startAutofillLockSync();
+		// v2 has a timeout, and its session runs on its own timer.
+		await vi.waitFor(() =>
+			expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v1" }], [{ vaultId: "v3" }]]),
+		);
+		bridge.lock.mockClear();
+		app.open = ["v1"];
+		app.resume();
+		await vi.waitFor(() => expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v3" }]]));
 		stop();
 	});
 
@@ -321,8 +398,58 @@ describe("provider lock", () => {
 		try {
 			const { mobileAutofill: android } = await import("./autofill");
 			await android.withVault?.("v1").clearProviderData?.();
-			expect(bridge.lock).toHaveBeenCalledTimes(1);
+			expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v1" }]]);
 			expect(bridge.clear).not.toHaveBeenCalled();
+		} finally {
+			platform.value = "ios";
+		}
+	});
+});
+
+describe("several open vaults", () => {
+	it("tells the autofill screens at start, and again when the flags panel changes it", () => {
+		const stop = startSeveralVaultsSync();
+		setOverride("severalVaults", true);
+		stop();
+		clearOverrides();
+		expect(bridge.setSeveralVaults.mock.calls).toEqual([[{ on: false }], [{ on: true }]]);
+	});
+});
+
+describe("how long the extension stays unlocked", () => {
+	it("follows the device's timeout, and each vault's own", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: ["v1", "v2", "v3"].map((id) => ({ id, label: id, createdAt: 1 })),
+		});
+		meta.set("pref.autoLockMinutes", 0);
+		meta.set("pref.autoLockMinutes:v2", 5);
+		meta.set("pref.autoLockMinutes:v3", -1);
+		await mobileAutofill.autoLockChanged?.();
+		// -1 never ends it, 0 asks every time.
+		expect(bridge.setKeepUnlocked).toHaveBeenCalledExactlyOnceWith({
+			minutes: -1,
+			vaults: { v2: 5, v3: 0 },
+		});
+	});
+
+	it("ends the sessions of the vaults that now lock at once on Android, which reads the rest itself", async () => {
+		meta.set(VAULT_REGISTRY_KEY, {
+			vaults: ["v1", "v2", "v3"].map((id) => ({ id, label: id, createdAt: 1 })),
+		});
+		meta.set("pref.autoLockMinutes:v2", 5);
+		meta.set("pref.autoLockMinutes:v3", -1);
+		platform.value = "android";
+		vi.resetModules();
+		try {
+			const { mobileAutofill: android } = await import("./autofill");
+			meta.set("pref.autoLockMinutes", -1);
+			await android.autoLockChanged?.();
+			expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v1" }], [{ vaultId: "v3" }]]);
+			bridge.lock.mockClear();
+			meta.set("pref.autoLockMinutes", 0);
+			await android.autoLockChanged?.();
+			expect(bridge.lock.mock.calls).toEqual([[{ vaultId: "v3" }]]);
+			expect(bridge.setKeepUnlocked).not.toHaveBeenCalled();
 		} finally {
 			platform.value = "ios";
 		}

@@ -20,7 +20,6 @@ import {
 test("the phone app reflows at every text size, with entry names in full", async ({ mobile }) => {
 	const { page } = mobile;
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(page);
 	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
 	expect(await walkScreensAtEverySize(page)).toEqual([]);
@@ -90,7 +89,6 @@ test("the short code shows in full at every text size, wrapping between its grou
 }) => {
 	// The hosted relay, which leaves nothing after @: the code most people see.
 	await answerForHostedRelay(mobile);
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(mobile.page);
 	await gotoSync(mobile.page);
 	await openInvite(mobile.page);
@@ -99,7 +97,6 @@ test("the short code shows in full at every text size, wrapping between its grou
 });
 
 test("a short code with a relay after @ shows in full at every text size", async ({ mobile }) => {
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(mobile.page);
 	await gotoSync(mobile.page);
 	await useLocalRelay(mobile.page);

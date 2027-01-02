@@ -80,6 +80,7 @@ function makePlatform(group: { groupKey: string; roster: RosterPayload } | null)
 	/** Holds the next write of the stored group until this resolves, once. */
 	const holdGroupWrite: { value: Promise<void> | null } = { value: null };
 	let locked = true;
+	let file = new Uint8Array([1]);
 	const meta = new Map<string, unknown>([
 		[VAULT_REGISTRY_KEY, { vaults: [{ id: "v1", label: "", createdAt: 1 }] }],
 		["sync.deviceId:v1", "device-1"],
@@ -110,9 +111,10 @@ function makePlatform(group: { groupKey: string; roster: RosterPayload } | null)
 			},
 			removeMeta: async (k: string) => void meta.delete(k),
 			hasVault: async () => true,
-			readVaultBlob: async () => new Uint8Array([1]),
-			writeVaultBlob: async () => {
+			readVaultBlob: async () => file,
+			writeVaultBlob: async (bytes: Uint8Array<ArrayBuffer>) => {
 				if (failWrites.value) throw new Error("disk full");
+				file = bytes;
 				if (blob.pending) blob.current = blob.pending;
 			},
 			restoreVaultFromBackup: async () => false,
@@ -126,6 +128,8 @@ function makePlatform(group: { groupKey: string; roster: RosterPayload } | null)
 				return !locked;
 			},
 			decryptEntries: async () => [],
+			encryptWithVek: async () => ({ iv: "", ciphertext: "" }),
+			decryptWithVek: async () => "{}",
 			lock: async () => {
 				locked = true;
 			},
@@ -409,6 +413,37 @@ describe("joining and inviting with the group key", () => {
 			previous: [],
 		});
 		expect(records(v.meta).map((r) => r.kind === "admit" && r.key)).toEqual(["adm-master"]);
+	});
+
+	it("a joined device takes no more of the roster it's handed than of any other's", async () => {
+		const v = await ready();
+		const many = <T,>(n: number, item: (i: number) => T) =>
+			Array.from({ length: n }, (_, i) => item(i));
+		v.joinAnswer.event = {
+			kind: "joined",
+			vaultBlobB64: btoa("vault"),
+			roster: {
+				devices: [peer, ...many(300, (i) => ({ ...peer, id: `d${i}`, publicKey: `key-${i}` }))],
+				revoked: many(5000, (i) => ({
+					id: `gone${i}`,
+					hlc: { wall: i, counter: 0, node: "device-2" },
+				})),
+				revokedKeys: many(5000, (i) => `gone-key-${i}`),
+				records: many(1100, (i) => ({ kind: "link", from: `from-${i}`, to: `to-${i}`, sig: "s" })),
+			},
+		};
+		await act(() => v.actions().joinGroup(CODE, { kind: "password", password: "master" }));
+		const { roster } = v.meta.get("sync.group:v1") as { roster: RosterPayload };
+		// Its own row and record come on top.
+		expect(roster.devices).toHaveLength(257);
+		expect(roster.records).toHaveLength(1025);
+		expect(roster.devices.map((d) => d.publicKey)).toEqual(
+			expect.arrayContaining([peer.publicKey, OWN_PUB]),
+		);
+		expect(roster.revokedKeys).toHaveLength(4096);
+		// The newest removals, which are the ones made last.
+		expect(roster.revoked).toHaveLength(4096);
+		expect(Math.min(...roster.revoked.map((t) => t.hlc.wall))).toBe(904);
 	});
 
 	it("the vault a join brings is written under the vault write lock", async () => {

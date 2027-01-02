@@ -1,12 +1,14 @@
 ---
-version: 1.38.0
+version: 1.39.0
 ---
 
-Os backups na nuvem agora podem rodar sozinhos depois que você salva algo.
+Adicionar um dispositivo é mais simples, e uma única chave de segurança funciona em todos eles.
 
-- Ative “Fazer backup após cada salvamento” em um backup na nuvem, e as alterações são enviadas no máximo a cada 15 minutos.
-- Importar do NordPass e importar arquivos de até 200 MB.
-- Atualizações de segurança nas bibliotecas nas quais o aplicativo se baseia.
-- O Fastmail pode dar a cada e-mail mascarado o nome do login correspondente.
-- A linha de sincronização do cofre abre o log de sincronização.
+- Adicionar um dispositivo é mais simples: escolha Telefone ou Computador e siga três etapas.
+- Uma chave de segurança que você adicionar em um dispositivo agora desbloqueia seu cofre em todos os seus dispositivos sincronizados.
+- Escolha onde o Bramble oferece um login, para cada um dos seus sites.
+- Quando você remover um dispositivo que outra pessoa usou, o Bramble agora ajuda você a alterar a chave do cofre e a senha mestra.
+- Os backups não param mais depois que você altera a chave de um cofre com Rotacionar segredo ou Parear novamente. Se os seus pararam, Configurações → Backups agora solicita novamente as credenciais do backup.
+- Com “Até o aplicativo fechar”, o preenchimento automático agora é bloqueado junto com o aplicativo. Reiniciar o telefone também o bloqueia, seja qual for o tempo limite.
+- O horário da última sincronização agora considera a caixa de correio, e não apenas as sincronizações diretas entre dispositivos.
 - Várias correções e melhorias na interface.

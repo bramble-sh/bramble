@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { addLogin, lock, optionsUrl, popupUrl, STRONG_PW, unlock } from "../extension/helpers";
-import { fullCode } from "../sync/fixtures";
+import { APPROVE, APPROVE_QUESTION, createVault, fullCode } from "../sync/fixtures";
 import { adbReverse, attachApp, expect, stopApp, test } from "./fixtures";
 
 // Rotate secret and Pair again with the real app on a device as one side: the native crypto core
@@ -27,7 +27,7 @@ async function openSync(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
 	await page.getByRole("button", { name: /^Devices/ }).click();
-	await expect(page.getByRole("heading", { name: "Devices" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Devices", exact: true })).toBeVisible();
 }
 
 const toList = (page: Page) => page.getByRole("button", { name: "Go to vault" }).click();
@@ -69,8 +69,8 @@ async function pairAgain(page: Page, code: string): Promise<void> {
 }
 
 async function approve(page: Page): Promise<void> {
-	await expect(page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await page.getByRole("button", { name: /match, approve/i }).click();
+	await expect(page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await page.getByRole("button", { name: APPROVE }).click();
 }
 
 /** Every name on both pages, once sync has had its chance. */
@@ -91,11 +91,7 @@ test("rotating and pairing again between the extension and the app on a device",
 		const { context, extensionId, profileDir } = await launchPeerBrowser();
 		const page = await context.newPage();
 		await page.goto(optionsUrl(extensionId));
-		const pw = page.locator('input[type="password"]');
-		await pw.nth(0).fill(STRONG_PW);
-		await pw.nth(1).fill(STRONG_PW);
-		await page.getByRole("button", { name: "Create vault" }).click();
-		await page.getByRole("button", { name: /I've saved it/i }).click();
+		await createVault(page, STRONG_PW);
 		await page.goto(popupUrl(extensionId));
 		ext = { context, page, extensionId, profileDir };
 		await addLogin(page, "Shared login");
@@ -114,9 +110,7 @@ test("rotating and pairing again between the extension and the app on a device",
 		const switchLink = device().getByRole("button", { name: /Choose a different vault/i });
 		await expect(picker.or(switchLink).first()).toBeVisible();
 		if (!(await picker.isVisible())) await switchLink.click();
-		await device()
-			.getByRole("button", { name: /Create new vault/i })
-			.click();
+		await device().getByRole("button", { name: "Add a vault", exact: true }).click();
 		await device()
 			.getByRole("button", { name: /Join a device/i })
 			.click();

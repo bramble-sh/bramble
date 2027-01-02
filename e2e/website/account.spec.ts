@@ -1,9 +1,10 @@
 // The account page (docs/mailbox-service.md): opening an account, reading its status, buying time,
 // and redeeming a code from a Monero payment, with billing, the mailbox and Stripe faked in mocks.ts.
 
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { MONERO_ORDERS_ADDRESS } from "../../website/src/scripts/account/monero-address";
-import { mockServices, type Services } from "./mocks";
+import { AGREED, mockServices, type Services } from "./mocks";
 
 const NUMBER = "11111 22222 33333 44444 55555";
 const DIGITS = NUMBER.replace(/ /g, "");
@@ -59,7 +60,16 @@ test("links back to what the mailbox does", async ({ page }) => {
 
 test("a new account is created behind the check, shown once, and bought", async ({ page }) => {
 	await page.goto("/account/");
-	await page.getByRole("button", { name: "Create an account" }).click();
+	const create = page.getByRole("button", { name: "Create an account" });
+	const agree = page.getByRole("checkbox", { name: /I agree to the Terms of Service/ });
+	await expect(agree).not.toBeChecked();
+	await expect(create).toBeDisabled();
+	await agree.check();
+	await expect(create).toBeEnabled();
+	await agree.uncheck();
+	await expect(create).toBeDisabled();
+	await agree.check();
+	await create.click();
 	await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
 	await payByCard(page);
 	await page.waitForURL(/checkout\.stripe\.com/);
@@ -132,14 +142,27 @@ const PURCHASE = {
 	refundAmount: 1260,
 	currency: "usd",
 };
+/** The same purchase as the history lists it. */
+const PAST = {
+	id: "p1",
+	day: "2026-10-30",
+	days: 184,
+	amount: 1356,
+	tax: 156,
+	currency: "usd",
+	renewal: false,
+	refunded: false,
+};
 
 test("lists refundable purchases and refunds the one chosen, saying what comes back", async ({
 	page,
 }) => {
 	let listed = [PURCHASE];
-	services.purchases = () => ({ code: 200, body: { purchases: listed } });
+	let history = [PAST];
+	services.purchases = () => ({ code: 200, body: { purchases: listed, history } });
 	services.refund = () => {
 		listed = [];
+		history = [{ ...PAST, refunded: true }];
 		return { code: 200, body: { days: 171, amount: 1260, currency: "usd" } };
 	};
 	await fromApp(page);
@@ -156,36 +179,168 @@ test("lists refundable purchases and refunds the one chosen, saying what comes b
 	).toBeVisible();
 	const [refund] = callsTo("/v1/refunds");
 	expect(JSON.parse(refund?.body ?? "{}")).toEqual({ number: NUMBER, purchase: "p1" });
-	await expect(
-		page.getByText("Nothing to refund. Purchases can be refunded for 14 days."),
-	).toBeVisible();
+	await expect(page.getByText("2026-10-30: 184 days, refunded")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Refund", exact: true })).toBeDisabled();
+	await expect(page.getByTitle("Already refunded")).toBeVisible();
+});
+
+const TERMS = (effective: string) =>
+	`<main><article><h2>1. Scope<a class="heading-anchor" href="#s">#</a></h2><p>See <a href="/privacy">privacy</a>.</p><time id="terms-effective" datetime="${effective}" hidden></time></article></main>`;
+
+test("a purchase past its refund still downloads its confirmation, with the terms it was made under", async ({
+	page,
+}) => {
+	let effective = "2026-10-01";
+	await page.route("**/terms", (route) =>
+		route.fulfill({ contentType: "text/html", body: TERMS(effective) }),
+	);
+	services.purchases = () => ({
+		code: 200,
+		body: { purchases: [], history: [{ ...PAST, day: "2026-10-30" }] },
+	});
+	await fromApp(page);
+	const button = page.getByRole("button", { name: "Download the confirmation of 2026-10-30" });
+	await expect(page.getByRole("button", { name: "Refund", exact: true })).toBeDisabled();
+	await expect(page.getByTitle("The 14-day refund window has passed")).toBeVisible();
+	const saved = async () => {
+		const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+		expect(download.suggestedFilename()).toBe("bramble-mailbox-purchase-2026-10-30.html");
+		return readFileSync(await download.path(), "utf8");
+	};
+	const file = await saved();
+	for (const text of [
+		"USD $12.00",
+		"USD $1.56",
+		"USD $13.56",
+		"184 days",
+		"Webvana Inc.",
+		"1. Scope",
+	])
+		expect(file).toContain(text);
+	expect(file).toContain('href="https://bramble.sh/privacy"');
+	expect(file).not.toContain("heading-anchor");
+	expect(file.replace(/\D/g, "")).not.toContain(DIGITS);
+	// Bought before the terms took effect: they aren't claimed to cover it.
+	effective = "2026-11-01";
+	expect(await saved()).not.toContain("1. Scope");
+});
+
+const servesTerms = (page: Page, status = 200) =>
+	page.route("**/terms", (route) =>
+		route.fulfill({ status, contentType: "text/html", body: TERMS("2026-10-01") }),
+	);
+
+test("an account that never agreed is asked once, and keeps working meanwhile", async ({
+	page,
+}) => {
+	await servesTerms(page);
+	let agreement: typeof AGREED | null = null;
+	services.purchases = () => ({ code: 200, body: { purchases: [], history: [], agreement } });
+	services.agree = () => {
+		agreement = AGREED;
+		return { code: 200, body: { agreed: true } };
+	};
+	await fromApp(page);
+	const agree = page.getByRole("button", { name: "I agree to the terms" });
+	await expect(agree).toBeVisible();
+	await expect(pay(page)).toBeEnabled();
+	await agree.click();
+	await expect(agree).toBeHidden();
+	expect(JSON.parse(callsTo("/v1/terms/agree")[0]?.body ?? "")).toEqual({
+		number: NUMBER,
+		terms: "2026-10-01",
+	});
+	await page.reload();
+	await expect(page.getByText("No card purchases in the last 120 days.")).toBeVisible();
+	await expect(agree).toBeHidden();
+});
+
+test("agreeing that fails says so and can be tried again", async ({ page }) => {
+	await servesTerms(page);
+	services.purchases = () => ({ code: 200, body: { purchases: [], history: [], agreement: null } });
+	services.agree = () => ({ code: 429, body: { error: "rate_limited" } });
+	await fromApp(page);
+	const agree = page.getByRole("button", { name: "I agree to the terms" });
+	await agree.click();
+	await expect(page.getByText("Too many tries. Wait a minute and try again.")).toBeVisible();
+	await expect(agree).toBeEnabled();
+});
+
+for (const [status, terms] of [
+	[200, "2026-10-01"],
+	[500, undefined],
+] as const)
+	test(`a new account sends the terms it agreed to, and opens without them (${status})`, async ({
+		page,
+	}) => {
+		await servesTerms(page, status);
+		await page.goto("/account/");
+		await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
+		await page.getByRole("button", { name: "Create an account" }).click();
+		await expect(page.getByText(NUMBER, { exact: true })).toBeVisible();
+		expect(JSON.parse(callsTo("/v1/accounts")[0]?.body ?? "").terms).toBe(terms);
+	});
+
+test("a renewal's confirmation carries the terms only if they were agreed to before it", async ({
+	page,
+}) => {
+	await servesTerms(page);
+	let agreement: typeof AGREED | null = null;
+	services.purchases = () => ({
+		code: 200,
+		body: { purchases: [], history: [{ ...PAST, renewal: true }], agreement },
+	});
+	const saved = async () => {
+		const button = page.getByRole("button", { name: /^Download the confirmation/ });
+		const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+		return readFileSync(await download.path(), "utf8");
+	};
+	await fromApp(page);
+	expect(await saved()).not.toContain("1. Scope");
+	agreement = { ...AGREED, day: "2026-10-31" };
+	await page.reload();
+	expect(await saved()).not.toContain("1. Scope");
+	agreement = AGREED;
+	await page.reload();
+	expect(await saved()).toContain("1. Scope");
+});
+
+test("a confirmation that can't be made says so", async ({ page }) => {
+	await page.route("**/terms", (route) => route.fulfill({ status: 500, body: "" }));
+	services.purchases = () => ({ code: 200, body: { purchases: [], history: [PAST] } });
+	await fromApp(page);
+	await page.getByRole("button", { name: /^Download the confirmation/ }).click();
+	await expect(page.getByText("The confirmation couldn't be made. Try again.")).toBeVisible();
 });
 
 test("one day reads as one day", async ({ page }) => {
 	services.purchases = () => ({
 		code: 200,
-		body: { purchases: [{ ...PURCHASE, refundDays: 183, refundAmount: 1348 }] },
+		body: { purchases: [{ ...PURCHASE, refundDays: 183, refundAmount: 1348 }], history: [PAST] },
 	});
 	await fromApp(page);
 	await page.getByRole("button", { name: "Refund", exact: true }).click();
 	await expect(page.getByText(/You pay for 1 day, and the other 183 come off/)).toBeVisible();
 });
 
-test("the page says card refunds take off the days since buying, and Monero has none", async ({
+test("the page says card refunds take off the days since buying, and Monero's go by email", async ({
 	page,
 }) => {
 	await fromApp(page);
 	await expect(
 		page.getByText(/can be refunded within 14\s+days, less the days\s+since you bought it/),
 	).toBeVisible();
-	await expect(page.getByText(/A Monero payment can't be refunded/)).toBeVisible();
+	await expect(page.getByText(/email us the transaction ID and a Monero\s+address/)).toBeVisible();
 	await expect(page.getByText(/a\s+code to enter here within 48 hours/)).toBeVisible();
 });
 
 test("a purchase past its window can't be refunded", async ({ page }) => {
 	services.purchases = () => ({
 		code: 200,
-		body: { purchases: [{ ...PURCHASE, id: "p2", day: "2026-10-01" }] },
+		body: {
+			purchases: [{ ...PURCHASE, id: "p2", day: "2026-10-01" }],
+			history: [{ ...PAST, id: "p2", day: "2026-10-01" }],
+		},
 	});
 	services.refund = () => ({ code: 404, body: { error: "nothing_to_refund" } });
 	await fromApp(page);
@@ -268,6 +423,21 @@ test("Back from Stripe brings the page back with its buttons working", async ({ 
 	release();
 });
 
+test("Back to a page left on its start still waits for the terms to be agreed to", async ({
+	page,
+}) => {
+	await page.goto("/account/");
+	const create = page.getByRole("button", { name: "Create an account" });
+	await expect(create).toBeDisabled();
+	// What a browser's back-forward cache does on Back: the page as it was left, then pageshow.
+	await page.evaluate(() =>
+		window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+	);
+	await expect(create).toBeDisabled();
+	await page.getByRole("checkbox", { name: /I agree/ }).check();
+	await expect(create).toBeEnabled();
+});
+
 test("Create an account shows it's working until the account is open", async ({ page }) => {
 	let release = () => {};
 	const held = new Promise<void>((resolve) => {
@@ -279,6 +449,7 @@ test("Create an account shows it's working until the account is open", async ({ 
 	};
 	await page.goto("/account/");
 	const create = page.getByRole("button", { name: "Create an account" });
+	await page.getByRole("checkbox", { name: /I agree/ }).check();
 	await create.click();
 	await expect(create).toHaveAttribute("aria-busy", "true");
 	await expect(create).toBeDisabled();
@@ -387,7 +558,7 @@ test("the question warns about purchases that can still be refunded, and allows 
 	await expect(page.getByText(/Delete this account\?/)).toBeVisible();
 	await expect(page.getByText(warning)).toBeHidden();
 
-	services.purchases = () => ({ code: 200, body: { purchases: [PURCHASE] } });
+	services.purchases = () => ({ code: 200, body: { purchases: [PURCHASE], history: [PAST] } });
 	await page.reload();
 	await page.getByRole("button", { name: "Delete account" }).click();
 	await expect(page.getByText(warning)).toBeVisible();

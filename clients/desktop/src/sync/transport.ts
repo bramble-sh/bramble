@@ -6,8 +6,8 @@
 
 import { createEnrollmentHost, type InviteOptions } from "@core/sync/host/enrollment-host";
 import { listen } from "@tauri-apps/api/event";
-import { desktopCrypto } from "../adapters/crypto";
-import { onVaultStateChange } from "../adapters/vault-session";
+import { cryptoFor } from "../adapters/crypto";
+import { onVaultClosed, onVaultStateChange } from "../adapters/vault-session";
 import { desktopSyncCrypto } from "../sync-crypto";
 import { emit, report } from "./bus";
 import { clearSyncIdentity, deviceKeypair, syncAdmissionSign } from "./keys";
@@ -21,13 +21,16 @@ import {
 } from "./roster";
 
 const host = createEnrollmentHost({
-	crypto: desktopCrypto,
+	crypto: {
+		exportVek: (vaultId) => cryptoFor(vaultId).holdVek(),
+	},
 	syncCrypto: () => desktopSyncCrypto,
 	deviceKeypair: () => deviceKeypair(),
 	syncAdmissionSign: (password, saltB64, canonical) =>
 		syncAdmissionSign(password, saltB64, canonical),
 	clearSyncIdentity: () => clearSyncIdentity(),
 	onVaultStateChange: (cb) => onVaultStateChange(cb),
+	onVaultClosed,
 	bus: { report: (s) => report(s), emit: (e) => emit(e) },
 	roster: {
 		syncTargetVaultId: () => syncTargetVaultId(),

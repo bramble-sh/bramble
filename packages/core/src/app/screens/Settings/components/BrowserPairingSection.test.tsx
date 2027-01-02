@@ -16,15 +16,20 @@ const h = vi.hoisted(() => ({
 	summaries: [] as unknown[],
 	/** This vault's backup targets on this device. */
 	targets: undefined as unknown[] | undefined,
+	entries: [{ id: "a" }, { id: "b" }],
 	onSyncEvent: null as ((e: { kind: string }) => void) | null,
 	listed: [] as unknown[],
 	/** The listed browsers that are this vault's sync devices, by link key. */
 	syncing: [] as string[],
 	/** Arming the invite waits on this, as deriving the admission key does in the app. */
 	armed: Promise.resolve() as Promise<void>,
+	/** What checking the master password rejects with, when it should. */
+	checkFails: null as unknown,
 	/** How many times preparing the invite fails before it works. */
 	inviteFailures: 0,
 	group: undefined as unknown,
+	/** Which link's emoji the last answer was about. */
+	answeredFor: null as string | null,
 }));
 
 vi.mock("../../../../hooks/useVaultRegistry", () => ({
@@ -33,9 +38,12 @@ vi.mock("../../../../hooks/useVaultRegistry", () => ({
 
 vi.mock("../../../../hooks/useVault", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../../../hooks/useVault")>()),
-	useVault: () => ({ hasPasswordSlot: true, entries: [{ id: "a" }, { id: "b" }], files: [] }),
+	useVault: () => ({ hasPasswordSlot: true, entries: h.entries, files: [] }),
 	useVaultActions: () => ({
-		verifyMasterPassword: async () => true,
+		verifyMasterPassword: async () => {
+			if (h.checkFails) throw h.checkFails;
+			return true;
+		},
 		inviteDevice: async () => {
 			if (h.inviteFailures > 0) {
 				h.inviteFailures--;
@@ -64,8 +72,9 @@ const pairing = {
 	cancelLinkWindow: async () => {
 		h.calls.push("cancelWindow");
 	},
-	answerLink: async (approved: boolean) => {
+	answerLink: async (approved: boolean, sasHashB64: string) => {
 		h.calls.push(`answer:${approved}`);
+		h.answeredFor = sasHashB64;
 	},
 	onLinkPending: (cb: (p: { sasHashB64: string; label: string }) => void) => {
 		h.onPending = cb;
@@ -130,11 +139,27 @@ afterEach(() => {
 	h.syncing = [];
 	h.onSyncEvent = null;
 	h.armed = Promise.resolve();
+	h.checkFails = null;
 	h.inviteFailures = 0;
 	h.group = undefined;
 });
 
 describe("the list of linked browsers", () => {
+	it("says there are none, once that is known, with the way to link one", async () => {
+		mount();
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(await screen.findByRole("heading", { name: "No browsers linked" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Connect a browser" })).toBeTruthy();
+	});
+
+	it("lists them instead when there are some", async () => {
+		h.listed = [{ publicKey: "pk", label: "Chrome on Mac", pairedAt: 1 }];
+		mount();
+		expect(await screen.findByText("Chrome on Mac")).toBeTruthy();
+		expect(screen.queryByText("No browsers linked")).toBeNull();
+		expect(screen.getByRole("button", { name: "Connect a browser" })).toBeTruthy();
+	});
+
 	it("drops a browser as soon as the sync group removes it", async () => {
 		h.listed = [{ publicKey: "pk", label: "Chrome on Mac", pairedAt: 1 }];
 		mount();
@@ -214,7 +239,7 @@ describe("connecting a browser by emoji", () => {
 	it("opens the link window and offers no code for an older extension", async () => {
 		await connect();
 		expect(screen.queryByRole("button", { name: /older extension/i })).toBeNull();
-		expect(screen.getByText(/in the bramble extension, press link/i)).toBeTruthy();
+		expect(screen.getByText("Press Link in your browser")).toBeTruthy();
 	});
 
 	it("says to press Link only once this vault's invite is ready", async () => {
@@ -231,7 +256,7 @@ describe("connecting a browser by emoji", () => {
 		expect(screen.queryByText(/press link/i)).toBeNull();
 
 		ready();
-		expect(await screen.findByText(/in the bramble extension, press link/i)).toBeTruthy();
+		expect(await screen.findByText("Press Link in your browser")).toBeTruthy();
 	});
 
 	it("opens no link window when the invite cannot be prepared, and Continue tries again", async () => {
@@ -247,7 +272,21 @@ describe("connecting a browser by emoji", () => {
 		expect(screen.queryByText(/press link/i)).toBeNull();
 
 		fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-		expect(await screen.findByText(/in the bramble extension, press link/i)).toBeTruthy();
+		expect(await screen.findByText("Press Link in your browser")).toBeTruthy();
+	});
+
+	// The desktop's shell rejects with a plain string, not an Error.
+	it("says why when the password can't be checked, and Continue tries again", async () => {
+		h.checkFails = "Input/output error (os error 5)";
+		mount();
+		fireEvent.click(await screen.findByRole("button", { name: /^connect a browser$/i }));
+		fireEvent.change(screen.getByLabelText(/master password/i), { target: { value: "pw" } });
+		fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+		expect(await screen.findByText("Input/output error (os error 5)")).toBeTruthy();
+
+		h.checkFails = null;
+		fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+		expect(await screen.findByText("Press Link in your browser")).toBeTruthy();
 	});
 
 	it("keeps the password for the retry", async () => {
@@ -267,6 +306,13 @@ describe("connecting a browser by emoji", () => {
 		expect(await screen.findByText(/chrome on mac/i)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: /^approve$/i }));
 		await waitFor(() => expect(h.calls).toContain("answer:true"));
+	});
+
+	it("answers for the emoji on screen, not for whichever link came last", async () => {
+		await connect();
+		h.onPending?.({ sasHashB64: HASH, label: "Chrome on Mac" });
+		fireEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+		await waitFor(() => expect(h.answeredFor).toBe(HASH));
 	});
 
 	it("waits for the browser once approved, rather than looking unchanged", async () => {
@@ -392,6 +438,22 @@ describe("connecting a browser by emoji", () => {
 			);
 		} finally {
 			h.targets = undefined;
+		}
+	});
+
+	it("is still empty with only a backup target, which stays with this vault either way", async () => {
+		h.targets = [{ id: "t" }];
+		h.entries = [];
+		try {
+			await connect();
+			await waitFor(() =>
+				expect(h.summaries).toContainEqual(
+					expect.objectContaining({ empty: true, backupTargets: true }),
+				),
+			);
+		} finally {
+			h.targets = undefined;
+			h.entries = [{ id: "a" }, { id: "b" }];
 		}
 	});
 

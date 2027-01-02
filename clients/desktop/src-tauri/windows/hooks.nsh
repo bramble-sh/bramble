@@ -53,19 +53,17 @@ Var BramblePurgeData
 ; Runs after the installer's own files, keys and shortcuts are gone.
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
-    ; Every browser src/manifest.rs can write to. Vivaldi is absent on purpose: it reads Chrome's
-    ; key rather than its own, so Chrome's entry below is already its entry.
+    ; Every key src/browsers.rs lists. Most browsers read Chrome's rather than one of their own.
     DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\app.bramble.desktop"
+    DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\app.bramble.desktop"
+    DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\app.bramble.desktop"
+    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\app.bramble.desktop"
+    ; Keys older versions wrote, which no browser reads.
     DeleteRegKey HKCU "Software\Google\Chrome Beta\NativeMessagingHosts\app.bramble.desktop"
     DeleteRegKey HKCU "Software\Google\Chrome Dev\NativeMessagingHosts\app.bramble.desktop"
     DeleteRegKey HKCU "Software\Google\Chrome SxS\NativeMessagingHosts\app.bramble.desktop"
-    DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\app.bramble.desktop"
     DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\app.bramble.desktop"
     DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser-Beta\NativeMessagingHosts\app.bramble.desktop"
-    DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\app.bramble.desktop"
-    DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\app.bramble.desktop"
-    ; Left over from before Vivaldi was pointed at Chrome's key. Harmless but dead, and an uninstall
-    ; is the right time to stop carrying it.
     DeleteRegKey HKCU "Software\Vivaldi\NativeMessagingHosts\app.bramble.desktop"
 
     ; tauri-plugin-autostart's entry, which otherwise tries to launch a deleted binary at every

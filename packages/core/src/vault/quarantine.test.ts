@@ -16,9 +16,24 @@ const env = (id: string, wall = 1): EncryptedEntry => ({
 	hlc: hlc(wall),
 });
 
-function fakes(initial: EntriesPayload) {
+const PROBE = "probe";
+
+/** `opens` lists the ciphertexts that open; the probe does unless the device is `broken`. */
+function fakes(
+	initial: EntriesPayload,
+	{ opens = [], broken = false }: { opens?: string[]; broken?: boolean } = {},
+) {
 	let quarantine: string | null = null;
 	let disk = initial;
+	let writes = 0;
+	const crypto = {
+		encryptEntry: async () => ({ ciphertext: PROBE, iv: "i", wrappedDek: "w", dekIv: "d" }),
+		decryptEntries: async (ps: { ciphertext: string }[]) =>
+			ps.map((p) => {
+				const readable = p.ciphertext === PROBE ? !broken : opens.includes(p.ciphertext);
+				return readable ? "{}" : null;
+			}),
+	};
 	const storage = {
 		readQuarantine: async () => quarantine,
 		writeQuarantine: async (json: string) => {
@@ -29,12 +44,15 @@ function fakes(initial: EntriesPayload) {
 		readEntriesPayload: async () => disk,
 		writeEntriesBlob: async (p) => {
 			disk = p;
+			writes++;
 		},
 	};
 	return {
 		storage,
 		store,
+		crypto,
 		disk: () => disk,
+		writes: () => writes,
 		setDisk: (p: EntriesPayload) => {
 			disk = p;
 		},
@@ -48,18 +66,20 @@ function fakes(initial: EntriesPayload) {
 describe("quarantineEntries", () => {
 	it("moves unreadable entries out of the vault and keeps them sealed", async () => {
 		const f = fakes({ entries: [env("mine"), env("stray")], tombstones: [] });
-		await quarantineEntries({ storage: f.storage, store: f.store, vaultId: "v", now: 1000 }, [
-			env("stray"),
-		]);
+		await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1000 },
+			[env("stray")],
+		);
 		expect(f.disk().entries.map((e) => e.id)).toEqual(["mine"]);
 		expect(f.kept()).toEqual([{ ...env("stray"), quarantinedAt: 1000 }]);
 	});
 
 	it("can empty a vault that held only stray entries", async () => {
 		const f = fakes({ entries: [env("stray")], tombstones: [] });
-		await quarantineEntries({ storage: f.storage, store: f.store, vaultId: "v", now: 1 }, [
-			env("stray"),
-		]);
+		await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("stray")],
+		);
 		expect(f.disk().entries).toEqual([]);
 		expect(f.kept()).toHaveLength(1);
 	});
@@ -67,23 +87,73 @@ describe("quarantineEntries", () => {
 	it("keeps entries a merge added since the load", async () => {
 		const f = fakes({ entries: [env("mine"), env("stray")], tombstones: [] });
 		f.setDisk({ entries: [env("mine"), env("stray"), env("fromPeer")], tombstones: [] });
-		await quarantineEntries({ storage: f.storage, store: f.store, vaultId: "v", now: 1 }, [
-			env("stray"),
-		]);
+		await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("stray")],
+		);
 		expect(f.disk().entries.map((e) => e.id)).toEqual(["mine", "fromPeer"]);
 	});
 
 	it("only removes the exact version it found unreadable", async () => {
 		const f = fakes({ entries: [env("x", 2)], tombstones: [] });
-		await quarantineEntries({ storage: f.storage, store: f.store, vaultId: "v", now: 1 }, [
-			env("x", 1),
-		]);
+		await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("x", 1)],
+		);
 		expect(f.disk().entries.map((e) => e.id)).toEqual(["x"]);
+	});
+
+	it("leaves in place one that opens by its turn: a key change sealed it again since", async () => {
+		const again = { ...env("x"), ciphertext: "x, sealed again" };
+		const f = fakes(
+			{ entries: [env("mine"), again, env("stray")], tombstones: [] },
+			{ opens: [again.ciphertext] },
+		);
+		const setAside = await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("x"), env("stray")],
+		);
+		expect(setAside).toBe(1);
+		expect(f.disk().entries).toEqual([env("mine"), again]);
+		expect(f.kept().map((q) => q.id)).toEqual(["stray"]);
+	});
+
+	it("writes nothing when every one of them opens, or is gone, by then", async () => {
+		const f = fakes({ entries: [env("x")], tombstones: [] }, { opens: ["x"] });
+		const setAside = await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("x"), env("deleted since")],
+		);
+		expect(setAside).toBe(0);
+		expect(f.writes()).toBe(0);
+		expect(f.kept()).toEqual([]);
+	});
+
+	it("takes out one the file keeps as a sibling", async () => {
+		const f = fakes({ entries: [env("mine")], conflicts: [env("x")], tombstones: [] });
+		const setAside = await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("x")],
+		);
+		expect(setAside).toBe(1);
+		expect(f.disk()).toEqual({ entries: [env("mine")], conflicts: [], tombstones: [] });
+	});
+
+	it("changes nothing when this device can't open entries at all", async () => {
+		const f = fakes({ entries: [env("x")], tombstones: [] }, { broken: true });
+		await expect(
+			quarantineEntries(
+				{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+				[env("x")],
+			),
+		).rejects.toThrow("failing on this device");
+		expect(f.writes()).toBe(0);
+		expect(f.kept()).toEqual([]);
 	});
 
 	it("does not store the same version twice, and never drops what it kept", async () => {
 		const f = fakes({ entries: [env("a"), env("b")], tombstones: [] });
-		const deps = { storage: f.storage, store: f.store, vaultId: "v", now: 1 };
+		const deps = { storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 };
 		await quarantineEntries(deps, [env("a")]);
 		await quarantineEntries(deps, [env("a"), env("b")]);
 		expect(f.kept().map((q) => q.id)).toEqual(["a", "b"]);
@@ -98,7 +168,9 @@ describe("quarantineEntries", () => {
 			},
 		};
 		await expect(
-			quarantineEntries({ storage: f.storage, store, vaultId: "v", now: 1 }, [env("stray")]),
+			quarantineEntries({ storage: f.storage, store, crypto: f.crypto, vaultId: "v", now: 1 }, [
+				env("stray"),
+			]),
 		).rejects.toThrow();
 		expect(f.kept()).toHaveLength(1);
 	});
@@ -108,9 +180,10 @@ describe("quarantineEntries", () => {
 		async (raw) => {
 			const f = fakes({ entries: [env("stray")], tombstones: [] });
 			f.setRaw(raw);
-			await quarantineEntries({ storage: f.storage, store: f.store, vaultId: "v", now: 5 }, [
-				env("stray"),
-			]);
+			await quarantineEntries(
+				{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 5 },
+				[env("stray")],
+			);
 			expect(f.disk().entries).toEqual([]);
 			expect(f.kept()).toEqual([
 				{ unreadableStore: raw, quarantinedAt: 5 },
@@ -122,9 +195,10 @@ describe("quarantineEntries", () => {
 	it("carries records it doesn't recognise forward untouched", async () => {
 		const f = fakes({ entries: [env("stray")], tombstones: [] });
 		f.setRaw('[1,"x",null]');
-		await quarantineEntries({ storage: f.storage, store: f.store, vaultId: "v", now: 5 }, [
-			env("stray"),
-		]);
+		await quarantineEntries(
+			{ storage: f.storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 5 },
+			[env("stray")],
+		);
 		expect(f.disk().entries).toEqual([]);
 		expect(f.kept()).toEqual([1, "x", null, { ...env("stray"), quarantinedAt: 5 }]);
 	});
@@ -198,9 +272,10 @@ describe("setting aside under the vault write lock", () => {
 				return payload;
 			},
 		};
-		const setting = quarantineEntries({ storage: f.storage, store, vaultId: "v", now: 1 }, [
-			env("stray"),
-		]);
+		const setting = quarantineEntries(
+			{ storage: f.storage, store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("stray")],
+		);
 		await gate.reached;
 		const saving = withVaultWriteLock(async () => {
 			f.setDisk({ ...f.disk(), entries: [...f.disk().entries, env("saved")] });
@@ -222,9 +297,10 @@ describe("setting aside under the vault write lock", () => {
 				return raw;
 			},
 		};
-		const setting = quarantineEntries({ storage, store: f.store, vaultId: "v", now: 1 }, [
-			env("stray"),
-		]);
+		const setting = quarantineEntries(
+			{ storage, store: f.store, crypto: f.crypto, vaultId: "v", now: 1 },
+			[env("stray")],
+		);
 		await gate.reached;
 		const appending = appendQuarantine(
 			{ storage, vaultId: "v", now: 1 },

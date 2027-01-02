@@ -4,6 +4,9 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.text.Editable
 import android.text.InputType
@@ -23,12 +26,15 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 
 // The autofill unlock + searchable credential list. Launched by the service's dataset-level
 // authentication. The auth-first unlock (biometric / master password) is the shared
-// BrambleUnlockActivity; once the VEK is loaded this reads the logins and renders the
-// searchable list, returning the chosen Dataset which the framework fills directly. The
-// Android peer of the iOS CredentialProviderViewController list. See docs/mobile-port.md.
+// BrambleUnlockActivity; once a vault is open this reads the logins of every open one and renders
+// the searchable list, returning the chosen Dataset which the framework fills directly. The
+// Android peer of the iOS CredentialProviderViewController list. See docs/mobile-port.md and
+// docs/multiple-vaults.md ("Autofill from every open vault").
 @RequiresApi(Build.VERSION_CODES.O)
 class AutofillUnlockActivity : BrambleUnlockActivity() {
 
@@ -37,6 +43,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         const val EXTRA_PASSWORD_IDS = "app.bramble.autofill.PASSWORD_IDS"
         const val EXTRA_OTP_IDS = "app.bramble.autofill.OTP_IDS"
         const val EXTRA_HOSTS = "app.bramble.autofill.HOSTS"
+        const val EXTRA_PAGE_HOSTS = "app.bramble.autofill.PAGE_HOSTS"
         const val EXTRA_LABEL = "app.bramble.autofill.LABEL"
         const val EXTRA_SHOW_ALL = "app.bramble.autofill.SHOW_ALL"
 
@@ -44,6 +51,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         const val EXTRA_CALLER_CERTS = "app.bramble.autofill.CALLER_CERTS"
         const val EXTRA_ASSOC_URI = "app.bramble.autofill.ASSOC_URI"
         const val EXTRA_ASSOC_LABEL = "app.bramble.autofill.ASSOC_LABEL"
+        const val EXTRA_PAGE_IN_APP = "app.bramble.autofill.PAGE_IN_APP"
     }
 
     private lateinit var usernameIds: List<AutofillId>
@@ -52,44 +60,54 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     private lateinit var hosts: List<String>
     private var label: String = ""
     private var showAll: Boolean = false
+    private var pageHosts: List<String> = emptyList()
     private var matchPackage: String? = null
     private var callerCerts: Set<String> = emptySet()
     private var assocUri: String? = null
     private var assocLabel: String? = null
+    private var pageInApp: String? = null
 
-    // Loaded after unlock.
-    private var logins: List<AutofillLogin> = emptyList()
-    private var matches: List<AutofillLogin> = emptyList()
+    /** The open vaults, the one used last first. */
+    private var open: List<OpenVault> = emptyList()
+
+    /** What is typed in the list's search, kept while another vault is unlocked for it. */
+    private var query = ""
+
+    /** What follows an unlock asked for from New login; otherwise the list. */
+    private var afterUnlock: (() -> Unit)? = null
 
     override fun onPrepare() {
         usernameIds = parcelableIds(EXTRA_USERNAME_IDS)
         passwordIds = parcelableIds(EXTRA_PASSWORD_IDS)
         otpIds = parcelableIds(EXTRA_OTP_IDS)
         hosts = intent.getStringArrayListExtra(EXTRA_HOSTS) ?: emptyList()
+        pageHosts = intent.getStringArrayListExtra(EXTRA_PAGE_HOSTS) ?: emptyList()
         label = intent.getStringExtra(EXTRA_LABEL) ?: ""
         showAll = intent.getBooleanExtra(EXTRA_SHOW_ALL, false)
         matchPackage = intent.getStringExtra(EXTRA_MATCH_PACKAGE)
         callerCerts = intent.getStringArrayListExtra(EXTRA_CALLER_CERTS)?.toSet() ?: emptySet()
         assocUri = intent.getStringExtra(EXTRA_ASSOC_URI)
         assocLabel = intent.getStringExtra(EXTRA_ASSOC_LABEL)
+        pageInApp = intent.getStringExtra(EXTRA_PAGE_IN_APP)
     }
 
-    // VEK loaded by the base; decrypt the logins off the main thread, then show the list.
-    override fun onVekReady(vekB64: String) {
-        Thread {
-            val loaded = try { VaultReader.readLogins(this, vaultId) } catch (e: Exception) { null }
-            runOnUiThread {
-                if (loaded == null) {
-                    setError(getString(R.string.af_err_load_logins))
-                } else {
-                    logins = sortedByTitle(loaded) { it.displayTitle(this) }
-                    matches = logins
-                        .filter { VaultReader.matches(it, hosts, matchPackage, callerCerts) }
-                        .sortedBy { VaultReader.rank(it, hosts, matchPackage, callerCerts) }
-                    showList("")
-                }
-            }
-        }.start()
+    override fun opensEveryVault() = true
+
+    // Opened by the base; decrypt their logins off the main thread, then show the list.
+    override fun onOpened(ids: List<String?>) = background({ ids.mapNotNull { read(it) } }) { opened ->
+        open = opened + if (several) open.filter { vault -> opened.none { it.id == vault.id } } else emptyList()
+        val next = afterUnlock ?: ::showList
+        when {
+            opened.isEmpty() -> showUnlockError(getString(R.string.af_err_load_logins))
+            else -> next()
+        }
+    }
+
+    private fun read(id: String?): OpenVault? = try {
+        val logins = sortedByTitle(VaultReader.readLogins(this, id)) { it.displayTitle(this) }
+        VaultReader.openVault(this, id, logins, VaultReader.offered(logins, hosts, matchPackage, callerCerts, pageInApp))
+    } catch (e: Exception) {
+        null
     }
 
     override fun onUnlockCancelled() {
@@ -102,11 +120,14 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
 
     // --- credential list ---
 
-    private fun showList(query: String) {
+    private fun showList() {
+        afterUnlock = null
+        // One vault's list is in its colour and named over the title. With more open, each group is.
+        val only = open.singleOrNull()
+        tint(only?.id)
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // The vault it lists, over the title, once there are several: a menu opens another.
-        vaultTag(switchable = true)?.let { tag ->
+        only?.let { vaultTag(it.id, onPick = if (several) null else ::switchVault) }?.let { tag ->
             outer.addView(tag, LinearLayout.LayoutParams(WRAP, WRAP).apply {
                 marginStart = dp(20)
                 marginEnd = dp(20)
@@ -124,7 +145,8 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             setTextColor(color(R.color.bramble_af_foreground))
             rowHeading(19f)
             titleFace()
-            setPadding(dp(10), 0, 0, 0)
+            fromRowStart()
+            setPaddingRelative(dp(10), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         header.addView(textButton(getString(R.string.af_cancel)) { cancelUnlock() })
@@ -164,13 +186,14 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         adapter.show(query)
         search.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
-                adapter.show(s?.toString() ?: "")
+                query = s?.toString() ?: ""
+                adapter.show(query)
                 list.setSelection(0)
             }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        setContent(outer)
+        show(outer)
     }
 
     private inner class RowsAdapter : BaseAdapter() {
@@ -180,19 +203,21 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         fun show(query: String) {
             this.query = query
             // Only a form with a password field has somewhere to put a new login's password.
-            rows = pickerRows(logins, matches, showAll, label.isNotEmpty(), searchTokens(query), canCreate = passwordIds.isNotEmpty())
+            rows = pickerRows(open, closed, showAll, label.isNotEmpty(), searchTokens(query), canCreate = passwordIds.isNotEmpty())
             notifyDataSetChanged()
         }
 
         override fun getCount() = rows.size
         override fun getItem(position: Int) = rows[position]
         override fun getItemId(position: Int) = position.toLong()
-        override fun getViewTypeCount() = 4
+        override fun getViewTypeCount() = 6
         override fun getItemViewType(position: Int) = when (rows[position]) {
             is PickerRow.Section -> 0
             is PickerRow.Login -> 1
             is PickerRow.Empty -> 2
             PickerRow.NewLogin -> 3
+            is PickerRow.VaultName -> 4
+            is PickerRow.Unlock -> 5
         }
         // Rows take their own taps; the list itself has nothing to select.
         override fun areAllItemsEnabled() = false
@@ -205,8 +230,10 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
                     text = if (r.kind == EmptyKind.NO_LOGINS) getString(R.string.af_empty_no_logins)
                     else getString(R.string.af_empty_no_match, query)
                 }
-                is PickerRow.Login -> (convertView ?: row()).also { bindRow(it, r.login) }
+                is PickerRow.Login -> (convertView ?: row()).also { bindRow(it, r) }
                 PickerRow.NewLogin -> convertView ?: newLoginRow()
+                is PickerRow.VaultName -> (convertView ?: vaultNameRow()).also { bindVaultName(it, open[r.vault]) }
+                is PickerRow.Unlock -> (convertView ?: row()).also { bindUnlock(it, r) }
             }
     }
 
@@ -215,20 +242,21 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             if (label.isNotEmpty()) getString(R.string.af_section_for, label) else getString(R.string.af_section_matches)
         SectionKind.OTHER_LOGINS -> getString(R.string.af_section_other_logins)
         SectionKind.NO_MATCHES -> getString(R.string.af_section_no_matches, label)
-        SectionKind.ALL_LOGINS -> getString(R.string.af_section_logins_count, logins.size)
+        SectionKind.ALL_LOGINS -> getString(R.string.af_section_logins_count, open.sumOf { it.logins.size })
     }
 
-    private class RowViews(val row: View, val chip: TextView, val title: TextView, val username: TextView)
+    private class RowViews(val row: View, val line: Drawable, val chip: TextView, val title: TextView, val username: TextView)
 
     /** The app's list row: a round tile in the entry's own colour, the name over its username,
      * and a hairline under it from where the text starts. */
     private fun row(): View {
         // The tile grows at half the text's rate, as the app's icons do.
         val chipSize = (dp(38) * (1 + (resources.configuration.fontScale - 1) / 2)).toInt()
+        val line = hairlineBelow(chipSize + dp(12))
         val rowView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = hairlineBelow(chipSize + dp(12))
+            background = line
             foreground = ripple(null)
             setPadding(0, dp(10), 0, dp(10))
             isClickable = true
@@ -249,22 +277,24 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             textSize = 16f
             typeface = BrambleType.body(this@AutofillUnlockActivity, 600)
             oneLineUnlessLarge()
+            fromRowStart()
         }
         val username = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_muted))
             textSize = 14f
             typeface = BrambleType.body(this@AutofillUnlockActivity)
             oneLineUnlessLarge()
+            fromRowStart()
         }
         texts.addView(title)
         texts.addView(username)
         rowView.addView(texts)
-        return wrapRow(rowView).apply { tag = RowViews(rowView, chip, title, username) }
+        return wrapRow(rowView).apply { tag = RowViews(rowView, line, chip, title, username) }
     }
 
     /** A 1dp line along a view's bottom, from `start` in. */
-    private fun hairlineBelow(start: Int) = android.graphics.drawable.LayerDrawable(
-        arrayOf(android.graphics.drawable.ColorDrawable(color(R.color.bramble_af_border))),
+    private fun hairlineBelow(start: Int) = LayerDrawable(
+        arrayOf(ColorDrawable(color(R.color.bramble_af_border))),
     ).apply {
         setLayerGravity(0, Gravity.BOTTOM)
         setLayerHeight(0, dp(1))
@@ -285,12 +315,23 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         ellipsize = TextUtils.TruncateAt.END
     }
 
-    private fun bindRow(view: View, login: AutofillLogin) {
+    /** At the row's start whatever script it is in: a Latin name is beside its icon in Arabic too. */
+    private fun TextView.fromRowStart() {
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    }
+
+    private fun bindRow(view: View, row: PickerRow.Login) {
         val v = view.tag as RowViews
+        val login = row.login
+        val vault = row.vault?.let { open[it] }
+        onWash(view, vault, last = row.last)
+        // The group's end has no line under it: the tint ends there.
+        v.row.background = if (vault != null && row.last) null else v.line
+        v.username.setTextColor(if (vault != null) Tint.quiet(dark) else color(R.color.bramble_af_muted))
         val title = login.displayTitle(this)
         val (fill, ink) = EntryTile.colors(title, dark)
-        v.chip.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
+        v.chip.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
             setColor(fill)
         }
         v.chip.setTextColor(ink)
@@ -301,12 +342,68 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         v.row.setOnClickListener { complete(login) }
     }
 
+    /** A vault's name and rows on its tint, drawn a row at a time as one panel. */
+    private fun onWash(view: View, vault: OpenVault?, first: Boolean = false, last: Boolean = false) {
+        view.background = vault?.let {
+            val top = if (first) dp(16).toFloat() else 0f
+            val bottom = if (last) dp(16).toFloat() else 0f
+            GradientDrawable().apply {
+                setColor(Tint.wash(it.color, dark))
+                cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+            }
+        }
+        val side = if (vault != null) dp(12) else 0
+        view.setPadding(side, 0, side, 0)
+    }
+
+    /** A vault's name over its rows, a little apart from what is above it. */
+    private fun vaultNameRow(): View = FrameLayout(this).apply {
+        setPadding(0, dp(10), 0, 0)
+        addView(wrapRow(TextView(this@AutofillUnlockActivity).apply {
+            typeface = BrambleType.body(this@AutofillUnlockActivity, 600)
+            textSize = 13f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            fromRowStart()
+            setPadding(0, dp(12), 0, dp(2))
+            ViewCompat.setAccessibilityHeading(this, true)
+        }))
+    }
+
+    private fun bindVaultName(view: View, vault: OpenVault) {
+        val panel = (view as ViewGroup).getChildAt(0) as ViewGroup
+        onWash(panel, vault, first = true)
+        (panel.getChildAt(0) as TextView).apply {
+            text = vault.name
+            setTextColor(Tint.ink(vault.color, dark))
+        }
+    }
+
+    /** A closed vault's row: unlocks it, so its logins join the rest. */
+    private fun bindUnlock(view: View, row: PickerRow.Unlock) {
+        val v = view.tag as RowViews
+        v.chip.background = LayerDrawable(
+            arrayOf(
+                pill(color(R.color.bramble_af_fill), Color.TRANSPARENT),
+                ContextCompat.getDrawable(this, R.drawable.ic_lock)!!.mutate()
+                    .apply { setTint(Tint.ink(VaultReader.vaultColor(this@AutofillUnlockActivity, row.vaultId), dark)) },
+            ),
+        ).apply {
+            setLayerGravity(1, Gravity.CENTER)
+            setLayerSize(1, dp(18), dp(18))
+        }
+        v.chip.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        v.title.text = getString(R.string.af_unlock_named, row.name)
+        v.username.visibility = View.GONE
+        v.row.setOnClickListener { unlockVault(row.vaultId, back = ::showList) }
+    }
+
     private fun newLoginRow(): View {
         val rowView = row()
         val v = rowView.tag as RowViews
         // As the app's "Create new vault" row: a dashed round tile, the words beside it.
-        v.chip.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
+        v.chip.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
             setColor(Color.TRANSPARENT)
             setStroke(dp(1), color(R.color.bramble_af_field_border), dp(3).toFloat(), dp(3).toFloat())
         }
@@ -323,14 +420,35 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     // --- new login ---
 
     // A sign-up form: make the login here, fill it, and leave it for the app to save. The password
-    // starts generated; the name and site come from the page (or the app) asking.
-    private fun showNewLogin() {
+    // starts generated; the name and site come from the page (or the app) asking. It goes to `vaultId`,
+    // to begin with the open vault most likely meant, and what is typed is kept when another is chosen.
+    private fun showNewLogin(
+        typed: Typed = Typed(pageInApp?.ifEmpty { null } ?: assocLabel ?: label, "", PasswordGenerator.generate()),
+        vaultId: String? = vaultForNew(open)?.id,
+    ) {
+        afterUnlock = null
+        tint(vaultId)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(24))
         }
-        // Where the login goes.
-        vaultTag(switchable = false)?.let { col.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(10) }) }
+        val name = field(typed.name, InputType.TYPE_CLASS_TEXT)
+        val username = field(typed.username, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val password = field(
+            typed.password,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        ).apply { typeface = Typeface.MONOSPACE }
+        vaultTag(vaultId) { chosen ->
+            val now = Typed(name.text.toString(), username.text.toString(), password.text.toString())
+            when {
+                chosen == vaultId -> Unit
+                open.any { it.id == chosen } -> showNewLogin(now, chosen)
+                else -> {
+                    afterUnlock = { showNewLogin(now, chosen) }
+                    unlockVault(chosen, back = { showNewLogin(now, vaultId) })
+                }
+            }
+        }?.let { col.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(10) }) }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -343,15 +461,9 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             titleFace()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(textButton(getString(R.string.af_cancel)) { showList("") })
+        header.addView(textButton(getString(R.string.af_cancel)) { showList() })
         col.addView(header)
 
-        val name = field(assocLabel ?: label, InputType.TYPE_CLASS_TEXT)
-        val username = field("", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        val password = field(
-            PasswordGenerator.generate(),
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-        ).apply { typeface = Typeface.MONOSPACE }
         col.addView(labelled(R.string.af_new_name, name))
         col.addView(labelled(R.string.af_new_username, username))
         col.addView(labelled(R.string.af_new_password, password))
@@ -374,25 +486,30 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
                 error.visibility = View.VISIBLE
                 return@filledButton
             }
-            saveNewLogin(name.text.toString().trim(), username.text.toString().trim(), pw) {
+            saveNewLogin(vaultId, name.text.toString().trim(), username.text.toString().trim(), pw) {
                 error.text = getString(R.string.af_err_new_save)
                 error.visibility = View.VISIBLE
             }
         })
-        setContent(ScrollView(this).apply { addView(col) })
+        show(ScrollView(this).apply { addView(col) })
         username.requestFocus()
     }
 
+    /** What is in New login's fields. */
+    private class Typed(val name: String, val username: String, val password: String)
+
     // Queue it for the app first: a password filled into the site but saved nowhere would lock the
     // user out of the account they are making. Only then fill.
-    private fun saveNewLogin(name: String, username: String, password: String, onError: () -> Unit) {
+    private fun saveNewLogin(vaultId: String?, name: String, username: String, password: String, onError: () -> Unit) {
         try {
-            PendingLogin.write(this, name, assocUri ?: "", username, password)
+            // matchPackage is null for a browser: its page is the site already.
+            val website = DigitalAssetLinks.websiteToSaveFor(this, matchPackage, pageHosts)
+            PendingLogin.write(this, vaultId, name, assocUri ?: "", website, username, password)
         } catch (e: Exception) {
             onError()
             return
         }
-        finishWithDataset(AutofillLogin("pending:new", name, username, password, null, emptyList()))
+        finishWithDataset(AutofillLogin("pending:new", name, username, password, null, emptyList(), vaultId = vaultId))
     }
 
     private fun field(value: String, type: Int) = EditText(this).apply {
@@ -405,19 +522,20 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     }
 
     private fun complete(login: AutofillLogin) {
-        val uri = assocUri
         // Not one the app hasn't saved yet: there is no entry to add the site to.
         val saved = !login.id.startsWith("pending:")
-        if (uri != null && saved && VaultReader.offersAssociation(login, hosts, matchPackage, callerCerts)) {
-            showAssociationPrompt(login, uri, assocLabel ?: uri)
-        } else {
-            finishWithDataset(login)
+        val link = if (saved) VaultReader.linkToOffer(login, hosts, matchPackage, callerCerts, pageInApp) else null
+        val (uri, name) = when (link) {
+            VaultReader.Link.CALLER -> assocUri to assocLabel
+            VaultReader.Link.PAGE_IN_APP -> "https://$pageInApp" to pageInApp
+            null -> null to null
         }
+        if (uri != null) showAssociationPrompt(login, uri, name ?: uri) else finishWithDataset(login)
     }
 
     private fun showAssociationPrompt(login: AutofillLogin, uri: String, label: String) {
         val message = getString(
-            if (uri.startsWith("androidapp://")) R.string.af_assoc_message_app else R.string.af_assoc_message_web,
+            if (VaultReader.appIdsOf(listOf(uri)).isNotEmpty()) R.string.af_assoc_message_app else R.string.af_assoc_message_web,
             label,
             login.displayTitle(this),
         )
@@ -429,6 +547,8 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             // The app's dialog: round, its title in Nunito, a black pill and the other choice in words.
             background = roundedFill(color(R.color.bramble_af_card), color(R.color.bramble_af_border), 26)
         }
+        // The vault it changes.
+        vaultTag(login.vaultId)?.let { card.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(10) }) }
         card.addView(TextView(this).apply {
             text = getString(R.string.af_assoc_title)
             setTextColor(color(R.color.bramble_af_foreground))
@@ -445,7 +565,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         })
         card.addView(filledButton(getString(R.string.af_assoc_save)) {
             dialog.dismiss()
-            vaultId?.let { vaultId ->
+            login.vaultId?.let { vaultId ->
                 try {
                     PendingAssociation.write(this, login.id, uri, vaultId, label)
                 } catch (e: Exception) {
@@ -477,8 +597,9 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         val now = System.currentTimeMillis()
         val dataset = Datasets.fillDataset(this, login, usernameIds, passwordIds, otpIds, now)
             ?: return cancelUnlock()
+        used(login.vaultId)
         // "Copy 2FA codes when filling" (#99), on the path that unlocked first.
-        if (TotpCopy.enabled(this)) Totp.generate(login.totp, now)?.let { TotpCopy.copy(this, it) }
+        if (TotpCopy.enabled(this, login.vaultId)) Totp.generate(login.totp, now)?.let { TotpCopy.copy(this, it) }
         val result = android.content.Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset)
         setResult(RESULT_OK, result)
         finishCore()
@@ -504,65 +625,6 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
     private fun wrapRow(view: View): View = FrameLayout(this).apply {
         addView(view)
     }
-}
-
-/** One row of the autofill picker. Sections are kinds, not strings, so this stays JVM-testable. */
-internal sealed class PickerRow {
-    data class Section(val kind: SectionKind) : PickerRow()
-    class Login(val login: AutofillLogin) : PickerRow()
-    data class Empty(val kind: EmptyKind) : PickerRow()
-    object NewLogin : PickerRow()
-}
-
-internal enum class SectionKind { MATCHES, OTHER_LOGINS, NO_MATCHES, ALL_LOGINS }
-
-internal enum class EmptyKind { NO_LOGINS, NO_RESULTS }
-
-/**
- * The picker's rows: a search is one flat list over the whole vault; otherwise the page's
- * matches first and every other login after them, or the whole vault when nothing matches
- * (or the caller asked for all of it). With [canCreate], "New login" leads, ahead of everything.
- */
-internal fun pickerRows(
-    logins: List<AutofillLogin>,
-    matches: List<AutofillLogin>,
-    showAll: Boolean,
-    hasLabel: Boolean,
-    tokens: List<String>,
-    canCreate: Boolean = false,
-): List<PickerRow> {
-    val rows = listRows(logins, matches, showAll, hasLabel, tokens)
-    if (!canCreate) return rows
-    // An empty vault has nothing to list, and "New login" is the way to add one.
-    val rest = if (rows == listOf(PickerRow.Empty(EmptyKind.NO_LOGINS))) emptyList() else rows
-    return listOf(PickerRow.NewLogin) + rest
-}
-
-private fun listRows(
-    logins: List<AutofillLogin>,
-    matches: List<AutofillLogin>,
-    showAll: Boolean,
-    hasLabel: Boolean,
-    tokens: List<String>,
-): List<PickerRow> {
-    if (logins.isEmpty()) return listOf(PickerRow.Empty(EmptyKind.NO_LOGINS))
-    if (tokens.isNotEmpty()) {
-        val found = logins.filter { it.matchesQuery(tokens) }
-        return if (found.isEmpty()) listOf(PickerRow.Empty(EmptyKind.NO_RESULTS)) else found.map { PickerRow.Login(it) }
-    }
-    if (!showAll && matches.isNotEmpty()) {
-        val matched = matches.mapTo(HashSet()) { it.id }
-        val others = logins.filter { it.id !in matched }
-        val rows = mutableListOf<PickerRow>(PickerRow.Section(SectionKind.MATCHES))
-        matches.mapTo(rows) { PickerRow.Login(it) }
-        if (others.isNotEmpty()) {
-            rows.add(PickerRow.Section(SectionKind.OTHER_LOGINS))
-            others.mapTo(rows) { PickerRow.Login(it) }
-        }
-        return rows
-    }
-    val title = if (matches.isEmpty() && hasLabel) SectionKind.NO_MATCHES else SectionKind.ALL_LOGINS
-    return listOf<PickerRow>(PickerRow.Section(title)) + logins.map { PickerRow.Login(it) }
 }
 
 /** A to Z by title, ignoring case and accents (#112: it was vault order, newest last). */

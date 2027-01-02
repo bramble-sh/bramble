@@ -23,17 +23,23 @@ keywords:
   - keyboard suggestions never appear
   - inline suggestions not showing
   - Gboard
+  - Chrome doesn't show Bramble
+  - works in apps but not in Chrome
+  - Autofill using another service
+  - Google Password Manager
   - doesn't match the current URL
   - have to search manually
   - unsupported browser
+  - old browser version
   - subdomain
   - Credential Manager
-updatedDate: 2026-12-15
+updatedDate: 2026-12-30
 ---
 
 ## Check these first
 
 - Bramble is your autofill service in Android's settings. See [Set up autofill on Android](/docs/set-up-autofill-android).
+- In Chrome, Brave and Vivaldi, **Autofill using another service** is on. See [how to turn it on](/docs/set-up-autofill-android#in-chrome-brave-and-vivaldi).
 - The login's **Websites** include this site, or the login is linked to this app.
 - The login has a password. Bramble on Android doesn't offer logins without one.
 - You're in the right vault. Autofill starts on the vault you last opened, in Bramble or in autofill. With more than one vault, its name shows at the top of Bramble's autofill screens: choose it to switch.
@@ -55,7 +61,7 @@ Bramble always lets you pick a login, even when only one matches.
 
 ## Only one of your accounts shows
 
-- **The other logins are saved for a different subdomain.** On Android, Bramble matches the same site, its parent domain and its subdomains, but not sibling subdomains, unlike the browser extension. A login for `accounts.example.com` doesn't show on `shop.example.com`. Add the site under the login's **Websites**, or save the parent domain, such as `example.com`. A login's **Subdomain match** setting narrows this further, as in the browser.
+- <Since commit="9613ba1d" on="android">**The other logins are saved for a different site.** Bramble offers a login anywhere on its site: one for `accounts.example.com` also shows on `shop.example.com`, but not on `example.org`. Add the other site under the login's **Websites**. A setting on the login can also keep it to one address.</Since><Until commit="9613ba1d" on="android">**The other logins are saved for a different subdomain.** On Android, Bramble matches the same site, its parent domain and its subdomains, but not sibling subdomains, unlike the browser extension. A login for `accounts.example.com` doesn't show on `shop.example.com`. Add the site under the login's **Websites**, or save the parent domain, such as `example.com`. A login's **Subdomain match** setting narrows this further, as in the browser.</Until>
 - **They have no password**, or they're archived.
 - **They're in another vault.** Tap **Show all logins**, then choose the vault's name at the top of the list and the vault they're in.
 - **Your keyboard shows a limited number.** With **Keyboard suggestions** on, the keyboard decides how many suggestions fit. Turn **Keyboard suggestions** off in **Settings → General** to get the full list in a dropdown.
@@ -65,11 +71,12 @@ Tap **Show all logins** to search your whole vault from any field.
 ## No suggestions at all
 
 - **Bramble isn't the autofill service.** Choose it again in Android's settings. Android lets only one autofill service fill at a time.
+- **It works in apps, but not in Chrome, Brave or Vivaldi.** The browser still fills from its own saved passwords. Turn on [**Autofill using another service**](/docs/set-up-autofill-android#in-chrome-brave-and-vivaldi) in its settings.
 - **Keyboard suggestions don't appear.** They need Android 11 or later and a keyboard that supports them, such as Gboard. In Android's settings, switch the autofill service to another option and back to Bramble.
 - **The field isn't a sign-in field to Android.** Some apps and sites don't mark their fields for autofill. Copy the password from Bramble instead.
 
 ## Bramble opens, but finds nothing for the site
 
-The browser isn't on Bramble's built-in list, so Bramble can't tell which site you're on. Search for the login each time. You can't add browsers yourself; email support@bramble.sh to ask for one.
+The browser isn't on Bramble's built-in list, so Bramble can't tell which site you're on. Search for the login each time. You can't add browsers yourself; email support@bramble.sh to ask for one.<Since commit="04374fb7" on="android"> If your browser is on [the list](/docs/set-up-autofill-android#browsers-that-match-the-site), update it: older versions don't tell Bramble enough to match the site. On Android 8 and 9, no Chromium browser is new enough. Firefox is.</Since>
 
-In an app, Bramble matches a login only once you've linked it. Pick the login from the list and choose **Fill and save** when Bramble asks **Save to Bramble?**. Next time, Bramble offers it in that app.
+In an app, Bramble matches a login only once you've linked it. Pick the login from the list and choose **Fill and save** when Bramble asks **Save to Bramble?**. Next time, Bramble offers it in that app.<Since commit="04374fb7" on="android"> On a website that opens inside an app, the login has to be saved for that website too. Pick it from the list once, and Bramble offers to add the website.</Since>

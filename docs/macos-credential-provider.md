@@ -345,8 +345,8 @@ to offer.
   See [multiple-vaults.md](multiple-vaults.md), "Mobile autofill and biometric".
 - **Safari's suggestions** under a sign-in field are the same store's login identities, behind
   Settings > General > AutoFill suggestions (`pref.autofillQuickType`, off by default, as on the
-  phone): on, macOS keeps the usernames and sites outside the vault. Off, every vault's login and
-  code identities leave the store. Safari shows one per site and folds the rest away; each carries
+  phone, and each vault's own): on, macOS keeps the vault's usernames and sites outside it. Off, they
+  leave the store, and once every vault has it off, so does every login and code identity. Safari shows one per site and folds the rest away; each carries
   `rank`, the login's last use in seconds, so the one used last is shown. Switching Bramble on in
   AutoFill & Passwords sends the open vault's again within seconds, since macOS drops a provider's
   identities while it is off; other vaults' return as each is opened.
@@ -396,8 +396,10 @@ The extension asks the running app rather than holding a session of its own
   as before.
 - Answers come from `index_store`, the index the browser link serves, set on unlock and cleared
   on lock and auto-lock. `fetch` hands over one login's username, password and TOTP key, and
-  counts as use of the app. `list` gives the sheet the open vault's
-  logins with no secrets. A locked app, another vault or an unknown id gets `ok: false`.
+  counts as use of the vault it is in. `list` gives the sheet the logins of every vault open in the app,
+  or of the one the request names, with no secrets. A vault that isn't open or an unknown id gets
+  `ok: false`. With several open (the `severalVaults` flag, off) the sheet lists them grouped, the vault used last first
+  (`LoginList.swift`), and its vault menu holds the ones that aren't.
 - The VEK never leaves the app. A keychain session like iOS's would have kept a copy on disk,
   against the desktop's promise that the key lives only in memory, and would keep filling after
   the app locked.
@@ -406,8 +408,8 @@ The extension asks the running app rather than holding a session of its own
 - The other way round, an unlock in the extension unlocks the app (`unlock`). Without it a two-step
   sign-in asked twice: the email page's fill unlocked only the extension, which exits after each
   request, and the password page found the app still locked. The extension hands over the key it
-  just unwrapped; the app takes it only while locked, only for the vault it has open (never a
-  switch behind the user's back), and only if it opens that vault's AutoFill copy. Then the
+  just unwrapped; the app takes it only for the vault on its screen (never a switch behind the
+  user's back), only while that vault is locked, and only if it opens that vault's AutoFill copy. Then the
   window opens the vault as after its own Touch ID, and auto-lock counts from that moment. The
   key crosses the same signature-checked socket, to the process that owns it anyway.
 
@@ -689,6 +691,13 @@ browser and the desktop share that vault, and sharing a vault means linking, whi
 master password. So the worst case is typing the master password, not a lockout. The one way to
 turn that into a lockout is guarded (below). Everything else is a trade-off, and "native" (the key
 is vault data, managed like every other passkey) won over keeping it outside the vault.
+
+**Two rpIDs since 2026-12-29.** New keys are under `unlock.bramble.sh`, older ones under `bramble.sh`
+([security-keys.md](security-keys.md), "One rpID for every key"); everything said of `bramble.sh`
+below holds for both. Bramble Desktop 0.30.0 and earlier knows only the older one: asked to keep a
+new key, it saves an ordinary login passkey, which syncs and carries no `BRMU` marker. So the
+desktop app ships before the extension that asks for it, and the mirror goes on serving such a login
+passkey on the Mac (`buildProviderMirror`), or updating the app would end that browser's unlock.
 
 **What changes:**
 

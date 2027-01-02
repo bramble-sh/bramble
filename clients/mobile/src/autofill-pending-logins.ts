@@ -1,10 +1,11 @@
 import { registerPlugin } from "@capacitor/core";
 import type { PendingNewLogin } from "@core/index";
-import { mobileCrypto } from "./adapters/crypto";
+import { cryptoFor } from "./adapters/crypto";
 import type { EncryptedRecord } from "./encrypted-handoff";
 
 interface PendingLoginsPlugin {
-	peekPendingLogins(): Promise<{ pending: EncryptedRecord[] }>;
+	/** iOS turns what was sealed while `vaultId` was locked into records of its VEK first. */
+	peekPendingLogins(o: { vaultId: string }): Promise<{ pending: EncryptedRecord[] }>;
 	removePendingLogins(o: { ivs: string[] }): Promise<void>;
 }
 const Bridge = registerPlugin<PendingLoginsPlugin>("AutofillBridge");
@@ -15,18 +16,19 @@ function str(v: unknown): string {
 
 /**
  * The logins the autofill extension queued (made in its picker, or saved from a form), decrypted
- * with the active vault's VEK. Unlike the other handoffs nothing is cleared here: each password is
+ * with `vaultId`'s VEK. Unlike the other handoffs nothing is cleared here: each password is
  * already on a site, so a record stays queued until it is in the vault. One another vault sealed is
  * left for it; one that decrypts to nothing usable is removed, since no vault could ever save it.
  */
-export async function peekPendingLogins(): Promise<PendingNewLogin[]> {
-	const pending = (await Bridge.peekPendingLogins().catch(() => null))?.pending ?? [];
+export async function peekPendingLogins(vaultId: string): Promise<PendingNewLogin[]> {
+	const crypto = cryptoFor(vaultId);
+	const pending = (await Bridge.peekPendingLogins({ vaultId }).catch(() => null))?.pending ?? [];
 	const out: PendingNewLogin[] = [];
 	const unusable: string[] = [];
 	for (const record of pending) {
 		let plaintext: string;
 		try {
-			plaintext = await mobileCrypto.decryptWithVek(record.iv, record.ciphertext);
+			plaintext = await crypto.decryptWithVek(record.iv, record.ciphertext);
 		} catch {
 			continue;
 		}
@@ -35,10 +37,12 @@ export async function peekPendingLogins(): Promise<PendingNewLogin[]> {
 			const password = str(d?.password);
 			if (!password) throw new Error("no password");
 			const entryId = str(d?.entryId);
+			const website = str(d?.website);
 			out.push({
 				key: record.iv,
 				name: str(d?.name),
 				url: str(d?.url),
+				...(website.startsWith("https://") ? { website } : {}),
 				username: str(d?.username),
 				password,
 				...(entryId ? { entryId } : {}),

@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -116,6 +117,22 @@ function opens(url) {
 		});
 		ws.addEventListener("error", () => resolve(false));
 	});
+}
+
+/** The status line a WebSocket upgrade for `target` gets, sent as is: no URL parser tidies it.
+ *  Empty when the relay hangs up without one. */
+async function upgradeStatus(relay, target) {
+	const socket = connect(Number(new URL(relay.http).port), "127.0.0.1");
+	socket.write(
+		`GET ${target} HTTP/1.1\r\nHost: relay\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+			"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+	);
+	try {
+		const [chunk] = await Promise.race([once(socket, "data"), once(socket, "close")]);
+		return chunk instanceof Buffer ? String(chunk).split("\r\n")[0] : "";
+	} finally {
+		socket.destroy();
+	}
 }
 
 describe("TURN credentials", () => {
@@ -305,6 +322,18 @@ describe("private mode", () => {
 			assert.equal(await opens(relay.ws), false);
 			assert.equal(await opens(`${relay.ws}/?token=${TOKEN}`), true);
 			assert.equal((await fetch(relay.http)).status, 200);
+		} finally {
+			await relay.stop();
+		}
+	});
+
+	it("refuses a socket whose address can't be read, and stays up", async () => {
+		const relay = await start({ RELAY_TOKEN: TOKEN });
+		try {
+			for (const target of ["//", "//["]) {
+				assert.match(await upgradeStatus(relay, target), /^HTTP\/1\.1 401 /, target);
+			}
+			assert.equal(await opens(`${relay.ws}/?token=${TOKEN}`), true);
 		} finally {
 			await relay.stop();
 		}

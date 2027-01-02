@@ -3,6 +3,8 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, unlock } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -69,8 +71,8 @@ async function codeFrom(page: Page): Promise<string> {
 }
 
 async function approve(inviter: Page): Promise<void> {
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 }
 
 /** A vault on `b`, on the local relay, with its Sync settings open on `b.page`. */
@@ -101,7 +103,7 @@ async function phoneJoins(inviter: Page, device: Page): Promise<void> {
 	const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
 	await expect(picker.or(switchLink).first()).toBeVisible();
 	if (!(await picker.isVisible())) await switchLink.click();
-	await device.getByRole("button", { name: /Create new vault/i }).click();
+	await device.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await device.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(device, code);
 	await approve(inviter);

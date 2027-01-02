@@ -10,8 +10,8 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 // The app's side of the provider handoffs (EncryptedHandoff): the same drain methods as the iOS
 // AutofillBridge, so encrypted-handoff.ts drives both platforms alike. Draining here rather than
-// through the Filesystem plugin puts it under the provider's own lock. Besides `lock` and `opened`,
-// Android has no other AutofillBridge methods: its providers read the vault file directly.
+// through the Filesystem plugin puts it under the provider's own lock. Besides `lock`, `opened`
+// and `setSeveralVaults`, Android has no other AutofillBridge methods: its providers read the vault file directly.
 @CapacitorPlugin(name = "AutofillBridge")
 class AutofillBridgePlugin : Plugin() {
     @PluginMethod
@@ -60,10 +60,19 @@ class AutofillBridgePlugin : Plugin() {
         if (ok) call.resolve() else call.reject("couldn't record the vault")
     }
 
+    // The app's flag, for the autofill screens (BrambleAutofill.severalVaults).
+    @PluginMethod
+    fun setSeveralVaults(call: PluginCall) {
+        val ok = context.getSharedPreferences(BrambleAutofill.APP_OPENED_PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(BrambleAutofill.SEVERAL_VAULTS, call.getBoolean("on") ?: false)
+            .commit()
+        if (ok) call.resolve() else call.reject("couldn't record the setting")
+    }
+
     @PluginMethod
     fun lock(call: PluginCall) {
         try {
-            KeepUnlockedStore.lock()
+            KeepUnlockedStore.lock(call.getString("vaultId"))
             call.resolve()
         } catch (e: Exception) {
             call.reject(e.message ?: e.toString())

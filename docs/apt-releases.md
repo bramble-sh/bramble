@@ -52,9 +52,9 @@ says nothing about updates when it detects it was installed that way.
 [ci-releases.md](ci-releases.md)): Linux packages build on native runners, the release is published,
 and then the `APT repository` job calls `apt-release.yml`, which waits for its own approval in the
 `apt-release` environment and signs with the standby key. If the APT step fails the release is still
-valid and complete; re-run it with `gh workflow run apt-release.yml -f release=<version>-desktop`
-(add `-f dry_run=true` to sign and check without uploading). A `--local` release still finishes
-with `publish:apt` on the Mac, signed by the YubiKey.
+valid and complete; re-run that job, or run the `gh workflow run apt-release.yml` line in the
+summary of the release's run (add `-f dry_run=true` to sign and check without uploading). A
+`--local` release still finishes with `publish:apt` on the Mac, signed by the YubiKey.
 
 That split is forced rather than chosen. Everything that must be Linux is in the container;
 everything that must be near a key is on the host. aptly and rclone are cross-platform, and aptly
@@ -289,7 +289,8 @@ gpg --list-secret-keys --keyid-format=long     # expect  sec>  ed25519/...
 A release from GitHub publishes its packages through `apt-release.yml` once the release exists:
 `desktop-release.yml` with its `-desktop` tag, `cli-release.yml` with its `-cli` tag, each behind
 the `apt-release` approval. Each adds its packages beside everything already published. By hand:
-`gh workflow run apt-release.yml -f release=<tag>`. The local route, for the desktop:
+`gh workflow run apt-release.yml -f release=<tag> -f debs="<sha256> <sha256>"`, a line the summary
+of the release's run has filled in. The local route, for the desktop:
 
 ```bash
 pnpm run build:linux        # container. One touch, for the updater key
@@ -304,18 +305,20 @@ and can never self-update, so it is not publishable.
 
 What publish does, in order:
 
-1. Creates the aptly repo on first use and refills it from the live repository, checking the
+1. For a release from GitHub, downloads its `.deb`s and stops unless they are exactly the files its
+   build made. The checksums come from the publish job (`--debs`), not from the release.
+2. Creates the aptly repo on first use and refills it from the live repository, checking the
    same chain apt does (InRelease against the committed keyring, each `Packages` against
    InRelease, each `.deb` against `Packages`). The upload is an `rclone sync`, so without this a
    fresh machine or a CI runner would publish an index of one release and delete every older
    package. Then `repo add -force-replace` for each new `.deb`, so a re-run after a half-failed
    release is not an error.
-2. Asserts aptly's `gpgProvider` is `"gpg"`. Its built-in Go OpenPGP implementation cannot talk to
+3. Asserts aptly's `gpgProvider` is `"gpg"`. Its built-in Go OpenPGP implementation cannot talk to
    a smartcard and reports a missing secret key for a key that is plainly there.
-3. `publish repo` (first time) or `publish update` (after), signing `Release`.
-4. Exports `keys.asc` from whatever key actually signed, rather than from a committed copy: the
+4. `publish repo` (first time) or `publish update` (after), signing `Release`.
+5. Exports `keys.asc` from whatever key actually signed, rather than from a committed copy: the
    two drifting apart is a repository nobody can verify, and the error reads like a network fault.
-5. Uploads `pool/` **then** `dists/`. The index names packages by path, so the other order leaves
+6. Uploads `pool/` **then** `dists/`. The index names packages by path, so the other order leaves
    a window where apt is told about a file that is not there yet.
 
 ## Layout

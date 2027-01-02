@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { popupUrl } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
@@ -99,17 +101,17 @@ test("a multi-frame vault survives the transfer and the teardown that follows it
 	const code = await invite(ext.page);
 
 	// --- joiner ---
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(mobile.page, code);
 
 	// --- approve, comparing the digits as a user would ---
 	const joinerSas = mobile.page.locator(".font-mono.tabular-nums");
 	await expect(joinerSas).toBeVisible({ timeout: 90_000 });
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
 	const inviterSas = ext.page.locator(".font-mono.tabular-nums");
 	expect(await inviterSas.textContent()).toBe(await joinerSas.textContent());
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 
 	// --- the payoff ---
 	// Reaching an unlocked vault proves the whole bundle arrived: a dropped frame leaves recvSecure

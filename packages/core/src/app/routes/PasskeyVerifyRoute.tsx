@@ -1,9 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSearch } from "@tanstack/react-router";
-import { KeyRound } from "lucide-react";
+import { Check, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
 import { useVault } from "../../hooks/useVault";
+import { useVaultRegistry } from "../../hooks/useVaultRegistry";
+import { StateScreen } from "../components/StateScreen";
 import { Button } from "../components/ui/button";
 import { PasswordField } from "../components/ui/password-field";
 import { useWebauthnUnlock } from "../hooks/useWebauthnUnlock";
@@ -16,6 +18,7 @@ import { useWebauthnUnlock } from "../hooks/useWebauthnUnlock";
 export function PasskeyVerify({ id, rp, from = "" }: { id: string; rp: string; from?: string }) {
 	const { hasPasswordSlot, hasWebauthnSlot, verifyMasterPassword, verifyWithWebauthnKey } =
 		useVault();
+	const { activeId } = useVaultRegistry();
 	const canTap = useWebauthnUnlock() && hasWebauthnSlot;
 	const { shell } = usePlatform();
 	const { t } = useLingui();
@@ -25,7 +28,7 @@ export function PasskeyVerify({ id, rp, from = "" }: { id: string; rp: string; f
 	const [signInAgain, setSignInAgain] = useState(false);
 
 	const answer = async (verified: boolean) => {
-		const reply = await shell.reportPasskeyVerification?.(id, verified);
+		const reply = await shell.reportPasskeyVerification?.(id, verified, activeId ?? null);
 		if (reply?.signInAgain) setSignInAgain(true);
 		else window.close();
 	};
@@ -57,14 +60,16 @@ export function PasskeyVerify({ id, rp, from = "" }: { id: string; rp: string; f
 
 	if (signInAgain) {
 		return (
-			<div className="flex-1 p-6 space-y-4">
-				<p className="text-sm">
-					<Trans>Confirmed. Sign in again on {rp}.</Trans>
-				</p>
-				<Button variant="primary" onClick={() => window.close()}>
-					<Trans>Close</Trans>
-				</Button>
-			</div>
+			<StateScreen
+				icon={Check}
+				title={<Trans>Confirmed</Trans>}
+				text={<Trans>Sign in again on {rp}.</Trans>}
+				actions={
+					<Button variant="primary" onClick={() => window.close()}>
+						<Trans>Close</Trans>
+					</Button>
+				}
+			/>
 		);
 	}
 

@@ -39,6 +39,32 @@ struct AutofillInsertTests {
 			"a kind Insert doesn't know")
 		check(InsertItem.item(VaultItem(recordId: "e", kind: "identity", name: "E", fields: [])) == nil, "nothing in it")
 
+		let list = { (list: InsertList, query: String) in
+			list.rows(query: query).map { row -> String in
+				switch row {
+				case .nothing: return "nothing"
+				case .kind(let kind): return "\(kind)"
+				case .vault(let at, _): return "[\(list.vaults[at].name)]"
+				case .item(let item, _, let last): return item.name + (last ? " x" : "")
+				case .unlock(let vault): return "unlock \(vault.name)"
+				}
+			}
+		}
+		guard let card, let person else { return check(false, "a card and an identity") }
+		let home = VaultItems(name: "Home", color: nil, items: [login, bare, card])
+		check(list(InsertList(vaults: [home]), "") == ["login", "GitHub", "B", "card", "Visa"], "each kind under its heading")
+		check(list(InsertList(vaults: [home]), "1234") == ["card", "Visa"], "a search keeps the headings")
+		check(list(InsertList(vaults: [home]), "nowhere") == ["nothing"], "nothing found")
+		let work = VaultItems(name: "Work", color: nil, items: [card, person])
+		let shut = ClosedVault(id: "s", name: "Shared", color: nil)
+		let several = InsertList(vaults: [home, work], closed: [shut])
+		check(
+			list(several, "") == [
+				"unlock Shared", "login", "[Home]", "GitHub", "B x", "card", "[Home]", "Visa x", "[Work]", "Visa x",
+				"identity", "[Work]", "Me x",
+			], "with several open, each vault's under its name: \(list(several, ""))")
+		check(list(several, "me") == ["identity", "[Work]", "Me x", "unlock Shared"], "a search leads with what it found")
+
 		let us = Locale(identifier: "en_US")
 		let shown = { (key: String, value: String) in InsertText.shown(ItemField(key: key, value: value), now: now, locale: us) }
 		check(shown("password", "pw") == InsertText.mask && shown("cvv", "123") == InsertText.mask

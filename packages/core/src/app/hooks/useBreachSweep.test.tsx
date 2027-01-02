@@ -3,12 +3,20 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type SyncedSettingsAccess, SyncedSettingsContext } from "../../hooks/synced-settings";
 import type { BreachResult, Entry, LoginEntry } from "../../hooks/useVault";
+import { askForBreachChecks } from "../breach-sweep";
 import { useBreachSweep } from "./useBreachSweep";
 
 const h = vi.hoisted(() => ({
 	entries: [] as Entry[],
 	saves: [] as BreachResult[][],
 	enabled: true,
+	/** The waits run out at once, unless a test holds them. */
+	held: false,
+}));
+
+vi.mock("../breach-sweep", async (original) => ({
+	...(await original<typeof import("../breach-sweep")>()),
+	backgroundWait: () => (h.held ? new Promise(() => {}) : Promise.resolve()),
 }));
 
 vi.mock("../../hooks/useVault", () => ({
@@ -35,12 +43,16 @@ const login = (id: string): LoginEntry => ({
 	password: `pw-${id}`,
 });
 
+/** A range answer with none of these passwords in it. */
+const NOT_FOUND = "0018A45C4D1DEF81644B54AB7F969B88D65:10\r\n";
+
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
 	h.entries = [];
 	h.saves = [];
 	h.enabled = true;
-	fetchMock = vi.fn(async () => new Response(""));
+	h.held = false;
+	fetchMock = vi.fn(async () => new Response(NOT_FOUND));
 	vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -94,6 +106,38 @@ describe("useBreachSweep", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
+	it("doesn't check at the moment the vault opens", async () => {
+		h.held = true;
+		h.entries = [login("a")];
+		mount();
+		await new Promise((r) => setTimeout(r, 20));
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("checks at once when the user turns checks on", async () => {
+		h.held = true;
+		h.enabled = false;
+		h.entries = [login("a"), login("b")];
+		const view = mount();
+		askForBreachChecks();
+		h.enabled = true;
+		view.rerender();
+		await waitFor(() => expect(savedIds()).toEqual(["a", "b"]));
+	});
+
+	it("doesn't hold on to that for the next time the vault opens", async () => {
+		h.held = true;
+		h.enabled = false;
+		h.entries = [login("a")];
+		const view = mount();
+		askForBreachChecks();
+		view.rerender(false);
+		h.enabled = true;
+		view.rerender(true);
+		await new Promise((r) => setTimeout(r, 20));
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
 	it("waits for the vault to open", async () => {
 		h.entries = [login("a")];
 		const view = mount(false);
@@ -125,7 +169,7 @@ describe("useBreachSweep", () => {
 		const view = mount();
 		await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 		view.rerender(false);
-		answer(new Response(""));
+		answer(new Response(NOT_FOUND));
 		await new Promise((r) => setTimeout(r, 20));
 		expect(h.saves).toEqual([]);
 	});

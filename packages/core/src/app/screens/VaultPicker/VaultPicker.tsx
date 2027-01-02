@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { usePlatform } from "../../../context/PlatformContext";
 import { useVaultActions } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
+import { errorMessage } from "../../../util/error-message";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { Button } from "../../components/ui/button";
-import { Kbd } from "../../components/ui/kbd";
+import { KeyHint, KeyHints } from "../../components/ui/kbd";
 import { Modal } from "../../components/ui/modal";
 import { TextField } from "../../components/ui/text-field";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
 
 /** Launch-time vault chooser, shown when more than one vault exists (see routing guards). */
 export function VaultPicker() {
-	const { selectVault, vaults } = useVaultRegistry();
+	const { vaults } = useVaultRegistry();
+	const { showVault } = useVaultActions();
 	const { shell } = usePlatform();
 	// Choosing a vault to delete rather than to open (#261).
 	const [deleting, setDeleting] = useState(false);
@@ -25,7 +27,10 @@ export function VaultPicker() {
 		if (doomed) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-			const all = [...(rows.current?.querySelectorAll("button") ?? [])].filter((b) => !b.disabled);
+			const all = [
+				...(rows.current?.querySelectorAll<HTMLButtonElement>("button:not([data-row-action])") ??
+					[]),
+			].filter((b) => !b.disabled);
 			if (all.length === 0) return;
 			e.preventDefault();
 			const at = all.indexOf(document.activeElement as HTMLButtonElement);
@@ -59,7 +64,8 @@ export function VaultPicker() {
 						<div ref={rows}>
 							<VaultChoiceList
 								deleting={deleting}
-								onSelect={(id, label) => (deleting ? setDoomed({ id, label }) : selectVault(id))}
+								lockable
+								onSelect={(id, label) => (deleting ? setDoomed({ id, label }) : void showVault(id))}
 							/>
 							{!deleting && (
 								<Button
@@ -73,7 +79,7 @@ export function VaultPicker() {
 										<Plus className="w-4 h-4" />
 									</span>
 									<span className="flex-1 text-base">
-										<Trans>Create new vault</Trans>
+										<Trans>Add a vault</Trans>
 									</span>
 									<ChevronRight className="flex-none w-4 h-4 text-muted-foreground" />
 								</Button>
@@ -96,20 +102,14 @@ export function VaultPicker() {
 				<Lock className="w-3 h-3" />
 				<Plural value={count} one="# vault on this device" other="# vaults on this device" />
 				{!deleting && (
-					<span
-						aria-hidden
-						className="ms-auto inline-flex items-center gap-3 pointer-coarse:hidden"
-					>
-						<span className="inline-flex items-center gap-1.5">
-							<Kbd>↑</Kbd>
-							<Kbd>↓</Kbd>
+					<KeyHints className="ms-auto">
+						<KeyHint keys={["↑", "↓"]}>
 							<Trans>Choose</Trans>
-						</span>
-						<span className="inline-flex items-center gap-1.5">
-							<Kbd>↵</Kbd>
+						</KeyHint>
+						<KeyHint keys={["↵"]}>
 							<Trans>Open</Trans>
-						</span>
-					</span>
+						</KeyHint>
+					</KeyHints>
 				)}
 			</footer>
 			{doomed && (
@@ -153,7 +153,7 @@ function DeleteVaultDialog({
 			if (await deleteLockedVault(vault.id)) onDeleted();
 			else setError(t`Lock this vault first, or delete it from Settings.`);
 		} catch (err) {
-			setError((err as Error).message);
+			setError(errorMessage(err));
 		} finally {
 			setBusy(false);
 		}

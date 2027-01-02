@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, toCreateNew } from "./fixtures";
+import { expect, test, toAddVault } from "./fixtures";
 
 // Setup's "Restore or import" in the Android app: the shared screen e2e/extension/setup-import.spec.ts
 // drives, here over the app's native storage, crypto and vault registry. A Proton Pass export with
@@ -12,17 +12,8 @@ const EXPORT = path.join(dir, "../../clients/extension/src/fixtures/imports/prot
 const PW = "Zx9-mQ2-vLp7-wK4-tR8";
 
 test("an export's vaults each become a vault on Android, under one code", async ({ page }) => {
-	await page.reload();
-	await page.locator("#root").waitFor();
-	// First run offers it on the welcome screen; with a vault, it is a tab of adding one.
-	const welcome = page.getByRole("button", { name: "Restore or import", exact: true });
-	const lock = page.getByRole("button", { name: "Lock vault", exact: true });
-	const picker = page.getByRole("button", {
-		name: /Choose a different vault|Create (new|another) vault/i,
-	});
-	await expect(welcome.or(lock).or(picker).first()).toBeVisible();
-	if (!(await welcome.isVisible())) await toCreateNew(page);
-	await page.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await toAddVault(page);
+	await page.getByRole("button", { name: /^Restore or import/ }).click();
 
 	const card = page
 		.locator("label")

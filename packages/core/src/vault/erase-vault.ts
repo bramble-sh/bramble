@@ -6,15 +6,20 @@ import type { BackupCredentialsAdapter } from "../adapters/backup-creds";
 import type { BiometricUnlock } from "../adapters/biometric";
 import type { DesktopLinkAdapter } from "../adapters/desktop-link";
 import type { FileAdapter } from "../adapters/files";
+import type { SlotMarkAdapter } from "../adapters/slot-marks";
 import type { StorageAdapter } from "../adapters/storage";
 import { aliasConfigKeyFor, aliasConfiguredHintKeyFor } from "../aliases/config";
 import { backupTargetsKeyFor } from "../backup/config";
 import { savedAtKeyFor } from "../backup/on-save";
+import { restoredSlotsKeyFor } from "../backup/restored";
+import { keptSlotsKeyFor } from "../backup/two-factor";
 import { PER_VAULT_SYNC_KEYS, syncKeyFor } from "../sync/sync-keys";
 import { TRANSFER_LANDED_KEY, TRANSFER_OUT_KEY } from "./transfer";
 
 /** Set when a vault was put back from its snapshot, until the user has seen it. */
 export const RESTORED_COPY_KEY = (vaultId: string) => `vault.restoredCopy:${vaultId}`;
+/** Set when an unlock changed the vault's unlock methods on its own, until the user has seen it. */
+export const SLOT_CHANGES_KEY = (vaultId: string) => `vault.slotChanges:${vaultId}`;
 
 export interface EraseVaultDeps {
 	storage: Pick<StorageAdapter, "deleteVaultBlob" | "getMeta" | "removeMeta">;
@@ -24,11 +29,12 @@ export interface EraseVaultDeps {
 	biometric?: Pick<BiometricUnlock, "disable">;
 	desktopLink?: Pick<DesktopLinkAdapter, "forgetVault">;
 	backupCreds?: Pick<BackupCredentialsAdapter, "remove">;
+	backupSlotKeys?: Pick<SlotMarkAdapter, "remove">;
 }
 
 /** Best effort past the file itself: a failure after the bytes are gone must not stop the rest. */
 export async function eraseVaultData(deps: EraseVaultDeps, id: string): Promise<void> {
-	const { storage, prefKeys, files, biometric, desktopLink, backupCreds } = deps;
+	const { storage, prefKeys, files, biometric, desktopLink, backupCreds, backupSlotKeys } = deps;
 	// The only place a vault's (encrypted) bytes are erased. The apps gate it on re-auth while the
 	// vault is open, and on typing its name while it is locked.
 	await storage.deleteVaultBlob(id).catch(() => {});
@@ -54,6 +60,7 @@ export async function eraseVaultData(deps: EraseVaultDeps, id: string): Promise<
 	await storage.removeMeta(TRANSFER_OUT_KEY(id)).catch(() => {});
 	await storage.removeMeta(TRANSFER_LANDED_KEY(id)).catch(() => {});
 	await storage.removeMeta(RESTORED_COPY_KEY(id)).catch(() => {});
+	await storage.removeMeta(SLOT_CHANGES_KEY(id)).catch(() => {});
 	// Its backup targets, and the credentials they name. The list itself is VEK-wrapped
 	// state that nothing can read once the vek is gone, but where the platform keeps
 	// credentials OUTSIDE the vault (the desktop's OS credential store) they are plaintext
@@ -66,6 +73,9 @@ export async function eraseVaultData(deps: EraseVaultDeps, id: string): Promise<
 	}
 	await storage.removeMeta(backupTargetsKeyFor(id)).catch(() => {});
 	await storage.removeMeta(savedAtKeyFor(id)).catch(() => {});
+	await backupSlotKeys?.remove(id).catch(() => {});
+	await storage.removeMeta(keptSlotsKeyFor(id)).catch(() => {});
+	await storage.removeMeta(restoredSlotsKeyFor(id)).catch(() => {});
 	// Its alias provider, whose API key can spend the user's allowance at a third party and
 	// delete the aliases already made. VEK-wrapped, so it is unreadable the moment the blob
 	// above is gone, but the same rule applies as to the settings above: a delete leaves

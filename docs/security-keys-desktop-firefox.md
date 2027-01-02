@@ -45,11 +45,11 @@ Non-goals:
 
 - **Keys roaming between devices.** Slots never traveled between devices
   ([p2p-sync.md](p2p-sync.md), "Slots: NOT merged"), so each browser and each desktop app added its
-  own key. With the `securityKeySync` flag on (built 2026-12, off) a key travels:
+  own key. With the `securityKeySync` flag on (it is, since 2026-12-29) a key travels:
   [security-key-sync.md](security-key-sync.md).
 - **Touch ID or Windows Hello as a slot on desktop.** The desktop app keeps its own OS-gated unlock
-  ([desktop-biometric-unlock.md](desktop-biometric-unlock.md)). Its Tap to unlock list offers
-  security keys only.
+  ([desktop-biometric-unlock.md](desktop-biometric-unlock.md)). Its list offers security keys
+  only.
 - **NFC and Bluetooth keys on desktop.** USB only for now.
 - **One-tap registration.** It needs `hmac-secret-mc` (YubiKey firmware 5.8+). The code already
   takes a secret at create when one comes back.
@@ -93,6 +93,10 @@ Two harness facts for whoever repeats this: a Firefox started from a background 
 focus, and WebAuthn then fails at once with `NotAllowedError: CredentialsContainer request is not
 allowed` (raise the window first). And the FIDO HID device was reachable from an unsigned binary
 started from a terminal, with no macOS permission prompt.
+
+The same refusal meets a request made right after another one: on macOS, Firefox's window gets its
+focus back about 0.3 s after the system's prompt has answered (measured 2026-12-29). `ceremony()` in
+`webauthn-ceremony.ts` waits for it, or adding a key fails after its first tap.
 
 ## Approaches
 
@@ -146,6 +150,9 @@ runtime check (`webauthnUnlockPossible`) still decides on the day: Firefox befor
 and the UI hides.
 
 ### 2. rpIDs
+
+The shared rpID is `unlock.bramble.sh` since 2026-12-29; keys added under `bramble.sh` before still
+unlock ([security-keys.md](security-keys.md), "One rpID for every key").
 
 | Where | Security keys | Platform keys |
 | --- | --- | --- |
@@ -254,12 +261,19 @@ on a prompt mid-ceremony:
   vault's own credential ids, so a key that already unlocks it refuses (`AlreadyAdded`) instead of
   being added twice; the browsers get the same list as `excludeCredentials`.
 - `security_key_get { rpId, allow: [{ credentialIdB64, saltB64 }], saltB64, userVerification, pin? }`.
+  Create takes only the unlock keys' own `rpId`, get that one and the one before it, and both refuse
+  any other.
 - `security_key_cancel`, for a lock or a window that closes mid-ceremony.
 - Event `security-key-status`: `insert` (no key answered yet), `touch`, `touch-again` (the second
   touch while adding), `choose` (several keys: touch the one to use), `done`.
 - PIN trouble comes back as the command's error, for the screen to show inline: `PinWrong` (with
   `attemptsLeft`), `PinAuthBlocked` (unplug and plug back in), `PinBlocked` (reset the key),
   `PinNotSet` (ask for a new PIN and retry with `newPin`), `PinRequired`, and on Linux `NoAccess`.
+- `pin` may be left out. A key with a fingerprint reader takes the finger in place of its PIN. On a
+  CTAP 2.1 key authenticator-rs asks for the finger even when a PIN came along, and tries the PIN
+  only once the key has refused too many fingers. A key that does need its PIN answers
+  `PinRequired`. The library sends no update while it waits for a finger, so a plugged-in key that
+  says nothing for a second shows as `touch`.
 
 macOS and Linux run authenticator-rs on a background thread with USB HID transports only. PRF
 inputs go in as PRF values (`AuthenticationExtensionsPRFInputs`), and `evalByCredential` carries
@@ -293,9 +307,8 @@ whatever the library reports on the way out, and closing or hiding the window ca
 
 No popup: everything happens in the screen the user is already on (user, 2026-12-05).
 
-- **Settings → Security → Security keys.** On desktop the section is called **Security keys**,
-  not Tap to unlock, because the desktop's own Touch ID / Windows Hello row sits right below it,
-  and it offers security keys only. **Add** takes a name and the key's PIN in place, then a
+- **Settings → Security → Security keys.** The desktop's own Touch ID / Windows Hello row sits
+  right below it, so it offers security keys only. **Add** takes a name and the key's PIN in place, then a
   touch, and a second one on a key that wants it ("Touch your security key again"). A key with no
   PIN yet turns the form into "Choose a PIN for this key" (new PIN and confirm). A key already in
   the vault is refused with "This key is already added."
@@ -303,8 +316,10 @@ No popup: everything happens in the screen the user is already on (user, 2026-12
   **Security key PIN** field, and **Use master password** turns it back. When a key is plugged in
   the screen opens in PIN mode, and it switches there by itself when a key is plugged in while the
   password field is still empty. After the PIN, "Touch your security key" shows under the field;
-  a wrong PIN shows there too, with the tries left, and the field clears for another go. On
-  Windows the button opens Windows' own dialog instead.
+  a wrong PIN shows there too, with the tries left, and the field clears for another go. The PIN
+  can be left empty for a key with a fingerprint reader, here and in the add form
+  (`SecurityKeyPinAdapter.pinOptional`); any other key then asks for its PIN. On Windows the button
+  opens Windows' own dialog instead.
 - **Require master password to unlock** stays on and cannot be turned off on desktop (a
   `keyOnlyUnlock` capability, true for chromium and firefox only), for the AutoFill reason under
   Non-goals. Invariant B in [auth-and-unlock.md](auth-and-unlock.md) is unchanged.

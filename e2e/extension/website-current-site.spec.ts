@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { backgroundWorker, createVault, framesPass, openPopup } from "./helpers";
+import { backgroundWorker, createVault, framesPass, openPopup, savedToList } from "./helpers";
 
 // Issue #110: the Website URL field's "Use current site" button through the real extension shell.
 // Playwright opens the popup as a tab, so a web page is put behind a detached pop-out instead,
@@ -13,6 +13,7 @@ async function addLoginWithoutUrl(popup: Page) {
 	await popup.getByLabel("Username or email", { exact: true }).fill("alice@example.com");
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Example Login")).toBeVisible();
 }
 

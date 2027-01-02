@@ -2,8 +2,9 @@
 // sealed as they arrived, are never synced or shown, and are kept until the vault is deleted, so
 // a later rescue can still reach them. See docs/sync-vault-pinning-and-quarantine.md.
 
+import type { CryptoAdapter } from "../adapters/crypto";
 import type { StorageAdapter } from "../adapters/storage";
-import { entryVersionKey } from "../sync/entry-version";
+import { entryVersionKey, sealOf } from "../sync/entry-version";
 import type { EncryptedEntry } from "../vault-format";
 import type { EntriesBlobStore } from "./entries-blob";
 import { withVaultWriteLock } from "./write-lock";
@@ -25,23 +26,55 @@ export type QuarantineRecord = QuarantinedEntry | UnreadableStore | QuarantinedM
 export type QuarantineStore = Required<Pick<StorageAdapter, "readQuarantine" | "writeQuarantine">>;
 type QuarantineDeps = { storage: QuarantineStore; vaultId: string; now?: number };
 
-/** Set aside entries this vault can't open, then rewrite the vault without them. */
+type EntryCrypto = Pick<CryptoAdapter, "encryptEntry" | "decryptEntries">;
+
+/**
+ * Set aside entries this vault can't open, then rewrite the vault without them. Each is tried once
+ * more as the file has it by then: a key change since it was read seals it again under the key now
+ * loaded. Returns how many it set aside.
+ */
 export async function quarantineEntries(
-	deps: QuarantineDeps & { store: EntriesBlobStore },
+	deps: QuarantineDeps & { store: EntriesBlobStore; crypto: EntryCrypto },
 	unreadable: EncryptedEntry[],
-): Promise<void> {
-	// Under the vault write lock: no save or other quarantine lands between a read and its write.
-	await withVaultWriteLock(async () => {
-		// Store first: a failed rewrite then leaves a copy in both places, never in neither.
-		await addRecords(deps, unreadable, []);
-		const drop = new Set(unreadable.map(entryVersionKey));
+): Promise<number> {
+	// Under the vault write lock: no save, other quarantine or key change lands between a read and
+	// its write.
+	return withVaultWriteLock(async () => {
 		// Re-read so a merge that landed since the load survives the rewrite.
 		const current = await deps.store.readEntriesPayload();
+		const suspects = new Set(unreadable.map(entryVersionKey));
+		const strays = await unopenable(
+			deps.crypto,
+			// Siblings too: one is shown when its displayed version was set aside before.
+			[...current.entries, ...(current.conflicts ?? [])].filter((e) =>
+				suspects.has(entryVersionKey(e)),
+			),
+		);
+		if (strays.length === 0) return 0;
+		// Store first: a failed rewrite then leaves a copy in both places, never in neither.
+		await addRecords(deps, strays, []);
+		const drop = new Set(strays.map(entryVersionKey));
+		const keep = (e: EncryptedEntry) => !drop.has(entryVersionKey(e));
 		await deps.store.writeEntriesBlob({
 			...current,
-			entries: current.entries.filter((e) => !drop.has(entryVersionKey(e))),
+			entries: current.entries.filter(keep),
+			...(current.conflicts ? { conflicts: current.conflicts.filter(keep) } : {}),
 		});
+		return drop.size;
 	});
+}
+
+/** Those of `entries` that don't open. The outer layer opened under this key, so failures are stray
+ * entries unless this device can't decrypt entries at all: a fresh probe tells the two apart. */
+async function unopenable(
+	crypto: EntryCrypto,
+	entries: EncryptedEntry[],
+): Promise<EncryptedEntry[]> {
+	if (entries.length === 0) return [];
+	const probe = await crypto.encryptEntry("{}");
+	const [probed, ...opened] = await crypto.decryptEntries([probe, ...entries.map(sealOf)]);
+	if (probed == null) throw new Error("entry decryption is failing on this device");
+	return entries.filter((_, i) => opened[i] == null);
 }
 
 /** Add records without touching the vault: for things that never landed in it. */

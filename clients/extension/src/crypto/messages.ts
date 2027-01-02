@@ -40,6 +40,28 @@ export const CryptoWrapWebauthnSlotSchema = webauthnSlot.extend(vekInject);
 export const CryptoVerifyWebauthnSlotSchema = webauthnSlot.extend({ verifierB64: z.string() });
 export const CryptoUnwrapWebauthnSlotSchema = webauthnSlot.extend(wrapped);
 
+// The password and a second factor together. The whole payload goes over: only the core reads it.
+const twoFactorPassword = z.object({ password: z.string(), payloadB64: z.string() });
+export const CryptoUnwrapTwoFactorSlotSchema = twoFactorPassword.extend({ secretB64: z.string() });
+export const CryptoVerifyTwoFactorPasswordSchema = twoFactorPassword.extend(vekInject);
+export const CryptoRewrapTwoFactorSlotsSchema = z.object({
+	password: z.string(),
+	payloadsB64: z.array(z.string()),
+	...vekInject,
+});
+export const CryptoMakeTwoFactorSlotsSchema = z.object({
+	password: z.string(),
+	factors: z.array(
+		z.object({
+			factor: z.union([z.literal(1), z.literal(3)]),
+			paramsB64: z.string(),
+			secretB64: z.string(),
+		}),
+	),
+	...vekInject,
+});
+export const CryptoReadKeyFileSchema = z.object({ text: z.string() });
+
 export const CryptoUnlockWithVekSchema = z.object({ vekB64: z.string() });
 export const CryptoEncryptSchema = z.object({ plaintextJson: z.string(), ...vekInject });
 // A save's whole vault in one round trip. The vek is required: without one the host would use
@@ -108,6 +130,7 @@ const portableVaultBlob = z.object({
 	wrappedVek: z.string(),
 	entriesIv: z.string(),
 	entriesCiphertext: z.string(),
+	twoFactor: z.object({ payload: z.string(), secret: z.string() }).optional(),
 });
 
 export const CryptoSealPortableVaultSchema = z.object({
@@ -216,6 +239,11 @@ export type CryptoVerifyPasswordSlot = z.infer<typeof CryptoVerifyPasswordSlotSc
 export type CryptoWrapWebauthnSlot = z.infer<typeof CryptoWrapWebauthnSlotSchema>;
 export type CryptoUnwrapWebauthnSlot = z.infer<typeof CryptoUnwrapWebauthnSlotSchema>;
 export type CryptoVerifyWebauthnSlot = z.infer<typeof CryptoVerifyWebauthnSlotSchema>;
+export type CryptoUnwrapTwoFactorSlot = z.infer<typeof CryptoUnwrapTwoFactorSlotSchema>;
+export type CryptoVerifyTwoFactorPassword = z.infer<typeof CryptoVerifyTwoFactorPasswordSchema>;
+export type CryptoRewrapTwoFactorSlots = z.infer<typeof CryptoRewrapTwoFactorSlotsSchema>;
+export type CryptoMakeTwoFactorSlots = z.infer<typeof CryptoMakeTwoFactorSlotsSchema>;
+export type CryptoReadKeyFile = z.infer<typeof CryptoReadKeyFileSchema>;
 export type CryptoEncrypt = z.infer<typeof CryptoEncryptSchema>;
 export type CryptoEncryptBatch = Omit<z.infer<typeof CryptoEncryptBatchSchema>, "vekB64">;
 export type CryptoDecrypt = z.infer<typeof CryptoDecryptSchema>;

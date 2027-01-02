@@ -2,6 +2,7 @@
 
 import { VersionVectorSchema } from "./sync/causal";
 import { HlcSchema } from "./sync/hlc";
+import { base64ToBytes, bytesToHex } from "./util/bytes";
 import { z } from "./zod";
 
 export const MAGIC = new Uint8Array([0x56, 0x4c, 0x54, 0x31]);
@@ -17,10 +18,15 @@ export const LEN_WRAP_IV = 12;
 export const LEN_WRAPPED_VEK = 48;
 // WebAuthn `hmac-secret` requires a 32-byte salt (CTAP2 spec).
 export const LEN_HMAC_SECRET_SALT = 32;
+/** The AES-GCM tag that ends the entries ciphertext. */
+const LEN_ENTRIES_TAG = 16;
 
 export const SLOT_KIND_PASSWORD = 0x01;
 export const SLOT_KIND_WEBAUTHN = 0x02;
 export const SLOT_KIND_RECOVERY = 0x03;
+/** The master password and a second factor together. Decoded as an opaque slot, so its bytes are
+ * always written back as they came; vault/two-factor-slot.ts reads what it asks for. */
+export const SLOT_KIND_TWO_FACTOR = 0x04;
 
 const HEADER_FIXED_LEN = MAGIC.length + 1 + 1; // magic + version + slotCount
 const TLV_PREFIX_LEN = 1 + 2; // kind + len
@@ -340,12 +346,25 @@ export function decodeVaultBlob(bytes: Uint8Array): VaultBlob {
 	return { slots, entriesIv, entriesCiphertext };
 }
 
+/** A stored vault's seal: the tag its file ends in, new with every save of the entries and unmoved
+ * by a change of unlock methods alone. Only the end of the base64 is decoded, into a string that
+ * doesn't keep the rest in memory. Null for what is too short to hold one. */
+export function vaultSeal(b64: string): string | null {
+	const end = base64ToBytes(b64.slice(-24)); // 16 to 18 bytes
+	return end.length < LEN_ENTRIES_TAG ? null : bytesToHex(end.slice(-LEN_ENTRIES_TAG));
+}
+
 /** The vault's password slot, or null if none. */
 export function findPasswordSlot(blob: VaultBlob): PasswordSlot | null {
 	for (const slot of blob.slots) {
 		if (slot.kind === SLOT_KIND_PASSWORD) return slot as PasswordSlot;
 	}
 	return null;
+}
+
+/** Every master-password slot: more than one where several people's passwords open this file. */
+export function findPasswordSlots(blob: VaultBlob): PasswordSlot[] {
+	return blob.slots.filter((slot): slot is PasswordSlot => slot.kind === SLOT_KIND_PASSWORD);
 }
 
 /** All security-key slots on the vault. */

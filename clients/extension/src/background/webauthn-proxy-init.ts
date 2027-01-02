@@ -7,7 +7,7 @@
 // docs/passkey-provider.md.
 
 import { api } from "../platform-api";
-import { on, whenReady } from "./router";
+import { extensionOnly, on, whenReady } from "./router";
 import { proxyCaller, type RequestCaller } from "./webauthn-json";
 import { depsForTab, isProviderEnabled, setProviderApplyHook } from "./webauthn-provider";
 import { handleCreate, handleGet, NOT_ALLOWED } from "./webauthn-proxy";
@@ -136,26 +136,32 @@ function serve(kind: Kind, req: { requestId: number; requestDetailsJson: string 
 	})();
 }
 
-on("PASSKEY_PROXY_PAUSE", async () => {
-	if (pauseDepth === 0 && attached) {
-		pausedWhileAttached = true;
-		await failInFlightRequests();
-		await detachWebauthnProxy();
-	}
-	pauseDepth++;
-	return { ok: true, data: null };
-});
+on(
+	"PASSKEY_PROXY_PAUSE",
+	extensionOnly(async () => {
+		if (pauseDepth === 0 && attached) {
+			pausedWhileAttached = true;
+			await failInFlightRequests();
+			await detachWebauthnProxy();
+		}
+		pauseDepth++;
+		return { ok: true, data: null };
+	}),
+);
 
-on("PASSKEY_PROXY_RESUME", async () => {
-	if (pauseDepth > 0) pauseDepth--;
-	if (pauseDepth === 0 && pausedWhileAttached) {
-		pausedWhileAttached = false;
-		// Re-check the pref: the user can toggle the provider off mid-ceremony, and the toggle's
-		// own detach is a no-op while we are already paused-detached.
-		if (isProviderEnabled()) await initWebauthnProxy();
-	}
-	return { ok: true, data: null };
-});
+on(
+	"PASSKEY_PROXY_RESUME",
+	extensionOnly(async () => {
+		if (pauseDepth > 0) pauseDepth--;
+		if (pauseDepth === 0 && pausedWhileAttached) {
+			pausedWhileAttached = false;
+			// Re-check the pref: the user can toggle the provider off mid-ceremony, and the toggle's
+			// own detach is a no-op while we are already paused-detached.
+			if (isProviderEnabled()) await initWebauthnProxy();
+		}
+		return { ok: true, data: null };
+	}),
+);
 
 let listenersRegistered = false;
 let attached = false;

@@ -16,11 +16,17 @@
 // attachment is named by the hash of its own bytes, which the blob store re-checks on the way
 // in. So a tampered archive can fail an attachment, but it cannot deliver wrong data.
 
-import { BLOB_HASH_RE, decodeEntriesPayload, type FileRecord } from "../sync/entries-payload";
+import {
+	BLOB_HASH_RE,
+	decodeEntriesPayload,
+	type EntriesPayload,
+	emptyEntriesPayload,
+	type SyncedSettings,
+} from "../sync/entries-payload";
 import { liveFiles } from "../sync/vault-merge";
 import { bytesToBase64 } from "../util/bytes";
 import type { BlobStore } from "../vault/blob-store";
-import { decodeVaultBlob } from "../vault-format";
+import { decodeVaultBlob, encodeVaultBlob, MAGIC, type VaultBlob } from "../vault-format";
 import { sha256Hex } from "./sigv4";
 import {
 	type ArchiveLayout,
@@ -58,8 +64,16 @@ export type BackupBody = RandomAccessSource;
  * - `locked`: its attachment list is sealed and no key in hand opens it (and none is cached for
  *   this exact vault), so what a complete backup holds cannot be known yet.
  * - `missing`: it lists attachments whose files are not on this device yet.
+ * - `two-factor`: its backups need a second factor, and the slots for it have to be made here with
+ *   the master password first (`password`), or it has no second factor that opens one (`factor`),
+ *   or no master password to go beside one (`no-password`).
  */
-export type BackupBlocked = { reason: "locked" } | { reason: "missing"; count: number };
+export type BackupBlocked =
+	| { reason: "locked" }
+	| { reason: "missing"; count: number }
+	| { reason: "two-factor"; need: "password" | "factor" | "no-password" };
+
+type TwoFactorNeed = Extract<BackupBlocked, { reason: "two-factor" }>["need"];
 
 /** Thrown for a backup asked of a vault that cannot be backed up whole (see BackupBlocked). */
 export class BackupIncompleteError extends Error {
@@ -67,7 +81,9 @@ export class BackupIncompleteError extends Error {
 		super(
 			blocked.reason === "missing"
 				? `${blocked.count} attachment(s) are not on this device yet`
-				: "the vault's attachment list cannot be read while it is locked",
+				: blocked.reason === "two-factor"
+					? `its backups need a second factor (${blocked.need})`
+					: "the vault's attachment list cannot be read while it is locked",
 		);
 	}
 }
@@ -76,11 +92,36 @@ export class BackupIncompleteError extends Error {
  * A vault's attachment list as last read, kept so a locked vault can still be planned. Valid
  * only for the exact vault bytes it was read from: no write reaches a vault without its key, so
  * while those bytes are unchanged the list is exactly right, and once they change it is ignored.
- * Holds only blob hashes, which name the files already on this device's disk.
+ * Holds only blob hashes, which name the files already on this device's disk, and whether that
+ * same payload says the vault's backups need a second factor.
  */
 export interface AttachmentListCache {
-	get(): Promise<{ vaultHash: string; hashes: string[] } | null>;
-	set(list: { vaultHash: string; hashes: string[] }): Promise<void>;
+	get(): Promise<ReadList | null>;
+	set(list: ReadList): Promise<void>;
+}
+
+export interface ReadList {
+	vaultHash: string;
+	hashes: string[];
+	/** Absent when nothing asked (see BackupProtection). */
+	twoFactor?: boolean;
+}
+
+/** What a vault says about its backups. `factors` are the second factors one may open with
+ * (`factorIdOf`), known only where its settings could be read. */
+export interface AskedOfBackups {
+	on: boolean;
+	factors?: string[];
+}
+
+/** Backups that need a second factor (backup/two-factor.ts). */
+export interface BackupProtection {
+	asked(settings: SyncedSettings | undefined): Promise<AskedOfBackups>;
+	/** The vault as its backup carries it, null for as it is, or what it waits for. */
+	apply(
+		vault: VaultBlob,
+		asked: AskedOfBackups,
+	): Promise<{ vault: VaultBlob | null } | { need: TwoFactorNeed | "unlock" }>;
 }
 
 export interface BuildBackupInput {
@@ -93,18 +134,21 @@ export interface BuildBackupInput {
 	decryptWithVek(iv: string, ciphertext: string): Promise<string>;
 	/** Where a platform that backs up locked vaults keeps their lists. */
 	listCache?: AttachmentListCache;
+	/** `backupProtection` for this vault. Required, so that no writer can leave it out: a backup
+	 * made without it opens with the master password alone, whatever the user chose. */
+	protection: BackupProtection | null;
 }
 
-/** The vault's live attachments, or null when its payload cannot be opened with this key. */
-async function readAttachmentList(input: BuildBackupInput): Promise<FileRecord[] | null> {
+/** The vault's payload, or null when it cannot be opened with this key. */
+async function readPayload(input: BuildBackupInput): Promise<EntriesPayload | null> {
 	try {
 		const blob = decodeVaultBlob(input.vault);
-		if (blob.entriesCiphertext.length === 0) return [];
+		if (blob.entriesCiphertext.length === 0) return emptyEntriesPayload();
 		const json = await input.decryptWithVek(
 			bytesToBase64(blob.entriesIv),
 			bytesToBase64(blob.entriesCiphertext),
 		);
-		return liveFiles(decodeEntriesPayload(json));
+		return decodeEntriesPayload(json);
 	} catch {
 		return null;
 	}
@@ -215,6 +259,8 @@ export interface BackupPlan {
 	fingerprint: string;
 	/** Attachments a backup carries. */
 	attachments: number;
+	/** It needs a second factor to open. */
+	twoFactor?: boolean;
 	/** Set when the vault cannot be backed up whole. Then nothing may be uploaded or saved. */
 	blocked?: BackupBlocked;
 	/** The file itself. Throws BackupIncompleteError when blocked. */
@@ -226,10 +272,12 @@ export interface BackupPlan {
  * finds nothing changed must not read every attachment just to learn that.
  */
 export async function planBackup(input: BuildBackupInput): Promise<BackupPlan> {
-	const vaultOnly = async (): Promise<BackupPlan> => ({
-		fingerprint: await backupFingerprint(input.vault, []),
+	const { blobs, protection } = input;
+	const vaultOnly = async (vault: Uint8Array, twoFactor?: boolean): Promise<BackupPlan> => ({
+		fingerprint: await backupFingerprint(vault, []),
 		attachments: 0,
-		body: async () => bytesSource(input.vault),
+		twoFactor,
+		body: async () => bytesSource(vault),
 	});
 	const blocked = async (why: BackupBlocked): Promise<BackupPlan> => ({
 		fingerprint: await backupFingerprint(input.vault, []),
@@ -240,33 +288,53 @@ export async function planBackup(input: BuildBackupInput): Promise<BackupPlan> {
 		},
 	});
 
-	const blobs = input.blobs;
-	if (!blobs) return vaultOnly();
+	if (!blobs && !protection) return vaultOnly(input.vault);
 
 	const vaultHash = await sha256Hex(input.vault);
 	let hashes: string[];
-	const listed = await readAttachmentList(input);
-	if (listed) {
+	let asked: AskedOfBackups;
+	const payload = await readPayload(input);
+	if (payload) {
 		// Deduplicated by address: two records naming one file pack it once.
-		hashes = [...new Set(listed.map((r) => r.hash))];
-		await input.listCache?.set({ vaultHash, hashes }).catch(() => {});
+		hashes = [...new Set(liveFiles(payload).map((r) => r.hash))];
+		asked = (await protection?.asked(payload.settings)) ?? { on: false };
+		const list = { vaultHash, hashes, ...(protection ? { twoFactor: asked.on } : {}) };
+		await input.listCache?.set(list).catch(() => {});
 	} else {
 		// No key opens the list. Only a list read from these exact bytes stands in for it;
 		// anything else, including an empty store, says nothing about what the vault names.
 		const cached = await input.listCache?.get().catch(() => null);
 		if (!cached || cached.vaultHash !== vaultHash) return blocked({ reason: "locked" });
 		hashes = cached.hashes;
+		asked = { on: cached.twoFactor ?? false };
 	}
-	if (hashes.length === 0) return vaultOnly();
+
+	// The entries stay as they are, so what was read from the vault's own bytes holds for these.
+	let vault = input.vault;
+	let twoFactor = false;
+	if (protection) {
+		const to = await protection.apply(decodeVaultBlob(input.vault), asked);
+		if ("need" in to) {
+			return blocked(
+				to.need === "unlock" ? { reason: "locked" } : { reason: "two-factor", need: to.need },
+			);
+		}
+		if (to.vault) {
+			vault = encodeVaultBlob(to.vault);
+			twoFactor = true;
+		}
+	}
+	if (hashes.length === 0 || !blobs) return vaultOnly(vault, twoFactor);
 
 	let missing = 0;
 	for (const hash of hashes) if (!(await blobs.has(hash))) missing++;
 	if (missing > 0) return blocked({ reason: "missing", count: missing });
 
 	return {
-		fingerprint: await backupFingerprint(input.vault, hashes),
+		fingerprint: await backupFingerprint(vault, hashes),
 		attachments: hashes.length,
-		body: async () => layoutSource(await layoutArchive(input.vault, blobs, hashes), blobs),
+		twoFactor,
+		body: async () => layoutSource(await layoutArchive(vault, blobs, hashes), blobs),
 	};
 }
 
@@ -318,7 +386,8 @@ function isZipMagic(head: Uint8Array): boolean {
 export async function openBackup(src: RandomAccessSource): Promise<BackupContents> {
 	const head = await src.read(0, Math.min(4, src.size));
 	if (!isZipMagic(head)) {
-		// Refused before any of it is read: too large to be a plain vault backup.
+		// Refused before the rest of it is read: some other file, or too large to be a vault.
+		if (!MAGIC.every((byte, i) => head[i] === byte)) throw new Error("not a vault");
 		if (src.size > MAX_VAULT_BYTES) throw new Error("too large to be a vault");
 		return { kind: "vault", vault: await src.read(0, src.size) };
 	}

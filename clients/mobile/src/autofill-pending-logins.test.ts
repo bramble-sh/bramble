@@ -10,7 +10,8 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 const decryptWithVek = vi.fn();
-vi.mock("./adapters/crypto", () => ({ mobileCrypto: { decryptWithVek } }));
+const cryptoFor = vi.fn((_vaultId: string) => ({ decryptWithVek }));
+vi.mock("./adapters/crypto", () => ({ cryptoFor }));
 
 const { peekPendingLogins, removePendingLogins } = await import("./autofill-pending-logins");
 
@@ -30,7 +31,10 @@ beforeEach(() => {
 
 describe("peekPendingLogins", () => {
 	it("resolves [] when nothing is queued", async () => {
-		await expect(peekPendingLogins()).resolves.toEqual([]);
+		await expect(peekPendingLogins("v1")).resolves.toEqual([]);
+		expect(cryptoFor).toHaveBeenCalledWith("v1");
+		// iOS unseals what was queued while the vault was locked, with that vault's key.
+		expect(peek).toHaveBeenCalledWith({ vaultId: "v1" });
 		expect(remove).not.toHaveBeenCalled();
 	});
 
@@ -42,13 +46,22 @@ describe("peekPendingLogins", () => {
 			password: "pw",
 		};
 		peek.mockResolvedValue({ pending: [enc(JSON.stringify(login))] });
-		await expect(peekPendingLogins()).resolves.toEqual([{ key: "iv1", ...login }]);
+		await expect(peekPendingLogins("v1")).resolves.toEqual([{ key: "iv1", ...login }]);
 		expect(remove).not.toHaveBeenCalled();
+	});
+
+	it("keeps an app's website, unless it isn't an https address", async () => {
+		const login = (website: string) =>
+			enc(JSON.stringify({ url: "androidapp://im.collie.app", website, password: "pw" }));
+		peek.mockResolvedValue({ pending: [login("https://collie.im"), login("http://collie.im")] });
+		const [good, bad] = await peekPendingLogins("v1");
+		expect(good).toHaveProperty("website", "https://collie.im");
+		expect(bad).not.toHaveProperty("website");
 	});
 
 	it("leaves another vault's logins queued for it", async () => {
 		peek.mockResolvedValue({ pending: [enc("from vault A")] });
-		await expect(peekPendingLogins()).resolves.toEqual([]);
+		await expect(peekPendingLogins("v1")).resolves.toEqual([]);
 		expect(remove).not.toHaveBeenCalled();
 	});
 
@@ -56,13 +69,13 @@ describe("peekPendingLogins", () => {
 		peek.mockResolvedValue({
 			pending: [enc(JSON.stringify({ username: "me" })), enc("not json")],
 		});
-		await expect(peekPendingLogins()).resolves.toEqual([]);
+		await expect(peekPendingLogins("v1")).resolves.toEqual([]);
 		expect(remove).toHaveBeenCalledWith({ ivs: ["iv1", "iv2"] });
 	});
 
 	it("reads missing text fields as empty", async () => {
 		peek.mockResolvedValue({ pending: [enc(JSON.stringify({ password: "pw" }))] });
-		await expect(peekPendingLogins()).resolves.toEqual([
+		await expect(peekPendingLogins("v1")).resolves.toEqual([
 			{ key: "iv1", name: "", url: "", username: "", password: "pw" },
 		]);
 	});
@@ -71,7 +84,7 @@ describe("peekPendingLogins", () => {
 		const update = { url: "", username: "me", password: "pw", entryId: "e1" };
 		const plain = { username: "me", password: "pw", entryId: "" };
 		peek.mockResolvedValue({ pending: [enc(JSON.stringify(update)), enc(JSON.stringify(plain))] });
-		await expect(peekPendingLogins()).resolves.toEqual([
+		await expect(peekPendingLogins("v1")).resolves.toEqual([
 			{ key: "iv1", name: "", ...update },
 			{ key: "iv2", name: "", url: "", username: "me", password: "pw" },
 		]);
@@ -79,7 +92,7 @@ describe("peekPendingLogins", () => {
 
 	it("resolves [] when the bridge method is absent (old build)", async () => {
 		peek.mockRejectedValue(new Error("not implemented"));
-		await expect(peekPendingLogins()).resolves.toEqual([]);
+		await expect(peekPendingLogins("v1")).resolves.toEqual([]);
 	});
 });
 

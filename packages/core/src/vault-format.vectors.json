@@ -1,0 +1,408 @@
+{
+	"cases": [
+		{
+			"name": "password slot",
+			"file": "VkxUMQIBAQB8HSQrMjlAR05VXGNqcXh/hjpBSE9WXWRrcnmAh46VnKNXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMHR7gomQl56lrLO6wZGYn6attLvCydDX3uXs8/oBCA8WHSQrMjlAR05VXGNqcXh/ho2Um6KpsLe+xczT2q61vMPK0djf5u30+8vS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw=",
+			"reads": {
+				"slots": [
+					{
+						"kind": 1,
+						"slotId": "HSQrMjlAR05VXGNqcXh/hg==",
+						"salt": "OkFIT1ZdZGtyeYCHjpWcow==",
+						"verifier": "V15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA=",
+						"wrapIv": "dHuCiZCXnqWss7rB",
+						"wrappedVek": "kZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa"
+					}
+				],
+				"entriesIv": "rrW8w8rR2N/m7fT7",
+				"entriesCiphertext": "y9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3A=="
+			}
+		},
+		{
+			"name": "password, security key, recovery and two-factor slots",
+			"file": "VkxUMQIEAQB86O/2/QQLEhkgJy41PENKUQUMExohKC82PURLUllgZ24iKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+z9GTVRbYmlwd36FjFxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepQIAznmAh46VnKOqsbi/xs3U2+IAQJadpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE+zusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjNDX3uXs8/oBCA8WHSQrMjlAR05VXGNqcXh/ho2Um6Kp7fT7AgkQFx4lLDM6ChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTAwB8Jy41PENKUVhfZm10e4KJkERLUllgZ251fIOKkZifpq1haG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOn6FjJOaoaivtr3Ey5uiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5AQAWri/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJ9Xc4+rx+P8GDRQbIvL5AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AM=",
+			"reads": {
+				"slots": [
+					{
+						"kind": 1,
+						"slotId": "6O/2/QQLEhkgJy41PENKUQ==",
+						"salt": "BQwTGiEoLzY9REtSWWBnbg==",
+						"verifier": "IikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9Ps=",
+						"wrapIv": "P0ZNVFtiaXB3foWM",
+						"wrappedVek": "XGNqcXh/ho2Um6KpsLe+xczT2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXR7gomQl56l"
+					},
+					{
+						"kind": 2,
+						"slotId": "eYCHjpWco6qxuL/GzdTb4g==",
+						"credentialId": "lp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFITw==",
+						"salt": "s7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYw=",
+						"verifier": "0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqk=",
+						"wrapIv": "7fT7AgkQFx4lLDM6",
+						"wrappedVek": "ChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxT"
+					},
+					{
+						"kind": 3,
+						"slotId": "Jy41PENKUVhfZm10e4KJkA==",
+						"salt": "REtSWWBnbnV8g4qRmJ+mrQ==",
+						"verifier": "YWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzo=",
+						"wrapIv": "foWMk5qhqK+2vcTL",
+						"wrappedVek": "m6KpsLe+xczT2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXR7gomQl56lrLO6wcjP1t3k"
+					},
+					{
+						"kind": 4,
+						"payload": "uL/GzdTb4unw9/4FDBMaISgvNj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8/oBCA8WHSQrMjlAR05VXGNqcXh/ho2Um6KpsLe+xczT2uHo7/b9BAsSGSAn"
+					}
+				],
+				"entriesIv": "1dzj6vH4/wYNFBsi",
+				"entriesCiphertext": "8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8Aw=="
+			}
+		},
+		{
+			"name": "password slot last",
+			"file": "VkxUMQIDAgCeDxYdJCsyOUBHTlVcY2pxeAAQLDM6QUhPVl1ka3J5gIeOlUlQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD+DipGYn6attLvCydCgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeYCHjpWco6qxuL/GzdTb4ukDAHy9xMvS2eDn7vX8AwoRGB8m2uHo7/b9BAsSGSAnLjU8Q/f+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQFBsiKTA3PkVMU1phMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6AQB8TlVcY2pxeH+GjZSboqmwt2tyeYCHjpWco6qxuL/GzdSIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYaWss7rByM/W3eTr8sLJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0EC9/m7fT7AgkQFx4lLPwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0=",
+			"reads": {
+				"slots": [
+					{
+						"kind": 2,
+						"slotId": "DxYdJCsyOUBHTlVcY2pxeA==",
+						"credentialId": "LDM6QUhPVl1ka3J5gIeOlQ==",
+						"salt": "SVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyI=",
+						"verifier": "Zm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD8=",
+						"wrapIv": "g4qRmJ+mrbS7wsnQ",
+						"wrappedVek": "oKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp"
+					},
+					{
+						"kind": 3,
+						"slotId": "vcTL0tng5+71/AMKERgfJg==",
+						"salt": "2uHo7/b9BAsSGSAnLjU8Qw==",
+						"verifier": "9/4FDBMaISgvNj1ES1JZYGdudXyDipGYn6attLvCydA=",
+						"wrapIv": "FBsiKTA3PkVMU1ph",
+						"wrappedVek": "MTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6"
+					},
+					{
+						"kind": 1,
+						"slotId": "TlVcY2pxeH+GjZSboqmwtw==",
+						"salt": "a3J5gIeOlZyjqrG4v8bN1A==",
+						"verifier": "iI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmE=",
+						"wrapIv": "payzusHIz9bd5Ovy",
+						"wrappedVek": "wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQL"
+					}
+				],
+				"entriesIv": "3+bt9PsCCRAXHiUs",
+				"entriesCiphertext": "/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDQ=="
+			}
+		},
+		{
+			"name": "two password slots",
+			"file": "VkxUMQICAQB8GSAnLjU8Q0pRWF9mbXR7gjY9REtSWWBnbnV8g4qRmJ9TWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLHB3foWMk5qhqK+2vY2Um6KpsLe+xczT2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXR7gomQl56lrLO6wcjP1gEAfKqxuL/GzdTb4unw9/4FDBPHztXc4+rx+P8GDRQbIikw5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr0BCA8WHSQrMjlAR04eJSwzOkFIT1ZdZGtyeYCHjpWco6qxuL/GzdTb4unw9/4FDBMaISgvNj1ES1JZYGc7QklQV15lbHN6gYhYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2Jp",
+			"reads": {
+				"slots": [
+					{
+						"kind": 1,
+						"slotId": "GSAnLjU8Q0pRWF9mbXR7gg==",
+						"salt": "Nj1ES1JZYGdudXyDipGYnw==",
+						"verifier": "U1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSw=",
+						"wrapIv": "cHd+hYyTmqGor7a9",
+						"wrappedVek": "jZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W"
+					},
+					{
+						"kind": 1,
+						"slotId": "qrG4v8bN1Nvi6fD3/gUMEw==",
+						"salt": "x87V3OPq8fj/Bg0UGyIpMA==",
+						"verifier": "5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr0=",
+						"wrapIv": "AQgPFh0kKzI5QEdO",
+						"wrappedVek": "HiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBn"
+					}
+				],
+				"entriesIv": "O0JJUFdeZWxzeoGI",
+				"entriesCiphertext": "WF9mbXR7gomQl56lrLO6wcjP1t3k6/L5AAcOFRwjKjE4P0ZNVFtiaQ=="
+			}
+		},
+		{
+			"name": "no password slot",
+			"file": "VkxUMQICAgCPdXyDipGYn6attLvCydDX3gABkq+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqXp8Pf+BQwTGiEoLzYGDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE8DAHwjKjE4P0ZNVFtiaXB3foWMQEdOVVxjanF4f4aNlJuiqV1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82eoGIj5adpKuyucDHl56lrLO6wcjP1t3k6/L5AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tngtLvCydDX3uXs8/oB0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeYCHjpWco6qxuL/GzdTb4g==",
+			"reads": {
+				"slots": [
+					{
+						"kind": 2,
+						"slotId": "dXyDipGYn6attLvCydDX3g==",
+						"credentialId": "kg==",
+						"salt": "r7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYg=",
+						"verifier": "zNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqU=",
+						"wrapIv": "6fD3/gUMExohKC82",
+						"wrappedVek": "Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhP"
+					},
+					{
+						"kind": 3,
+						"slotId": "IyoxOD9GTVRbYmlwd36FjA==",
+						"salt": "QEdOVVxjanF4f4aNlJuiqQ==",
+						"verifier": "XWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY=",
+						"wrapIv": "eoGIj5adpKuyucDH",
+						"wrappedVek": "l56lrLO6wcjP1t3k6/L5AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng"
+					}
+				],
+				"entriesIv": "tLvCydDX3uXs8/oB",
+				"entriesCiphertext": "0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeYCHjpWco6qxuL/GzdTb4g=="
+			}
+		},
+		{
+			"name": "unknown slot kind, empty payload",
+			"file": "VkxUMQICyAAAAQB8CxIZICcuNTxDSlFYX2ZtdCgvNj1ES1JZYGdudXyDipFFTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHmJpcHd+hYyTmqGor3+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByJyjqrG4v8bN1Nvi6bnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8o=",
+			"reads": {
+				"slots": [
+					{
+						"kind": 200,
+						"payload": ""
+					},
+					{
+						"kind": 1,
+						"slotId": "CxIZICcuNTxDSlFYX2ZtdA==",
+						"salt": "KC82PURLUllgZ251fIOKkQ==",
+						"verifier": "RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4=",
+						"wrapIv": "Ymlwd36FjJOaoaiv",
+						"wrappedVek": "f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHI"
+					}
+				],
+				"entriesIv": "nKOqsbi/xs3U2+Lp",
+				"entriesCiphertext": "ucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDyg=="
+			}
+		},
+		{
+			"name": "no entries yet",
+			"file": "VkxUMQIBAQB81t3k6/L5AAcOFRwjKjE4P/P6AQgPFh0kKzI5QEdOVVwQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6S00O0JJUFdeZWxzekpRWF9mbXR7gomQl56lrLO6wcjP1t3k6/L5AAcOFRwjKjE4P0ZNVFtiaXB3foWMk2dudXyDipGYn6attA==",
+			"reads": {
+				"slots": [
+					{
+						"kind": 1,
+						"slotId": "1t3k6/L5AAcOFRwjKjE4Pw==",
+						"salt": "8/oBCA8WHSQrMjlAR05VXA==",
+						"verifier": "EBceJSwzOkFIT1ZdZGtyeYCHjpWco6qxuL/GzdTb4uk=",
+						"wrapIv": "LTQ7QklQV15lbHN6",
+						"wrappedVek": "SlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyT"
+					}
+				],
+				"entriesIv": "Z251fIOKkZifpq20",
+				"entriesCiphertext": ""
+			}
+		},
+		{
+			"name": "password payload with bytes to spare",
+			"file": "VkxUMQIBAQCBhIuSmaCnrrW8w8rR2N/m7aGor7a9xMvS2eDn7vX8Awq+xczT2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXR7gomQl9vi6fD3/gUMExohKPj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QRUcIyoxMjlAR05VXGNqcXh/T1ZdZGtyeYCHjpWco6qxuL/GzdTb4unw9/4FDBMaISgvNj1ES1JZYA==",
+			"reads": {
+				"slots": [
+					{
+						"kind": 1,
+						"slotId": "hIuSmaCnrrW8w8rR2N/m7Q==",
+						"salt": "oaivtr3Ey9LZ4Ofu9fwDCg==",
+						"verifier": "vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJc=",
+						"wrapIv": "2+Lp8Pf+BQwTGiEo",
+						"wrappedVek": "+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpB"
+					}
+				],
+				"entriesIv": "MjlAR05VXGNqcXh/",
+				"entriesCiphertext": "T1ZdZGtyeYCHjpWco6qxuL/GzdTb4unw9/4FDBMaISgvNj1ES1JZYA=="
+			}
+		},
+		{
+			"name": "the most slots",
+			"file": "VkxUMQIQAQB8bHN6gYiPlp2kq7K5wMfO1YmQl56lrLO6wcjP1t3k6/KmrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f8PK0djf5u30+wIJEODn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKQkAA/0ECwkAAxohKAkAAzc+RQkAA1RbYgkAA3F4fwkAA46VnAkAA6uyuQkAA8jP1gkAA+Xs8wkAAwIJEAkAAx8mLQkAAzxDSgkAA1lgZwkAA3Z9hAkAA5OaobC3vsXM09rh6O/2/c3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ194=",
+			"reads": {
+				"slots": [
+					{
+						"kind": 1,
+						"slotId": "bHN6gYiPlp2kq7K5wMfO1Q==",
+						"salt": "iZCXnqWss7rByM/W3eTr8g==",
+						"verifier": "pq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH8=",
+						"wrapIv": "w8rR2N/m7fT7AgkQ",
+						"wrappedVek": "4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIp"
+					},
+					{
+						"kind": 9,
+						"payload": "/QQL"
+					},
+					{
+						"kind": 9,
+						"payload": "GiEo"
+					},
+					{
+						"kind": 9,
+						"payload": "Nz5F"
+					},
+					{
+						"kind": 9,
+						"payload": "VFti"
+					},
+					{
+						"kind": 9,
+						"payload": "cXh/"
+					},
+					{
+						"kind": 9,
+						"payload": "jpWc"
+					},
+					{
+						"kind": 9,
+						"payload": "q7K5"
+					},
+					{
+						"kind": 9,
+						"payload": "yM/W"
+					},
+					{
+						"kind": 9,
+						"payload": "5ezz"
+					},
+					{
+						"kind": 9,
+						"payload": "AgkQ"
+					},
+					{
+						"kind": 9,
+						"payload": "HyYt"
+					},
+					{
+						"kind": 9,
+						"payload": "PENK"
+					},
+					{
+						"kind": 9,
+						"payload": "WWBn"
+					},
+					{
+						"kind": 9,
+						"payload": "dn2E"
+					},
+					{
+						"kind": 9,
+						"payload": "k5qh"
+					}
+				],
+				"entriesIv": "sLe+xczT2uHo7/b9",
+				"entriesCiphertext": "zdTb4unw9/4FDBMaISgvNj1ES1JZYGdudXyDipGYn6attLvCydDX3g=="
+			}
+		},
+		{
+			"name": "empty",
+			"file": "",
+			"reads": null
+		},
+		{
+			"name": "shorter than the header",
+			"file": "VkxUMQI=",
+			"reads": null
+		},
+		{
+			"name": "wrong magic",
+			"file": "VkxUMgIBAQB86vH4/wYNFBsiKTA3PkVMUwcOFRwjKjE4P0ZNVFtiaXAkKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/UFIT1ZdZGtyeYCHjl5lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp3uCiZCXnqWss7rByJifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqk=",
+			"reads": null
+		},
+		{
+			"name": "version 1",
+			"file": "VkxUMQEBAQB8tbzDytHY3+bt9PsCCRAXHtLZ4Ofu9fwDChEYHyYtNDvv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByAwTGiEoLzY9REtSWSkwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrckZNVFtiaXB3foWMk2NqcXh/ho2Um6KpsLe+xczT2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXQ=",
+			"reads": null
+		},
+		{
+			"name": "version 3",
+			"file": "VkxUMQMBAQB8gIeOlZyjqrG4v8bN1Nvi6Z2kq7K5wMfO1dzj6vH4/wa6wcjP1t3k6/L5AAcOFRwjKjE4P0ZNVFtiaXB3foWMk9fe5ezz+gEIDxYdJPT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PREYHyYtNDtCSVBXXi41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD8=",
+			"reads": null
+		},
+		{
+			"name": "no slots",
+			"file": "VkxUMQIAS1JZYGdudXyDipGYaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ==",
+			"reads": null
+		},
+		{
+			"name": "one slot too many",
+			"file": "VkxUMQIRAQB8hYyTmqGor7a9xMvS2eDn7qKpsLe+xczT2uHo7/b9BAu/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmNzj6vH4/wYNFBsiKfkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QgkAAxYdJAkAAzM6QQkAA1BXXgkAA210ewkAA4qRmAkAA6eutQkAA8TL0gkAA+Ho7wkAA/4FDAkAAxsiKQkAAzg/RgkAA1VcYwkAA3J5gAkAA4+WnQkAA6yzugkAA8nQ1+bt9PsCCRAXHiUsMwMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQ=",
+			"reads": null
+		},
+		{
+			"name": "cut in a slot's header",
+			"file": "VkxUMQIBAQA=",
+			"reads": null
+		},
+		{
+			"name": "cut in a slot's payload",
+			"file": "VkxUMQIBAQB8HSQrMjlAR05VXGNqcXh/hjpBSE9WXWRrcnmAh46VnKNXXmVsc3qBiI+WnaSrsrnAx87V",
+			"reads": null
+		},
+		{
+			"name": "cut in the entries IV",
+			"file": "VkxUMQIBAQB8HSQrMjlAR05VXGNqcXh/hjpBSE9WXWRrcnmAh46VnKNXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMHR7gomQl56lrLO6wZGYn6attLvCydDX3uXs8/oBCA8WHSQrMjlAR05VXGNqcXh/ho2Um6KpsLe+xczT2q61vMPK0djf5u30",
+			"reads": null
+		},
+		{
+			"name": "more slots counted than there are",
+			"file": "VkxUMQICAQB8ICcuNTxDSlFYX2ZtdHuCiT1ES1JZYGdudXyDipGYn6ZaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsM3d+hYyTmqGor7a9xJSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3bG4v8bN1Nvi6fD3/g==",
+			"reads": null
+		},
+		{
+			"name": "password payload too short",
+			"file": "VkxUMQIBAQB7ztXc4+rx+P8GDRQbIikwN+vy+QAHDhUcIyoxOD9GTVQIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4SUsMzpBSE9WXWRrckJJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2EX2ZtdHuCiZCXnqWsfIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjQ==",
+			"reads": null
+		},
+		{
+			"name": "security key payload too short",
+			"file": "VkxUMQICAQB8maCnrrW8w8rR2N/m7fT7Ara9xMvS2eDn7vX8AwoRGB/T2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXR7gomQl56lrPD3/gUMExohKC82PQ0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVgIAnSoxOD9GTVRbYmlwd36FjJMAEEdOVVxjanF4f4aNlJuiqbBka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PYGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNanqWss7rByM/W3eTru8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v3Y3+bt9PsCCRAXHiX1/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8G",
+			"reads": null,
+			"except": {
+				"android": {
+					"slots": [
+						{
+							"kind": 1,
+							"slotId": "maCnrrW8w8rR2N/m7fT7Ag==",
+							"salt": "tr3Ey9LZ4Ofu9fwDChEYHw==",
+							"verifier": "09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepaw=",
+							"wrapIv": "8Pf+BQwTGiEoLzY9",
+							"wrappedVek": "DRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9W"
+						}
+					],
+					"entriesIv": "2N/m7fT7AgkQFx4l",
+					"entriesCiphertext": "9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg=="
+				}
+			}
+		},
+		{
+			"name": "recovery payload too short",
+			"file": "VkxUMQICAQB8EhkgJy41PENKUVhfZm10ey82PURLUllgZ251fIOKkZhMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJWlwd36FjJOaoaivtoaNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIzwMAe6Oqsbi/xs3U2+Lp8Pf+BQzAx87V3OPq8fj/Bg0UGyIp3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7b6AQgPFh0kKzI5QEcXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWTQ7QklQV15lbHN6gVFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2I=",
+			"reads": null,
+			"except": {
+				"android": {
+					"slots": [
+						{
+							"kind": 1,
+							"slotId": "EhkgJy41PENKUVhfZm10ew==",
+							"salt": "LzY9REtSWWBnbnV8g4qRmA==",
+							"verifier": "TFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiU=",
+							"wrapIv": "aXB3foWMk5qhqK+2",
+							"wrappedVek": "ho2Um6KpsLe+xczT2uHo7/b9BAsSGSAnLjU8Q0pRWF9mbXR7gomQl56lrLO6wcjP"
+						}
+					],
+					"entriesIv": "NDtCSVBXXmVsc3qB",
+					"entriesCiphertext": "UVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYg=="
+				}
+			}
+		},
+		{
+			"name": "second password payload too short",
+			"file": "VkxUMQICAQB8bnV8g4qRmJ+mrbS7wsnQ14uSmaCnrrW8w8rR2N/m7fSor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gcXM09rh6O/2/QQLEuLp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKwEAe/8GDRQbIikwNz5FTFNaYWgcIyoxOD9GTVRbYmlwd36FOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxJWXWRrcnmAh46VnKNzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutZCXnqWss7rByM/W3a20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt74=",
+			"reads": null,
+			"except": {
+				"android": {
+					"slots": [
+						{
+							"kind": 1,
+							"slotId": "bnV8g4qRmJ+mrbS7wsnQ1w==",
+							"salt": "i5KZoKeutbzDytHY3+bt9A==",
+							"verifier": "qK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoE=",
+							"wrapIv": "xczT2uHo7/b9BAsS",
+							"wrappedVek": "4unw9/4FDBMaISgvNj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8/oBCA8WHSQr"
+						}
+					],
+					"entriesIv": "kJeepayzusHIz9bd",
+					"entriesCiphertext": "rbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vg=="
+				}
+			}
+		}
+	]
+}

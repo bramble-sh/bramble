@@ -43,7 +43,7 @@ async function exportBackup(popup: Page): Promise<string> {
 async function openBackup(page: Page, file: string) {
 	await page.locator('input[type="file"]').setInputFiles(file);
 	await page.locator('input[type="password"]').first().fill(STRONG_PW);
-	await page.getByRole("button", { name: /Open database/i }).click();
+	await page.getByRole("button", { name: /Open file/i }).click();
 }
 
 test("a backup imported into another vault merges in, attachment and all", async ({

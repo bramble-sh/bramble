@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
 	sessions: [] as { role: string; stopped: number }[],
 	/** The vault lock listener the transport registered. */
 	onLockChange: null as ((locked: boolean) => void) | null,
+	onVaultClosed: null as ((vaultId: string) => void) | null,
 	/** Holds every enroll session's start until it settles: a relay slow to answer. */
 	enrollGate: null as Promise<void> | null,
 }));
@@ -85,14 +86,18 @@ vi.mock("../adapters/storage", () => ({
 
 vi.mock("../adapters/crypto", () => ({
 	desktopCrypto: {
-		exportVek: async () => "VEK",
 		encryptWithVek: async () => ({ iv: "AAAA", ciphertext: "BBBB" }),
 		decryptWithVek: async () => JSON.stringify({ entries: [], tombstones: [] }),
 	},
+	cryptoFor: (vaultId: string) => ({ holdVek: async () => `VEK of ${vaultId}` }),
 }));
 
 vi.mock("../adapters/vault-session", () => ({
-	notifyExternalChange: () => {},
+	changed: () => {},
+	onVaultClosed: (cb: (vaultId: string) => void) => {
+		h.onVaultClosed = cb;
+		return () => {};
+	},
 	onVaultStateChange: (cb: (locked: boolean) => void) => {
 		h.onLockChange = cb;
 		return () => {};
@@ -212,6 +217,12 @@ describe("host-side roster add on enroll", () => {
 		await enrolled(introduce(JOINER, record));
 		expect(joiner()).toBeDefined();
 		expect((storedRoster() as { records?: AdmissionRecord[] }).records).toEqual([record]);
+	});
+
+	it("hands over the key of the vault it invites to", async () => {
+		const mod = await loadTransport();
+		await invite(mod);
+		expect((h.enrollOpts as unknown as { vekB64: string }).vekB64).toBe(`VEK of ${VAULT}`);
 	});
 
 	it("an invite hands pairing the admission it was given", async () => {
@@ -519,7 +530,7 @@ describe("a short code", () => {
 		shortCode?: unknown;
 		onShortCodeWrongTry: (triesLeft: number) => void;
 		onShortCodeWithdrawn: () => void;
-		onShortCodeEnded: () => void;
+		onShortCodeEnded: (claimed: boolean) => void;
 	};
 	const opts = () => h.enrollOpts as unknown as ShortCodeOpts;
 
@@ -545,11 +556,11 @@ describe("a short code", () => {
 		await mod.startEnrollInvite({ ...base, shortCode });
 		opts().onShortCodeWrongTry(3);
 		opts().onShortCodeWithdrawn();
-		opts().onShortCodeEnded();
+		opts().onShortCodeEnded(true);
 		expect(events).toEqual([
 			{ kind: "short-code-wrong-try", triesLeft: 3 },
 			{ kind: "short-code-withdrawn" },
-			{ kind: "short-code-ended" },
+			{ kind: "short-code-ended", claimed: true },
 		]);
 	});
 

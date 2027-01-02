@@ -9,7 +9,7 @@
 
 import { MAX_ATTACHMENT_BYTES } from "../backup/archive";
 import type { FileManifest, FileRecord, Hlc, HybridClock, Tombstone } from "../sync";
-import type { VaultEntries } from "./entry-mutations";
+import type { EntryMutations, VaultEntries } from "./entry-mutations";
 
 /**
  * Where a picked file's plaintext is, in whatever form the platform hands it over. Opaque to
@@ -165,7 +165,7 @@ export interface FileSealer {
 export interface FileMutationsDeps {
 	sealer: FileSealer;
 	/** EntryMutations' persist, so file writes and entry writes share one path. */
-	persist: (next: VaultEntries) => Promise<VaultEntries>;
+	persist: EntryMutations["persist"];
 	clock: () => Promise<HybridClock>;
 }
 
@@ -307,12 +307,12 @@ export async function sealAttachment(
 	return sealer.seal(input.source, { name, mime: input.mime }, { scrub: input.scrub });
 }
 
-/** `current`'s manifest with records for these sealed files added, each stamped by `stamp`. */
+/** Records for these sealed files, each stamped by `stamp`, and `current`'s manifest with them. */
 export function withSealedFiles(
 	current: VaultEntries,
 	added: { sealed: SealedFile; entryId?: string }[],
 	stamp: () => Hlc,
-): FileManifest | undefined {
+): { manifest: FileManifest | undefined; records: FileRecord[] } {
 	const m = manifestOf(current);
 	// Named field by field: anything else a sealer returns must not be written into the vault.
 	const records: FileRecord[] = added.map(({ sealed, entryId }) => ({
@@ -327,7 +327,7 @@ export function withSealedFiles(
 		metaBlob: sealed.metaBlob,
 		metaIv: sealed.metaIv,
 	}));
-	return toManifest({ ...m, files: [...m.files, ...records] });
+	return { manifest: toManifest({ ...m, files: [...m.files, ...records] }), records };
 }
 
 export function createFileMutations({ sealer, persist, clock }: FileMutationsDeps): FileMutations {
@@ -341,10 +341,12 @@ export function createFileMutations({ sealer, persist, clock }: FileMutationsDep
 			// Seal first: a failed seal must not leave a half-written manifest.
 			const { file: sealed, scrub } = await sealAttachment(sealer, input);
 			const c = await clock();
-			const manifest = withSealedFiles(current, [{ sealed, entryId: input.entryId }], () =>
-				c.send(),
+			const { manifest, records } = withSealedFiles(
+				current,
+				[{ sealed, entryId: input.entryId }],
+				() => c.send(),
 			);
-			return { entries: await persist({ ...current, manifest }), scrub };
+			return { entries: await persist({ ...current, manifest }, records), scrub };
 		},
 
 		async detach(current, fileId) {

@@ -4,7 +4,7 @@
 // undoes a replayed `add` (Plan 1's open item 4).
 
 import { activeSigKeys, type RosterPayload } from "../roster";
-import { MailboxApiError } from "./api";
+import { isUnlisted, MailboxApiError } from "./api";
 import { limit, type MailboxContext } from "./context";
 import { accountKeyOf, MAX_MEMBERS } from "./protocol";
 import type { MailboxState } from "./state";
@@ -31,8 +31,10 @@ export async function ensureActive(
 		if (!is(err, "not_found")) throw err;
 		try {
 			await ctx.api.create({ members: desired(ctx, roster, waiting) });
-			// Nobody else is active yet, so there is nobody to ask for a catch-up.
+			// Nobody else is active yet, so there is nobody to ask for a catch-up, or to send one.
 			state.active = true;
+			state.alone = true;
+			state.toAnswer = {};
 			state.account = ctx.api.account ? await accountKeyOf(ctx.api.account) : null;
 			return "active";
 		} catch (createErr) {
@@ -46,17 +48,20 @@ export async function ensureActive(
 		}
 	}
 	state.active = true;
+	state.alone = true;
 	state.catchUp = true;
+	// Nothing sent while it was off reached it, however lately it last asked.
+	delete state.requested["*"];
 	return "active";
 }
 
 /** Move the mailbox to the group's account when its number changed. "unknown" if the hosted
  * service doesn't know the number, "full" if that account holds all the mailboxes it may: the
- * mailbox stays where it was either way. */
+ * mailbox stays where it was either way. "unlisted" if this device isn't active there. */
 export async function ensureAccount(
 	ctx: MailboxContext,
 	state: MailboxState,
-): Promise<"ok" | "unknown" | "full"> {
+): Promise<"ok" | "unknown" | "full" | "unlisted"> {
 	const number = ctx.api.account;
 	if (!number || !state.active) return "ok";
 	const key = await accountKeyOf(number);
@@ -66,6 +71,7 @@ export async function ensureAccount(
 	} catch (err) {
 		if (is(err, "account_unknown")) return "unknown";
 		if (is(err, "quota_exceeded")) return "full";
+		if (isUnlisted(err)) return "unlisted";
 		throw err;
 	}
 	state.account = key;
@@ -108,7 +114,10 @@ export async function reconcileMembers(
 	const want = desired(ctx, roster, waiting);
 	if (!due(ctx, state, want)) return;
 	const fingerprint = want.join(",");
-	const listed = (await ctx.api.members()).members.map((m) => m.sigKey);
+	const { members } = await ctx.api.members();
+	const active = activeSigKeys(roster).filter((k) => k !== ctx.sigKey);
+	if (!members.some((m) => m.status === "active" && active.includes(m.sigKey))) state.alone = true;
+	const listed = members.map((m) => m.sigKey);
 	const add = want.filter((k) => !listed.includes(k));
 	const remove = listed.filter((k) => !want.includes(k));
 	for (let i = 0; i < Math.max(add.length, remove.length); i += MAX_MEMBERS) {

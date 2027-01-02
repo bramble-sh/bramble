@@ -3,7 +3,12 @@
 // in useVault) because both useVault (on load) and the entry-mutations module (on
 // every persist) project the same way and must not drift.
 
-import type { IdentityIndexEntry, IndexEntry } from "../adapters/autofill";
+import type {
+	HostMatchRule,
+	IdentityIndexEntry,
+	IndexEntry,
+	LoginIndexUri,
+} from "../adapters/autofill";
 import type {
 	CardEntry,
 	CustomField,
@@ -14,38 +19,32 @@ import type {
 } from "../hooks/useVault";
 import { withScheme } from "../util/url";
 import { fieldKind, fillUsername } from "./custom-fields";
-import { isReservedRpId } from "./reserved-rp";
+import { isReservedRpId, UNLOCK_RP_ID } from "./reserved-rp";
+import { explicitUriMatch, isAppUri, type UriMatchable, type UriMatchType } from "./uri-match";
 
-// Schemes that identify a mobile app, not a website. Bramble never writes these,
-// but importers carry them straight through: `androidapp://` is Bitwarden's
-// convention and `android://<cert-hash>@<package>` is Google Password Manager's.
-// Their "hostname" is a reverse-DNS package name, so treating one as a web host
-// puts a string like `se.skanetrafiken.washington` into the match index and the
-// known-hostname registry, where it can never match a page but is persisted and
-// counted forever. Deriving a domain from a package name is deliberately NOT
-// done here; see docs/autofill.md and StructureParser.kt for why.
-const APP_URI_SCHEMES = new Set(["androidapp:", "android:", "iosapp:", "ios:", "appid:"]);
+export { isAppUri };
 
-/** True if `url` identifies an installed app rather than a website. */
-export function isAppUri(url: string): boolean {
-	try {
-		return APP_URI_SCHEMES.has(new URL(url).protocol.toLowerCase());
-	} catch {
-		return false;
-	}
-}
+// `<scheme>://<certificate hash>@<app>`, the hash on Google's android:// links and Bramble's own. By
+// hand: Chromium's URL finds no host in an android: address.
+const APP_URI = /^[^:]+:\/\/(?:([^@/?#]*)@)?([^@/?#:]+)/;
 
 /**
  * The app identifier in an app URI (`androidapp://com.example` -> `com.example`),
- * or null. Not used for matching; exposed so the UI can offer to link an
- * imported app entry to a website. See docs/autofill.md.
+ * or null. Not used for matching; a login's details show it for a linked app.
+ * See docs/autofill.md.
  */
 export function appIdFromUri(url: string): string | null {
-	if (!isAppUri(url)) return null;
-	// android:// carries the signing-cert hash as the userinfo part; the package
-	// is the host either way.
-	const host = new URL(url).hostname;
-	return host.length > 0 ? host : null;
+	return (isAppUri(url) && url.trim().match(APP_URI)?.[2]) || null;
+}
+
+/** The Android package a login is linked to, or null for a website or another platform's app. */
+export function androidPackageOf(url: string): string | null {
+	return /^\s*android(app)?:/i.test(url) ? appIdFromUri(url) : null;
+}
+
+/** The signing certificate's hash an `android://<hash>@<package>` link names, or "" for none. */
+export function appCertFromUri(url: string): string {
+	return (androidPackageOf(url) && url.trim().match(APP_URI)?.[1]) || "";
 }
 
 /**
@@ -87,7 +86,12 @@ export function loginHosts(urls: readonly string[]): { hostnames: string[]; port
 export function pinPortedLogin<T extends EntryData>(entry: T): T {
 	if (entry.type !== "login" || entry.subdomainMatch !== undefined) return entry;
 	const { hostnames, ports } = loginHosts(entry.urls);
-	return hostnames.length === 1 && ports ? { ...entry, subdomainMatch: "exact" } : entry;
+	if (hostnames.length !== 1 || !ports) return entry;
+	const urlMatches = entry.urlMatches;
+	if (urlMatches && entry.urls.some((url) => !isAppUri(url) && Object.hasOwn(urlMatches, url))) {
+		return entry;
+	}
+	return { ...entry, subdomainMatch: "exact" };
 }
 
 function urlPort(url: string): string {
@@ -96,6 +100,39 @@ function urlPort(url: string): string {
 	} catch {
 		return "";
 	}
+}
+
+function toHostMatchRule(match: UriMatchType | undefined): HostMatchRule | null {
+	if (match === undefined) return null;
+	if (match === "exact" || match === "startsWith" || match === "regex") return "extensionOnly";
+	return match;
+}
+
+export function loginUriProjection(entry: Pick<UriMatchable, "urls" | "urlMatches">): {
+	hostnames: string[];
+	ports?: string[];
+	hostRules?: (HostMatchRule | null)[];
+	uris: LoginIndexUri[];
+} {
+	const hostnames: string[] = [];
+	const ports: string[] = [];
+	const hostRules: (HostMatchRule | null)[] = [];
+	const uris: LoginIndexUri[] = [];
+	for (const url of entry.urls) {
+		const match = explicitUriMatch(url, entry.urlMatches);
+		uris.push(match === undefined ? { url } : { url, match });
+		const hostname = extractHostname(url);
+		if (!hostname) continue;
+		hostnames.push(hostname);
+		ports.push(urlPort(url));
+		hostRules.push(toHostMatchRule(match));
+	}
+	return {
+		hostnames,
+		...(ports.some((p) => p !== "") ? { ports } : {}),
+		...(hostRules.some((r) => r !== null) ? { hostRules } : {}),
+		uris,
+	};
 }
 
 /** The custom fields a fill matches to page inputs by name: never recovery codes, and not the
@@ -109,12 +146,14 @@ export function autofillCustomFields(fields: readonly CustomField[] | undefined)
 }
 
 function loginIndexEntry(entry: LoginEntry): IndexEntry {
-	const { hostnames, ports } = loginHosts(entry.urls);
+	const { hostnames, ports, hostRules, uris } = loginUriProjection(entry);
 	return {
 		type: "login",
 		id: entry.id,
 		hostnames,
 		ports,
+		hostRules,
+		uris,
 		name: entry.name,
 		username: fillUsername(entry),
 		password: entry.password,
@@ -128,8 +167,10 @@ function loginIndexEntry(entry: LoginEntry): IndexEntry {
 	};
 }
 
+/** Not an unlock key, but for one under the newer rpID: only the Mac serves it (buildProviderMirror),
+ * and findPasskeys answers no page with it. */
 function servedPasskeys(entry: LoginEntry): LoginEntry["passkeys"] {
-	const served = entry.passkeys?.filter((p) => !isReservedRpId(p.rpId));
+	const served = entry.passkeys?.filter((p) => p.rpId === UNLOCK_RP_ID || !isReservedRpId(p.rpId));
 	return served?.length ? served : undefined;
 }
 

@@ -6,19 +6,13 @@
 import type { IdentityFillValues } from "@core/identity/fill-values";
 import type { IdentitySlot } from "@core/identity/slots";
 import { chooseOption, clearOption } from "./choose-option";
-import {
-	closestAcrossShadow,
-	type FormField,
-	isOffscreen,
-	isRendered,
-	labelText,
-	sectionOf,
-} from "./detection";
+import { closestAcrossShadow, type FormField, labelText, sectionOf } from "./detection";
 import { getPageFields, invalidatePageFields } from "./field-model";
 import { fillField } from "./fill";
 import { fitValue } from "./fit-value";
 import { type IdentityField, type IdentitySection, selectWidget } from "./identity-detect";
 import { foldText } from "./identity-terms";
+import { isCovered, isInReach } from "./in-reach";
 
 export interface IdentityFillReport {
 	/** Fields written at least once. */
@@ -350,13 +344,24 @@ function formsFor(
 	}
 }
 
-/** Visible and real, not disabled or read-only, not holding what the person typed (except the
- *  anchor). A select a dropdown widget drew over counts by the widget. */
-function writable(el: FormField, anchor: Element, typed: WeakSet<Element>): boolean {
+/** What people see of a field: the control a dropdown widget drew over a select, or the field. */
+function shownFor(el: FormField): Element {
+	return el instanceof HTMLSelectElement ? (selectWidget(el) ?? el) : el;
+}
+
+/** On the page where a person sees it, not disabled or read-only, not holding what the person typed
+ *  (except the anchor). What the page draws over a field that was in `plain` view when the person
+ *  picked, such as a sheet while it works out shipping, doesn't matter. */
+function writable(
+	el: FormField,
+	anchor: Element,
+	typed: WeakSet<Element>,
+	plain: WeakSet<Element>,
+): boolean {
 	if (el.disabled || (!(el instanceof HTMLSelectElement) && el.readOnly)) return false;
 	if (el !== anchor && typed.has(el) && !isEmpty(el)) return false;
-	const shown = el instanceof HTMLSelectElement ? (selectWidget(el) ?? el) : el;
-	return isRendered(shown) && !isOffscreen(shown);
+	const shown = shownFor(el);
+	return isInReach(shown) && (plain.has(el) || !isCovered(shown));
 }
 
 function isEmpty(el: FormField): boolean {
@@ -425,6 +430,11 @@ export async function fillIdentity(
 	const attempts = new Map<string, Attempt>();
 	const root: Node = closestAcrossShadow(anchor, "form") ?? anchor.ownerDocument.body;
 	let mutated = false;
+	const plain = new WeakSet<Element>();
+	for (const { el } of section.fields) {
+		const shown = shownFor(el);
+		if (isInReach(shown) && !isCovered(shown)) plain.add(el);
+	}
 
 	const index = (): void => {
 		const seen = new Map<IdentitySlot, number>();
@@ -441,7 +451,7 @@ export async function fillIdentity(
 		const key = keys.get(f.el) ?? "";
 		const attempt = attempts.get(key) ?? { writes: 0, failed: false };
 		attempts.set(key, attempt);
-		if (!writable(f.el, anchor, typed)) return;
+		if (!writable(f.el, anchor, typed, plain)) return;
 		const forms = formsFor(f.slot, f.el, v, contextOf(current, v));
 		if (!forms) {
 			takeBack(f.el);
@@ -470,7 +480,7 @@ export async function fillIdentity(
 		const notFilled = new Set<IdentitySlot>();
 		for (const f of current.fields) {
 			const attempt = attemptOf(f);
-			if (!attempt || !writable(f.el, anchor, typed)) continue;
+			if (!attempt || !writable(f.el, anchor, typed, plain)) continue;
 			if (attempt.failed || (attempt.writes > 0 && isEmpty(f.el))) notFilled.add(f.slot);
 		}
 		let written = 0;
@@ -524,7 +534,7 @@ export async function fillIdentity(
 				const again =
 					attempt !== undefined &&
 					attempt.writes < MAX_WRITES &&
-					(attempt.writes > 0 ? isEmpty(f.el) : changed);
+					(attempt.writes > 0 ? isEmpty(f.el) : changed || !attempt.failed);
 				if (!attempt || again) put(f);
 			}
 		}

@@ -19,7 +19,7 @@ afterEach(() => {
 // The active vault's cached-vek session key (per-vault now). The background caches under the
 // active vault id the harness seeds; see docs/multiple-vaults.md "Per-vault VEK".
 const VEK_KEY = TEST_VEK_KEY;
-const AUTOLOCK = "vault:autolock";
+const AUTOLOCK = "vault:autolock:v1";
 
 describe("CRYPTO_ session state sync", () => {
 	it("CRYPTO_GENERATE_VEK caches and persists the VEK and arms auto-lock", async () => {
@@ -53,30 +53,30 @@ describe("CRYPTO_ session state sync", () => {
 		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();
 	});
 
-	it("CRYPTO_UNWRAP_WEBAUTHN_SLOT (verifier match) unlocks by exporting the VEK", async () => {
+	const unwraps = ["CRYPTO_UNWRAP_WEBAUTHN_SLOT", "CRYPTO_UNWRAP_TWO_FACTOR_SLOT"];
+
+	it.each(unwraps)("%s (verifier match) unlocks by exporting the VEK", async (type) => {
 		// Regression: the webauthn slot had no branch in cryptoHandler, so a security-key
 		// unlock never cached the VEK and the background reported the vault locked.
 		const bg = await loadBackground({
 			offscreen: (msg) =>
-				msg.type === "CRYPTO_UNWRAP_WEBAUTHN_SLOT"
+				msg.type === type
 					? { ok: true, data: { ok: true, vekB64: "VEK_EXPORTED" } }
 					: { ok: true, data: null },
 		});
-		const { resp } = await bg.send({ type: "CRYPTO_UNWRAP_WEBAUTHN_SLOT" });
+		const { resp } = await bg.send({ type });
 		expect(resp).toEqual({ ok: true, data: true });
 		// The recovered vek rides back in the unwrap reply and is cached, like a password unlock.
 		expect(bg.state.session[VEK_KEY]).toBe("VEK_EXPORTED");
 		expect(bg.state.alarms[AUTOLOCK]).toBeDefined();
 	});
 
-	it("CRYPTO_UNWRAP_WEBAUTHN_SLOT (verifier miss) does not unlock", async () => {
+	it.each(unwraps)("%s (verifier miss) does not unlock", async (type) => {
 		const bg = await loadBackground({
 			offscreen: (msg) =>
-				msg.type === "CRYPTO_UNWRAP_WEBAUTHN_SLOT"
-					? { ok: true, data: { ok: false } }
-					: { ok: true, data: null },
+				msg.type === type ? { ok: true, data: { ok: false } } : { ok: true, data: null },
 		});
-		const { resp } = await bg.send({ type: "CRYPTO_UNWRAP_WEBAUTHN_SLOT" });
+		const { resp } = await bg.send({ type });
 		expect(resp).toEqual({ ok: true, data: false });
 		expect(bg.state.session[VEK_KEY]).toBeUndefined();
 		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();
@@ -107,6 +107,7 @@ describe("CRYPTO_ session state sync", () => {
 		"CRYPTO_ROTATE_VEK",
 		"CRYPTO_UNWRAP_PASSWORD_SLOT",
 		"CRYPTO_UNWRAP_WEBAUTHN_SLOT",
+		"CRYPTO_UNWRAP_TWO_FACTOR_SLOT",
 		"CRYPTO_EXPORT_VEK",
 	])("%s never answers with the vault key", async (type) => {
 		const bg = await loadBackground({ sessionSeed: { [VEK_KEY]: "SEEDED_KEY" } });
@@ -121,6 +122,7 @@ describe("CRYPTO_ session state sync", () => {
 				"capture.pending.5.example.com": { hostname: "example.com" },
 				"cornerPrompt.handoff": { intent: "save" },
 				"popout.handoff": { draft: 1 },
+				"popup.route": "/vault?q=bank",
 			},
 		});
 		await bg.send({ type: "CRYPTO_GENERATE_VEK" }); // ensure alarm exists
@@ -131,6 +133,7 @@ describe("CRYPTO_ session state sync", () => {
 		expect(bg.state.session["capture.pending.5.example.com"]).toBeUndefined();
 		expect(bg.state.session["cornerPrompt.handoff"]).toBeUndefined();
 		expect(bg.state.session["popout.handoff"]).toBeUndefined();
+		expect(bg.state.session["popup.route"]).toBeUndefined();
 		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();
 	});
 
@@ -445,6 +448,259 @@ describe("lock triggers (alarm / command / idle)", () => {
 	});
 });
 
+describe("several vaults open", () => {
+	const VEK2 = "vault.vek:v2";
+	const TIMER2 = "vault:autolock:v2";
+
+	/** v1 on screen, and v2 open behind it. */
+	async function bothOpen(options: Parameters<typeof loadBackground>[0] = {}) {
+		const bg = await loadBackground(options);
+		await bg.send({ type: "CRYPTO_UNLOCK_WITH_VEK", vaultId: "v2", payload: { vekB64: "TWO" } });
+		await bg.send({ type: "CRYPTO_UNWRAP_PASSWORD_SLOT", vaultId: "v2" });
+		await bg.send({ type: "CRYPTO_UNWRAP_PASSWORD_SLOT", vaultId: "v1" });
+		return bg;
+	}
+	const isLocked = async (bg: Awaited<ReturnType<typeof loadBackground>>, vaultId: string) =>
+		(await bg.send({ type: "CRYPTO_IS_LOCKED", vaultId })).resp.data;
+
+	it("times each vault on its own, and the one timed out closes alone", async () => {
+		const bg = await bothOpen({ openTabs: [{ id: 1 }] });
+		expect(bg.state.alarms[AUTOLOCK]).toBeDefined();
+		expect(bg.state.alarms[TIMER2]).toBeDefined();
+		bg.state.tabMessages.length = 0;
+
+		bg.fireAlarm(TIMER2);
+		await bg.flush();
+		expect(bg.state.session[VEK2]).toBeUndefined();
+		expect(bg.state.alarms[TIMER2]).toBeUndefined();
+		expect(await isLocked(bg, "v1")).toBe(false);
+		expect(bg.state.alarms[AUTOLOCK]).toBeDefined();
+		expect(bg.state.session["vault.activeId"]).toBe("v1");
+		// Pages still fill from the one on screen.
+		expect(bg.state.tabMessages.filter((m) => m.message.payload?.locked === true)).toHaveLength(0);
+	});
+
+	it("closes the one on screen by its own timer, and the next view opens on its unlock screen", async () => {
+		const bg = await bothOpen({ openTabs: [{ id: 1 }] });
+		await bg.send({ type: "VAULT_OPENED", payload: { vaultId: "v1" } });
+		bg.fireAlarm(AUTOLOCK);
+		await bg.flush();
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+		expect(await isLocked(bg, "v2")).toBe(false);
+		expect(bg.state.session["vault.activeId"]).toBe("v1");
+		expect(bg.state.session["sync.openedVault"]).toBeUndefined();
+		// Pages still fill from the other.
+		expect(bg.state.tabMessages.some((m) => m.message.payload?.locked === true)).toBe(false);
+	});
+
+	it("forgets what the view on screen was showing when its vault closes, not another's", async () => {
+		const shown = { "popup.route": "/vault?q=bank", "popout.handoff": { draft: 1 } };
+		const behind = await bothOpen({ sessionSeed: shown });
+		await behind.send({ type: "CRYPTO_CLOSE_VAULT", vaultId: "v2" });
+		expect(behind.state.session).toMatchObject(shown);
+		const onScreen = await bothOpen({ sessionSeed: shown });
+		await onScreen.send({ type: "CRYPTO_CLOSE_VAULT", vaultId: "v1" });
+		expect(onScreen.state.session["popup.route"]).toBeUndefined();
+		expect(onScreen.state.session["popout.handoff"]).toBeUndefined();
+	});
+
+	it("switching to a vault that's open has pages ask again, as an unlock does", async () => {
+		const bg = await bothOpen({ openTabs: [{ id: 1 }] });
+		bg.state.tabMessages.length = 0;
+		await bg.chrome.storage.session.set({ "vault.activeId": "v2" });
+		await bg.flush();
+		expect(bg.state.tabMessages.map((m) => m.message)).toEqual([
+			{ type: "VAULT_LOCK_STATE", payload: { locked: false } },
+		]);
+	});
+
+	it("using one vault doesn't push back the other's timer", async () => {
+		const bg = await bothOpen();
+		delete bg.state.alarms[AUTOLOCK];
+		delete bg.state.alarms[TIMER2];
+		await setAutofillIndex(bg, []);
+		expect(bg.state.alarms[AUTOLOCK]).toBeDefined();
+		expect(bg.state.alarms[TIMER2]).toBeUndefined();
+	});
+
+	it("the last one open locks as every other lock does", async () => {
+		const bg = await bothOpen({ sessionSeed: { "cornerPrompt.handoff": { intent: "save" } } });
+		bg.fireAlarm(TIMER2);
+		await bg.flush();
+		expect(bg.state.session["cornerPrompt.handoff"]).toBeDefined();
+		bg.fireAlarm(AUTOLOCK);
+		await bg.flush();
+		expect(bg.state.session["cornerPrompt.handoff"]).toBeUndefined();
+		expect(bg.state.session["vault.activeId"]).toBeUndefined();
+	});
+
+	/** The worker started again by an event that arrives before it has read what is open. */
+	async function woken(event: (bg: Awaited<ReturnType<typeof loadBackground>>) => void) {
+		const before = await bothOpen();
+		let read!: () => void;
+		const bg = await loadBackground({
+			sessionSeed: { ...before.state.session },
+			holdSessionReads: new Promise<void>((resolve) => {
+				read = resolve;
+			}),
+		});
+		event(bg);
+		await bg.flush();
+		read();
+		await bg.flush();
+		await bg.flush();
+		return bg;
+	}
+
+	it("a timer that wakes a stopped worker closes its own vault, and only that", async () => {
+		const bg = await woken((bg) => bg.fireAlarm(TIMER2));
+		expect(bg.state.session[VEK2]).toBeUndefined();
+		expect(await isLocked(bg, "v1")).toBe(false);
+	});
+
+	it("a screen lock that wakes a stopped worker closes them all", async () => {
+		const bg = await woken((bg) => bg.fireIdle("locked"));
+		expect(bg.state.session[VEK2]).toBeUndefined();
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
+	it("locks all of them when one's key won't go", async () => {
+		const bg = await bothOpen();
+		const remove = bg.chrome.storage.session.remove;
+		let refuse = true;
+		bg.chrome.storage.session.remove = vi.fn((keys: string | string[]) => {
+			if (refuse && [keys].flat().includes(VEK2)) {
+				refuse = false;
+				return Promise.reject(new Error("remove rejected"));
+			}
+			return remove(keys);
+		});
+		bg.fireAlarm(TIMER2);
+		await bg.flush();
+		expect(bg.state.session[VEK2]).toBeUndefined();
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+	});
+
+	it.each(["v1", "v2"])("Lock closes both, asked for in a window showing %s", async (vaultId) => {
+		const bg = await bothOpen();
+		await bg.send({ type: "CRYPTO_LOCK", vaultId });
+		expect(bg.state.session[VEK_KEY]).toBeUndefined();
+		expect(bg.state.session[VEK2]).toBeUndefined();
+		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();
+		expect(bg.state.alarms[TIMER2]).toBeUndefined();
+	});
+
+	it("the screen locking closes a vault open behind a locked one", async () => {
+		const bg = await bothOpen();
+		bg.fireAlarm(AUTOLOCK);
+		await bg.flush();
+		expect(await isLocked(bg, "v2")).toBe(false);
+		bg.fireIdle("locked");
+		await bg.flush();
+		expect(await isLocked(bg, "v2")).toBe(true);
+	});
+
+	it("CRYPTO_CLOSE_VAULT closes the vault named and leaves the other", async () => {
+		const bg = await bothOpen();
+		const { resp } = await bg.send({ type: "CRYPTO_CLOSE_VAULT", vaultId: "v1" });
+		expect(resp).toEqual({ ok: true, data: null });
+		expect(await isLocked(bg, "v1")).toBe(true);
+		expect(await isLocked(bg, "v2")).toBe(false);
+		expect((await bg.send({ type: "CRYPTO_CLOSE_VAULT" })).resp.ok).toBe(false);
+
+		// The last one open: a lock like any other.
+		await bg.send({ type: "CRYPTO_CLOSE_VAULT", vaultId: "v2" });
+		expect(bg.state.session["vault.activeId"]).toBeUndefined();
+	});
+
+	it("never times a vault that isn't open", async () => {
+		const bg = await bothOpen();
+		await bg.send({ type: "CRYPTO_CLOSE_VAULT", vaultId: "v2" });
+		const session = await import("./session");
+		await session.scheduleAutoLock("v2");
+		expect(bg.state.alarms[TIMER2]).toBeUndefined();
+	});
+
+	it("lists the open vaults by when each was last used", async () => {
+		await bothOpen();
+		const session = await import("./session");
+		expect(session.unlockedVaultIds()).toEqual(["v1", "v2"]);
+		await session.scheduleAutoLock("v2");
+		expect(session.unlockedVaultIds()).toEqual(["v2", "v1"]);
+	});
+
+	it("a new timeout times every open vault again", async () => {
+		const bg = await bothOpen();
+		delete bg.state.alarms[AUTOLOCK];
+		delete bg.state.alarms[TIMER2];
+		await bg.chrome.storage.local.set({ "pref.autoLockMinutes": 5 });
+		await bg.flush();
+		expect(bg.state.alarms[AUTOLOCK]).toEqual({ delayInMinutes: 5 });
+		expect(bg.state.alarms[TIMER2]).toEqual({ delayInMinutes: 5 });
+
+		await bg.chrome.storage.local.set({ "pref.autoLockMinutes": 0 });
+		await bg.flush();
+		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();
+		expect(bg.state.alarms[TIMER2]).toBeUndefined();
+	});
+
+	it("a vault's own timeout times that vault, and starts no other's again", async () => {
+		const bg = await bothOpen();
+		const own = "pref.autoLockMinutes:v2";
+		delete bg.state.alarms[AUTOLOCK];
+		await bg.chrome.storage.local.set({ [own]: 5 });
+		await bg.flush();
+		expect(bg.state.alarms[TIMER2]).toEqual({ delayInMinutes: 5 });
+		expect(bg.state.alarms[AUTOLOCK]).toBeUndefined();
+
+		// Using each starts it with its own again.
+		const session = await import("./session");
+		await session.scheduleAutoLock("v1");
+		await session.scheduleAutoLock("v2");
+		expect(bg.state.alarms[AUTOLOCK]).toEqual({ delayInMinutes: 15 });
+		expect(bg.state.alarms[TIMER2]).toEqual({ delayInMinutes: 5 });
+
+		await bg.chrome.storage.local.set({ [own]: 0 });
+		await bg.flush();
+		expect(bg.state.alarms[TIMER2]).toBeUndefined();
+		expect(bg.state.alarms[AUTOLOCK]).toEqual({ delayInMinutes: 15 });
+	});
+
+	/** An unlock of `vaultId` held at the crypto host while v2's timer runs out. */
+	async function timerDuringUnlock(vaultId: string) {
+		let hold = false;
+		let release: ((response: ReturnType<typeof defaultOffscreen>) => void) | undefined;
+		const bg = await bothOpen({
+			offscreen: (message) =>
+				hold && message.type === "CRYPTO_UNWRAP_PASSWORD_SLOT"
+					? new Promise((resolve) => {
+							release = resolve;
+						})
+					: defaultOffscreen(message),
+		});
+		hold = true;
+		const unlock = bg.send({ type: "CRYPTO_UNWRAP_PASSWORD_SLOT", vaultId });
+		await bg.flush();
+		bg.fireAlarm(TIMER2);
+		await bg.flush();
+		release?.(defaultOffscreen({ type: "CRYPTO_UNWRAP_PASSWORD_SLOT" }));
+		return { bg, resp: (await unlock).resp };
+	}
+
+	it("one vault timing out doesn't spoil an unlock of another", async () => {
+		const { bg, resp } = await timerDuringUnlock("v3");
+		expect(resp).toEqual({ ok: true, data: true });
+		expect(await isLocked(bg, "v3")).toBe(false);
+		expect(await isLocked(bg, "v2")).toBe(true);
+	});
+
+	it("an unlock begun before its own vault timed out doesn't bring the key back", async () => {
+		const { bg, resp } = await timerDuringUnlock("v2");
+		expect(resp).toEqual({ ok: false, error: CRYPTO_SESSION_CHANGED });
+		expect(await isLocked(bg, "v2")).toBe(true);
+	});
+});
+
 describe("lock-state broadcast to content scripts", () => {
 	const lockStateMsgs = (bg: Awaited<ReturnType<typeof loadBackground>>) =>
 		bg.state.tabMessages.filter((m) => m.message?.type === "VAULT_LOCK_STATE");
@@ -589,6 +845,7 @@ describe("autofill session transition ordering", () => {
 		["CRYPTO_GENERATE_VEK", {}],
 		["CRYPTO_UNWRAP_PASSWORD_SLOT", {}],
 		["CRYPTO_UNWRAP_WEBAUTHN_SLOT", {}],
+		["CRYPTO_UNWRAP_TWO_FACTOR_SLOT", {}],
 		["CRYPTO_ROTATE_VEK", {}],
 	] as const)("rejects select while %s is awaiting the VEK seam", async (type, extra) => {
 		let release: ((response: ReturnType<typeof defaultOffscreen>) => void) | undefined;

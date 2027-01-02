@@ -40,7 +40,10 @@ keywords:
   - symbols don't appear
   - Brave Flatpak
   - Chromium Flatpak
-updatedDate: 2026-12-12
+  - Vivaldi
+  - Vivaldi Snap
+  - Chromium Snap
+updatedDate: 2026-12-26
 ---
 
 ## Check these first
@@ -65,9 +68,9 @@ Firefox and Firefox-based browsers installed as a Flatpak or Snap reach the desk
 
 ### Chrome, Brave and other Chromium-based browsers
 
-A Chromium-based browser installed as a Flatpak can't link to the desktop app. Linking stalls where the symbols should appear.
+A Chromium-based browser installed as a Flatpak or Snap, such as the Vivaldi Snap, can't link to the desktop app. With a Flatpak, linking stalls where the symbols should appear.
 
-To reach the desktop app, the browser has to start a small Bramble helper outside its sandbox. Firefox does this through the native messaging proxy above, but Chromium-based browsers don't support it. The only other way gives the browser permission to run any program on your computer, which undoes the protection a Flatpak gives you, so Bramble doesn't ask for it.
+To reach the desktop app, the browser has to start a small Bramble helper outside its sandbox. Firefox does this through the native messaging proxy above, but Chromium-based browsers don't support it. With a Flatpak, the only other way gives the browser permission to run any program on your computer, which undoes the protection a Flatpak gives you, so Bramble doesn't ask for it.
 
 Use one of these instead:
 
@@ -81,7 +84,7 @@ Use one of these instead:
 | Open Connect a browser in the desktop app, then try again. | In the desktop app, open **Settings → Sync → Browsers** and choose **Connect a browser**, then press **Link** again. |
 | This browser cannot reach the desktop app yet. | Quit and reopen the desktop app, then try again. |
 | Could not reach the desktop app. | Make sure the desktop app is installed and open, then try again. |
-| The desktop app didn't answer. Check that it's open, then try again. | Make sure the desktop app is open and showing **Connect a browser**. On Linux, a browser installed as a Flatpak may not be able to reach it. See [Flatpak or Snap browsers](#flatpak-or-snap-browsers-on-linux). |
+| The desktop app didn't answer. Check that it's open, then try again. | Make sure the desktop app is open and showing **Connect a browser**. On Linux, a browser installed as a Flatpak or Snap may not be able to reach it. See [Flatpak or Snap browsers](#flatpak-or-snap-browsers-on-linux). |
 | Bramble needs that permission to talk to the desktop app. | Choose **Link** and accept the browser's prompt. |
 | Permission needed | The browser's permission was turned off. Choose **Allow again**. |
 | The symbols did not match, so nothing was linked. | Start again from **Connect a browser** in the desktop app. |

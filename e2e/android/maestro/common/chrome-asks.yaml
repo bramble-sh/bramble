@@ -1,0 +1,11 @@
+# Checks that Bramble's suggestion on the sign-in page asks for an unlock, unlocks it with PASSWORD and
+# fills USERNAME and LOGIN_PASSWORD. The screen doesn't focus its password field: tap it before typing.
+appId: com.android.chrome
+---
+- runFlow: open-sign-in.yaml
+- assertVisible: "Unlock to autofill"
+- tapOn: "Unlock to autofill"
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- tapOn: "Unlock Vault"
+- runFlow: pick-login.yaml

@@ -8,8 +8,9 @@ interface PendingAssociationsPlugin {
 }
 const Bridge = registerPlugin<PendingAssociationsPlugin>("AutofillBridge");
 
-export function consumePendingAssociations(): Promise<PendingAssociation[]> {
+export function consumePendingAssociations(vaultId: string): Promise<PendingAssociation[]> {
 	return drainHandoff(
+		vaultId,
 		{
 			consume: () => Bridge.consumePendingAssociations(),
 			restore: (o) => Bridge.restorePendingAssociations(o),

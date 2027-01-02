@@ -97,6 +97,23 @@ describe("Block screenshots", () => {
 		expect(screen.getByRole("button", { name: "Block now" })).toBeTruthy();
 	});
 
+	it("follows a pause started and ended from the tray", async () => {
+		let tell = (_until: number) => {};
+		const stop = vi.fn();
+		const onPauseChange = (cb: (until: number) => void) => {
+			tell = cb;
+			return stop;
+		};
+		const { unmount } = mount({ ...control(), onPauseChange });
+		await toggle();
+		act(() => tell(Date.now() + 300_000));
+		expect(screen.getByText(/^Screenshots allowed until /)).toBeTruthy();
+		act(() => tell(0));
+		expect(screen.getByRole("button", { name: "Allow for 10 minutes" })).toBeTruthy();
+		unmount();
+		expect(stop).toHaveBeenCalled();
+	});
+
 	it("offers no pause while it is off", async () => {
 		h.blocked = false;
 		mount(control());

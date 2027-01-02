@@ -197,7 +197,7 @@ the setting, in text that switches on with the extension release that has it.
 ## Picking an icon yourself
 
 In the edit screen, the entry's tile sits left of the name field. Hovering it shows an upload
-icon (on a touchscreen, a small badge stays on it); clicking it opens a dialog with two tabs:
+icon (on a touchscreen, a small badge stays on it); clicking it opens a dialog with three tabs:
 
 - **Upload.** A dashed box to drop an image on, or click to choose one. It goes through the same
   resize and encoding as the others. Tauri's own drop handling is off for the desktop window
@@ -209,6 +209,13 @@ icon (on a touchscreen, a small badge stays on it); clicking it opens a dialog w
   `{ source: "builtin", key }`. The grid is a radio group: one Tab stop, on the icon picked, and
   the arrow keys move and pick, Up and Down by a row. A screen reader hears how many icons match
   the search.
+- **In this vault** (#419). Every uploaded or fetched icon in the vault, archived entries
+  included, once each however many entries use it (`entry-icons/vault-icons.ts`): the most used
+  first, then by name. Each is named by its entries, and the search goes by those names. Picking
+  one stores a copy as `source: "user"`, so a later fetch doesn't replace it; nothing is decoded
+  or encoded again. The entries stay independent: changing one's icon leaves the others. An icon
+  that wouldn't draw (`iconBytesOk`) isn't listed. The same grid as Built-in. It needs no file
+  picker, so it works in the extension's attached popup, where an upload doesn't.
 
 **Set** applies the choice; nothing changes until then. **Remove image** removes the field and
 goes back to automatic, and the focus moves on to Set. A screen reader hears an upload or a

@@ -61,10 +61,12 @@ struct AppSessionTests {
 		check(AppSession.decodeSecret(Data("garbage".utf8)) == nil, "garbage is no secret")
 		let list = AppSession.decodeList(
 			Data(
-				#"{"ok":true,"vaultId":"v1","logins":[{"id":"a","name":"A","username":"u","hostnames":["github.com"],"hasPassword":true,"hasTotp":false}]}"#
+				#"{"ok":true,"vaults":[{"vaultId":"v1","logins":[{"id":"a","name":"A","username":"u","hostnames":["github.com"],"hasPassword":true,"hasTotp":false}]},{"vaultId":"v2","logins":[]}]}"#
 					.utf8))
-		check(list?.vaultId == "v1" && list?.logins.first?.hostnames == ["github.com"], "a list decodes")
-		check(list?.logins.first?.subdomainMatch == nil, "no subdomain mode is the default")
+		check(list?.map(\.vaultId) == ["v1", "v2"], "every open vault, in the app's order")
+		check(list?.first?.logins.first?.hostnames == ["github.com"], "a list decodes")
+		check(list?.first?.logins.first?.subdomainMatch == nil, "no subdomain mode is the default")
+		check(AppSession.decodeList(Data(#"{"ok":true,"vaults":[]}"#.utf8)) == nil, "no vault is no list")
 		check(AppSession.decodeList(Data(#"{"ok":false}"#.utf8)) == nil, "a refusal is no list")
 
 		// Transport. A short path: sockets cap theirs at 104 bytes.

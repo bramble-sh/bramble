@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadBackground } from "../test/test-harness";
+import { defaultOffscreen, loadBackground } from "../test/test-harness";
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -30,5 +30,19 @@ describe("clipboard clear alarm", () => {
 		await bg.flush();
 		const clear = bg.state.offscreenCalls.find((m) => m.type === "CLIPBOARD_CLEAR");
 		expect(clear).toBeDefined();
+	});
+
+	it("says so when the clipboard couldn't be cleared", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const bg = await loadBackground({
+			offscreen: (msg) =>
+				msg.type === "CLIPBOARD_CLEAR" ? { ok: true, data: false } : defaultOffscreen(msg),
+		});
+		await bg.send({ type: "CLIPBOARD_SCHEDULE_CLEAR" });
+		bg.fireAlarm(CLIP_ALARM);
+		await vi.waitFor(() =>
+			expect(warn).toHaveBeenCalledWith("[bramble:bg] the clipboard wasn't cleared"),
+		);
+		warn.mockRestore();
 	});
 });

@@ -1,10 +1,16 @@
 Neu in dieser Version:
 
+- Das Hinzufügen eines Geräts ist einfacher: Wählen Sie Telefon oder Computer und folgen Sie dann drei Schritten.
+- Ein Sicherheitsschlüssel, den Sie auf einem Gerät hinzufügen, entsperrt jetzt Ihren Tresor auf allen Ihren synchronisierten Geräten.
+- Sie können jetzt in der App das von Bramble gehostete Postfach abonnieren. Es ist optional.
+- Legen Sie für jede Website eines Logins fest, wo Bramble es anbietet.
 - Cloud-Backups können nach jedem Speichern ausgeführt werden, höchstens alle 15 Minuten.
 - Import aus NordPass und Import von Dateien mit bis zu 200 MB.
 - Fastmail kann jede maskierte E-Mail nach ihrem Login benennen.
-- Tippen Sie auf die Synchronisierungszeile des Tresors, um das Synchronisierungsprotokoll zu öffnen.
-- Sicherheitsupdates für die Bibliotheken, auf denen die App aufbaut.
-- Verschiedene Fehlerbehebungen und Verbesserungen der Benutzeroberfläche.
+- Wenn Sie ein Gerät entfernen, das eine andere Person verwendet hat, hilft Bramble Ihnen jetzt dabei, den Schlüssel des Tresors und das Master-Passwort zu ändern.
+- Sicherungskopien stoppen nicht mehr, nachdem Sie den Schlüssel eines Tresors mit „Geheimnis rotieren“ oder „Erneut koppeln“ geändert haben. Falls Ihre gestoppt wurden, fragt „Einstellungen“ → „Sicherungskopien“ nun erneut nach den Zugangsdaten der Sicherungskopie.
+- Mit „Bis die App geschlossen wird“ sperrt Autofill jetzt zusammen mit der App. Auch ein Neustart des Telefons sperrt es, unabhängig vom Timeout.
+- Der Zeitpunkt der letzten Synchronisierung berücksichtigt jetzt auch das Postfach, nicht nur direkte Synchronisierungen zwischen Geräten.
+- Sicherheitsupdates, verschiedene Fehlerbehebungen und UI-Verbesserungen.
 
 Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

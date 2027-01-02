@@ -44,7 +44,7 @@
 		"sigsum:monitor": "node scripts/sigsum-monitor.ts",
 		"mobile:dev": "pnpm --filter @vault/platform-mobile run dev",
 		"core:build": "pnpm run wasm:build:mobile && pnpm --filter @vault/platform-mobile run build",
-		"wasm:test": "cd packages/core-rust && cargo test --features scrub",
+		"wasm:test": "cd packages/core-rust && cargo test --features scrub,totp,vault-file,host-match,vault-rows",
 		"ffi:bindings": "bash scripts/build-crypto-ffi.sh bindings",
 		"ffi:build:ios": "bash scripts/build-crypto-ffi.sh ios",
 		"ffi:build:android": "bash scripts/build-crypto-ffi.sh android",

@@ -1,6 +1,10 @@
 import { SecurityKeyError, type SecurityKeyStatus } from "@core/adapters/security-key";
-import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
-import { rpIdFor, webauthnUnlockPossible } from "@core/vault/webauthn-ceremony";
+import { OLD_UNLOCK_RP_ID, UNLOCK_RP_ID } from "@core/vault/reserved-rp";
+import {
+	getPrfSecretAcrossRpIds,
+	rpIdFor,
+	webauthnUnlockPossible,
+} from "@core/vault/webauthn-ceremony";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The phones reach a security key through the native SecurityKey plugin (AuthenticationServices on
@@ -13,6 +17,8 @@ const h = vi.hoisted(() => ({
 	rejects: {} as Record<string, unknown>,
 	status: null as ((s: SecurityKeyStatus) => void) | null,
 	onState: null as ((locked: boolean) => void) | null,
+	onClosed: null as ((vaultId: string) => void) | null,
+	onScreen: null as string | null,
 	locked: false,
 	order: [] as string[],
 }));
@@ -42,6 +48,11 @@ vi.mock("./vault-session", () => ({
 		h.onState = cb;
 		return () => {};
 	},
+	onVaultClosed: (cb: (vaultId: string) => void) => {
+		h.onClosed = cb;
+		return () => {};
+	},
+	vaultOnScreen: () => h.onScreen,
 }));
 vi.mock("./crypto", () => ({ mobileCrypto: { isLocked: async () => h.locked } }));
 vi.mock("../auto-lock", () => ({
@@ -66,6 +77,8 @@ beforeEach(() => {
 	h.rejects = {};
 	h.status = null;
 	h.onState = null;
+	h.onClosed = null;
+	h.onScreen = null;
 	h.locked = false;
 	h.order = [];
 });
@@ -154,6 +167,27 @@ describe("mobileWebauthnBackend", () => {
 		expect(h.calls).toEqual([]);
 	});
 
+	describe("a lock while a key is asked for", () => {
+		beforeEach(async () => {
+			h.replies.support = { value: "system" };
+			await installSecurityKeys();
+			h.onScreen = "v1";
+		});
+		const cancels = () => h.calls.filter((c) => JSON.stringify(c).includes("cancel")).length;
+
+		it("ends the request when the vault on screen closes, not when one behind it does", () => {
+			h.onClosed?.("v2");
+			expect(cancels()).toBe(0);
+			h.onClosed?.("v1");
+			expect(cancels()).toBe(1);
+		});
+
+		it("ends it when every vault locks", () => {
+			h.onState?.(true);
+			expect(cancels()).toBe(1);
+		});
+	});
+
 	// #387: iOS's sheet (and Android's USB permission prompt) takes the app out of the
 	// foreground, and "Immediately" locked the vault, which ended the request mid-add.
 	describe("auto-lock while a key's sheet is up (#387)", () => {
@@ -200,6 +234,28 @@ describe("installSecurityKeys", () => {
 		expect(webauthnUnlockPossible()).toBe(true);
 		expect(rpIdFor("securityKey")).toBe(UNLOCK_RP_ID);
 	});
+
+	it.each(["a lock", "the vault closing", "the screen's Cancel"])(
+		"%s ends an unlock that would ask again for an older key",
+		async (how) => {
+			h.replies.support = { value: "inline" };
+			h.onScreen = "v1";
+			const pinField = await installSecurityKeys();
+			h.rejects.get = { code: "NotAllowedError", message: "cancelled" };
+
+			const unlock = getPrfSecretAcrossRpIds(
+				[{ credentialId: new Uint8Array([1]) }],
+				new Uint8Array([2]),
+				[UNLOCK_RP_ID, OLD_UNLOCK_RP_ID],
+			);
+			if (how === "a lock") h.onState?.(true);
+			else if (how === "the vault closing") h.onClosed?.("v1");
+			else await pinField?.cancel();
+
+			await expect(unlock).rejects.toThrow();
+			expect(h.calls.filter((c) => c.method === "get")).toHaveLength(1);
+		},
+	);
 
 	it("cancels a request when the vault locks", async () => {
 		h.replies.support = { value: "inline" };

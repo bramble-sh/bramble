@@ -3,7 +3,7 @@ import type { CryptoAdapter } from "@core/adapters/crypto";
 import { buildCryptoAdapter } from "@core/adapters/crypto-wasm";
 import type { StorageAdapter } from "@core/adapters/storage";
 import { emptyEntriesPayload } from "@core/sync/entries-payload";
-import { bytesToBase64 } from "@core/util/bytes";
+import { base64ToBytes, bytesToBase64 } from "@core/util/bytes";
 import { buildVaultBytes, wrapPasswordSlot } from "@core/vault/build-vault";
 import { createEntriesBlobStore } from "@core/vault/entries-blob";
 import { decryptEntriesOrRecover } from "@core/vault/recover-entries";
@@ -77,6 +77,24 @@ async function createVault(password: string) {
 	return { vek, bytes };
 }
 
+/** Seal an empty payload into a vault's file under whichever key is loaded, as the store did before
+ * it checked that key against the file. */
+async function writeUnchecked(
+	storage: ReturnType<typeof memoryStorage>["storage"],
+	vaultId: string,
+) {
+	const blob = decodeVaultBlob(await storage.readVaultBlob(vaultId));
+	const sealed = await crypto.encryptWithVek(JSON.stringify(emptyEntriesPayload()));
+	await storage.writeVaultBlob(
+		encodeVaultBlob({
+			...blob,
+			entriesIv: base64ToBytes(sealed.iv),
+			entriesCiphertext: base64ToBytes(sealed.ciphertext),
+		}),
+		vaultId,
+	);
+}
+
 /** The real unlock: unwrap the password slot, then decrypt the entries payload. */
 async function unlock(bytes: Uint8Array, password: string) {
 	const blob = decodeVaultBlob(bytes);
@@ -134,7 +152,6 @@ describe("issue #27: a merge must not seal into a vault whose slots wrap another
 				writeVaultBlob: async (blob) => storage.writeVaultBlob(blob, "A"),
 			} as Pick<StorageAdapter, "writeVaultBlob">,
 			readDecodedBlob: async () => ({ blob: decodeVaultBlob(await storage.readVaultBlob("A")) }),
-			verifyVekBeforeWrite: true,
 		});
 
 		// The corruption trigger: another vault's key is now loaded globally.
@@ -157,16 +174,8 @@ describe("issue #27: a merge must not seal into a vault whose slots wrap another
 		const a = await createVault(PW_A);
 		blobs.set("A", a.bytes);
 
-		const unguarded = createEntriesBlobStore({
-			crypto,
-			storage: {
-				writeVaultBlob: async (blob) => storage.writeVaultBlob(blob, "A"),
-			} as Pick<StorageAdapter, "writeVaultBlob">,
-			readDecodedBlob: async () => ({ blob: decodeVaultBlob(await storage.readVaultBlob("A")) }),
-		});
-
 		await crypto.generateVek(); // vault B's key is loaded
-		await unguarded.writeEntriesBlob(emptyEntriesPayload()); // seals under B into A's file
+		await writeUnchecked(storage, "A"); // seals under B into A's file
 
 		const corrupted = blobs.get("A");
 		if (!corrupted) throw new Error("expected a blob");
@@ -184,15 +193,8 @@ describe("issue #27 recovery: un-bricking from the pre-write snapshot", () => {
 		blobs.set("A", a.bytes);
 
 		// Damage it exactly as the bug did, which also leaves a good .bak behind.
-		const unguarded = createEntriesBlobStore({
-			crypto,
-			storage: {
-				writeVaultBlob: async (blob) => storage.writeVaultBlob(blob, "A"),
-			} as Pick<StorageAdapter, "writeVaultBlob">,
-			readDecodedBlob: async () => ({ blob: decodeVaultBlob(await storage.readVaultBlob("A")) }),
-		});
 		await crypto.generateVek();
-		await unguarded.writeEntriesBlob(emptyEntriesPayload());
+		await writeUnchecked(storage, "A");
 		expect(baks.get("A")).toEqual(a.bytes); // the good copy survived
 
 		// Unlock A for real: the slot unwrap loads VEK_A, then the entries fail.
@@ -216,8 +218,7 @@ describe("issue #27 recovery: un-bricking from the pre-write snapshot", () => {
 					readVaultBackup: () => storage.readVaultBackup("A"),
 					restoreVaultFromBackup: () => storage.restoreVaultFromBackup("A"),
 				},
-				// The key was just unwrapped from this file's own password slot.
-				keyFromSlot: true,
+				keyFromSlot: slot,
 			},
 			live,
 		);
@@ -265,7 +266,7 @@ describe("issue #27 recovery: un-bricking from the pre-write snapshot", () => {
 						readVaultBackup: () => storage.readVaultBackup("A"),
 						restoreVaultFromBackup: () => storage.restoreVaultFromBackup("A"),
 					},
-					keyFromSlot: true,
+					keyFromSlot: slot,
 				},
 				stitched,
 			),

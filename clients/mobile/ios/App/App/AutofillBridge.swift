@@ -21,6 +21,7 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "setKeepUnlocked", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "setSeveralVaults", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "consumePendingPasskeys", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "restorePendingPasskeys", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "consumePendingAssociations", returnType: CAPPluginReturnPromise),
@@ -46,11 +47,10 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 			call.reject("No vault to write AutoFill's copy for")
 			return
 		}
-		// The key the extension seals a login to while the vault is locked (AutofillSeal), from the VEK
-		// in the native core: kept only when that VEK opens this copy, so it is this vault's.
+		// The key the extension seals a login to while the vault is locked (AutofillSeal), from the
+		// vault's VEK in the native core.
 		var sealKey: String?
-		if #available(iOS 26.0, *), (try? decryptWithVek(ivB64: iv, ciphertextB64: ct)) != nil,
-			let vek = (try? exportVek()).flatMap({ Data(base64Encoded: $0) }),
+		if #available(iOS 26.0, *), let vek = (try? exportVek(vault: vaultId)).flatMap({ Data(base64Encoded: $0) }),
 			let key = try? AutofillSeal.publicKey(vek: vek)
 		{
 			sealKey = key.base64EncodedString()
@@ -168,11 +168,12 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
 	// Logins the extension made or was asked to save. Read without clearing, and removed only once
 	// the app has saved each one: the password is already on the site. Records sealed while the vault
-	// was locked become VEK records first, so the app reads one kind.
+	// was locked become VEK records of `vaultId` first, so the app reads one kind.
 	@objc func peekPendingLogins(_ call: CAPPluginCall) {
-		if #available(iOS 26.0, *), let vek = (try? exportVek()).flatMap({ Data(base64Encoded: $0) }) {
+		let vaultId = call.getString("vaultId")
+		if #available(iOS 26.0, *), let vek = (try? exportVek(vault: vaultId)).flatMap({ Data(base64Encoded: $0) }) {
 			AutofillSeal.unsealQueue(vek: vek) { text in
-				(try? encryptWithVek(plaintext: text)).map { ["iv": $0.iv, "ciphertext": $0.ciphertext] }
+				(try? encryptWithVek(plaintext: text, vault: vaultId)).map { ["iv": $0.iv, "ciphertext": $0.ciphertext] }
 			}
 		}
 		call.resolve(["pending": AppGroupHandoff.peek(.logins)])
@@ -202,9 +203,9 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		call.resolve()
 	}
 
-	// Erase every trace of a deleted vault: its copy, its suggestions and every keep-unlocked session
+	// Erase every trace of a deleted vault: its copy, its suggestions and its keep-unlocked session
 	// (each outlives the vault otherwise, readable with the credential it used). With no vault named,
-	// every copy and the extension's handoffs go too. One vault's delete leaves the handoff queues: the
+	// every vault's and the extension's handoffs go too. One vault's delete leaves the handoff queues: the
 	// records another vault's sheet made wait there for it, and the deleted vault's open under a key
 	// that is gone with it.
 	@objc func clear(_ call: CAPPluginCall) {
@@ -220,7 +221,7 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 			}
 		}
 		if vaultId == nil { AppGroupHandoff.removeAll() }
-		Self.deleteAllSessions()
+		Self.deleteSessions(vaultId)
 		SecItemDelete(
 			[
 				kSecClass as String: kSecClassGenericPassword,
@@ -311,32 +312,63 @@ public class AutofillBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 		}
 	}
 
-	// How long the autofill extension may stay unlocked without re-auth (0 = off).
-	// Turning it off clears any live cached session immediately.
+	// How long the autofill extension may stay unlocked without re-auth (0 = off), for each vault.
+	// Turning one off clears its live cached session immediately.
 	@objc func setKeepUnlocked(_ call: CAPPluginCall) {
 		let minutes = call.getInt("minutes") ?? 0
-		UserDefaults(suiteName: BrambleVault.appGroup)?.set(minutes, forKey: BrambleVault.keepUnlockedKey)
-		if minutes == 0 { Self.deleteAllSessions() }
+		let vaults = (call.getObject("vaults") ?? [:]).compactMapValues { ($0 as? NSNumber)?.intValue }
+		let defaults = UserDefaults(suiteName: BrambleVault.appGroup)
+		defaults?.set(minutes, forKey: BrambleVault.keepUnlockedKey)
+		defaults?.set(vaults, forKey: BrambleVault.keepUnlockedVaultsKey)
+		Self.endSessions(minutes: minutes, vaults: vaults)
 		call.resolve()
 	}
 
-	// The app locked, so the extension must ask for auth again.
+	/// The app's flag, for the extension's sheets.
+	@objc func setSeveralVaults(_ call: CAPPluginCall) {
+		UserDefaults(suiteName: BrambleVault.appGroup)?
+			.set(call.getBool("on") ?? false, forKey: BrambleVault.severalVaultsKey)
+		call.resolve()
+	}
+
+	// The app, or one vault in it, was locked by hand, so the extension must ask for auth again.
 	@objc func lock(_ call: CAPPluginCall) {
-		Self.deleteAllSessions()
+		Self.deleteSessions(call.getString("vaultId"))
 		call.resolve()
 	}
 
-	// Every vault's keep-unlocked session, by omitting the account from the query. Sessions are
-	// keyed `vek:<vaultId>` so one vault's window cannot open another; every caller here means
-	// "no session may survive this" (the window was switched off, the app locked, or the vault
-	// is gone), so they clear the lot rather than guess at an id. Also catches the un-suffixed
-	// item an older build wrote.
-	private static func deleteAllSessions() {
-		SecItemDelete(
-			[
-				kSecClass as String: kSecClassGenericPassword,
-				kSecAttrService as String: BrambleVault.sessionService,
-				kSecAttrAccessGroup as String: BrambleVault.accessGroup,
-			] as CFDictionary)
+	private static let sessionQuery: [String: Any] = [
+		kSecClass as String: kSecClassGenericPassword,
+		kSecAttrService as String: BrambleVault.sessionService,
+		kSecAttrAccessGroup as String: BrambleVault.accessGroup,
+	]
+
+	// One vault's keep-unlocked session, or with none named every one's, by omitting the account from
+	// the query: that also catches the un-suffixed item an older build wrote. Sessions are keyed
+	// `vek:<vaultId>` so one vault's window cannot open another.
+	private static func deleteSessions(_ vaultId: String? = nil) {
+		deleteSession(account: vaultId.map { "\(BrambleVault.vekAccount):\($0)" })
+	}
+
+	private static func deleteSession(account: String?) {
+		var query = sessionQuery
+		if let account { query[kSecAttrAccount as String] = account }
+		SecItemDelete(query as CFDictionary)
+	}
+
+	// The sessions a changed timeout leaves without a window. The extension ignores one, but would take it
+	// again after the next change. Every one when they can't be listed.
+	private static func endSessions(minutes: Int, vaults: [String: Int]) {
+		var query = sessionQuery
+		query[kSecReturnAttributes as String] = true
+		query[kSecMatchLimit as String] = kSecMatchLimitAll
+		var found: CFTypeRef?
+		let status = SecItemCopyMatching(query as CFDictionary, &found)
+		if status == errSecItemNotFound { return }
+		guard status == errSecSuccess, let items = found as? [[String: Any]] else { return deleteSessions() }
+		let accounts = items.map { $0[kSecAttrAccount as String] as? String ?? "" }
+		for account in BrambleVault.endedSessions(accounts, minutes: minutes, vaults: vaults) {
+			deleteSession(account: account)
+		}
 	}
 }

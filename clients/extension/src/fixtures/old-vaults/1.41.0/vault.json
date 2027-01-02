@@ -1,0 +1,11 @@
+{
+	"password": "correct-horse-battery-9!Xq",
+	"emergencyCode": "JV6F8-PD9HJ-M69WD-TWSJ2-HDXQZ-4EVDE",
+	"securityKeyPrf": "35c836873246810383ec1a656a33ae9ce112f8a953cc4fdc608809913e114556",
+	"login": {
+		"name": "Example Login",
+		"url": "https://example.com",
+		"username": "alice@example.com",
+		"password": "s3cr3t-pw-01"
+	}
+}

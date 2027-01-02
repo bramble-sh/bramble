@@ -185,7 +185,7 @@ Apple: developer generates the passkey; the request object carries the options.
 What landed (`BrambleCredentialService` + `CredentialFulfillActivity`, both `:autofill` process,
 all gated API 34+): the provider registers via the manifest + capabilities XML
 (`TYPE_PUBLIC_KEY_CREDENTIAL`); `onBeginGetCredentialRequest` offers an unlock `AuthenticationAction`
-(the vault is encrypted, so passkeys can't be enumerated while locked); after unlock the activity
+(the vault is encrypted, so passkeys can't be enumerated while locked); the activity then
 lists matching passkeys as `PublicKeyCredentialEntry` items (system renders the picker) and on pick
 signs (`passkeyGetAssertion` -> `WebauthnJson.authenticationResponseJson`);
 `onBeginCreateCredentialRequest` offers a "Save passkey in Bramble" `CreateEntry` whose fulfill
@@ -193,7 +193,18 @@ mints ES256 (`passkeyMakeCredential` -> `registrationResponseJson`) and stashes 
 VEK-encrypted via `PendingPasskey` for the app to persist (the core `usePendingHandoffs` drain reads
 the Android file too now). The auth-first unlock is the shared `BrambleUnlockActivity` (extracted
 from `AutofillUnlockActivity`, which is unchanged behaviourally). `VaultReader.readPasskeys` reads
-the real vault directly (same app -> no iOS-style bundle). Verified with
+the real vault directly (same app -> no iOS-style bundle).
+
+**The list hop and the sign hop.** A sign-in is two activities. The list hop reads every vault with a
+keep-unlocked session and asks for nothing, as listing isn't signing; with no session it asks for one
+vault. That is one vault with the `severalVaults` flag off, and what follows is with it on. Each closed
+vault is an `AuthenticationAction` under its name, and the system adds what it unlocks to
+what is already listed. The sign hop opens only the picked passkey's vault, and asks for it when the site
+wants the user verified. A vault the list hop did ask for isn't asked for twice: its key waits in a
+two-minute slot of its own (`KeepUnlockedStore.saveCeremony`), which only an unlock by the user can fill, so
+it counts as the verification.
+
+Verified with
 `./gradlew :app:compileDebugKotlin` + `:app:testDebugUnitTest`. Remaining: `pnpm ffi:build:android`
 (NDK) for the runtime `.so` + the regenerated Kotlin bindings, an API 34+ device, and the **origin**
 work below.
@@ -260,18 +271,18 @@ render as timeout/cancelled copy ("The request either timed out, was canceled or
 already registered"). `warnUnverifiedBrowserHash` logs the caller's package **and its signing
 fingerprints** precisely so the fix is a copy-paste into `BROWSERS`.
 
-`BROWSERS` is a hand-curated list of 26 packages: 12 from Google's GPM privileged-apps list
-(Samsung Internet stable + beta added for #70, release key only; Waterfox for #202, plus the
-different key its GitHub APKs carry; Edge Beta, Dev and Canary under Edge's release key), Firefox
-Beta (#316, Firefox's release key, read from Mozilla's 163.0b6 APK), Vivaldi's 3 channels, Vanadium (read on-device, since listed
-in GPM with the same key), 2 privacy browsers absent from GPM (IronFox, Fennec F-Droid) read
-on-device, and 7 more absent from GPM (IronFox Nightly, Cromite, CalyxOS Chromium, iodéOS Firefox,
-Iceraven, WebLibre stable + alpha) taken from a community-maintained list that agrees with our
-on-device keys for IronFox and Fennec F-Droid; those 7 are not yet confirmed on-device. As of 2026-10-16 the GPM list carries 73 packages, so 60 remain unlisted and each would fail at stage 2 once it cleared stage 1. No Xiaomi browser is in it
-(`com.mi.globalbrowser` is absent, and the list's generic `com.android.browser` entry names no
-vendor). Syncing the full list would close that class, at the cost of extending the
-autofill `webDomain` trust to those packages, so it is a deliberate decision rather than a
-mechanical one.
+`BROWSERS` is a hand-curated list of 66 packages. 57 are in Google's GPM privileged-apps list, with
+its release keys only (Waterfox also has the different key its GitHub APKs carry, #202). 9 are absent
+from GPM: IronFox and Fennec F-Droid (read on-device), and IronFox Nightly, Cromite, CalyxOS Chromium,
+iodéOS Firefox, Iceraven, WebLibre stable + alpha, taken from a community-maintained list that agrees with
+our on-device keys for the first two; those 7 are not yet confirmed on-device.
+
+As of 2026-12-26 GPM carries 82 packages. An entry there joins `BROWSERS` when it is a browser people can
+install, because `BROWSERS` also decides whose `webDomain` autofill believes. 25 stay out: debug and internal
+builds, discontinued browsers (Firefox Lite, the old Fennec Nightly), apps that aren't browsers (Citrix
+Workspace, Windows App; Play Services is in `PASSKEY_RELAYS`), and `com.android.browser`, which names no
+vendor. No Xiaomi browser is in GPM (`com.mi.globalbrowser` is absent). GPM grows (Titanium joined it in
+autumn 2026, #430), so compare the two lists again before an Android release.
 
 Vivaldi's entry was added while diagnosing #42 and is **not a fix for it** - that report's failure is
 in the get flow below, not origin trust. It is kept because it is correct and verified: Vivaldi
@@ -355,7 +366,8 @@ hardware (a security-key tap) was not covered and is flagged below.
 | `detach()` when not attached | **No-op**, returns `undefined`, does not throw. |
 | Does the attachment survive service-worker death? | **Yes.** A page's `get()` still routes to the extension after the worker is killed and respawned. |
 | Do the listeners survive? | **No.** The revived worker is a fresh module graph with all state reset. |
-| A request arriving while no listener is registered | **Lost permanently.** Not queued: registering a listener afterwards never delivers it, and the page hangs until its own WebAuthn timeout. A *later* request is served normally. |
+| A request arriving while no listener is registered | **Lost permanently.** Not queued: registering a listener afterwards never delivers it, and the page hangs until its own WebAuthn timeout. Until then that page's next request fails with **`OperationError: A request is already pending.`** (measured 2026-12-29); another tab's is served normally. |
+| The worker stopping while a card waits | Loses the request the same way, and Chrome stops an idle worker after 30 seconds. So a ceremony keeps the worker awake until it is answered or times out (`keepAwake` in `background/event-page-keepalive.ts`). |
 | `detach()` while one of our requests is in flight | The page's promise rejects **`AbortError: The operation was aborted.`** |
 | Does `onRequestCanceled` fire on that abort? | **No.** Nor when the requesting tab is closed mid-request. |
 | Completing a request after such an abort | Throws **`Error: Invalid sender`**. |
@@ -478,7 +490,7 @@ local "which provider made this passkey" UIs. Worth doing for attribution, not l
   PRF force a verification in the ceremony, and a ceremony without one reports UV=0
   ([passkey-security-review.md](passkey-security-review.md)).
   The extension has one opt-in exception, **Confirm passkeys once per unlock**
-  (`pref.passkeyConfirmOncePerUnlock`, off by default): the unlock that opened the vault counts as
+  (`pref.passkeyConfirmOncePerUnlock`, off by default, each vault's own): the unlock that opened the vault counts as
   the verification until it locks, so no confirm window opens and every ceremony reports UV=1. On
   Chrome the only smooth answer to that window is the master password (a key tap ends the request),
   so a site that requires verification otherwise means typing it on every sign-in. Anyone at an
@@ -513,6 +525,8 @@ local "which provider made this passkey" UIs. Worth doing for attribution, not l
   cannot sign for rather than defaulting: a wrong guess yields a signature the RP rejects, which
   reads to the user as a corrupt passkey instead of a refusal. Import derives `alg` from the key's
   own PKCS#8 OID and never from anything the file declares.
+  A stored `alg` that isn't a 32-bit integer is refused as well, never cut down to one: it is left out
+  of the AutoFill copy for iOS and macOS and out of Android's list. The passkey stays in the vault.
 - **Version skew fails closed.** A peer running an older build that receives an Ed25519 passkey
   over sync will try to sign it as P-256 and produce a signature the relying party rejects. The
   stored credential is unharmed, and the same passkey works again from any updated device.

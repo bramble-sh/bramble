@@ -3,6 +3,7 @@
 import type {
 	CryptoAdapter,
 	EncryptedPayload,
+	KeyFile,
 	OpenedVaultBackup,
 	OpenKdbxInput,
 	OpenPortableVaultInput,
@@ -35,14 +36,19 @@ import type {
 	CryptoMailboxId,
 	CryptoMailboxOpen,
 	CryptoMailboxSeal,
+	CryptoMakeTwoFactorSlots,
 	CryptoPasskeyGet,
 	CryptoPasskeyImportPkcs8,
 	CryptoPasskeyMake,
 	CryptoPasskeyPrf,
+	CryptoReadKeyFile,
+	CryptoRewrapTwoFactorSlots,
 	CryptoUnlockWithVek,
 	CryptoUnwrapPasswordSlot,
+	CryptoUnwrapTwoFactorSlot,
 	CryptoUnwrapWebauthnSlot,
 	CryptoVerifyPasswordSlot,
+	CryptoVerifyTwoFactorPassword,
 	CryptoVerifyWebauthnSlot,
 	CryptoWrapPasswordSlot,
 	CryptoWrapWebauthnSlot,
@@ -116,6 +122,7 @@ function makeCrypto(vaultId?: string): CryptoAdapter {
 		withVault: (id: string) => makeCrypto(id),
 
 		lock: () => send("CRYPTO_LOCK"),
+		...(vaultId === undefined ? {} : { closeVault: () => send<void>("CRYPTO_CLOSE_VAULT") }),
 		isLocked: () => send<boolean>("CRYPTO_IS_LOCKED"),
 
 		onExternalLock(callback: () => void) {
@@ -150,8 +157,8 @@ function makeCrypto(vaultId?: string): CryptoAdapter {
 		onExternalChange(callback: () => void) {
 			const handler = (message: { type?: string; vaultId?: string } | undefined) => {
 				if (message?.type !== "VAULT_CHANGED_EXTERNAL") return;
-				// Background writers name no vault. A window on another vault has nothing to read, and
-				// its reload would publish its logins under the open vault's autofill session.
+				// A window on another vault has nothing to read, and its reload would publish its logins
+				// under the open vault's autofill session.
 				if (message.vaultId && vaultId && message.vaultId !== vaultId) return;
 				callback();
 			};
@@ -225,6 +232,30 @@ function makeCrypto(vaultId?: string): CryptoAdapter {
 				...webauthnSlotPayload(input),
 				verifierB64: input.verifierB64,
 			} satisfies CryptoVerifyWebauthnSlot),
+
+		unwrapVekTwoFactor: ({ password, payloadB64, secretB64 }) =>
+			send<boolean>("CRYPTO_UNWRAP_TWO_FACTOR_SLOT", {
+				password,
+				payloadB64,
+				secretB64,
+			} satisfies CryptoUnwrapTwoFactorSlot),
+		verifyTwoFactorPassword: (password, payloadB64) =>
+			send<boolean | null>("CRYPTO_VERIFY_TWO_FACTOR_PASSWORD", {
+				password,
+				payloadB64,
+			} satisfies CryptoVerifyTwoFactorPassword),
+		rewrapTwoFactorSlots: (password, payloadsB64) =>
+			send<(string | null)[]>("CRYPTO_REWRAP_TWO_FACTOR_SLOTS", {
+				password,
+				payloadsB64,
+			} satisfies CryptoRewrapTwoFactorSlots),
+		makeTwoFactorSlots: (password, factors) =>
+			send<string[]>("CRYPTO_MAKE_TWO_FACTOR_SLOTS", {
+				password,
+				factors,
+			} satisfies CryptoMakeTwoFactorSlots),
+		readKeyFile: (text) =>
+			send<KeyFile>("CRYPTO_READ_KEY_FILE", { text } satisfies CryptoReadKeyFile),
 
 		encryptEntry: (plaintextJson) =>
 			send<EncryptedPayload>("CRYPTO_ENCRYPT", { plaintextJson } satisfies CryptoEncrypt),

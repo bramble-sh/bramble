@@ -8,6 +8,8 @@ import { registerPlugin } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import {
 	type EncryptedPayload,
+	type KeyFile,
+	type NewFactor,
 	type OpenedVaultBackup,
 	type PasskeyAssertion,
 	type PasskeyImportResult,
@@ -20,6 +22,7 @@ import {
 import { bytesToBase64 } from "@core/util/bytes";
 import type { ScrubOutcome } from "@core/vault/file-mutations";
 import type { PortableVaultBlob, VaultCrypto } from "@core/wasm";
+import { openedCopiesOf } from "./adapters/opened-copies";
 import { pathFromUri } from "./adapters/paths";
 import { createOuterMemo } from "./outer-memo";
 
@@ -34,8 +37,10 @@ type KdbxEntry = {
  * its absolute path, and the call that deletes it. An export's goes among the staged exports
  * instead (see adapters/export-folder.ts).
  */
-export async function newKdbxFolder(): Promise<{ path: string; release: () => Promise<void> }> {
-	const folder = `open/kdbx-${globalThis.crypto.randomUUID()}`;
+async function newKdbxFolder(
+	vaultId: string | undefined,
+): Promise<{ path: string; release: () => Promise<void> }> {
+	const folder = `${openedCopiesOf(vaultId)}/kdbx-${globalThis.crypto.randomUUID()}`;
 	await Filesystem.mkdir({ path: folder, directory: Directory.Cache, recursive: true });
 	const { uri } = await Filesystem.getUri({ path: folder, directory: Directory.Cache });
 	return {
@@ -58,62 +63,83 @@ interface SealedFileBlobJs {
 	metaIv: string;
 }
 
+/** Names the vault whose key a call uses; without it, the one no open vault has (a join's). */
+type InVault<T = unknown> = T & { vaultId?: string };
+
 interface NativeCryptoPlugin {
 	// File attachments: PATHS cross this bridge, never file bytes. See docs/file-attachments.md.
-	sealFile(o: { srcPath: string; dstPath: string; metaJson: string }): Promise<SealedFileBlobJs>;
+	sealFile(
+		o: InVault<{ srcPath: string; dstPath: string; metaJson: string }>,
+	): Promise<SealedFileBlobJs>;
 	// Writes dstPath only when it removed something. See docs/attachment-metadata-scrubbing.md.
 	scrubFile(o: { srcPath: string; dstPath: string }): Promise<{ outcome: ScrubOutcome }>;
-	resealFileMeta(o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		metaJson: string;
-	}): Promise<{ iv: string; ciphertext: string }>;
-	openFileMeta(o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		metaBlobB64: string;
-		metaIvB64: string;
-	}): Promise<{ value: string }>;
-	openFileToPath(o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		noncePrefixB64: string;
-		srcPath: string;
-		dstPath: string;
-	}): Promise<{ value: number }>;
-	openFileChunk(o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		noncePrefixB64: string;
-		srcPath: string;
-		index: number;
-	}): Promise<{ value: string }>;
+	resealFileMeta(
+		o: InVault<{
+			wrappedFekB64: string;
+			fekIvB64: string;
+			metaJson: string;
+		}>,
+	): Promise<{ iv: string; ciphertext: string }>;
+	openFileMeta(
+		o: InVault<{
+			wrappedFekB64: string;
+			fekIvB64: string;
+			metaBlobB64: string;
+			metaIvB64: string;
+		}>,
+	): Promise<{ value: string }>;
+	openFileToPath(
+		o: InVault<{
+			wrappedFekB64: string;
+			fekIvB64: string;
+			noncePrefixB64: string;
+			srcPath: string;
+			dstPath: string;
+		}>,
+	): Promise<{ value: number }>;
+	openFileChunk(
+		o: InVault<{
+			wrappedFekB64: string;
+			fekIvB64: string;
+			noncePrefixB64: string;
+			srcPath: string;
+			index: number;
+		}>,
+	): Promise<{ value: string }>;
 	/** A byte range of a file, base64: Capacitor's Filesystem only reads whole files. */
 	readFileRange(o: { path: string; offset: number; length: number }): Promise<{ value: string }>;
 	replaceFile(o: { from: string; to: string }): Promise<void>;
-	isLocked(): Promise<{ value: boolean }>;
+	isLocked(o: InVault): Promise<{ value: boolean }>;
+	/** Closes every vault. */
 	lock(): Promise<void>;
-	generateVek(): Promise<void>;
-	unlockWithVek(o: { vekB64: string }): Promise<void>;
-	exportVek(): Promise<{ value: string }>;
-	rotateVek(): Promise<void>;
+	closeVault(o: InVault): Promise<void>;
+	openVaults(): Promise<{ values: string[] }>;
+	generateVek(o: InVault): Promise<void>;
+	unlockWithVek(o: InVault<{ vekB64: string }>): Promise<void>;
+	exportVek(o: InVault): Promise<{ value: string }>;
+	rotateVek(o: InVault): Promise<void>;
 	generateSalt(): Promise<{ value: string }>;
 	generateSlotId(): Promise<{ value: string }>;
-	wrapVekPassword(o: {
-		password: string;
-		saltB64: string;
-		slotIdB64: string;
-		magicVersionB64: string;
-	}): Promise<PasswordSlotBlob>;
-	unwrapVekPassword(o: {
-		password: string;
-		saltB64: string;
-		slotIdB64: string;
-		verifierB64: string;
-		wrapIvB64: string;
-		wrappedVekB64: string;
-		magicVersionB64: string;
-	}): Promise<{ value: boolean }>;
+	wrapVekPassword(
+		o: InVault<{
+			password: string;
+			saltB64: string;
+			slotIdB64: string;
+			magicVersionB64: string;
+		}>,
+	): Promise<PasswordSlotBlob>;
+	unwrapVekPassword(
+		o: InVault<{
+			password: string;
+			saltB64: string;
+			slotIdB64: string;
+			verifierB64: string;
+			wrapIvB64: string;
+			wrappedVekB64: string;
+			magicVersionB64: string;
+			sameTry?: boolean;
+		}>,
+	): Promise<{ value: boolean }>;
 	verifyPasswordSlot(o: {
 		password: string;
 		saltB64: string;
@@ -121,67 +147,105 @@ interface NativeCryptoPlugin {
 		verifierB64: string;
 		magicVersionB64: string;
 	}): Promise<{ value: boolean }>;
-	wrapVekWebauthn(o: {
-		hmacSecretB64: string;
-		slotIdB64: string;
-		magicVersionB64: string;
-	}): Promise<PasswordSlotBlob>;
-	unwrapVekWebauthn(o: {
-		hmacSecretB64: string;
-		slotIdB64: string;
-		verifierB64: string;
-		wrapIvB64: string;
-		wrappedVekB64: string;
-		magicVersionB64: string;
-	}): Promise<{ value: boolean }>;
+	wrapVekWebauthn(
+		o: InVault<{
+			hmacSecretB64: string;
+			slotIdB64: string;
+			magicVersionB64: string;
+		}>,
+	): Promise<PasswordSlotBlob>;
+	unwrapVekWebauthn(
+		o: InVault<{
+			hmacSecretB64: string;
+			slotIdB64: string;
+			verifierB64: string;
+			wrapIvB64: string;
+			wrappedVekB64: string;
+			magicVersionB64: string;
+		}>,
+	): Promise<{ value: boolean }>;
 	verifyWebauthnSlot(o: {
 		hmacSecretB64: string;
 		slotIdB64: string;
 		verifierB64: string;
 		magicVersionB64: string;
 	}): Promise<{ value: boolean }>;
-	encryptEntry(o: { plaintextJson: string }): Promise<EncryptedPayload>;
-	encryptEntries(o: { plaintextJsons: string[] }): Promise<{ values: EncryptedPayload[] }>;
-	decryptEntry(o: {
-		ciphertext: string;
-		iv: string;
-		wrappedDek: string;
-		dekIv: string;
-	}): Promise<{ value: string }>;
-	decryptEntries(o: {
-		entries: { ciphertext: string; iv: string; wrappedDek: string; dekIv: string }[];
-	}): Promise<{ values: (string | null)[] }>;
-	encryptWithVek(o: { plaintext: string }): Promise<VekEncrypted>;
+	encryptEntry(o: InVault<{ plaintextJson: string }>): Promise<EncryptedPayload>;
+	encryptEntries(o: InVault<{ plaintextJsons: string[] }>): Promise<{ values: EncryptedPayload[] }>;
+	decryptEntry(
+		o: InVault<{
+			ciphertext: string;
+			iv: string;
+			wrappedDek: string;
+			dekIv: string;
+		}>,
+	): Promise<{ value: string }>;
+	decryptEntries(
+		o: InVault<{
+			entries: { ciphertext: string; iv: string; wrappedDek: string; dekIv: string }[];
+		}>,
+	): Promise<{ values: (string | null)[] }>;
+	encryptWithVek(o: InVault<{ plaintext: string }>): Promise<VekEncrypted>;
 	sealPortableVault(o: {
 		entriesJson: string;
 		password: string;
 		magicVersionB64: string;
 	}): Promise<PortableVaultBlob>;
+	twoFactorUnlock(
+		o: InVault<{
+			password: string;
+			payloadB64: string;
+			secretB64: string;
+			sameTry?: boolean;
+		}>,
+	): Promise<{ value: boolean }>;
+	twoFactorPasswordMatches(
+		o: InVault<{
+			password: string;
+			payloadB64: string;
+		}>,
+	): Promise<{ value?: boolean | null }>;
+	twoFactorRekey(
+		o: InVault<{
+			password: string;
+			payloadsB64: string[];
+		}>,
+	): Promise<{ values: (string | null)[] }>;
+	twoFactorMake(
+		o: InVault<{ password: string; factors: NewFactor[] }>,
+	): Promise<{ values: string[] }>;
+	twoFactorKeyFile(o: { text: string }): Promise<KeyFile>;
 	// `value` is null for a wrong password; the bridge drops an undefined, so it is nullable.
 	openPortableVault(o: {
 		password: string;
 		file: PortableVaultBlob;
 		magicVersionB64: string;
 	}): Promise<{ value: string | null }>;
-	openVaultBackup(o: {
-		password: string;
-		file: PortableVaultBlob;
-		magicVersionB64: string;
-		entries: EncryptedPayload[];
-		files: WrappedFileKey[];
-	}): Promise<{ value?: OpenedVaultBackup | null }>;
-	decryptWithVek(o: { ivB64: string; ciphertextB64: string }): Promise<{ value: string }>;
-	mailboxId(o: { groupKeyB64: string }): Promise<{ value: string }>;
-	mailboxSeal(o: {
-		groupKeyB64: string;
-		aad: string;
-		plaintext: string;
-	}): Promise<{ value: string }>;
-	mailboxOpen(o: {
-		groupKeyB64: string;
-		aad: string;
-		sealedB64: string;
-	}): Promise<{ value: string }>;
+	openVaultBackup(
+		o: InVault<{
+			password: string;
+			file: PortableVaultBlob;
+			magicVersionB64: string;
+			entries: EncryptedPayload[];
+			files: WrappedFileKey[];
+		}>,
+	): Promise<{ value?: OpenedVaultBackup | null }>;
+	decryptWithVek(o: InVault<{ ivB64: string; ciphertextB64: string }>): Promise<{ value: string }>;
+	mailboxId(o: InVault<{ groupKeyB64: string }>): Promise<{ value: string }>;
+	mailboxSeal(
+		o: InVault<{
+			groupKeyB64: string;
+			aad: string;
+			plaintext: string;
+		}>,
+	): Promise<{ value: string }>;
+	mailboxOpen(
+		o: InVault<{
+			groupKeyB64: string;
+			aad: string;
+			sealedB64: string;
+		}>,
+	): Promise<{ value: string }>;
 	passkeyMakeCredential(o: { rpId: string; userVerified: boolean }): Promise<PasskeyRegistration>;
 	passkeyGetAssertion(o: {
 		rpId: string;
@@ -199,12 +263,14 @@ interface NativeCryptoPlugin {
 		dir: string;
 	}): Promise<{ entries: KdbxEntry[]; attachments: { path: string; size: number }[] }>;
 	/** Writes the database to `outPath`, each attachment opened natively from its blob path. */
-	saveKdbx4(o: {
-		entriesJson: string;
-		password: string;
-		filesJson: string;
-		outPath: string;
-	}): Promise<{ value: number }>;
+	saveKdbx4(
+		o: InVault<{
+			entriesJson: string;
+			password: string;
+			filesJson: string;
+			outPath: string;
+		}>,
+	): Promise<{ value: number }>;
 
 	// --- sync transport: Noise handshake (KK + XXpsk3) + Nostr (BIP340) ---
 	handshakeGenerateKeypair(): Promise<{ privateKey: string; publicKey: string }>;
@@ -279,39 +345,64 @@ interface NativeCryptoPlugin {
 
 const Native = registerPlugin<NativeCryptoPlugin>("NativeCrypto");
 
-const outer = createOuterMemo({
-	encrypt: (plaintext) => Native.encryptWithVek({ plaintext }),
-	decrypt: async (iv, ciphertext) =>
-		(await Native.decryptWithVek({ ivB64: iv, ciphertextB64: ciphertext })).value,
-});
+const memos = new Map<string | undefined, ReturnType<typeof createOuterMemo>>();
 
-/** A call that can load another key: the memo forgets everything as it starts and as it ends. */
-export function loadingKey<T>(load: () => Promise<T>): Promise<T> {
-	outer.clear();
-	return load().finally(() => outer.clear());
+/** What each vault last sealed or opened of its outer layer: one vault's locking keeps the others'. */
+function outer(vaultId: string | undefined) {
+	let memo = memos.get(vaultId);
+	if (!memo) {
+		memo = createOuterMemo({
+			encrypt: (plaintext) => Native.encryptWithVek({ plaintext, vaultId }),
+			decrypt: async (iv, ciphertext) =>
+				(await Native.decryptWithVek({ ivB64: iv, ciphertextB64: ciphertext, vaultId })).value,
+		});
+		memos.set(vaultId, memo);
+	}
+	return memo;
+}
+
+/** A call that can load another key for the vault: its memo forgets everything as the call starts
+ * and as it ends. */
+export function loadingKey<T>(vaultId: string | undefined, load: () => Promise<T>): Promise<T> {
+	outer(vaultId).clear();
+	return load().finally(() => outer(vaultId).clear());
+}
+
+/** Android counts wrong tries and makes the next one wait (UnlockAttempts.kt). */
+function orUnlockWait(e: unknown): never {
+	const err = e as { code?: string; data?: { waitMs?: unknown } } | null;
+	if (err?.code !== "UNLOCK_WAIT") throw e;
+	throw new UnlockWaitError(Number(err.data?.waitMs) || 0);
 }
 
 // VaultCrypto methods are async here (each crosses the bridge); buildCryptoAdapter
 // awaits them, so the same adapter serves this and the synchronous WASM module.
 const nativeModule: VaultCrypto = {
-	is_locked: async () => (await Native.isLocked()).value,
+	is_locked: async (vaultId) => (await Native.isLocked({ vaultId })).value,
 	lock: () => {
-		outer.clear();
+		for (const memo of memos.values()) memo.clear();
 		return Native.lock();
 	},
-	generate_vek: () => loadingKey(() => Native.generateVek()),
-	unlock_with_vek: (vekB64) => loadingKey(() => Native.unlockWithVek({ vekB64 })),
-	export_vek: async () => (await Native.exportVek()).value,
-	rotate_vek: () => loadingKey(() => Native.rotateVek()),
+	close_vault: (vaultId) => {
+		outer(vaultId).clear();
+		return Native.closeVault({ vaultId });
+	},
+	open_vaults: async () => (await Native.openVaults()).values,
+	generate_vek: (vaultId) => loadingKey(vaultId, () => Native.generateVek({ vaultId })),
+	unlock_with_vek: (vekB64, vaultId) =>
+		loadingKey(vaultId, () => Native.unlockWithVek({ vekB64, vaultId })),
+	export_vek: async (vaultId) => (await Native.exportVek({ vaultId })).value,
+	rotate_vek: (vaultId) => loadingKey(vaultId, () => Native.rotateVek({ vaultId })),
 	generate_salt: async () => (await Native.generateSalt()).value,
 	generate_slot_id: async () => (await Native.generateSlotId()).value,
 
-	wrap_vek_password: (password, saltB64, slotIdB64, magicVersion) =>
+	wrap_vek_password: (password, saltB64, slotIdB64, magicVersion, vaultId) =>
 		Native.wrapVekPassword({
 			password,
 			saltB64,
 			slotIdB64,
 			magicVersionB64: bytesToBase64(magicVersion),
+			vaultId,
 		}),
 	unwrap_vek_password: async (
 		password,
@@ -321,9 +412,11 @@ const nativeModule: VaultCrypto = {
 		wrapIvB64,
 		wrappedVekB64,
 		magicVersion,
+		vaultId,
+		sameTry,
 	) =>
 		(
-			await loadingKey(() =>
+			await loadingKey(vaultId, () =>
 				Native.unwrapVekPassword({
 					password,
 					saltB64,
@@ -332,13 +425,10 @@ const nativeModule: VaultCrypto = {
 					wrapIvB64,
 					wrappedVekB64,
 					magicVersionB64: bytesToBase64(magicVersion),
+					vaultId,
+					sameTry,
 				}),
-			).catch((e: unknown) => {
-				// Android counts wrong tries and makes the next one wait (UnlockAttempts.kt).
-				const err = e as { code?: string; data?: { waitMs?: unknown } } | null;
-				if (err?.code !== "UNLOCK_WAIT") throw e;
-				throw new UnlockWaitError(Number(err.data?.waitMs) || 0);
-			})
+			).catch(orUnlockWait)
 		).value,
 	verify_password_slot: async (password, saltB64, slotIdB64, verifierB64, magicVersion) =>
 		(
@@ -351,11 +441,12 @@ const nativeModule: VaultCrypto = {
 			})
 		).value,
 
-	wrap_vek_webauthn: (hmacSecretB64, slotIdB64, magicVersion) =>
+	wrap_vek_webauthn: (hmacSecretB64, slotIdB64, magicVersion, vaultId) =>
 		Native.wrapVekWebauthn({
 			hmacSecretB64,
 			slotIdB64,
 			magicVersionB64: bytesToBase64(magicVersion),
+			vaultId,
 		}),
 	unwrap_vek_webauthn: async (
 		hmacSecretB64,
@@ -364,9 +455,10 @@ const nativeModule: VaultCrypto = {
 		wrapIvB64,
 		wrappedVekB64,
 		magicVersion,
+		vaultId,
 	) =>
 		(
-			await loadingKey(() =>
+			await loadingKey(vaultId, () =>
 				Native.unwrapVekWebauthn({
 					hmacSecretB64,
 					slotIdB64,
@@ -374,6 +466,7 @@ const nativeModule: VaultCrypto = {
 					wrapIvB64,
 					wrappedVekB64,
 					magicVersionB64: bytesToBase64(magicVersion),
+					vaultId,
 				}),
 			)
 		).value,
@@ -387,13 +480,28 @@ const nativeModule: VaultCrypto = {
 			})
 		).value,
 
-	encrypt_entry: (plaintextJson) => Native.encryptEntry({ plaintextJson }),
-	encrypt_entries: async (plaintextJsons) =>
-		(await Native.encryptEntries({ plaintextJsons })).values,
-	decrypt_entry: async (ciphertext, iv, wrappedDek, dekIv) =>
-		(await Native.decryptEntry({ ciphertext, iv, wrappedDek, dekIv })).value,
-	decrypt_entries: async (entries) => (await Native.decryptEntries({ entries })).values,
-	encrypt_with_vek: (plaintext) => outer.encrypt(plaintext),
+	two_factor_unlock: async (password, payloadB64, secretB64, vaultId, sameTry) =>
+		(
+			await loadingKey(vaultId, () =>
+				Native.twoFactorUnlock({ password, payloadB64, secretB64, vaultId, sameTry }),
+			).catch(orUnlockWait)
+		).value,
+	two_factor_password_matches: async (password, payloadB64, vaultId) =>
+		(await Native.twoFactorPasswordMatches({ password, payloadB64, vaultId })).value,
+	two_factor_rekey: async (password, payloadsB64, vaultId) =>
+		(await Native.twoFactorRekey({ password, payloadsB64, vaultId })).values,
+	two_factor_make: async (password, factors, vaultId) =>
+		(await Native.twoFactorMake({ password, factors, vaultId })).values,
+	two_factor_key_file: (text) => Native.twoFactorKeyFile({ text }),
+
+	encrypt_entry: (plaintextJson, vaultId) => Native.encryptEntry({ plaintextJson, vaultId }),
+	encrypt_entries: async (plaintextJsons, vaultId) =>
+		(await Native.encryptEntries({ plaintextJsons, vaultId })).values,
+	decrypt_entry: async (ciphertext, iv, wrappedDek, dekIv, vaultId) =>
+		(await Native.decryptEntry({ ciphertext, iv, wrappedDek, dekIv, vaultId })).value,
+	decrypt_entries: async (entries, vaultId) =>
+		(await Native.decryptEntries({ entries, vaultId })).values,
+	encrypt_with_vek: (plaintext, vaultId) => outer(vaultId).encrypt(plaintext),
 	// magicVersion crosses the Capacitor bridge as base64: JSON has no byte arrays.
 	seal_portable_vault: (entriesJson, password, magicVersion) =>
 		Native.sealPortableVault({
@@ -409,7 +517,7 @@ const nativeModule: VaultCrypto = {
 				magicVersionB64: bytesToBase64(magicVersion),
 			})
 		).value ?? undefined,
-	open_vault_backup: async (password, file, magicVersion, entries, files) =>
+	open_vault_backup: async (password, file, magicVersion, entries, files, vaultId) =>
 		(
 			await Native.openVaultBackup({
 				password,
@@ -417,14 +525,16 @@ const nativeModule: VaultCrypto = {
 				magicVersionB64: bytesToBase64(magicVersion),
 				entries,
 				files,
+				vaultId,
 			})
 		).value ?? null,
-	decrypt_with_vek: (iv, ciphertext) => outer.decrypt(iv, ciphertext),
-	mailbox_id: async (groupKeyB64) => (await Native.mailboxId({ groupKeyB64 })).value,
-	mailbox_seal: async (groupKeyB64, aad, plaintext) =>
-		(await Native.mailboxSeal({ groupKeyB64, aad, plaintext })).value,
-	mailbox_open: async (groupKeyB64, aad, sealedB64) =>
-		(await Native.mailboxOpen({ groupKeyB64, aad, sealedB64 })).value,
+	decrypt_with_vek: (iv, ciphertext, vaultId) => outer(vaultId).decrypt(iv, ciphertext),
+	mailbox_id: async (groupKeyB64, vaultId) =>
+		(await Native.mailboxId({ groupKeyB64, vaultId })).value,
+	mailbox_seal: async (groupKeyB64, aad, plaintext, vaultId) =>
+		(await Native.mailboxSeal({ groupKeyB64, aad, plaintext, vaultId })).value,
+	mailbox_open: async (groupKeyB64, aad, sealedB64, vaultId) =>
+		(await Native.mailboxOpen({ groupKeyB64, aad, sealedB64, vaultId })).value,
 
 	passkey_make_credential: (rpId, userVerified) =>
 		Native.passkeyMakeCredential({ rpId, userVerified }),
@@ -435,8 +545,8 @@ const nativeModule: VaultCrypto = {
 	passkey_prf_eval: () =>
 		Promise.reject(new Error("passkey PRF runs in the native credential provider")),
 
-	open_kdbx4: async (file, password, keyfile) => {
-		const folder = await newKdbxFolder();
+	open_kdbx4: async (file, password, keyfile, vaultId) => {
+		const folder = await newKdbxFolder(vaultId);
 		try {
 			const opened = await Native.openKdbx4({
 				fileB64: bytesToBase64(file),
@@ -452,36 +562,47 @@ const nativeModule: VaultCrypto = {
 	},
 };
 
+/** An attachment's key is wrapped under its vault's. */
+type OfVault = { vaultId: string };
+
 /** The file-attachment subset of the plugin, for the FileSealer. Paths cross here, not bytes. */
 export const nativeFileCrypto = {
-	sealFile: (o: { srcPath: string; dstPath: string; metaJson: string }) => Native.sealFile(o),
+	sealFile: (o: { srcPath: string; dstPath: string; metaJson: string } & OfVault) =>
+		Native.sealFile(o),
 	scrubFile: (o: { srcPath: string; dstPath: string }) => Native.scrubFile(o),
-	resealFileMeta: (o: { wrappedFekB64: string; fekIvB64: string; metaJson: string }) =>
+	resealFileMeta: (o: { wrappedFekB64: string; fekIvB64: string; metaJson: string } & OfVault) =>
 		Native.resealFileMeta(o),
-	openFileMeta: (o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		metaBlobB64: string;
-		metaIvB64: string;
-	}) => Native.openFileMeta(o),
-	openFileToPath: (o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		noncePrefixB64: string;
-		srcPath: string;
-		dstPath: string;
-	}) => Native.openFileToPath(o),
-	openFileChunk: (o: {
-		wrappedFekB64: string;
-		fekIvB64: string;
-		noncePrefixB64: string;
-		srcPath: string;
-		index: number;
-	}) => Native.openFileChunk(o),
+	openFileMeta: (
+		o: {
+			wrappedFekB64: string;
+			fekIvB64: string;
+			metaBlobB64: string;
+			metaIvB64: string;
+		} & OfVault,
+	) => Native.openFileMeta(o),
+	openFileToPath: (
+		o: {
+			wrappedFekB64: string;
+			fekIvB64: string;
+			noncePrefixB64: string;
+			srcPath: string;
+			dstPath: string;
+		} & OfVault,
+	) => Native.openFileToPath(o),
+	openFileChunk: (
+		o: {
+			wrappedFekB64: string;
+			fekIvB64: string;
+			noncePrefixB64: string;
+			srcPath: string;
+			index: number;
+		} & OfVault,
+	) => Native.openFileChunk(o),
 	readFileRange: (o: { path: string; offset: number; length: number }) => Native.readFileRange(o),
 	replaceFile: (o: { from: string; to: string }) => Native.replaceFile(o),
-	saveKdbx4: (o: { entriesJson: string; password: string; filesJson: string; outPath: string }) =>
-		Native.saveKdbx4(o),
+	saveKdbx4: (
+		o: { entriesJson: string; password: string; filesJson: string; outPath: string } & OfVault,
+	) => Native.saveKdbx4(o),
 };
 export type NativeFileCrypto = typeof nativeFileCrypto;
 
@@ -497,6 +618,8 @@ export function loadNativeCrypto(): Promise<VaultCrypto> {
 // wrap_vek_* / encrypt_with_vek (the EnrollWasm CryptoWasm slice) come for free.
 export const nativeSyncCrypto = {
 	...nativeModule,
+	// A join's key, which has no vault yet (enroll-host.ts).
+	forget_vek: () => nativeModule.close_vault(),
 	handshake_generate_keypair: () => Native.handshakeGenerateKeypair(),
 	handshake_start_initiator: (privB64: string, remotePubB64: string, pskB64?: string) =>
 		Native.handshakeStartInitiator({

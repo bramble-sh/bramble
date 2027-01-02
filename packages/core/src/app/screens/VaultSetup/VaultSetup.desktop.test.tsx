@@ -8,7 +8,7 @@ import { type Platform, PlatformProvider } from "../../../context/PlatformContex
 import { initialSetupMode } from "./types";
 import { VaultSetup, type VaultSetupMode } from "./VaultSetup";
 
-// Option B from the design: a card above today's tabs for people who already use the desktop app.
+// Option B from the design: a card above the choices for people who already use the desktop app.
 
 const h = vi.hoisted(() => ({
 	/** The desktop's invite, once claimed; null before. */
@@ -93,23 +93,26 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe("the desktop link on the setup screen", () => {
-	it("offers to link the desktop app above the tabs", () => {
-		const onModeChange = mount(withLink, "create");
+	it("offers to link the desktop app above the choices", () => {
+		const onModeChange = mount(withLink, "choose");
 		expect(screen.getByText(/using bramble desktop\?/i)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: /^link$/i }));
 		expect(onModeChange).toHaveBeenCalledWith("desktop");
 	});
 
 	it("is not offered where there is no desktop app to link", () => {
-		mount(withoutLink, "create");
+		mount(withoutLink, "choose");
 		expect(screen.queryByText(/using bramble desktop\?/i)).toBeNull();
+		cleanup();
+		mount(withoutLink, "desktop");
+		expect(screen.getByRole("heading", { name: "Add a vault" })).toBeTruthy();
 	});
 
-	it("shows the link card in desktop mode, with a way back to the tabs", () => {
+	it("shows the link card in desktop mode, with a way back to the choices", () => {
 		const onModeChange = mount(withLink, "desktop");
 		expect(screen.getByText(/connect a browser/i)).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: /back/i }));
-		expect(onModeChange).toHaveBeenCalledWith("create");
+		expect(onModeChange).toHaveBeenCalledWith("choose");
 	});
 
 	it("hands over to the host once the desktop's vault has arrived", async () => {
@@ -198,7 +201,7 @@ describe("the desktop link on the setup screen", () => {
 			const onModeChange = mount(withLink, "desktop");
 			fireEvent.click(screen.getByRole("button", { name: /back/i }));
 			await waitFor(() => expect(h.calls).toContain("abandon"));
-			expect(onModeChange).toHaveBeenCalledWith("create");
+			expect(onModeChange).toHaveBeenCalledWith("choose");
 		} finally {
 			h.invite = null;
 		}
@@ -220,6 +223,6 @@ describe("the desktop link on the setup screen", () => {
 
 	it("comes back to the link card after the permission reload", () => {
 		expect(initialSetupMode("?setup=desktop")).toBe("desktop");
-		expect(initialSetupMode("")).toBe("create");
+		expect(initialSetupMode("")).toBe("choose");
 	});
 });

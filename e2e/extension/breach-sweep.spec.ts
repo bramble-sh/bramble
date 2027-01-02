@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "./fixtures";
-import { addLogin, createVault, openPopup, seedExampleLogin } from "./helpers";
+import { addLogin, createVault, NOT_IN_A_BREACH, openPopup, seedExampleLogin } from "./helpers";
 
 // Logins saved while breach checks were off used to stay unchecked until each was opened, so the
 // At Risk count said nothing about them. Turning checks on now checks them in the background.
@@ -17,7 +17,7 @@ test("turning on breach checks checks logins nobody opened", async ({ context, e
 			return route.fulfill({ status: 204, headers: cors });
 		const prefix = new URL(route.request().url()).pathname.split("/").pop() ?? "";
 		prefixes.push(prefix);
-		const body = leaked.startsWith(prefix) ? `${leaked.slice(5)}:42\r\n` : "";
+		const body = leaked.startsWith(prefix) ? `${leaked.slice(5)}:42\r\n` : NOT_IN_A_BREACH;
 		return route.fulfill({ status: 200, headers: cors, contentType: "text/plain", body });
 	});
 

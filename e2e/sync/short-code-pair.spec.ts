@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { dammDigit } from "../../packages/core/src/sync/short-code";
 import { popupUrl } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -15,12 +17,12 @@ import {
 	useLocalRelay,
 } from "./fixtures";
 
-// A computer joins by typing the 16-digit code under the QR (docs/short-pairing-code.md). Only the
+// A computer joins by typing the 16-digit code (docs/short-pairing-code.md). Only the
 // inviter sets the relay: the short code names it after @.
 
 const MISMATCH = "That code didn't work. Check it and try again.";
 const WRONG_TRY = "A wrong code was entered on another device.";
-const WITHDRAWN = "Too many wrong tries. Scan the QR code, or generate a new code.";
+const WITHDRAWN = "Too many wrong tries. The code below has changed.";
 
 type ExtensionPeer = Peer & { extensionId: string };
 
@@ -53,8 +55,8 @@ async function enterWrongCode(joiner: Page, code: string): Promise<void> {
 }
 
 async function approve(inviter: Page, joiner: Page): Promise<void> {
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 	await expect(joiner.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 		timeout: 90_000,
 	});
@@ -87,7 +89,7 @@ test("a wrong code, then the right one", async ({ ext, ext2 }) => {
 	await approve(ext.page, ext2.page);
 });
 
-test("five wrong codes withdraw the short code, and the QR's code still pairs", async ({
+test("five wrong codes withdraw the short code, and the full code still pairs", async ({
 	ext,
 	ext2,
 }) => {

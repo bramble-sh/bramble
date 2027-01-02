@@ -17,6 +17,7 @@ import { usePrefs } from "../../hooks/usePrefs";
 import { useVaultActions, useVaultState } from "../../hooks/useVault";
 import type { FileRecord } from "../../sync";
 import type { FileTransferStatus } from "../../sync/transport/blob-sync";
+import { errorMessage } from "../../util/error-message";
 import {
 	type AttachInput,
 	AttachmentEntryGoneError,
@@ -243,7 +244,7 @@ function AttachmentRow({
 						try {
 							setShown((await openFile(record)) === "shown");
 						} catch (e) {
-							setError((e as Error).message);
+							setError(errorMessage(e));
 						} finally {
 							setOpening(false);
 						}
@@ -269,7 +270,7 @@ function AttachmentRow({
 						try {
 							await saveFile(record);
 						} catch (e) {
-							setError((e as Error).message);
+							setError(errorMessage(e));
 						} finally {
 							setSaving(false);
 						}
@@ -287,7 +288,7 @@ function AttachmentRow({
 				confirmLabel={<Trans>Remove</Trans>}
 				busyLabel={<Trans>Removing…</Trans>}
 				onConfirm={() => detachFile(record.id)}
-				onError={(e) => setError((e as Error).message)}
+				onError={(e) => setError(errorMessage(e))}
 				trigger={(arm) => (
 					<Button
 						variant="ghost"
@@ -324,7 +325,7 @@ export function useAttach() {
 				? t`Files over ${LIMIT_MB} MB can't be attached.`
 				: err instanceof AttachmentEntryGoneError
 					? t`This entry was deleted on another device, so the file wasn't attached.`
-					: (err as Error).message,
+					: errorMessage(err),
 		[t],
 	);
 	// Every attach a user makes follows the vault's Scrub metadata setting.
@@ -464,7 +465,7 @@ function AttachButton({ entryId }: { entryId: string }) {
 						try {
 							picked = await pick();
 						} catch (err) {
-							setError((err as Error).message);
+							setError(errorMessage(err));
 							return;
 						}
 						if (picked) await attach({ ...picked, entryId });

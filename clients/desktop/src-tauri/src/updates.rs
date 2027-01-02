@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::update_log;
+use crate::{files, update_log};
 
 /// The plugin's progress events, in the same shape, so the webview's handler is unchanged.
 #[derive(Clone, Serialize)]
@@ -31,7 +31,16 @@ pub async fn updates_install(
     app: tauri::AppHandle,
     on_event: Channel<DownloadEvent>,
 ) -> Result<bool, String> {
-    let updater = app.updater().map_err(|e| e.to_string())?;
+    let exiting = app.clone();
+    let updater = app
+        .updater_builder()
+        // On Windows installing ends this process without the exit handler (lib.rs).
+        .on_before_exit(move || {
+            files::sweep(None);
+            exiting.cleanup_before_exit();
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
     let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
         return Ok(false);
     };

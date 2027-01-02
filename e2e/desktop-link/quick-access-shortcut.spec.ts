@@ -3,7 +3,7 @@ import { desk, expect, test } from "./fixtures";
 // Quick Access's shortcut lives in Rust: the global registration, the stored choice and the tray's
 // label (#227). Each change is a real system-wide registration, so this spec has its own app, uses
 // keys nothing else on the machine is likely to hold, and leaves the shortcut off.
-test.use({ ownApp: true });
+test.use({ ownApp: "quick-access-shortcut" });
 
 const invoke = <T = unknown>(cmd: string, args: Record<string, unknown> = {}) =>
 	desk<T>(

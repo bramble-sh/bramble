@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { checkScripts, SCRIPT_POLICY } from "../packages/site/src/script-policy.ts";
 
 // The apps read their update manifests from updates/ on GitHub (updates/README.md). Installs from
 // before that still ask bramble.sh, so the site serves copies at the old paths.
@@ -35,7 +36,8 @@ export default defineConfig({
 	build: { format: "file", assets: "_app" },
 	// Astro 7's default ("jsx") drops the space where a line of text wraps onto a tag.
 	compressHTML: true,
-	integrations: [mdx(), updateManifests],
+	integrations: [mdx(), updateManifests, checkScripts],
+	security: { csp: SCRIPT_POLICY },
 	markdown: {
 		shikiConfig: { themes: { light: "github-light", dark: "github-dark" }, wrap: true },
 	},

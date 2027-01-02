@@ -20,6 +20,7 @@ import type {
 	SyncedSettings,
 	Tombstone,
 } from "./entries-payload";
+import { entryVersionKey, sealOf } from "./entry-version";
 import { compareHlc, type Hlc } from "./hlc";
 import { liveRecords, mergeReplicas, type ReplicaState, replicaFrom } from "./merge";
 import { unlockKeyPrecedence } from "./unlock-key-merge";
@@ -189,6 +190,33 @@ export function mergeEntriesPayload(a: EntriesPayload, b: EntriesPayload): Entri
 		...(files.length > 0 ? { files } : {}),
 		...(fileTombstones.length > 0 ? { fileTombstones } : {}),
 		...(fileCascades.length > 0 ? { fileCascades } : {}),
+	};
+}
+
+/**
+ * `p` with the seals `disk` has for every version and attachment both hold. A key change (Rotate
+ * secret, Pair again) seals each again at the stamp it has, which a merge takes for the same copy,
+ * so one read before the change would put back seals the new key doesn't open.
+ */
+export function withSealsOf(disk: EntriesPayload, p: EntriesPayload): EntriesPayload {
+	const versions = new Map(
+		[...disk.entries, ...(disk.conflicts ?? [])].map((e) => [entryVersionKey(e), e]),
+	);
+	const files = new Map((disk.files ?? []).map((f) => [f.id, f]));
+	const version = (e: EncryptedEntry): EncryptedEntry => {
+		const held = versions.get(entryVersionKey(e));
+		return held ? { ...e, ...sealOf(held) } : e;
+	};
+	const file = (f: FileRecord): FileRecord => {
+		const held = files.get(f.id);
+		// The same sealed bytes, so the same key, whatever the file has been renamed to.
+		return held?.hash === f.hash ? { ...f, wrappedFek: held.wrappedFek, fekIv: held.fekIv } : f;
+	};
+	return {
+		...p,
+		entries: p.entries.map(version),
+		...(p.conflicts ? { conflicts: p.conflicts.map(version) } : {}),
+		...(p.files ? { files: p.files.map(file) } : {}),
 	};
 }
 

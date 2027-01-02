@@ -26,3 +26,7 @@ export const CORNER_HANDOFF_KEY = "cornerPrompt.handoff";
 /** The browser window the pop-out was opened from, then the last one the user moved to while it is
  * open (normal-window.ts). Firefox can't name it any other way once the pop-out has focus. */
 export const POPOUT_ANCHOR_KEY = "popout.anchorWindowId";
+
+/** Where the normal popup stashes its current route, search text included, so one closed and opened
+ * again resumes there. Dropped on lock, and it never outlives the browser session. */
+export const POPUP_ROUTE_KEY = "popup.route";

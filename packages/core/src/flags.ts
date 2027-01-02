@@ -24,6 +24,13 @@ export interface Flags {
 	 * keys under the shared rpID. Off, keys stay on the device that added them, as before, and
 	 * Chrome keeps its implicit rpID for new ones. See docs/security-key-sync.md. */
 	securityKeySync: boolean;
+	/** Offer two-factor for backups, and act on it: off, a backup is the vault's own bytes and no
+	 * two-factor setting is read. Opening a two-factor backup or vault never waits for this. */
+	twoFactor: boolean;
+	/** A vault stays open when another is opened or shown, and autofill offers what every open one
+	 * holds. Off, one is open at a time: switching locks the one left, and opening one closes the
+	 * rest. See docs/multiple-vaults.md, "Keeping several vaults open". */
+	severalVaults: boolean;
 }
 
 export const flags: Flags = flagsJson;
@@ -281,6 +288,8 @@ export const CAPABILITIES = {
 	// Ctrl/Cmd with plus, minus and 0 step Settings' Text size. Desktop only: the extension popup
 	// keeps the browser's own zoom, and phones have no keyboard to speak of.
 	textSizeKeys: { extension: false, mobile: false, desktop: true },
+	// Ctrl/Cmd+L locks the vault, Ctrl/Cmd+S saves the entry being created or edited.
+	vaultShortcuts: { extension: true, mobile: false, desktop: true },
 	// Fetching a site's icon from the site, a setting off by default (docs/entry-icons.md). Every
 	// transport caps a reply's size and time and says where a redirect points.
 	iconFetch: true,

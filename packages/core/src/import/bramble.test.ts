@@ -46,6 +46,7 @@ function fakeDeps(payload: object | null, held: string[] = []) {
 		crypto: {
 			openPortableVault: vi.fn(async () => (payload === null ? null : JSON.stringify(payload))),
 			openVaultBackup,
+			readKeyFile: vi.fn(async () => ({ found: "not-a-key-file" as const, keyId: "", secret: "" })),
 		},
 		describe: vi.fn(async (record: FileRecord) => {
 			if (!record.wrappedFek.startsWith("moved:")) throw new Error("not this vault's key");
@@ -80,7 +81,7 @@ const unlockKey = {
 describe("openBrambleFile", () => {
 	it("takes a portable export's entries as they are", async () => {
 		const { deps, openVaultBackup } = fakeDeps({ entries: [loginEntry("a")] });
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
 		expect(res?.attachments).toBeUndefined();
 		expect(openVaultBackup).not.toHaveBeenCalled();
@@ -89,14 +90,14 @@ describe("openBrambleFile", () => {
 	// null, not a throw, so the dialog can say "wrong password" rather than "corrupt file".
 	it("returns null for a wrong password", async () => {
 		const { deps } = fakeDeps(null);
-		expect(await openBrambleFile(deps, plainFile(), "wrong")).toBeNull();
+		expect(await openBrambleFile(deps, plainFile(), { password: "wrong" })).toBeNull();
 	});
 
 	it("names a file that isn't a .bramble", async () => {
 		const { deps } = fakeDeps({ entries: [] });
-		const err = await openBrambleFile(deps, bytesSource(new Uint8Array([1, 2, 3])), "pw").catch(
-			(e: unknown) => e,
-		);
+		const err = await openBrambleFile(deps, bytesSource(new Uint8Array([1, 2, 3])), {
+			password: "pw",
+		}).catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(BrambleFileError);
 		expect((err as BrambleFileError).reason).toBe("not-a-backup");
 	});
@@ -110,7 +111,7 @@ describe("openBrambleFile", () => {
 			],
 			tombstones: [],
 		});
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported).toEqual([loginEntry("a"), loginEntry("b")]);
 		expect(res?.byType).toEqual({ login: 2 });
 		expect(res?.leftOut).toEqual({ items: 0, attachments: 0 });
@@ -126,7 +127,7 @@ describe("openBrambleFile", () => {
 			],
 			tombstones: [],
 		});
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
 		expect(res?.leftOut?.items).toBe(0);
 	});
@@ -137,14 +138,14 @@ describe("openBrambleFile", () => {
 			entries: [sealedEntry("a", loginEntry("a")), sealedEntry("k", unlockKey)],
 			tombstones: [],
 		});
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
 		expect(res?.leftOut?.items).toBe(1);
 	});
 
 	it("leaves an unlock key out of a portable export, counted as skipped", async () => {
 		const { deps } = fakeDeps({ entries: [loginEntry("a"), unlockKey] });
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
 		expect(res?.byType).toEqual({ login: 1 });
 		expect(res?.skipped).toBe(1);
@@ -154,7 +155,7 @@ describe("openBrambleFile", () => {
 		const newer = { type: "wifi", name: "Home", network: { ssid: "home" } };
 		const bad = { type: "wifi", name: "Bad", customFields: [null] };
 		const { deps } = fakeDeps({ entries: [loginEntry("a"), newer, bad, { type: "card" }, null] });
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a", "Home"]);
 		expect(res?.skipped).toBe(3);
 		expect(res?.warnings).toEqual(["3 item(s) had an unexpected shape and were skipped."]);
@@ -168,7 +169,7 @@ describe("openBrambleFile", () => {
 			],
 			tombstones: [],
 		};
-		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), "pw");
+		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
 		expect(res?.leftOut?.items).toBe(1);
 	});
@@ -176,7 +177,7 @@ describe("openBrambleFile", () => {
 	it("reads a backup's entries as the vault does, so an older shape comes in", async () => {
 		const old = { name: "old", url: "https://example.com", username: "u", password: "p" };
 		const payload = { entries: [sealedEntry("o", old)], tombstones: [] };
-		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), "pw");
+		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), { password: "pw" });
 		expect(res?.imported).toEqual([
 			{ type: "login", name: "old", urls: ["https://example.com"], username: "u", password: "p" },
 		]);
@@ -190,7 +191,7 @@ describe("openBrambleFile", () => {
 			],
 			tombstones: [],
 		};
-		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), "pw");
+		const res = await openBrambleFile(fakeDeps(payload).deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["a"]);
 		expect(res?.leftOut?.items).toBe(1);
 	});
@@ -209,7 +210,7 @@ describe("openBrambleFile", () => {
 			tombstones: [],
 			files: [record],
 		});
-		const res = await openBrambleFile(deps, bytesSource(bytes), "pw");
+		const res = await openBrambleFile(deps, bytesSource(bytes), { password: "pw" });
 		expect(openVaultBackup.mock.calls[0]?.[0].files).toEqual([{ wrappedFek: "wf", fekIv: "fi" }]);
 		const [a] = res?.attachments ?? [];
 		// On the very entry object being imported, so it follows that entry through the import.
@@ -246,7 +247,7 @@ describe("openBrambleFile", () => {
 			tombstones: [],
 			files: records,
 		});
-		const res = await openBrambleFile(deps, bytesSource(bytes), "pw");
+		const res = await openBrambleFile(deps, bytesSource(bytes), { password: "pw" });
 		// Only what can come is handed to the core.
 		expect(openVaultBackup.mock.calls[0]?.[0].files).toHaveLength(2);
 		expect(res?.attachments).toHaveLength(1);
@@ -262,7 +263,7 @@ describe("openBrambleFile", () => {
 			files: [fileRecord({ id: "f", entryId: "gone", hash: hashes[0] })],
 			fileCascades: [{ id: "f", hlc }],
 		});
-		const res = await openBrambleFile(deps, bytesSource(bytes), "pw");
+		const res = await openBrambleFile(deps, bytesSource(bytes), { password: "pw" });
 		expect(res?.attachments).toEqual([]);
 		expect(res?.leftOut).toEqual({ items: 0, attachments: 0 });
 	});
@@ -278,7 +279,7 @@ describe("a backup of this same vault", () => {
 			},
 			["kept"],
 		);
-		const res = await openBrambleFile(deps, plainFile(), "pw");
+		const res = await openBrambleFile(deps, plainFile(), { password: "pw" });
 		expect(res?.imported.map((e) => e.name)).toEqual(["gone"]);
 		expect(res?.alreadyHere).toBe(1);
 		expect(res?.leftOut?.items).toBe(0);
@@ -296,7 +297,7 @@ describe("a backup of this same vault", () => {
 			},
 			["kept"],
 		);
-		const res = await openBrambleFile(deps, bytesSource(bytes), "pw");
+		const res = await openBrambleFile(deps, bytesSource(bytes), { password: "pw" });
 		expect(res?.imported).toEqual([]);
 		expect(res?.attachments?.map((a) => [a.entry, a.name])).toEqual([["kept", "scan.pdf"]]);
 		expect(res?.leftOut).toEqual({ items: 0, attachments: 0 });

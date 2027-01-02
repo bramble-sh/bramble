@@ -57,7 +57,7 @@ Bramble fills logins in Safari and in apps through iOS AutoFill. On iOS 18 and l
 3. Bramble lists this site's logins under the site's name, such as **For example.com**. A row like **Show all items (12 more)** opens the rest of your vault, and the search field finds any login.
 4. Tap a login. Bramble fills the username and password.
 
-On iPhone, Bramble offers a login when one of its websites is the same site, its parent domain or a subdomain. A login for `example.com` shows on `shop.example.com`, but a login for `accounts.example.com` doesn't. This is narrower than the browser extension. Only logins with a password are offered.
+On iPhone, Bramble <Since commit="9613ba1d" on="ios">offers a login when one of its websites is anywhere on the same site, the closest address first. A login for `accounts.example.com` also shows on `shop.example.com`, as in the browser extension.</Since><Until commit="9613ba1d" on="ios">offers a login when one of its websites is the same site, its parent domain or a subdomain. A login for `example.com` shows on `shop.example.com`, but a login for `accounts.example.com` doesn't. This is narrower than the browser extension.</Until> Only logins with a password are offered.
 
 ### Fill and save
 
@@ -65,9 +65,9 @@ If you pick a login that isn't saved for this site, Bramble asks **Save to Bramb
 
 ## Stay unlocked between fills
 
-After you unlock in AutoFill, Bramble stays unlocked there for as long as your **Auto-lock timeout** in **Settings → General**. Within that time, Bramble fills without asking again. Each fill restarts that time, even after the app auto-locks. Locking the app yourself locks AutoFill too.
+After you unlock in AutoFill, Bramble stays unlocked there for as long as your **Auto-lock timeout** in **Settings → General**. Within that time, Bramble fills without asking again. Each fill restarts that time, even after the app auto-locks. Locking the app yourself locks AutoFill too.<Since commit="90c6c1cc" on="ios"> So does restarting your iPhone.</Since>
 
-With **Immediate**, you unlock every time.
+With **Immediate**, you unlock every time.<Since commit="90c6c1cc" on="ios"> With **Until app closes**, AutoFill stays unlocked until you lock Bramble, open Bramble and it's locked, or restart your iPhone.</Since>
 
 ## Show logins above the keyboard
 

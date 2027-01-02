@@ -1,7 +1,6 @@
 import { App as CapacitorApp } from "@capacitor/app";
 import { Device } from "@capacitor/device";
 import { SplashScreen } from "@capacitor/splash-screen";
-import { PREF_AUTOLOCK_MINUTES } from "@core/hooks/usePrefs";
 import {
 	App,
 	OptionsApp,
@@ -11,11 +10,12 @@ import {
 	tryAppBack,
 	useHeldTotpHandoff,
 } from "@core/index";
+import { PREF_AUTOLOCK_MINUTES } from "@core/vault/auto-lock-minutes";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import "@core/styles/index.css";
 import "./styles/mobile.css";
-import { mobileAutofill, startAutofillLockSync } from "./adapters/autofill";
+import { mobileAutofill, startAutofillLockSync, startSeveralVaultsSync } from "./adapters/autofill";
 import { mobileBiometric } from "./adapters/biometric";
 import { mobileClipboard } from "./adapters/clipboard";
 import { mobileCrypto } from "./adapters/crypto";
@@ -29,6 +29,7 @@ import { installSecurityKeys } from "./adapters/security-key";
 import { mobileShell, mobileTarget, registerOpenSetup, resolveAppVersion } from "./adapters/shell";
 import { mobileSlotMarks } from "./adapters/slot-marks";
 import { mobileStorage } from "./adapters/storage";
+import { startKeepingOneOpen } from "./adapters/vault-session";
 import { startAutoLock } from "./auto-lock";
 import { createPendingSaves } from "./autofill-pending";
 import { mobileBackupActivity, startBackupRuns } from "./backup";
@@ -53,6 +54,8 @@ installNativeWebRtc();
 startOpenedCopySweeps();
 // Every app lock ends autofill's keep-unlocked session too.
 startAutofillLockSync();
+startKeepingOneOpen();
+startSeveralVaultsSync();
 // Plaintext a crash left spooled mid-attach. See ./adapters/file-sealer.ts.
 void sweepSealSpools();
 // Exports an app killed with the save dialog open left staged, an emergency code among them,
@@ -113,13 +116,14 @@ function Root() {
 		});
 	}, []);
 
-	// Android hardware / gesture back (github #15): close an open setup/import/restore overlay, else
-	// let the app step its (memory-history) router via tryAppBack, else background the app (Android's
-	// back-at-root norm). iOS has no hardware back, so backButton never fires there.
+	// Android hardware / gesture back (github #15): let what is on screen step back via tryAppBack
+	// (the app's memory-history router, or setup from a form to its choices), else close an open
+	// setup/import overlay, else background the app (Android's back-at-root norm). iOS has no hardware back, so backButton never fires there.
 	useEffect(() => {
 		const sub = CapacitorApp.addListener("backButton", () => {
+			if (tryAppBack()) return;
 			if (viewRef.current !== "app") setView("app");
-			else if (!tryAppBack()) void CapacitorApp.minimizeApp();
+			else void CapacitorApp.minimizeApp();
 		});
 		return () => {
 			void sub.then((h) => h.remove());

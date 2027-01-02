@@ -1,9 +1,10 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { ArrowLeft, ArrowLeftRight, Loader2, ShieldCheck, Upload } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Import, Loader2, ShieldCheck, Upload } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { MAX_ATTACHMENT_BYTES } from "../../../backup/archive";
-import { fileSource } from "../../../backup/restore";
+import type { BackupAsks, BackupKey } from "../../../backup/open-with";
+import { fileSource, type PickFailure, readPickedBackup } from "../../../backup/restore";
 import { usePlatform } from "../../../context/PlatformContext";
 import { importFromOs } from "../../../exchange";
 import { useCryptoErrorMessage } from "../../../hooks/useCryptoErrorMessage";
@@ -31,7 +32,6 @@ import { BrambleFileError, DamagedAttachmentError } from "../../../import/brambl
 import { ParseCrashed, parseOffThread } from "../../../import/parse-off-thread";
 import { tagImport } from "../../../import/tag-import";
 import type { FileRecord } from "../../../sync/entries-payload";
-import { base64ToBytes } from "../../../util/bytes";
 import { splitAlreadyImported } from "../../../vault/entry-identity";
 import {
 	AttachmentEntryGoneError,
@@ -44,13 +44,16 @@ import type { VaultColor } from "../../../vault/vault-colors";
 import { FilePickerRow } from "../../components/FilePickerRow";
 import { DoneMark } from "../../components/GlyphHeader";
 import { LIST_ROW, RowTile } from "../../components/list-row";
+import { StateScreen } from "../../components/StateScreen";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../components/ui/utils";
 import { VaultChoiceList } from "../../components/VaultChoiceList";
+import { leaveVault } from "../../entry-save";
 import { useCanAddFiles } from "../../hooks/useCanAddFiles";
 import { useSetupFinished } from "../../hooks/useSetupFinished";
 import { PasswordCard } from "../VaultSetup/components/PasswordCard";
 import type { VaultSetupFormValues } from "../VaultSetup/types";
+import { BrambleUnlock } from "./components/BrambleUnlock";
 import { Header } from "./components/Header";
 import { KdbxUnlock } from "./components/KdbxUnlock";
 import { ImportEmbedded, Shell } from "./components/Shell";
@@ -76,7 +79,7 @@ const fitsVault = (a: ImportAttachment) =>
 const NOTHING_HELD: EntryData[] = [];
 const NO_FILES: FileRecord[] = [];
 
-/** An import that creates the vault it goes into (vault setup's "Restore or import" tab). */
+/** An import that creates the vault it goes into (vault setup's "Restore or import"). */
 export interface NewVaultImport {
 	/** Vaults exist already: the new one gets a name and a colour, as any added vault does. */
 	adding: boolean;
@@ -131,8 +134,8 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		ready,
 		hasVault,
 		isLocked,
+		opening,
 		vaultOpen,
-		unlock,
 		switchVault,
 		importEntries,
 		openBrambleFile,
@@ -165,6 +168,8 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	const [kdbxPending, setKdbxPending] = useState<{
 		provider: ImportProviderInfo;
 		file: File;
+		/** What opens it, for a .bramble. */
+		asks?: BackupAsks;
 	} | null>(null);
 	// The files an import brings, placed on their entries, and what holds a KeePass import's until
 	// then: they are the database's attachments in the clear, so they go as soon as they are
@@ -211,20 +216,34 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	// source they have already picked. Claims nothing when no transfer is waiting (the normal
 	// case, when the user opened Import themselves), and then the list is exactly right.
 	// Is a transfer waiting? Peeked (not claimed) so the destination can be settled first.
-	// Null until the peek answers, which the claim below waits for: on an app that is already
-	// unlocked the claim would otherwise win the race and import into the restored vault
-	// before we knew to ask which vault the user wanted.
-	const [transferPending, setTransferPending] = useState<boolean | null>(null);
+	// The claim below waits for the answer: on an app that is already unlocked it would
+	// otherwise win the race and import into the restored vault before we knew to ask which
+	// vault the user wanted.
+	const [transferPending, setTransferPending] = useState(false);
 	const [chosenVault, setChosenVault] = useState<string | null>(null);
-	const needsVaultChoice = transferPending === true && vaults.length > 1 && chosenVault === null;
+	const needsVaultChoice = transferPending && vaults.length > 1 && chosenVault === null;
 	useEffect(() => {
 		// Setup picks its own source; a transfer waiting goes to a vault that exists.
 		if (!exchange || into) return;
 		void exchange
 			.hasPendingImport()
 			.then(setTransferPending)
-			.catch(() => setTransferPending(false));
+			.catch(() => {});
 	}, [exchange, into]);
+	// One that comes later, while this screen is open, goes the same way: its vault is asked for.
+	const takeTransfer = useCallback(() => {
+		setChosenVault(null);
+		setTransferPending(true);
+	}, []);
+	// Not over something being read or reviewed: the transfer waits for its card to be tapped.
+	const occupied = useRef(false);
+	occupied.current = busy || result !== null || kdbxPending !== null;
+	useEffect(() => {
+		if (!exchange || into) return;
+		return exchange.onImportAvailable(() => {
+			if (!occupied.current) takeTransfer();
+		});
+	}, [exchange, into, takeTransfer]);
 
 	// Crypto the importers may need: converting a foreign passkey key runs in the Rust core.
 	const identities = useFlag("identityEntries");
@@ -317,15 +336,14 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		}
 	};
 
-	const claimed = useRef(false);
 	useEffect(() => {
 		// The transfer is read against what is loaded, so only once that is the destination: a vault
 		// picked below opens only after the one that was open has locked.
-		if (!exchange || !ready || !vaultOpen || claimed.current) return;
-		// Wait for the peek, then for the destination if one has to be chosen.
-		if (transferPending === null || needsVaultChoice) return;
+		if (!exchange || !ready || !vaultOpen) return;
+		// Only one known to be waiting, and once its destination is settled.
+		if (!transferPending || needsVaultChoice) return;
 		if (chosenVault !== null && chosenVault !== activeId) return;
-		claimed.current = true;
+		setTransferPending(false);
 		void (async () => {
 			setBusy(true);
 			try {
@@ -387,7 +405,7 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	});
 
 	// Wait for hydration before rendering, else we flash the wrong state.
-	if (!ready) {
+	if (!ready || opening) {
 		return (
 			<Shell onClose={onClose}>
 				<div className="flex justify-center py-12">
@@ -406,10 +424,12 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 			<Shell onClose={onClose}>
 				<Header subtitle={t`Choose the vault these items should go into`} />
 				<VaultChoiceList
-					onSelect={(id) => {
+					onSelect={async (id) => {
 						setChosenVault(id);
+						if (id === activeId) return;
 						// Lock the open vault first, so nothing is read against it.
-						if (id !== activeId) void switchVault(id).catch(() => setChosenVault(null));
+						const left = await leaveVault(() => switchVault(id)).catch(() => false);
+						if (!left) setChosenVault(null);
 					}}
 				/>
 			</Shell>
@@ -419,20 +439,19 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	if (!hasVault && !into) {
 		return (
 			<Shell onClose={onClose}>
-				<Header subtitle={t`You need a vault before you can import into it`} />
-				<div className="text-center space-y-4">
-					<p className="text-sm text-muted-foreground">
-						<Trans>Set up your {shell.appName} vault first, then come back to import.</Trans>
-					</p>
-					<Button
-						variant="primary"
-						size="none"
-						onClick={() => window.location.assign(window.location.pathname)}
-						className="px-5 py-2.5 text-sm"
-					>
-						<Trans>Set up a vault</Trans>
-					</Button>
-				</div>
+				<StateScreen
+					icon={Import}
+					title={<Trans>You need a vault first</Trans>}
+					text={<Trans>Set up your {shell.appName} vault, then come back to import.</Trans>}
+					actions={
+						<Button
+							variant="primary"
+							onClick={() => window.location.assign(window.location.pathname)}
+						>
+							<Trans>Set up a vault</Trans>
+						</Button>
+					}
+				/>
 			</Shell>
 		);
 	}
@@ -482,7 +501,18 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		);
 	}
 
-	if (isLocked && !into) return <UnlockGate onUnlock={unlock} />;
+	if (isLocked && !into) return <UnlockGate />;
+
+	const brambleFailure = (reason: PickFailure) => {
+		switch (reason) {
+			case "damaged":
+				return t`This backup can't be read. It may be damaged, or not a Bramble backup.`;
+			case "no-way-in":
+				return t`This backup has no master password or emergency code, so it can't be opened here.`;
+			case "not-a-backup":
+				return t`That doesn't look like a Bramble export (.bramble) file.`;
+		}
+	};
 
 	const onFile = async (p: ImportProviderInfo, file: File | undefined) => {
 		if (!file) return;
@@ -501,7 +531,16 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 			}
 			// Encrypted .kdbx or .bramble: keep the file, collect the password in the next step.
 			if (p.needsCredential) {
-				setKdbxPending({ provider: p, file });
+				let asks: BackupAsks | undefined;
+				if (p.id === "bramble") {
+					const read = await readPickedBackup(fileSource(file));
+					if (!read.ok) {
+						setError(brambleFailure(read.reason));
+						return;
+					}
+					asks = read.picked.asks;
+				}
+				setKdbxPending({ provider: p, file, asks });
 				return;
 			}
 			const raw = p.reads === "text" ? await file.text() : new Uint8Array(await file.arrayBuffer());
@@ -544,6 +583,10 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		setError(null);
 		setBusy(true);
 		try {
+			if (!into && vaults.length > 1 && (await exchange.hasPendingImport())) {
+				takeTransfer();
+				return;
+			}
 			const res = await importFromOs(exchange, parserContext);
 			if (!res) {
 				setError(
@@ -567,15 +610,12 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		}
 	};
 
-	// Open the pending .kdbx in WASM, then preview. Throws a friendly message
-	// (caught by KdbxUnlock) so a wrong password keeps the user on this step.
-	const openKdbxAndPreview = async (password: string, keyfileB64?: string) => {
+	// Open the pending file in WASM, then preview. Throws a friendly message (caught by
+	// KdbxUnlock or BrambleUnlock) so a wrong password keeps the user on this step.
+	const openPending = async (open: () => Promise<ImportResult>) => {
 		if (!kdbxPending) return;
 		try {
-			const res =
-				kdbxPending.provider.id === "bramble"
-					? await openBramble(password)
-					: await openKdbxFile(password, keyfileB64);
+			const res = await open();
 			// A backup of this vault may bring nothing but files, or nothing it doesn't already have.
 			if (res.imported.length === 0 && !res.alreadyHere && !res.attachments?.length) {
 				throw new Error(t`No importable items were found in this database.`);
@@ -589,13 +629,17 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 		setKdbxPending(null);
 	};
 
-	const openKdbxFile = async (password: string, keyfileB64?: string) => {
+	const openKdbxFile = async (password: string, keyfile?: File) => {
 		if (!kdbxPending) throw new Error("no pending file");
+		if (keyfile && keyfile.size > MAX_IMPORT_FILE_BYTES) {
+			const sizeMb = (keyfile.size / 1024 / 1024).toFixed(1);
+			throw new Error(t`This key file is too large (${sizeMb} MB; max ${MAX_IMPORT_FILE_MB} MB).`);
+		}
 		try {
 			const opened = await crypto.openKdbx({
 				file: new Uint8Array(await kdbxPending.file.arrayBuffer()),
 				password,
-				keyfile: keyfileB64 ? base64ToBytes(keyfileB64) : undefined,
+				keyfile: keyfile?.size ? new Uint8Array(await keyfile.arrayBuffer()) : undefined,
 			});
 			releaseRef.current = opened.release;
 			return await kdbxEntriesToResult(opened, parserContext);
@@ -607,23 +651,23 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	// Bramble's own format: an export, or a full backup, which merges like any other import rather
 	// than becoming a vault of its own. Entries come back already normalized, so unlike every
 	// foreign format there is nothing to map: passkeys and password history ride along untouched.
-	const openBramble = async (password: string): Promise<ImportResult> => {
+	const openBramble = async (key: BackupKey): Promise<ImportResult> => {
 		if (!kdbxPending) throw new Error("no pending file");
 		let res: ImportResult | null;
 		try {
-			res = await openBrambleFile(fileSource(kdbxPending.file), password);
+			res = await openBrambleFile(fileSource(kdbxPending.file), key);
 		} catch (e) {
 			if (!(e instanceof BrambleFileError)) throw e;
-			throw new Error(
-				e.reason === "damaged"
-					? t`This backup can't be read. It may be damaged, or not a Bramble backup.`
-					: e.reason === "no-password"
-						? t`This backup has no master password, so it can't be opened here.`
-						: t`That doesn't look like a Bramble export (.bramble) file.`,
-			);
+			throw new Error(brambleFailure(e.reason));
 		}
 		// null is a wrong password, distinct from a file this can't read at all.
-		if (res === null) throw new Error(t`That password didn't open the file.`);
+		if (res === null) {
+			throw new Error(
+				"emergencyCode" in key
+					? t`Incorrect emergency code`
+					: t`That password didn't open the file.`,
+			);
+		}
 		return res;
 	};
 
@@ -864,20 +908,21 @@ function ImportFlow({ onClose, backupOnly = false, into, leading }: ImportShellP
 	}
 
 	if (kdbxPending) {
-		return (
+		const onBack = () => {
+			setKdbxPending(null);
+			setError(null);
+		};
+		return kdbxPending.asks ? (
+			<BrambleUnlock
+				asks={kdbxPending.asks}
+				onOpen={(key) => openPending(() => openBramble(key))}
+				onBack={onBack}
+			/>
+		) : (
 			<KdbxUnlock
 				providerLabel={kdbxPending.provider.label}
-				passwordLabel={
-					kdbxPending.provider.id === "bramble"
-						? t`Password for the file (a backup's is its master password)`
-						: t`KeePass master password`
-				}
-				allowKeyfile={kdbxPending.provider.id !== "bramble"}
-				onOpen={openKdbxAndPreview}
-				onBack={() => {
-					setKdbxPending(null);
-					setError(null);
-				}}
+				onOpen={(password, keyfile) => openPending(() => openKdbxFile(password, keyfile))}
+				onBack={onBack}
 			/>
 		);
 	}

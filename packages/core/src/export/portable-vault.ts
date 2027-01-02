@@ -11,10 +11,10 @@ import type { EntryData } from "../hooks/useVault";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 import { PART_STAMP_FIELDS } from "../vault/parts";
 import {
-	decodeVaultBlob,
 	encodeVaultBlob,
-	findPasswordSlot,
+	type PasswordSlot,
 	SLOT_KIND_PASSWORD,
+	type VaultBlob,
 	verifierPrefix,
 } from "../vault-format";
 import type { PortableVaultBlob } from "../wasm";
@@ -76,25 +76,29 @@ export async function sealPortableVaultFile(
 	});
 }
 
-/** Split .bramble bytes into the pieces the core needs, or null if it isn't one. */
-export function readPortableVaultFile(bytes: Uint8Array): PortableVaultBlob | null {
-	let blob: ReturnType<typeof decodeVaultBlob>;
-	try {
-		blob = decodeVaultBlob(bytes);
-	} catch {
-		return null;
-	}
-	// A vault with no password slot (security-key only) can't be opened by a typed
-	// password, so it isn't readable through this path.
-	const slot = findPasswordSlot(blob);
-	if (!slot) return null;
+type PasswordShapedSlot = Pick<
+	PasswordSlot,
+	"slotId" | "salt" | "verifier" | "wrapIv" | "wrappedVek"
+>;
+
+/** A vault file as the pieces the core opens it from: through a slot that takes a password alone, or
+ * a two-factor slot with its second half. */
+export function portableVaultFile(
+	blob: VaultBlob,
+	slot: PasswordShapedSlot | null,
+	twoFactor?: { payloadB64: string; secretB64: string },
+): PortableVaultBlob {
+	const part = (field: keyof PasswordShapedSlot) => (slot ? bytesToBase64(slot[field]) : "");
 	return {
-		slotId: bytesToBase64(slot.slotId),
-		salt: bytesToBase64(slot.salt),
-		verifier: bytesToBase64(slot.verifier),
-		wrapIv: bytesToBase64(slot.wrapIv),
-		wrappedVek: bytesToBase64(slot.wrappedVek),
+		slotId: part("slotId"),
+		salt: part("salt"),
+		verifier: part("verifier"),
+		wrapIv: part("wrapIv"),
+		wrappedVek: part("wrappedVek"),
 		entriesIv: bytesToBase64(blob.entriesIv),
 		entriesCiphertext: bytesToBase64(blob.entriesCiphertext),
+		...(twoFactor
+			? { twoFactor: { payload: twoFactor.payloadB64, secret: twoFactor.secretB64 } }
+			: {}),
 	};
 }

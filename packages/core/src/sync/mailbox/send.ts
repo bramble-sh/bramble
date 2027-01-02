@@ -92,6 +92,14 @@ export const refusal = (err: unknown): PostOutcome | null =>
 		? err.code
 		: null;
 
+/** A member missed a change, so the catch-up it was last sent no longer covers it: its next request
+ * is answered at once. */
+function forgetCatchUps(state: MailboxState): void {
+	for (const key of Object.keys(state.answered)) {
+		if (key.endsWith("|*")) delete state.answered[key];
+	}
+}
+
 export async function postChanges(
 	ctx: MailboxContext,
 	state: MailboxState,
@@ -111,12 +119,14 @@ export async function postChanges(
 		await uploadNew(ctx, state, parts, to);
 		for (const entries of toPost) {
 			const seq = state.nextSeq;
-			await postOne(
+			const { recipients } = await postOne(
 				ctx,
 				state,
 				{ v: 1, kind: "delta", epoch: state.epoch, seq, entries, roster: local.roster },
 				to,
 			);
+			if (recipients === 0) state.alone = true;
+			if (recipients < to.length) forgetCatchUps(state);
 			state.nextSeq = seq + 1;
 		}
 	} catch (err) {
@@ -130,14 +140,15 @@ export async function postChanges(
 	return "posted";
 }
 
-/** The whole state, split into parts, to `to`. The stored parts' ids. */
+/** The whole state, split into parts, to `to`. The stored parts' ids, and whether that is all of
+ * them: a part for nobody on this server isn't stored. */
 export async function postSnapshot(
 	ctx: MailboxContext,
 	state: MailboxState,
 	local: MailboxEnvelope,
 	to: string[],
 	answers: string | null,
-): Promise<string[]> {
+): Promise<{ ids: string[]; whole: boolean }> {
 	const { parts } = await cutDelta(local.entries, {}, limit(ctx, "partBudget"));
 	// An empty vault still answers, so the request is covered.
 	const all = parts.length > 0 ? parts : [{ entries: [], tombstones: [] }];
@@ -164,7 +175,7 @@ export async function postSnapshot(
 		);
 		if (posted.stored) ids.push(posted.id);
 	}
-	return ids;
+	return { ids, whole: ids.length === all.length };
 }
 
 /** Ask `of`'s sender (or the roster, `of` null) for a snapshot, at most once per requestEveryMs. */
@@ -187,6 +198,8 @@ export async function requestSnapshot(
 	state.requested[key] = ctx.now();
 }
 
+/** Send each requester a snapshot, at most once per requestEveryMs; one that asks sooner waits, since
+ * it may have lost the last answer. */
 export async function answerRequests(
 	ctx: MailboxContext,
 	state: MailboxState,
@@ -197,11 +210,14 @@ export async function answerRequests(
 		// Per request kind: a catch-up answered a minute ago must not block a gap's answer.
 		const key = `${requester}|${of ?? "*"}`;
 		const last = state.answered[key];
-		const due = last === undefined || ctx.now() - last >= limit(ctx, "requestEveryMs");
 		// A requester revoked since it asked is never sent the vault.
-		if (due && members.includes(requester)) {
-			await postSnapshot(ctx, state, local, [requester], of);
-			state.answered[key] = ctx.now();
+		if (members.includes(requester)) {
+			if (last !== undefined && ctx.now() - last < limit(ctx, "requestEveryMs")) continue;
+			const { whole } = await postSnapshot(ctx, state, local, [requester], of);
+			// One that isn't on this server yet got nothing, and asks as soon as it is.
+			if (whole) state.answered[key] = ctx.now();
+			// It has every change posted before, or will ask for them: postChanges needn't send another.
+			if (state.addressed && !state.addressed.includes(requester)) state.addressed.push(requester);
 		}
 		delete state.toAnswer[requester];
 	}
@@ -240,7 +256,7 @@ export async function compact(
 		.map((m) => m.sigKey);
 	if (targets.length === 0) return;
 	const replaced = state.log.map((e) => e.id);
-	const ids = await postSnapshot(ctx, state, local, targets, null);
+	const { ids } = await postSnapshot(ctx, state, local, targets, null);
 	const last = ids.at(-1);
 	if (last === undefined) return;
 	for (let i = 0; i < replaced.length; i += MAX_LIST) {

@@ -19,6 +19,8 @@ export interface RelayRect {
 export interface RelayedAnchor {
 	relayId: string;
 	rect: RelayRect;
+	/** The child frame in this page that the field is in. */
+	frame: HTMLElement;
 }
 
 export interface RelayHost {
@@ -185,7 +187,7 @@ export function installFrameRelay(host: RelayHost): FrameRelay {
 			for (const [id, el] of owners) if (!el.isConnected) owners.delete(id);
 			owners.set(relayId, frameEl);
 		}
-		if (isTop()) anchorCb?.({ relayId: anchor.relayId, rect });
+		if (isTop()) anchorCb?.({ relayId: anchor.relayId, rect, frame: frameEl });
 		else postUp({ __tp: ANCHOR, relayId: anchor.relayId, rect });
 	};
 

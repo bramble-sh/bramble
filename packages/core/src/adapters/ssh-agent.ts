@@ -52,4 +52,7 @@ export interface SshAgentAdapter {
 	answer(id: string, approve: boolean): Promise<void>;
 	/** The requests already waiting, for a window that opened after they were asked. */
 	pending(): Promise<SshAgentRequest[]>;
+	/** The request whose line the unlock screen has up, or none: an unlock allows the server that line
+	 * names, and no other. */
+	shown(id: string | null): Promise<void>;
 }

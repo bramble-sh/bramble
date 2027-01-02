@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { base64ToBytes, bytesToBase64, bytesToHex } from "./util/bytes";
 import {
 	decodeVaultBlob,
 	encodeSlots,
@@ -23,9 +24,11 @@ import {
 	type Slot,
 	type VaultBlob,
 	VERSION,
+	vaultSeal,
 	verifierPrefix,
 	type WebauthnSlot,
 } from "./vault-format";
+import vectors from "./vault-format.vectors.json";
 
 function fillBytes(length: number, base = 0): Uint8Array {
 	const arr = new Uint8Array(length);
@@ -284,11 +287,54 @@ describe("RecoverySlot", () => {
 	});
 });
 
+describe("vaultSeal", () => {
+	const stored = (blob: VaultBlob) => bytesToBase64(encodeVaultBlob(blob));
+
+	it("is the tag the entries end in, however the base64 is padded", () => {
+		for (const length of [32, 33, 34]) {
+			const blob = makeBlob(length);
+			expect(vaultSeal(stored(blob))).toBe(bytesToHex(blob.entriesCiphertext.slice(-16)));
+		}
+	});
+
+	it("stays the same when only the unlock methods change", () => {
+		const blob = makeBlob(40);
+		const rewrapped = { ...blob, slots: [makePasswordSlot(5), makePasswordSlot(9)] };
+		expect(vaultSeal(stored(rewrapped))).toBe(vaultSeal(stored(blob)));
+	});
+
+	it("is null for what is too short to hold one", () => {
+		expect(vaultSeal("")).toBeNull();
+		expect(vaultSeal(bytesToBase64(fillBytes(15)))).toBeNull();
+	});
+});
+
 describe("verifierPrefix", () => {
 	it("returns magic + version", () => {
 		const prefix = verifierPrefix();
 		expect(prefix.length).toBe(MAGIC.length + 1);
 		expect(prefix.subarray(0, MAGIC.length)).toEqual(MAGIC);
 		expect(prefix[MAGIC.length]).toBe(VERSION);
+	});
+});
+
+// Files every reader of the format must agree on; core-rust's vault_file.rs (Android) runs them too.
+describe("vault-format.vectors.json", () => {
+	const base64 = (v: unknown) => (v instanceof Uint8Array ? bytesToBase64(v) : v);
+
+	it.each(vectors.cases)("$name", ({ file, reads }) => {
+		const bytes = base64ToBytes(file);
+		if (!reads) {
+			expect(() => decodeVaultBlob(bytes)).toThrow();
+			return;
+		}
+		const blob = decodeVaultBlob(bytes);
+		expect({
+			slots: blob.slots.map((slot) =>
+				Object.fromEntries(Object.entries(slot).map(([k, v]) => [k, base64(v)])),
+			),
+			entriesIv: base64(blob.entriesIv),
+			entriesCiphertext: base64(blob.entriesCiphertext),
+		}).toEqual(reads);
 	});
 });

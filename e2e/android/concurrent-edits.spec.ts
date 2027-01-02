@@ -11,7 +11,7 @@ import {
 	openEntry,
 	saveForm,
 } from "../sync/entry-edits";
-import { fullCode } from "../sync/fixtures";
+import { APPROVE, APPROVE_QUESTION, createVault, fullCode } from "../sync/fixtures";
 import { adbReverse, attachApp, expect, stopApp, test } from "./fixtures";
 
 // The concurrent-edit scenarios of e2e/sync/concurrent-edits.spec.ts with the real app on a device
@@ -45,11 +45,7 @@ async function invite(): Promise<{ inviter: Inviter; code: string }> {
 	await page.locator("#root").waitFor();
 	const inviter = { context, page, extensionId, profileDir };
 
-	const pw = page.locator('input[type="password"]');
-	await pw.nth(0).fill(STRONG_PW);
-	await pw.nth(1).fill(STRONG_PW);
-	await page.getByRole("button", { name: "Create vault" }).click();
-	await page.getByRole("button", { name: /I've saved it/i }).click();
+	await createVault(page, STRONG_PW);
 	await page.goto(popupUrl(extensionId));
 	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
 	for (const name of [APART, SAME, FORM]) await addLogin(page, name);
@@ -85,15 +81,15 @@ async function join(device: Page, inviter: Page, code: string): Promise<void> {
 	const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
 	await expect(picker.or(switchLink).first()).toBeVisible();
 	if (!(await picker.isVisible())) await switchLink.click();
-	await device.getByRole("button", { name: /Create new vault/i }).click();
+	await device.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await device.getByRole("button", { name: /Join a device/i }).click();
 	const paste = device.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
 	await device.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 	await device.getByLabel(/Master password/i).fill(STRONG_PW);
 	await device.getByRole("button", { name: /Join vault/i }).click();
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 	await expect(device.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 		timeout: 90_000,
 	});

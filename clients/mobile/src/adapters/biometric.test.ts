@@ -17,7 +17,9 @@ vi.mock("@capacitor/core", () => ({
 	Capacitor: { getPlatform: () => platform.name },
 }));
 
-const loadingKey = vi.hoisted(() => vi.fn((load: () => Promise<unknown>) => load()));
+const loadingKey = vi.hoisted(() =>
+	vi.fn((_vaultId: string, load: () => Promise<unknown>) => load()),
+);
 vi.mock("../native-crypto", async (actual) => ({
 	...(await actual<typeof import("../native-crypto")>()),
 	loadingKey,
@@ -142,7 +144,7 @@ describe("mobileBiometric actions propagate errors", () => {
 	it("unlock is a key load", async () => {
 		native.unlock.mockResolvedValue(undefined);
 		await mobileBiometric.unlock(VID, false);
-		expect(loadingKey).toHaveBeenCalledOnce();
+		expect(loadingKey).toHaveBeenCalledExactlyOnceWith(VID, expect.any(Function));
 	});
 
 	it("unlock surfaces a cancel rather than swallowing it, and reports nothing open", async () => {

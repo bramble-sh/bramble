@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // and it is what lets these tests see the mark/chip/hint at all.
 const h = vi.hoisted(() => ({
 	teardown: null as (() => void) | null,
-	hintShown: 0,
+	hintSeen: 0,
+	/** What the browser's own visibility check reports about the hint. */
+	vouched: true,
 	extensionUrl: "chrome-extension://test/",
 }));
 
@@ -18,6 +20,7 @@ vi.mock("./content-api", () => ({
 vi.mock("./detection", () => ({
 	anchorIsLive: () => true,
 	deepActiveElement: () => document.activeElement,
+	parentAcrossShadow: (el: Element) => el.parentElement,
 }));
 vi.mock("./i18n", () => ({
 	t: (key: string) => key,
@@ -26,6 +29,9 @@ vi.mock("./lifecycle", () => ({
 	onTeardown: (cb: () => void) => {
 		h.teardown = cb;
 	},
+}));
+vi.mock("./visibility-vouch", () => ({
+	vouchVisibility: () => ({ visible: () => h.vouched, stop: () => {} }),
 }));
 
 type Module = typeof import("./affordance");
@@ -81,7 +87,8 @@ beforeEach(async () => {
 	document.body.innerHTML = "";
 	boxes.clear();
 	h.teardown = null;
-	h.hintShown = 0;
+	h.hintSeen = 0;
+	h.vouched = true;
 	h.extensionUrl = "chrome-extension://test/";
 	// jsdom has no layout. A field answers with its box; other elements measure 20px.
 	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -96,8 +103,8 @@ beforeEach(async () => {
 	vi.stubGlobal("requestAnimationFrame", () => 1);
 	vi.stubGlobal("cancelAnimationFrame", () => {});
 	mod = await import("./affordance");
-	mod.affordance.onHintShown(() => {
-		h.hintShown += 1;
+	mod.affordance.onHintSeen(() => {
+		h.hintSeen += 1;
 	});
 });
 
@@ -450,22 +457,94 @@ describe("affordance: the in-field mark", () => {
 		expect(mod.affordance.markRect(field)).toBeNull();
 	});
 
-	it("shows the one-time hint on the field it is asked for, and reports it once", () => {
+	it("shows the one-time hint on the field it is asked for", () => {
 		const user = input(box(10, 20, 200, 40));
 		const pass = input(box(10, 80, 200, 40));
 		mod.affordance.sync([
 			{ field: user, count: 1 },
 			{ field: pass, count: 1 },
 		]);
-		mod.affordance.hint(pass, "Saved logins for this site");
+		expect(mod.affordance.hint(pass, "Saved logins for this site")).toBe(true);
 
 		expect(part(".hint", pass).classList.contains("show")).toBe(true);
 		expect(part(".hint", user).classList.contains("show")).toBe(false);
-		expect(part(".hint-text", pass).textContent).toBe("Saved logins for this site");
-		expect(h.hintShown).toBe(1);
+		expect(part(".hint-text", pass).getAttribute("data-tp-text")).toBe(
+			"Saved logins for this site",
+		);
 
 		vi.advanceTimersByTime(5000);
 		expect(part(".hint", pass).classList.contains("show")).toBe(false);
+	});
+
+	describe("the hint counts as seen", () => {
+		/** The hint up on a field, with a hit test over it answered by `top()`. */
+		function hinted(top: (host: HTMLElement) => Element | null = (host) => host): HTMLElement {
+			const field = input();
+			mod.affordance.show(field, { count: 1 });
+			const host = hostOf(field);
+			Object.defineProperty(document, "elementFromPoint", {
+				configurable: true,
+				value: () => top(host),
+			});
+			boxes.set(part(".hint", field), box(30, 56, 180, 26));
+			mod.affordance.hint(field, "Saved logins for this site");
+			return host;
+		}
+		afterEach(() => {
+			Reflect.deleteProperty(document, "elementFromPoint");
+		});
+
+		it("once it has been in view long enough to read, and only once", () => {
+			hinted();
+			expect(h.hintSeen).toBe(0);
+			vi.advanceTimersByTime(1000);
+			expect(h.hintSeen).toBe(0);
+			vi.advanceTimersByTime(1500);
+			expect(h.hintSeen).toBe(1);
+			vi.advanceTimersByTime(5000);
+			expect(h.hintSeen).toBe(1);
+		});
+
+		it("not when a press elsewhere, or the menu, puts it away before that", () => {
+			hinted();
+			vi.advanceTimersByTime(1000);
+			mod.affordance.dismissHint(document.body);
+			vi.advanceTimersByTime(5000);
+			expect(h.hintSeen).toBe(0);
+			const field = document.querySelector("input")!;
+			mod.affordance.hint(field, "Saved logins for this site");
+			mod.affordance.setExpanded(field);
+			vi.advanceTimersByTime(5000);
+			expect(h.hintSeen).toBe(0);
+		});
+
+		it("when the user has pressed in the field it is on", () => {
+			hinted();
+			mod.affordance.dismissHint(document.querySelector("input"));
+			vi.advanceTimersByTime(2500);
+			expect(h.hintSeen).toBe(1);
+		});
+
+		it("not when the page has faded it, covered it, or keeps it out of the window", () => {
+			hinted().style.opacity = "0";
+			vi.advanceTimersByTime(5000);
+			hinted(() => document.body);
+			vi.advanceTimersByTime(5000);
+			hinted(() => null);
+			vi.advanceTimersByTime(5000);
+			expect(h.hintSeen).toBe(0);
+		});
+
+		it("not while the browser can't call it visible, and from the start once it can", () => {
+			h.vouched = false;
+			hinted();
+			vi.advanceTimersByTime(2500);
+			h.vouched = true;
+			vi.advanceTimersByTime(1500);
+			expect(h.hintSeen).toBe(0);
+			vi.advanceTimersByTime(800);
+			expect(h.hintSeen).toBe(1);
+		});
 	});
 
 	it("takes every mark down in shortcut-only mode", () => {

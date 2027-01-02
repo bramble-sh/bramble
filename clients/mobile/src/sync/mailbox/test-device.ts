@@ -187,17 +187,22 @@ export async function testGroup(
 	});
 }
 
+const apiOn = (d: TestDevice, box: TestMailbox, account?: string) =>
+	mailboxApi({
+		http: fetchTransport,
+		server: { url: box.url, ...(account ? { account } : {}) },
+		signer: d.signer,
+		mailboxId: d.ctx.api.mailboxId,
+	});
+
 /** The device's API rebuilt with another account number, or none, as a changed setting would. */
 export function useAccount(d: TestDevice, box: TestMailbox, account?: string) {
-	d.ctx = {
-		...d.ctx,
-		api: mailboxApi({
-			http: fetchTransport,
-			server: { url: box.url, ...(account ? { account } : {}) },
-			signer: d.signer,
-			mailboxId: d.ctx.api.mailboxId,
-		}),
-	};
+	d.ctx = { ...d.ctx, api: apiOn(d, box, account) };
+}
+
+/** `box` behind the address the device already uses, as a container restarted without its /data. */
+export function swapServer(d: TestDevice, box: TestMailbox, account?: string) {
+	d.ctx = { ...d.ctx, api: { ...apiOn(d, box, account), server: d.ctx.api.server } };
 }
 
 export const login = (name: string): EntryData => ({

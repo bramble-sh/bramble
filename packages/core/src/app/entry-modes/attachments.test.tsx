@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
 	asked: [] as string[][],
 	canSaveFiles: false,
 	saved: [] as string[],
-	saveError: null as Error | null,
+	fileError: null as unknown,
 	scrubPref: true,
 	attached: [] as unknown[],
 	outcome: null as string | null,
@@ -50,15 +50,21 @@ const actions = {
 		return h.status;
 	},
 	describeFile: async () => ({ name: "passport.pdf", mime: "application/pdf" }),
-	openFile: async () => h.presented,
+	openFile: async () => {
+		if (h.fileError) throw h.fileError;
+		return h.presented;
+	},
 	saveFile: async (r: FileRecord) => {
 		h.saved.push(r.hash);
-		if (h.saveError) throw h.saveError;
+		if (h.fileError) throw h.fileError;
 		return true;
 	},
-	detachFile: async () => {},
+	detachFile: async () => {
+		if (h.fileError) throw h.fileError;
+	},
 	attachFile: async (input: unknown) => {
 		h.attached.push(input);
+		if (h.fileError) throw h.fileError;
 		return h.outcome;
 	},
 	pickFile: async () => null,
@@ -116,7 +122,7 @@ beforeEach(() => {
 	h.asked = [];
 	h.canSaveFiles = false;
 	h.saved = [];
-	h.saveError = null;
+	h.fileError = null;
 	h.scrubPref = true;
 	h.attached = [];
 	h.outcome = null;
@@ -139,7 +145,7 @@ describe("saving an attachment", () => {
 	it("says why under the file when a Save fails, and can be tried again", async () => {
 		h.held = new Set([record(1).hash]);
 		h.canSaveFiles = true;
-		h.saveError = new Error("Another save dialog was already open. Try again.");
+		h.fileError = new Error("Another save dialog was already open. Try again.");
 		mount("android");
 		const save = await screen.findByRole("button", { name: "Save attachment" });
 		fireEvent.click(save);
@@ -306,18 +312,37 @@ describe("Firefox, which adds files only once linked to the desktop app", () => 
 	});
 });
 
-describe("scrubbing metadata on attach", () => {
-	const pick = async () => {
-		const input = (await waitFor(() => {
-			const found = document.querySelector('input[type="file"]');
-			if (!found) throw new Error("no file input yet");
-			return found;
-		})) as HTMLInputElement;
-		const file = new File(["x"], "photo.jpg", { type: "image/jpeg" });
-		Object.defineProperty(input, "files", { value: [file], configurable: true });
-		fireEvent.change(input);
-	};
+const pick = async () => {
+	const input = (await waitFor(() => {
+		const found = document.querySelector('input[type="file"]');
+		if (!found) throw new Error("no file input yet");
+		return found;
+	})) as HTMLInputElement;
+	const file = new File(["x"], "photo.jpg", { type: "image/jpeg" });
+	Object.defineProperty(input, "files", { value: [file], configurable: true });
+	fireEvent.change(input);
+};
 
+// The desktop's shell rejects with a plain string.
+describe("a file action refused with a plain string", () => {
+	it.each(["Open attachment", "Save attachment", "Remove attachment", "Attach a file"])(
+		"says why after %s",
+		async (action) => {
+			h.held = new Set([record(1).hash]);
+			h.canSaveFiles = true;
+			h.fileError = "the disk is full";
+			mount("desktop");
+			if (action === "Attach a file") await pick();
+			else fireEvent.click(await screen.findByRole("button", { name: action }));
+			if (action === "Remove attachment") {
+				fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+			}
+			expect(await screen.findByText("the disk is full")).toBeTruthy();
+		},
+	);
+});
+
+describe("scrubbing metadata on attach", () => {
 	it("attach sends the pref", async () => {
 		for (const pref of [false, true]) {
 			h.scrubPref = pref;

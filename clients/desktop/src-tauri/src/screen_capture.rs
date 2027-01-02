@@ -7,11 +7,18 @@ use std::{
 };
 
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{autolock::now_ms, storage, storage::ops};
+use crate::{autolock::now_ms, capture_menu, storage, storage::ops};
 
 const PREF: &str = "pref.screenCaptureBlocked";
+
+/// Sent with when the current pause ends (epoch ms, or 0), whichever menu or window changed it.
+const PAUSED_EVENT: &str = "screen-capture-paused";
+
+/// How long a pause from the menus lasts. Their label names it, and Settings has its own copy
+/// (SCREEN_CAPTURE_PAUSE_MS), so change all three.
+const PAUSE_MS: u64 = 10 * 60_000;
 
 /// What Settings chose this run: 0 not yet, when the stored value rules; 1 allow; 2 block.
 static CHOSEN: AtomicU8 = AtomicU8::new(0);
@@ -25,6 +32,31 @@ fn blocked_by(stored: Option<&Value>) -> bool {
 
 fn secure(blocked: bool, paused_until: u64, now: u64) -> bool {
     blocked && now >= paused_until
+}
+
+/// What the tray and the macOS app menu offer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Offer {
+    /// The setting is off, or this system can't block.
+    Nothing,
+    Pause,
+    /// Paused until then, in ms since the epoch.
+    Resume(u64),
+}
+
+fn offer(blocked: bool, paused_until: u64, now: u64) -> Offer {
+    match (blocked, now < paused_until) {
+        (false, _) => Offer::Nothing,
+        (true, false) => Offer::Pause,
+        (true, true) => Offer::Resume(paused_until),
+    }
+}
+
+pub fn current_offer(app: &AppHandle) -> Offer {
+    if !screen_capture_available() {
+        return Offer::Nothing;
+    }
+    offer(blocked(app), PAUSED_UNTIL.load(Ordering::Relaxed), now_ms())
 }
 
 fn blocked(app: &AppHandle) -> bool {
@@ -47,6 +79,21 @@ pub fn apply(app: &AppHandle) {
             log::warn!("screen capture: {} not updated: {e}", window.label());
         }
     }
+    capture_menu::refresh(app);
+    let _ = app.emit(PAUSED_EVENT, screen_capture_paused_until());
+}
+
+/// "Allow Screenshots for 10 Minutes" in a menu. The window comes up with it: over screen sharing
+/// it was missing until now.
+pub fn pause_from_menu(app: &AppHandle) {
+    screen_capture_pause(app.clone(), PAUSE_MS);
+    crate::lifetime::show_main(app);
+}
+
+/// "Block Screenshots Now" in a menu.
+pub fn end_pause(app: &AppHandle) {
+    PAUSED_UNTIL.store(0, Ordering::Relaxed);
+    apply(app);
 }
 
 #[tauri::command]
@@ -73,10 +120,15 @@ pub fn screen_capture_paused_until() -> u64 {
     }
 }
 
-/// Allow capture for `ms`; returns when that ends, in ms since the epoch.
+/// When a pause of `ms` ends: never later than one from the menus.
+fn pause_end(now: u64, ms: u64) -> u64 {
+    now + ms.min(PAUSE_MS)
+}
+
+/// Allow capture for `ms`, at most `PAUSE_MS`; returns when that ends, in ms since the epoch.
 #[tauri::command]
 pub fn screen_capture_pause(app: AppHandle, ms: u64) -> u64 {
-    let until = now_ms() + ms;
+    let until = pause_end(now_ms(), ms);
     PAUSED_UNTIL.store(until, Ordering::Relaxed);
     apply(&app);
     // Polls the wall clock rather than sleeping `ms`: the monotonic clock a sleep uses stops
@@ -112,5 +164,22 @@ mod tests {
         assert!(secure(true, 1_000, 1_000));
         assert!(secure(true, 0, 5));
         assert!(!secure(false, 0, 5));
+    }
+
+    #[test]
+    fn no_pause_lasts_longer_than_the_menus_say() {
+        assert_eq!(pause_end(5, 1_000), 1_005);
+        assert_eq!(pause_end(5, PAUSE_MS), 5 + PAUSE_MS);
+        assert_eq!(pause_end(5, PAUSE_MS + 1), 5 + PAUSE_MS);
+        assert_eq!(pause_end(5, u64::MAX), 5 + PAUSE_MS);
+    }
+
+    #[test]
+    fn the_menus_offer_a_pause_then_its_end_and_nothing_while_off() {
+        assert_eq!(offer(true, 0, 5), Offer::Pause);
+        assert_eq!(offer(true, 1_000, 999), Offer::Resume(1_000));
+        assert_eq!(offer(true, 1_000, 1_000), Offer::Pause);
+        assert_eq!(offer(false, 0, 5), Offer::Nothing);
+        assert_eq!(offer(false, 1_000, 999), Offer::Nothing);
     }
 }

@@ -6,16 +6,16 @@ import type { PendingSignIn } from "@core/backup/config";
 import { MailboxStatusRecordSchema } from "@core/sync/mailbox";
 import { MembersResponseSchema } from "@core/sync/mailbox/protocol";
 import { SHORT_CODE_UNREACHABLE } from "@core/sync/short-code";
-import { loginHosts } from "@core/vault/autofill-index";
 import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
+import { matchesLogin } from "@core/vault/uri-match";
 import { setWebauthnInterceptionPauser, setWebauthnRpId } from "@core/vault/webauthn-ceremony";
 import { extensionDeviceLabel } from "./browser-name";
 import { reconcileDefaultPasswordManager, setDefaultPasswordManager } from "./browser-saving";
-import { effectivePort, hostnameMatches } from "./dedupe";
+import { registrableDomain } from "./dedupe";
 import { pageBehind } from "./normal-window";
 import { api } from "./platform-api";
 import { isExtensionSender } from "./sender";
-import { ACTIVE_VAULT_SESSION_KEY } from "./session-keys";
+import { ACTIVE_VAULT_SESSION_KEY, POPUP_ROUTE_KEY } from "./session-keys";
 import {
 	PendingEnrollApprovalSchema,
 	SyncEventMsgSchema,
@@ -26,21 +26,26 @@ import { finishView } from "./view-port";
 
 const DETACHED_FLAG = "detached";
 
-/** A tab's http(s) origin, or null for extension pages, about:blank, files, and unparseable urls. */
-function webOrigin(tab: chrome.tabs.Tab | undefined): string | null {
+function webUrl(tab: chrome.tabs.Tab | undefined): string | null {
 	if (!tab?.url) return null;
 	try {
 		const url = new URL(tab.url);
-		return url.protocol === "http:" || url.protocol === "https:" ? url.origin : null;
+		return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
 	} catch {
 		return null;
 	}
 }
 
-// Where the normal popup stashes its current route so a close+reopen (session still
-// unlocked) resumes where it was. chrome.storage.session clears on browser restart, so a
-// stale route never outlives the session that could unlock into it.
-const POPUP_ROUTE_KEY = "popup.route";
+async function currentTabUrl(): Promise<string | null> {
+	try {
+		// Toolbar popup: the page we're acting on is our own window's active tab.
+		const [own] = await api.tabs.query({ active: true, currentWindow: true });
+		// Detached pop-out: its own window holds only this page, so the page is the one behind it.
+		return webUrl(own) ?? webUrl(await pageBehind());
+	} catch {
+		return null;
+	}
+}
 
 // When the passkey provider proxy is attached it intercepts all browser WebAuthn,
 // which would hijack Bramble's own security-key (PRF) unlock. Pause it around our
@@ -66,16 +71,9 @@ const manifest = api.runtime.getManifest();
 // then unlocks in either browser, and a security key's slot can travel to the vault's other devices
 // (docs/security-key-sync.md). Chromium's security keys from before 2026-12 are under the implicit
 // extension-id rpID, so unlock still tries that there (`implicitUsable`); see rpIdFor(). Depends on
-// bramble.sh being covered by host_permissions (<all_urls> today) - narrowing that would break
-// unlock. Needs Chrome M122+ / Firefox 150+.
-// bramble.sh because we OWN it. WebAuthn never verifies ownership of an rpID (there is no DNS or
-// .well-known lookup for a plain rp.id; the check is only "could an origin I have permission for
-// claim this"), so the earlier bramble.app worked despite belonging to someone else. It would
-// still have been wrong: password managers show the rpID to the user as the site a passkey
-// belongs to, so every Bramble key would have listed a stranger's domain. See docs/security-keys.md.
-//
-// The apex, not a subdomain: an rpID can be narrowed later but never widened, so this keeps the
-// door open for bramble.sh itself to share credentials one day.
+// host_permissions covering it and the one before it (<all_urls> today) - narrowing that would break
+// unlock. Needs Chrome M122+ / Firefox 150+. Why this one: docs/security-keys.md, "One rpID for
+// every key".
 // Firefox cannot use its implicit moz-extension:// rpID at all (SecurityError, not a miss), and
 // has no keys registered under one either, so the shared rpID is its only option, for both kinds.
 //
@@ -108,6 +106,7 @@ export const extensionShell: ShellAdapter = {
 	deviceLabel: extensionDeviceLabel,
 	appName: manifest.name,
 	version: manifest.version,
+	saveWaitMs: 10_000,
 	async openSetup(screen?: OptionsScreen) {
 		// openOptionsPage() can't carry a query string; open a targeted screen as a
 		// tab on options.html with ?screen= instead.
@@ -147,29 +146,13 @@ export const extensionShell: ShellAdapter = {
 		return true;
 	},
 	async getCurrentTabOrigin() {
-		try {
-			// Toolbar popup: the page we're acting on is our own window's active tab.
-			const [own] = await api.tabs.query({ active: true, currentWindow: true });
-			// Detached pop-out: its own window holds only this page, so the page is the one behind it.
-			return webOrigin(own) ?? webOrigin(await pageBehind());
-		} catch {
-			return null;
-		}
+		const url = await currentTabUrl();
+		return url ? new URL(url).origin : null;
 	},
 	async matchCurrentTab(logins) {
-		const origin = await this.getCurrentTabOrigin();
-		if (!origin) return [];
-		const page = new URL(origin);
-		const port = effectivePort(page);
-		return logins
-			.filter((l) =>
-				hostnameMatches(
-					{ ...loginHosts(l.urls), subdomainMatch: l.subdomainMatch },
-					page.hostname,
-					port,
-				),
-			)
-			.map((l) => l.id);
+		const pageUrl = await currentTabUrl();
+		if (!pageUrl) return [];
+		return logins.filter((l) => matchesLogin(l, pageUrl, { registrableDomain })).map((l) => l.id);
 	},
 	async popOut(handoff?: PopOutHandoff) {
 		// Background SW owns window creation (so the content script can request it
@@ -208,10 +191,10 @@ export const extensionShell: ShellAdapter = {
 		api.runtime.onMessage.addListener(handler);
 		return () => api.runtime.onMessage.removeListener(handler);
 	},
-	async reportPasskeyVerification(id: string, verified: boolean) {
+	async reportPasskeyVerification(id: string, verified: boolean, vaultId: string | null) {
 		const res = (await api.runtime.sendMessage({
 			type: "PASSKEY_VERIFY_RESULT",
-			payload: { id, verified },
+			payload: { id, verified, vaultId },
 		})) as { data?: { signInAgain?: boolean } } | undefined;
 		return { signInAgain: res?.data?.signInAgain === true };
 	},

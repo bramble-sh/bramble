@@ -21,6 +21,9 @@ export interface SnapshotRecord {
 	/** Snapshots already in the folder when this device began `snapshots`. Deleted once it holds
 	 * `keep` of its own, all of them newer. Absent until a run has listed the folder. */
 	olderSnapshots?: string[];
+	/** Which of those open with the master password alone, once a run has uploaded one that needs a
+	 * second factor: what to offer to delete. Before that, all of them do. */
+	passwordOnly?: string[];
 }
 
 /** Bounds `snapshots` while a folder can't be listed, so nothing is pruned from it, and
@@ -184,6 +187,8 @@ export async function runBackup(
 		vaultId?: string;
 		/** What the target remembered from its last run. */
 		record?: SnapshotRecord;
+		/** The plan's: this one needs a second factor. */
+		twoFactor?: boolean;
 	},
 ): Promise<BackupResult> {
 	const prefix = opts.prefix ?? "bramble";
@@ -254,5 +259,51 @@ export async function runBackup(
 		const own = ownName(scope);
 		await target.sweepIncomplete?.(`${prefix}/`, now, (k) => own.test(k));
 	} catch {}
-	return { key, hash, uploaded: body.size, prunedKeys, record };
+	const passwordOnly = stillPasswordOnly(opts.record, record, key, opts.twoFactor === true);
+	return {
+		key,
+		hash,
+		uploaded: body.size,
+		prunedKeys,
+		record: passwordOnly ? { ...record, passwordOnly } : record,
+	};
+}
+
+/**
+ * Delete snapshots the user chose to, and return the ones that are gone. Only names this vault's
+ * runs give theirs, as a prune does: the record they come from is a plain file on this device.
+ */
+export async function removeSnapshots(
+	target: Pick<BackupTarget, "remove">,
+	keys: string[],
+	scope: Omit<PruneScope, "now">,
+): Promise<string[]> {
+	const name = ownName(scope);
+	const gone: string[] = [];
+	for (const key of keys) {
+		if (!name.test(key)) continue;
+		try {
+			await target.remove(key);
+			gone.push(key);
+		} catch {}
+	}
+	return gone;
+}
+
+/** The older ones that open with the master password alone, where the newest one doesn't. */
+export const passwordOnlyToOffer = (record: SnapshotRecord): string[] =>
+	record.passwordOnly?.includes(record.snapshots?.[0] ?? "") ? [] : (record.passwordOnly ?? []);
+
+/** `passwordOnly` after uploading `key`. Only of what was on record before this run: what a first
+ * listing finds may be another device's, and nothing says what those need. */
+function stillPasswordOnly(
+	was: SnapshotRecord = {},
+	now: SnapshotRecord,
+	key: string,
+	twoFactor: boolean,
+): string[] | undefined {
+	if (!twoFactor && !was.passwordOnly) return undefined;
+	const there = new Set([...(now.snapshots ?? []), ...(now.olderSnapshots ?? [])]);
+	const before = was.passwordOnly ?? [...(was.snapshots ?? []), ...(was.olderSnapshots ?? [])];
+	return [...before, ...(twoFactor ? [] : [key])].filter((k) => there.has(k));
 }

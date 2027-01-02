@@ -11,9 +11,11 @@ import {
 	looksLikeDomain,
 } from "../../../../aliases";
 import { type SaveAliasInput, useAliasProvider } from "../../../../hooks/useAliasProvider";
+import { isPlainHttp } from "../../../../util/url";
 import { AdvancedDisclosure } from "../../../components/ui/advanced-disclosure";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
+import { Notice } from "../../../components/ui/notice";
 import { SelectField } from "../../../components/ui/select-field";
 import { TextField } from "../../../components/ui/text-field";
 import { Section } from "./primitives";
@@ -250,11 +252,14 @@ export function AliasSection() {
 				value={provider}
 				disabled={busy}
 				onChange={(e) => {
-					setProvider(e.target.value as AliasProviderId);
+					const next = e.target.value as AliasProviderId;
+					setProvider(next);
 					// A typed key belongs to the provider it was typed for. Kept across a switch, the
 					// next Check sent it as a credential to the new provider's server and the next blur
 					// saved it there.
 					setApiKey("");
+					// So does the server: the next key would go to it, whoever issued that key.
+					setBaseUrl(next === config?.provider ? (config.baseUrl ?? "") : "");
 					// Options belong to the provider that declared them, so a switch drops them rather
 					// than carrying an Addy domain into a SimpleLogin config.
 					setOptions({});
@@ -472,6 +477,11 @@ export function AliasSection() {
 						</p>
 					</div>
 				</AdvancedDisclosure>
+			)}
+			{descriptor.selfHostable && isPlainHttp(baseUrl.trim()) && (
+				<Notice>
+					<Trans>http:// isn't encrypted. Anyone on the network can read this API key.</Trans>
+				</Notice>
 			)}
 		</Section>
 	);

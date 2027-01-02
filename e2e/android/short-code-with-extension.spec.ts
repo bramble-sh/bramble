@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -10,7 +12,7 @@ import {
 	inviteShort,
 	useLocalRelay,
 } from "../sync/fixtures";
-import { adbReverse, deleteActiveVault, expect, test, toCreateNew } from "./fixtures";
+import { adbReverse, deleteActiveVault, expect, test, toAddVault, toCreateForm } from "./fixtures";
 
 // The short code (docs/short-pairing-code.md) with the app on a real device, both ways round: the
 // inviter seals the full code to the joiner's ML-KEM key, so each direction runs a different half
@@ -32,11 +34,11 @@ async function launchExtension() {
 async function approveMatching(inviter: Page, joiner: Page): Promise<void> {
 	const joinerSas = joiner.locator(".font-mono.tabular-nums");
 	await expect(joinerSas).toBeVisible({ timeout: 90_000 });
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
 	const inviterSas = inviter.locator(".font-mono.tabular-nums");
 	await expect(inviterSas).toHaveText(/^\d{4} \d{4} \d{4}$/);
 	expect(await inviterSas.textContent()).toBe(await joinerSas.textContent());
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await inviter.getByRole("button", { name: APPROVE }).click();
 }
 
 test("the device invites and the extension types the short code", async ({ page: device }) => {
@@ -45,7 +47,7 @@ test("the device invites and the extension types the short code", async ({ page:
 	const joiner = await launchExtension();
 	let created = false;
 	try {
-		await toCreateNew(device);
+		await toCreateForm(device);
 		await device.getByLabel("Vault name").fill(`e2e-short-${Date.now().toString(36)}`);
 		await device.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
 		await device.getByLabel("Confirm master password").fill(STRONG_PW);
@@ -93,7 +95,7 @@ test("the extension invites and the device types the short code", async ({ page:
 		await useLocalRelay(inviter.page);
 		const short = await inviteShort(inviter.page);
 
-		await toCreateNew(device);
+		await toAddVault(device);
 		await device.getByRole("button", { name: /Join a device/i }).click();
 		await enterCode(device, short);
 		await approveMatching(inviter.page, device);

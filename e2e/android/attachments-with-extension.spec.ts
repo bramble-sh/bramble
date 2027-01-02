@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
-import { attachmentRow, optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
-import { fullCode } from "../sync/fixtures";
+import { attachmentRow, optionsUrl, popupUrl, STRONG_PW, savedToList } from "../extension/helpers";
+import { APPROVE, APPROVE_QUESTION, createVault, fullCode } from "../sync/fixtures";
 import { adb, adbReverse, adbShell, expect, test } from "./fixtures";
 
 // An attachment crosses between the extension and the SHIPPED Android app, both ways, over the
@@ -54,11 +54,7 @@ test("an attachment crosses between the extension and the phone, both ways", asy
 
 	try {
 		// --- inviter: a vault with one login, pointed at the local relay, inviting ---
-		const pw = inviter.page.locator('input[type="password"]');
-		await pw.nth(0).fill(STRONG_PW);
-		await pw.nth(1).fill(STRONG_PW);
-		await inviter.page.getByRole("button", { name: "Create vault" }).click();
-		await inviter.page.getByRole("button", { name: /I've saved it/i }).click();
+		await createVault(inviter.page, STRONG_PW);
 		await inviter.page.goto(`${popupUrl(inviter.extensionId)}?detached=1`);
 		await expect(
 			inviter.page.getByRole("button", { name: "Lock vault", exact: true }),
@@ -75,6 +71,7 @@ test("an attachment crosses between the extension and the phone, both ways", asy
 			.first()
 			.fill("hunter2-c0rrect-h0rse");
 		await inviter.page.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(inviter.page);
 		await expect(inviter.page.getByText(NAME)).toBeVisible();
 
 		await inviter.page.getByRole("button", { name: "Settings" }).click();
@@ -96,23 +93,23 @@ test("an attachment crosses between the extension and the phone, both ways", asy
 		const code = await fullCode(inviter.page);
 
 		// --- joiner: the app on the device ---
-		const joinTab = device.getByRole("button", { name: /^Join a device$/i });
-		if (!(await joinTab.isVisible().catch(() => false))) {
+		const join = device.getByRole("button", { name: /^Join a device/i });
+		if (!(await join.isVisible().catch(() => false))) {
 			const picker = device.getByRole("heading", { name: /Choose a vault/i });
 			const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
 			if (!(await picker.isVisible().catch(() => false))) await switchLink.click();
-			await device.getByRole("button", { name: /Create new vault/i }).click();
+			await device.getByRole("button", { name: "Add a vault", exact: true }).click();
 		}
-		await joinTab.click();
+		await join.click();
 		const paste = device.getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
 		await device.getByPlaceholder(/Type the 16-digit code/i).fill(code);
 		await device.getByLabel(/Master password/i).fill(STRONG_PW);
 		await device.getByRole("button", { name: /Join vault/i }).click();
-		await expect(inviter.page.getByText(/Is this your device\?/i)).toBeVisible({
+		await expect(inviter.page.getByText(APPROVE_QUESTION)).toBeVisible({
 			timeout: 90_000,
 		});
-		await inviter.page.getByRole("button", { name: /They match, approve/i }).click();
+		await inviter.page.getByRole("button", { name: APPROVE }).click();
 		await expect(device.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 			timeout: 90_000,
 		});

@@ -1,57 +1,57 @@
 import { Capacitor } from "@capacitor/core";
 import type { ExternalLockCause } from "@core/adapters/crypto";
+import { createVaultSession, keepOneOpen } from "@core/vault/vault-session";
+import type { VaultCrypto } from "@core/wasm";
 import { loadNativeCrypto } from "../native-crypto";
 import { loadWasm } from "../wasm-loader";
 
-// The vault session lifecycle, kept separate from crypto operations. Three signals:
-//  - onExternalLock: the vault was locked from outside the UI flow (app background) —
-//    useVault drops decrypted state and bounces to the unlock screen.
-//  - onExternalChange: a sync merge wrote new entries out-of-band — useVault reloads.
-//  - onVaultStateChange: lock/unlock transitions — the sync runtime starts/stops
-//    roster sync (the VEK is gone while locked, so merges can't decrypt).
-// The crypto adapter reports transitions via markLocked/markUnlocked; it no longer
-// owns this machinery.
+// The vault session lifecycle, kept separate from crypto operations: the crypto adapter and the
+// auto-lock report here, and the UI, sync, mailbox and backups listen (@core/vault/vault-session).
 
-/** "auto" is an auto-lock timeout; "user" is every other lock (the Lock button, a delete). */
-export type LockCause = "user" | "auto";
+const session = createVaultSession();
 
-const lockListeners = new Set<(cause: ExternalLockCause) => void>();
-const changeListeners = new Set<() => void>();
-const stateListeners = new Set<(locked: boolean, cause?: LockCause) => void>();
+export const {
+	onExternalLock,
+	onExternalChange,
+	onVaultStateChange,
+	onVaultOpened,
+	onVaultClosed,
+	opened,
+	closed,
+	changed,
+} = session;
 
-export function onExternalLock(cb: (cause: ExternalLockCause) => void): () => void {
-	lockListeners.add(cb);
-	return () => lockListeners.delete(cb);
-}
-export function onExternalChange(cb: () => void): () => void {
-	changeListeners.add(cb);
-	return () => changeListeners.delete(cb);
-}
-export function onVaultStateChange(cb: (locked: boolean, cause?: LockCause) => void): () => void {
-	stateListeners.add(cb);
-	return () => stateListeners.delete(cb);
+let onScreen: string | null = null;
+
+/** The open vault the user is looking at, null on a locked screen. */
+export const vaultOnScreen = (): string | null => onScreen;
+export function setVaultOnScreen(vaultId: string | null): void {
+	onScreen = vaultId;
 }
 
-/** Reported by the crypto adapter after a successful unlock. */
-export function markUnlocked(): void {
-	for (const fn of stateListeners) fn(false);
-}
-/** Reported by the crypto adapter after a lock. */
-export function markLocked(cause: LockCause = "user"): void {
-	for (const fn of stateListeners) fn(true, cause);
-}
-/** A sync merge wrote new entries out-of-band; tell the UI to reload. */
-export function notifyExternalChange(): void {
-	for (const fn of changeListeners) fn();
-}
+// Native on device (no WASM under Lockdown Mode); WASM only in the dev browser.
+const load = (): Promise<VaultCrypto> =>
+	Capacitor.isNativePlatform() ? loadNativeCrypto() : loadWasm();
 
-/** Auto-lock: lock the wasm, relock the UI (onExternalLock), and signal the transition (stops
- * sync). Distinct from the UI-driven crypto adapter `lock()`. `away` is a lock from leaving the
- * app, whose unlock returns to the screen the user left. */
-export async function lockForLifecycle(cause: ExternalLockCause): Promise<void> {
-	// Native on device (no WASM under Lockdown Mode); WASM only in the dev browser.
-	const crypto = Capacitor.isNativePlatform() ? await loadNativeCrypto() : await loadWasm();
-	await crypto.lock();
-	for (const fn of lockListeners) fn(cause);
-	markLocked("auto");
+export const openVaults = async (): Promise<string[]> => (await load()).open_vaults();
+
+/** With several open vaults turned off, opening one closes the rest. */
+export const startKeepingOneOpen = (): (() => void) =>
+	keepOneOpen(session, {
+		openVaults,
+		closeVault: async (vaultId) => (await load()).close_vault(vaultId),
+	});
+
+/** Close the key a joining device was sent, which has no vault yet. */
+export const dropJoiningKey = async (): Promise<void> => (await load()).close_vault();
+
+/** Auto-lock: close `vaultId`, or every vault without one, and tell the UI and sync. Distinct from
+ * the UI-driven crypto adapter's own. `away` is a lock from leaving the app, whose unlock returns
+ * to the screen the user left. */
+export async function lockForLifecycle(why: ExternalLockCause, vaultId?: string): Promise<void> {
+	const crypto = await load();
+	if (vaultId === undefined) await crypto.lock();
+	else await crypto.close_vault(vaultId);
+	const othersOpen = vaultId !== undefined && (await crypto.open_vaults()).length > 0;
+	closed({ vaultId, othersOpen, cause: "auto", external: why });
 }

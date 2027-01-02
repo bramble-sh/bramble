@@ -4,10 +4,10 @@
 # docs/reproducible-builds.md says why the platform matters).
 #
 # Mounts: /src the tag's tree (read-only), /cache the tools and package caches (kept between runs),
-# /work the build, /out where the unsigned apk lands. The SDK and NDK are large, so they live in
-# /cache rather than in an image. Every tool is pinned: the JDK, Node and wasm-pack by checksum,
-# cargo-ndk by version with --locked, and the SDK packages by version through sdkmanager, which
-# checks Google's own hashes.
+# /work the build, /out where the unsigned apk lands, /verify this script and Gradle's mirror setup.
+# The SDK and NDK are large, so they live in /cache rather than in an image. Every tool is pinned:
+# the JDK, Node and wasm-pack by checksum, cargo-ndk by version with --locked, and the SDK packages
+# by version through sdkmanager, which checks Google's own hashes.
 set -euo pipefail
 
 T=/cache/tools
@@ -79,9 +79,18 @@ done
 # Two workers, Kotlin in-process, no file watching: under x86_64 emulation on Apple silicon, aapt2
 # daemons started side by side by many workers hung at startup, and Gradle waited on them for good.
 # None of this changes what is built.
-clients/mobile/android/gradlew -p clients/mobile/android assembleRelease \
-	"-Porg.gradle.java.installations.paths=$JAVA_HOME" --no-daemon --no-watch-fs --max-workers=2 \
-	-Pkotlin.compiler.execution.strategy=in-process
+assemble() {
+	clients/mobile/android/gradlew -p clients/mobile/android assembleRelease \
+		-I /verify/maven-mirror.init.gradle \
+		"-Porg.gradle.java.installations.paths=$JAVA_HOME" --no-daemon --no-watch-fs --max-workers=2 \
+		-Pkotlin.compiler.execution.strategy=in-process
+}
+# Again only after a failed download; Gradle keeps what did arrive.
+for i in 1 2 3 4; do
+	assemble 2>&1 | tee /work/gradle.log && break
+	[ "$i" -lt 4 ] && grep -qE "Could not (GET|HEAD) '" /work/gradle.log || exit 1
+	sleep $((i * 60))
+done
 cp clients/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk /out/
 # The container runs as root, so on a Linux host everything it wrote is root's: clear the build,
 # and hand the rest back to whoever ran the check (HOST_OWNER, from verify-release.ts).

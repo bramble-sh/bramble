@@ -91,6 +91,14 @@ describe("TextArea autoGrow", () => {
 		expect(textarea.style.overflowY).toBe("hidden");
 	});
 
+	it("counts the label's room, a border that scrollHeight leaves out", () => {
+		const { textarea } = renderNotes();
+		Object.defineProperty(textarea, "offsetHeight", { value: 107 });
+		Object.defineProperty(textarea, "clientHeight", { value: 85 });
+		fireEvent.input(textarea, { target: { value: lines(12) } });
+		expect(textarea.style.height).toBe(`${12 * LINE + PAD + 22}px`);
+	});
+
 	it("keeps the rows height while it has no layout to measure", () => {
 		stubScrollHeight(() => 0);
 		const { textarea } = renderNotes(lines(30));

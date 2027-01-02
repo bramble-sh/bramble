@@ -26,8 +26,13 @@ use base64::Engine as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// How long a key may say nothing before the screen asks for a touch anyway. The library reports a
+/// touch it waits for, but not a fingerprint; checking a typed PIN takes less than this.
+const SILENCE: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 1000 });
 
 /// The key, as a ceremony sees it: blocking calls, so a test can stand in for the hardware.
 pub trait Token: Send + Sync {
@@ -169,7 +174,8 @@ fn begin_turn<'a>(
 
 /// Add a key with its PIN: one touch. Most keys give the secret only on a read, so the read
 /// follows at once with the same PIN and user presence off: the touch that created the key a
-/// moment ago is the user's. A key with no PIN gets `new_pin` first.
+/// moment ago is the user's. A key with no PIN gets `new_pin` first. No PIN at all is for a key
+/// that reads a fingerprint instead; one that can't asks for its PIN.
 pub fn create(
     keys: &Arc<SecurityKeys>,
     token: Arc<dyn Token>,
@@ -179,29 +185,26 @@ pub fn create(
     let (_turn, cancelled) = begin_turn(keys, &token)?;
     let finished = Arc::new(AtomicBool::new(false));
     let trouble: Trouble = Arc::default();
-    let watch = |touch| listen(&emit, &finished, &trouble, touch);
+    let watch = |touch, presence| listen(&emit, &finished, &trouble, &token, touch, presence);
     let fail = |e| explain(e, &trouble, &cancelled);
     let result = start(&emit, token.as_ref()).and_then(|()| {
-        let pin: &str = match (&req.new_pin, &req.pin) {
-            (Some(new_pin), _) => {
-                token
-                    .set_pin(TIMEOUT_MS, Pin::new(new_pin), watch(Status::Touch))
-                    .map_err(fail)?;
-                new_pin
-            }
-            (None, Some(pin)) => pin,
-            (None, None) => return Err(pin_required()),
-        };
+        if let Some(new_pin) = &req.new_pin {
+            token
+                .set_pin(TIMEOUT_MS, Pin::new(new_pin), watch(Status::Touch, true))
+                .map_err(fail)?;
+        }
+        let pin = req.new_pin.as_ref().or(req.pin.as_ref());
+        let pin = pin.map(|pin| pin.as_str());
         let args = build_register_args(
             &req.rp_id,
             &req.user_name,
             &req.user_id,
             &req.salt,
-            Some(pin),
+            pin,
             &req.exclude,
         );
         let made = token
-            .register(TIMEOUT_MS, args, watch(Status::Touch))
+            .register(TIMEOUT_MS, args, watch(Status::Touch, true))
             .map_err(fail)?;
         let credential_id = made
             .att_obj
@@ -219,20 +222,10 @@ pub fn create(
             if cancelled.load(Ordering::SeqCst) {
                 return Err(not_allowed());
             }
-            let args = build_sign_args(
-                &req.rp_id,
-                &allow,
-                &req.salt,
-                "required",
-                Some(pin),
-                presence,
-            )?;
-            let touch = if presence {
-                Status::TouchAgain
-            } else {
-                Status::Touch
-            };
-            token.sign(TIMEOUT_MS, args, watch(touch)).map_err(fail)
+            let args = build_sign_args(&req.rp_id, &allow, &req.salt, "required", pin, presence)?;
+            token
+                .sign(TIMEOUT_MS, args, watch(Status::TouchAgain, presence))
+                .map_err(fail)
         };
         let answer = match read(false) {
             Ok(answer) => answer,
@@ -280,7 +273,7 @@ pub fn get(
             .sign(
                 TIMEOUT_MS,
                 args,
-                listen(&emit, &finished, &trouble, Status::Touch),
+                listen(&emit, &finished, &trouble, &token, Status::Touch, true),
             )
             .map_err(|e| explain(e, &trouble, &cancelled))?;
         asserted(answer, &req.allow)
@@ -308,15 +301,19 @@ fn start(emit: &Emit, token: &dyn Token) -> Result<(), KeyError> {
 
 /// Forward what the key needs to the screen. Stops once the ceremony has finished, so a late
 /// update cannot bring back a hint that no longer applies.
-/// `touch` is what a request for presence shows: a second touch while adding says so.
+/// `touch` is what a wait for the finger shows: a second touch while adding says so. `presence` is
+/// whether the request needs one; the library announces it either way.
 fn listen(
     emit: &Emit,
     finished: &Arc<AtomicBool>,
     trouble: &Trouble,
+    token: &Arc<dyn Token>,
     touch: Status,
+    presence: bool,
 ) -> Sender<StatusUpdate> {
     let (tx, rx) = channel::<StatusUpdate>();
     let (emit, finished, trouble) = (emit.clone(), finished.clone(), trouble.clone());
+    let token = token.clone();
     std::thread::spawn(move || {
         let show = |status| {
             if !finished.load(Ordering::SeqCst) {
@@ -324,7 +321,23 @@ fn listen(
             }
         };
         let note = |what| *trouble.lock().unwrap_or_else(|e| e.into_inner()) = Some(what);
-        for update in rx {
+        let mut heard = false;
+        loop {
+            let update = match rx.recv_timeout(SILENCE) {
+                Ok(update) => update,
+                Err(RecvTimeoutError::Timeout) => {
+                    if !heard && token.present() {
+                        heard = true;
+                        show(touch.clone());
+                    }
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => return,
+            };
+            if !presence && matches!(update, StatusUpdate::PresenceRequired) {
+                continue;
+            }
+            heard = true;
             match update {
                 StatusUpdate::PresenceRequired => show(touch.clone()),
                 StatusUpdate::SelectDeviceNotice => show(Status::Choose),
@@ -646,6 +659,7 @@ mod macos {
 
 #[cfg(test)]
 mod tests {
+    use super::super::UNLOCK_RP_ID;
     use super::*;
     use authenticator::crypto::{COSEEC2Key, COSEKey, COSEKeyType, Curve};
     use authenticator::ctap2::attestation::{
@@ -657,6 +671,7 @@ mod tests {
         AuthenticatorAttachment, RpIdHash,
     };
     use authenticator::{Assertion, GetAssertionResult, MakeCredentialsResult};
+    use std::sync::mpsc::Receiver;
     use std::sync::Mutex as StdMutex;
     use zeroize::Zeroizing;
 
@@ -832,7 +847,7 @@ mod tests {
             token,
             emit,
             CreateReq {
-                rp_id: "bramble.sh".into(),
+                rp_id: UNLOCK_RP_ID.into(),
                 user_name: "YubiKey".into(),
                 user_id: vec![1],
                 salt: SALT.to_vec(),
@@ -910,8 +925,8 @@ mod tests {
 
     #[test]
     fn create_asks_for_pin_and_prf() {
-        let args = build_register_args("bramble.sh", "YubiKey", &[1, 2], &SALT, Some("1234"), &[]);
-        assert_eq!(args.relying_party.id, "bramble.sh");
+        let args = build_register_args(UNLOCK_RP_ID, "YubiKey", &[1, 2], &SALT, Some("1234"), &[]);
+        assert_eq!(args.relying_party.id, UNLOCK_RP_ID);
         assert_eq!(
             args.user_verification_req,
             UserVerificationRequirement::Required
@@ -931,8 +946,8 @@ mod tests {
     fn get_sends_each_slots_salt_by_credential() {
         let allow = vec![(vec![1u8], vec![11u8; 32]), (vec![2u8], vec![22u8; 32])];
         let args =
-            build_sign_args("bramble.sh", &allow, &SALT, "required", Some("1234"), true).unwrap();
-        assert_eq!(args.relying_party_id, "bramble.sh");
+            build_sign_args(UNLOCK_RP_ID, &allow, &SALT, "required", Some("1234"), true).unwrap();
+        assert_eq!(args.relying_party_id, UNLOCK_RP_ID);
         assert_eq!(
             args.user_verification_req,
             UserVerificationRequirement::Required
@@ -962,10 +977,10 @@ mod tests {
             ("preferred", UserVerificationRequirement::Preferred),
             ("discouraged", UserVerificationRequirement::Discouraged),
         ] {
-            let args = build_sign_args("bramble.sh", &allow, &SALT, asked, None, true).unwrap();
+            let args = build_sign_args(UNLOCK_RP_ID, &allow, &SALT, asked, None, true).unwrap();
             assert_eq!(args.user_verification_req, expected);
         }
-        assert!(build_sign_args("bramble.sh", &allow, &SALT, "sometimes", None, true).is_err());
+        assert!(build_sign_args(UNLOCK_RP_ID, &allow, &SALT, "sometimes", None, true).is_err());
     }
 
     #[test]
@@ -1076,14 +1091,158 @@ mod tests {
         assert_eq!(*key.registered_with_pin.lock().unwrap(), vec![true]);
     }
 
+    /// What the library does when a key needs its PIN and none came: asks, and ends when nobody
+    /// answers.
+    fn needs_a_pin(status: &Sender<StatusUpdate>) -> AuthenticatorError {
+        let (tx, rx) = channel();
+        status
+            .send(StatusUpdate::PinUvError(StatusPinUv::PinRequired(tx)))
+            .unwrap();
+        match rx.recv() {
+            Ok(_) => AuthenticatorError::InternalError("a PIN came back".into()),
+            Err(_) => AuthenticatorError::CancelledByUser,
+        }
+    }
+
+    fn unlock(
+        token: Arc<dyn Token>,
+        pin: Option<Zeroizing<String>>,
+        emit: Emit,
+    ) -> Result<GetOut, KeyError> {
+        get(
+            &Arc::new(SecurityKeys::default()),
+            token,
+            emit,
+            GetReq {
+                rp_id: UNLOCK_RP_ID.into(),
+                allow: vec![(CRED.to_vec(), SALT.to_vec())],
+                salt: SALT.to_vec(),
+                user_verification: "required".into(),
+                pin,
+            },
+        )
+    }
+
     #[test]
-    fn no_pin_at_all_is_refused_before_the_key_is_asked() {
-        let key = Scripted::new(vec![], vec![]);
+    fn a_key_that_reads_a_fingerprint_needs_no_pin() {
+        let key = Scripted::new(
+            vec![|_, _| Ok(made_without_secret())],
+            vec![|_, _| Ok(read_with_secret()), |_, _| Ok(read_with_secret())],
+        );
+        assert!(add(key.clone(), None, None).unwrap().uv);
+        assert!(unlock(key.clone(), None, quiet()).unwrap().uv);
+        assert_eq!(*key.registered_with_pin.lock().unwrap(), vec![false]);
+        assert_eq!(
+            *key.reads.lock().unwrap(),
+            vec![(false, false), (true, false)]
+        );
+    }
+
+    #[test]
+    fn a_key_that_needs_its_pin_says_so_when_none_was_typed() {
+        let key = Scripted::new(
+            vec![|_, status| Err(needs_a_pin(status))],
+            vec![|_, status| Err(needs_a_pin(status))],
+        );
         assert_eq!(
             add(key.clone(), None, None).unwrap_err().code,
             "PinRequired"
         );
-        assert!(key.registered_with_pin.lock().unwrap().is_empty());
+        assert_eq!(unlock(key, None, quiet()).unwrap_err().code, "PinRequired");
+    }
+
+    /// A key with a fingerprint reader: the library says nothing while the key waits for the
+    /// finger, which comes here once the screen has asked for it.
+    struct WaitsForFinger(StdMutex<Receiver<Status>>);
+    impl WaitsForFinger {
+        fn new() -> (Arc<Self>, Emit) {
+            let (tx, rx) = channel();
+            let emit: Emit = Arc::new(move |status| {
+                let _ = tx.send(status);
+            });
+            (Arc::new(Self(StdMutex::new(rx))), emit)
+        }
+        fn finger(&self, asked: Status) -> Result<(), AuthenticatorError> {
+            let shown = self.0.lock().unwrap();
+            match shown.recv_timeout(Duration::from_secs(5)) {
+                Ok(status) if status == asked => Ok(()),
+                other => Err(AuthenticatorError::InternalError(format!("{other:?}"))),
+            }
+        }
+    }
+    impl Token for WaitsForFinger {
+        fn register(
+            &self,
+            _: u64,
+            _: RegisterArgs,
+            _status: Sender<StatusUpdate>,
+        ) -> Result<RegisterResult, AuthenticatorError> {
+            self.finger(Status::Touch).map(|()| made_without_secret())
+        }
+        fn sign(
+            &self,
+            _: u64,
+            args: SignArgs,
+            _status: Sender<StatusUpdate>,
+        ) -> Result<SignResult, AuthenticatorError> {
+            let asked = if args.user_presence_req {
+                Status::Touch
+            } else {
+                Status::TouchAgain
+            };
+            self.finger(asked).map(|()| read_with_secret())
+        }
+        fn set_pin(
+            &self,
+            _: u64,
+            _: Pin,
+            _: Sender<StatusUpdate>,
+        ) -> Result<(), AuthenticatorError> {
+            unreachable!()
+        }
+        fn cancel(&self) {}
+    }
+
+    #[test]
+    fn a_key_waiting_for_a_finger_asks_for_a_touch() {
+        let (key, emit) = WaitsForFinger::new();
+        unlock(key, None, emit).unwrap();
+    }
+
+    #[test]
+    fn adding_a_key_that_reads_a_fingerprint_asks_for_each_touch() {
+        // Reading the secret takes the finger again, so the screen asks for it as a second touch.
+        let (key, emit) = WaitsForFinger::new();
+        create(
+            &Arc::new(SecurityKeys::default()),
+            key,
+            emit,
+            CreateReq {
+                rp_id: UNLOCK_RP_ID.into(),
+                user_name: "Token2".into(),
+                user_id: vec![1],
+                salt: SALT.to_vec(),
+                pin: None,
+                new_pin: None,
+                exclude: vec![],
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn choosing_between_keys_is_not_taken_for_a_silent_key() {
+        let key = Scripted::new(
+            vec![],
+            vec![|_, status| {
+                status.send(StatusUpdate::SelectDeviceNotice).unwrap();
+                std::thread::sleep(SILENCE * 5);
+                Ok(read_with_secret())
+            }],
+        );
+        let (emit, seen) = watched();
+        unlock(key, None, emit).unwrap();
+        assert_eq!(*seen.lock().unwrap(), vec![Status::Choose, Status::Done]);
     }
 
     /// A key waiting for its touch until the ceremony is cancelled.
@@ -1135,7 +1294,7 @@ mod tests {
                 Arc::new(WaitsForTouch(StdMutex::new(None))),
                 emit,
                 CreateReq {
-                    rp_id: "bramble.sh".into(),
+                    rp_id: UNLOCK_RP_ID.into(),
                     user_name: "YubiKey".into(),
                     user_id: vec![1],
                     salt: SALT.to_vec(),
@@ -1316,7 +1475,7 @@ mod tests {
                 ceremony_token,
                 emit,
                 CreateReq {
-                    rp_id: "bramble.sh".into(),
+                    rp_id: UNLOCK_RP_ID.into(),
                     user_name: "YubiKey".into(),
                     user_id: vec![1],
                     salt: SALT.to_vec(),
@@ -1327,7 +1486,9 @@ mod tests {
             )
         });
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !seen.lock().unwrap().contains(&Status::Touch) {
+        let asked =
+            |seen: &[Status]| seen.contains(&Status::Touch) || seen.contains(&Status::TouchAgain);
+        while !asked(&seen.lock().unwrap()) {
             assert!(
                 std::time::Instant::now() < deadline,
                 "the key never asked for a touch"

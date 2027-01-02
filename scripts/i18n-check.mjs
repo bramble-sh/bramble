@@ -35,10 +35,12 @@ import {
 	TAURI_LOCALES_DIR,
 	XCSTRINGS,
 } from "./i18n/locales.mjs";
-import { messageError } from "./i18n/message-syntax.mjs";
+import { cutShort, messageError } from "./i18n/message-syntax.mjs";
+import { placeholders } from "./i18n/ollama.mjs";
 
 const problems = [];
 const note = (m) => problems.push(m);
+const quoted = (strings) => strings.map((s) => JSON.stringify(s.slice(0, 70))).join(", ");
 
 if (process.argv.includes("--extract")) {
 	console.log("running lingui extract…");
@@ -87,6 +89,16 @@ for (const { name: catalog, path: pathFor } of PO_CATALOGS) {
 		// never ends in a backslash, so this costs no false positives.
 		const truncated = blocks.filter((b) => b.id && /\\$/.test(b.str)).length;
 		if (truncated) note(`po[${where}]: ${truncated} string(s) cut mid-escape (avoid quotes in source copy)`);
+		const whole = blocks
+			.filter((b) => b.id && b.str)
+			.map((b) => ({ id: unescapePo(b.id), str: unescapePo(b.str) }));
+		const cut = whole.filter((b) => cutShort(b.id, b.str));
+		if (cut.length)
+			note(`po[${where}]: ${cut.length} string(s) cut at a quotation mark: ${quoted(cut.map((b) => b.id))}`);
+		// The sentence shows without the name, number or code the placeholder stands for.
+		const dropped = whole.filter((b) => placeholders(b.id) !== placeholders(b.str));
+		if (dropped.length)
+			note(`po[${where}]: ${dropped.length} string(s) lost a placeholder: ${quoted(dropped.map((b) => b.id))}`);
 		// A translation Lingui can't compile (a "{#}" where a plural wants a bare "#", say) is left out
 		// of the compiled catalog, and a release build, which keeps only ids, then shows its id in
 		// place of the sentence. `lingui compile` only warns about it, so it is caught here.
@@ -139,16 +151,21 @@ const androidNames = (xml) =>
 	[...xml.matchAll(/<string\s+name="([^"]+)"([^>]*)>/g)]
 		.filter(([, name, attrs]) => !SKIP.has(name) && !/translatable\s*=\s*"false"/.test(attrs))
 		.map(([, name]) => name);
+const androidStrings = (xml) =>
+	new Map([...xml.matchAll(/<string\s+name="([^"]+)"[^>]*>([^]*?)<\/string>/g)].map((m) => [m[1], m[2]]));
 const androidSrc = join(ANDROID_RES, "values", "strings.xml");
 if (existsSync(androidSrc)) {
 	const want = androidNames(readFileSync(androidSrc, "utf8"));
+	const source = androidStrings(readFileSync(androidSrc, "utf8"));
 	for (const { android } of LOCALES) {
 		const path = join(ANDROID_RES, `values-${android}`, "strings.xml");
-		const have = existsSync(path)
-			? new Set([...readFileSync(path, "utf8").matchAll(/<string\s+name="([^"]+)"/g)].map((m) => m[1]))
-			: new Set();
+		const have = existsSync(path) ? androidStrings(readFileSync(path, "utf8")) : new Map();
 		const miss = want.filter((n) => !have.has(n));
 		if (miss.length) note(`android[values-${android}]: ${miss.length} missing (${miss.slice(0, 3).join(", ")}…)`);
+		const dropped = want.filter(
+			(n) => have.has(n) && placeholders(source.get(n)) !== placeholders(have.get(n)),
+		);
+		if (dropped.length) note(`android[values-${android}]: placeholder lost in ${dropped.join(", ")}`);
 	}
 }
 
@@ -158,6 +175,12 @@ for (const path of XCSTRINGS.filter((p) => existsSync(p))) {
 	for (const { code } of LOCALES) {
 		const miss = Object.keys(cat.strings ?? {}).filter((k) => !cat.strings[k].localizations?.[code]);
 		if (miss.length) note(`xcstrings[${code}] ${path}: ${miss.length} key(s) missing`);
+		const text = (k, locale) => cat.strings[k].localizations?.[locale]?.stringUnit?.value;
+		const dropped = Object.keys(cat.strings ?? {}).filter((k) => {
+			const translated = text(k, code);
+			return translated && placeholders(text(k, "en") ?? k) !== placeholders(translated);
+		});
+		if (dropped.length) note(`xcstrings[${code}] ${path}: placeholder lost in ${quoted(dropped)}`);
 	}
 }
 
@@ -166,7 +189,11 @@ for (const path of XCSTRINGS.filter((p) => existsSync(p))) {
 // than breaking: only this check catches it. Chrome locale dirs use underscores (pt_BR).
 const chromeSrc = join(CHROME_LOCALES_DIR, "en", "messages.json");
 if (existsSync(chromeSrc)) {
-	const want = Object.keys(JSON.parse(readFileSync(chromeSrc, "utf8")));
+	const source = JSON.parse(readFileSync(chromeSrc, "utf8"));
+	const want = Object.keys(source);
+	// $NAME$, and what `placeholders` says it stands for: Chrome shows neither a lost nor an
+	// undeclared one.
+	const holes = (m) => `${[...new Set(m.message.match(/\$\w+\$/g) ?? [])].sort()} ${JSON.stringify(m.placeholders)}`;
 	for (const locale of LOCALES) {
 		const chromeCode = chromeDir(locale);
 		const path = join(CHROME_LOCALES_DIR, chromeCode, "messages.json");
@@ -179,6 +206,8 @@ if (existsSync(chromeSrc)) {
 		if (miss.length) {
 			note(`chrome-locales[${chromeCode}]: ${miss.length} missing (${miss.slice(0, 3).join(", ")}…)`);
 		}
+		const dropped = want.filter((k) => have[k]?.message && holes(source[k]) !== holes(have[k]));
+		if (dropped.length) note(`chrome-locales[${chromeCode}]: placeholder lost in ${dropped.join(", ")}`);
 	}
 }
 
@@ -204,7 +233,7 @@ if (existsSync(tauriSrc)) {
 		const dropped = Object.entries(src).filter(
 			([k, v]) =>
 				have[k] &&
-				["{app}", "{author}"].some((p) => v.includes(p) !== have[k].includes(p)),
+				["{app}", "{author}", "{time}"].some((p) => v.includes(p) !== have[k].includes(p)),
 		);
 		if (dropped.length) {
 			note(`tauri-locales[${code}]: placeholder lost in ${dropped.map(([k]) => k).join(", ")}`);
@@ -267,6 +296,17 @@ for (const [listing, label] of [
 			}
 		}
 	}
+}
+
+// --- fastlane, iOS: App Review rejects an app with subscriptions unless every language's description
+// links to the Terms of Use ---
+const EULA_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
+for (const { appStore } of [{ appStore: "en-US" }, ...APP_STORE_LOCALES, ...APP_STORE_MIRRORS]) {
+	const path = join(FASTLANE_DIR, appStore, "description.txt");
+	if (!existsSync(path)) continue;
+	const words = readFileSync(path, "utf8").split(/\s+/);
+	if (!words.some((word) => word === EULA_URL))
+		note(`fastlane[${appStore}/description.txt]: no link to ${EULA_URL}`);
 }
 
 // --- Android fastlane (store listing): each locale has the copy, within caps ---

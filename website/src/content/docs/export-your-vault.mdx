@@ -30,6 +30,9 @@ keywords:
   - unencrypted export
   - is the export encrypted
   - export passkeys
+  - passkeys missing after import
+  - passkeys don't work in Bitwarden
+  - KPEX_PASSKEY
   - export 2FA codes
   - export TOTP
   - export attachments
@@ -45,7 +48,7 @@ keywords:
   - Those passwords don't match.
   - Couldn't write the file.
   - is damaged, so it can't be exported
-updatedDate: 2026-12-24
+updatedDate: 2026-12-26
 ---
 
 Every export Bramble makes is encrypted. A backup opens with your master password, and every other file with a password you pick for it. Bramble doesn't export plain-text CSV or JSON.
@@ -65,7 +68,7 @@ Every export Bramble makes is encrypted. A backup opens with your master passwor
 | --- | --- | --- | --- |
 | Logins, cards, notes and SSH keys | Yes | Yes | Yes |
 | 2FA codes | Yes | Yes | Yes |
-| Passkeys | Yes | Yes | Yes |
+| Passkeys | Yes | Yes, for KeePass apps | Yes |
 | Attachments | Yes | Yes | No |
 | Password history | Yes | No | Yes |
 | Opens with | Your master password | A password you pick | A password you pick |
@@ -86,7 +89,7 @@ This is the copy to keep for yourself. See [Save a backup file](/docs/back-up-yo
 
 ## Export as KeePass
 
-Use this to move to another password manager, or to read your vault without Bramble.
+Use this to move to a KeePass app like KeePassXC, or to read your vault without Bramble. Other password managers that open .kdbx files may leave out the passkeys.
 
 1. Open **Settings → Backups**. Next to **Export as KeePass**, choose **Export**.
 2. Enter your **Master password**. Then type a **Password for the file** and **Confirm password**, and choose **Export**.
@@ -100,6 +103,7 @@ KeePass has only one kind of entry, so a few things change on the way:
 - A login with several websites keeps the first under URL, and the rest as extra URLs that KeePassXC and Keepass2Android read.
 - Archived entries are included, marked with an Archived field.
 - Passkeys go in the way KeePassXC stores them, so KeePassXC can sign in with them. A login with several passkeys gets an extra entry for each one after the first.
+- Outside KeePass apps, passkeys may arrive as custom fields, which can't sign you in. If you have an iPhone, [send them to the other app](#send-to-another-app-iphone) instead. If not, keep your Bramble vault until you've made a new passkey on each site.
 - Password history is left out. Keep a backup for that.
 
 ### Need a CSV file?

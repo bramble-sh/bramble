@@ -9,34 +9,36 @@
 // Why a container: a Debian package has to be built on Debian, and the maintainer's machine is a
 // Mac. Why this shape in particular:
 //
-// - **The repository is copied in, not built in place.** The obvious `-v $PWD:/work` would have
+// - **The source is copied in, not built in place.** The obvious `-v $PWD:/work` would have
 //   the container's `pnpm install` overwrite node_modules with Linux binaries, breaking the host's
-//   dev environment until it is reinstalled. So the tree is mounted read-only and rsynced into a
-//   named volume, minus node_modules and target, which also keeps rebuilds incremental.
+//   dev environment until it is reinstalled. So a copy of the source alone (build-tree.ts) is
+//   mounted read-only and rsynced into a volume. An --unsigned build keeps its volume, which makes
+//   the next one incremental; a signed one starts from an empty volume and leaves none.
 // - **It runs as the invoking user**, so artifacts are owned by them rather than by root.
-// - **Signing stays outside.** The updater key is passed through the environment for the one
-//   artifact that needs it (only the AppImage self-updates) and never written to disk, exactly as
-//   the macOS build does. The APT repository's GPG key never comes near a container: it lives on a
-//   YubiKey, and Docker Desktop on macOS cannot pass a USB device through, so the repository is
-//   signed and published from the host. See docs/release-signing.md.
+// - **Signing stays outside.** The container builds with a throwaway updater key, and the AppImages
+//   (the only ones that self-update) are signed out here with the real one once it is done. The APT
+//   repository's GPG key never comes near a container either: it lives on a YubiKey, and Docker
+//   Desktop on macOS cannot pass a USB device through, so the repository is signed and published
+//   from the host. See docs/release-signing.md.
 
 import { execFileSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyBuildTree } from "./build-tree.ts";
 import { signingKey } from "./desktop-signing-key.ts";
 import { dockerProblem } from "./docker-available.ts";
 import { LINUX_ARCHES, type LinuxArch, linuxBuildImage } from "./linux-build-image.ts";
+import { throwawayUpdaterKey } from "./throwaway-updater-key.ts";
+import { signRelease } from "./updater-sign.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "dist-linux");
@@ -58,6 +60,9 @@ const volumeFor = (arch: Arch) => `bramble-linux-workspace-${arch}`;
  * runs: it is the record of which files that architecture owns, so the next build of it can
  * replace exactly those and leave the other architecture's alone. */
 const stageFor = (arch: Arch) => join(OUT, `.stage-${arch}`);
+
+/** The source as the container gets it. */
+const SOURCE = join(OUT, ".source");
 
 const argv = process.argv.slice(2);
 const unsigned = argv.includes("--unsigned");
@@ -88,44 +93,15 @@ const artifacts = (dir: string): string[] =>
 const dockerIssue = dockerProblem();
 if (dockerIssue) fail(`${dockerIssue}\nSee docs/release-signing.md.`);
 
-/**
- * A key for this build only. The bundler refuses to emit updater artifacts unsigned, and making a
- * local build wait on a YubiKey touch would defeat the point of `--unsigned`. Written to a 0700
- * scratch dir and read straight back, because the generator has no stdout mode.
- */
-function throwawayKey(): string {
-	const tmp = mkdtempSync(join(tmpdir(), "bramble-linux-key-"));
-	try {
-		const path = join(tmp, "throwaway.key");
-		execFileSync(
-			"pnpm",
-			[
-				"--filter",
-				"@vault/platform-desktop",
-				"exec",
-				"tauri",
-				"signer",
-				"generate",
-				"-w",
-				path,
-				"-p",
-				"",
-			],
-			{ cwd: ROOT, stdio: "ignore" },
-		);
-		return readFileSync(path, "utf8");
-	} finally {
-		rmSync(tmp, { recursive: true, force: true });
-	}
-}
-
-const key = unsigned ? throwawayKey() : signingKey(fail);
-if (!key) {
+// Asked for before the build, so a missing key costs seconds rather than an hour.
+const key = unsigned ? undefined : signingKey(fail);
+if (!unsigned && !key) {
 	fail(
 		"no updater signing key. Set TAURI_SIGNING_PRIVATE_KEY, or plug in the YubiKey.\n" +
 			"For a local build that nobody will install, use --unsigned.",
 	);
 }
+const throwaway = throwawayUpdaterKey(ROOT);
 
 const uid = process.getuid?.() ?? 0;
 const gid = process.getgid?.() ?? 0;
@@ -167,6 +143,23 @@ const script = [
 ].join("\n");
 
 mkdirSync(OUT, { recursive: true });
+copyBuildTree(ROOT, SOURCE);
+process.once("exit", () => rmSync(SOURCE, { recursive: true, force: true }));
+
+/** Sign what the updater fetches, over the signature the container's throwaway key left. */
+function signImages(dir: string, key: string): void {
+	const { version } = JSON.parse(
+		readFileSync(join(ROOT, "clients/desktop/src-tauri/tauri.conf.json"), "utf8"),
+	);
+	for (const file of readdirSync(dir).filter((f) => f.endsWith(".AppImage"))) {
+		signRelease(
+			join(dir, file),
+			version,
+			key,
+			process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
+		);
+	}
+}
 
 for (const arch of arches) {
 	const platform = `linux/${arch}`;
@@ -187,50 +180,63 @@ for (const arch of arches) {
 	console.log(`\nbuilding the image for ${platform}…`);
 	const image = linuxBuildImage(ROOT, arch);
 
+	// Nothing an earlier build left behind goes into a release, and nothing of this one stays.
+	const clearVolume = () => {
+		if (key) run("docker", ["volume", "rm", "-f", volumeFor(arch)]);
+	};
+	clearVolume();
+
 	console.log(`building the ${arch} bundles…`);
-	run(
-		"docker",
-		[
-			"run",
-			"--rm",
-			"--platform",
-			platform,
-			"--user",
-			`${uid}:${gid}`,
-			"-v",
-			`${ROOT}:/src:ro`,
-			"-v",
-			`${volumeFor(arch)}:/work`,
-			"-v",
-			`${stage}:/out`,
-			// `-e NAME` without a value forwards it from OUR environment rather than putting it in argv.
-			// argv is world-readable in /proc and gets echoed back in any error message, so the value form
-			// would leak the updater key to every process on the machine and into CI logs.
-			"-e",
-			"TAURI_SIGNING_PRIVATE_KEY",
-			"-e",
-			"TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
-			"-e",
-			"BRAMBLE_BASE_IMAGE",
-			"-e",
-			"SOURCE_DATE_EPOCH",
-			image.tag,
-			"bash",
-			"-c",
-			script,
-		],
-		{
-			...process.env,
-			BRAMBLE_BASE_IMAGE: image.layers,
-			// The commit's time, which every timestamp in the packages is pinned to, so the same
-			// source gives the same bytes (docs/reproducible-builds.md). The container has no .git.
-			SOURCE_DATE_EPOCH:
-				process.env.SOURCE_DATE_EPOCH ??
-				execFileSync("git", ["log", "-1", "--format=%ct"], { cwd: ROOT, encoding: "utf8" }).trim(),
-			TAURI_SIGNING_PRIVATE_KEY: key.trim(),
-			TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
-		},
-	);
+	try {
+		run(
+			"docker",
+			[
+				"run",
+				"--rm",
+				"--platform",
+				platform,
+				"--user",
+				`${uid}:${gid}`,
+				"-v",
+				`${SOURCE}:/src:ro`,
+				"-v",
+				`${volumeFor(arch)}:/work`,
+				"-v",
+				`${stage}:/out`,
+				// `-e NAME` without a value forwards it from OUR environment rather than putting it in argv.
+				// argv is world-readable in /proc and gets echoed back in any error message.
+				"-e",
+				"TAURI_SIGNING_PRIVATE_KEY",
+				"-e",
+				"TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
+				"-e",
+				"BRAMBLE_BASE_IMAGE",
+				"-e",
+				"SOURCE_DATE_EPOCH",
+				image.tag,
+				"bash",
+				"-c",
+				script,
+			],
+			{
+				...process.env,
+				BRAMBLE_BASE_IMAGE: image.layers,
+				// The commit's time, which every timestamp in the packages is pinned to, so the same
+				// source gives the same bytes (docs/reproducible-builds.md). The container has no .git.
+				SOURCE_DATE_EPOCH:
+					process.env.SOURCE_DATE_EPOCH ??
+					execFileSync("git", ["log", "-1", "--format=%ct"], {
+						cwd: ROOT,
+						encoding: "utf8",
+					}).trim(),
+				TAURI_SIGNING_PRIVATE_KEY: throwaway.trim(),
+				TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "",
+			},
+		);
+	} finally {
+		clearVolume();
+	}
+	if (key) signImages(join(stage, "appimage"), key);
 
 	// Into the flat layout the release script and the updater manifest both read: dist-linux/deb,
 	// dist-linux/rpm, dist-linux/appimage, with every architecture's packages side by side. Tauri

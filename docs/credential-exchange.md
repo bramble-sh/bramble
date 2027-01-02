@@ -271,7 +271,9 @@ picker and it applies verbatim here.
   token. Picking a vault other than the open one locks the open one first (`switchVault`), and the
   claim waits until the picked vault is the active one and `vaultOpen` (unlocked AND its entries
   loaded): the "already in your vault" check reads whatever is loaded, so a claim made earlier
-  spent the one-shot token against the wrong vault. `ImportShell.transfer.test.tsx`.
+  spent the one-shot token against the wrong vault. A transfer that arrives while the screen is
+  already open is asked about too: as it arrives (`onImportAvailable`), or when its card is tapped if
+  the screen was busy with another import. `ImportShell.transfer.test.tsx`.
 
 ## Phased route
 

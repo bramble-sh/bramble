@@ -24,11 +24,40 @@ enum BrambleVault {
 	// Keychain item: the keep-unlocked session VEK (device-unlock gated, time-limited).
 	static let sessionService = "app.bramble.mobile.autofill-session"
 
+	/// Of the sessions' Keychain accounts, those with no window: neither the vault's own (`vaults`) nor,
+	/// for a vault without one, the device's (`minutes`). An account that names no vault has none.
+	static func endedSessions(_ accounts: [String], minutes: Int, vaults: [String: Int]) -> [String] {
+		accounts.filter { account in
+			let prefix = "\(vekAccount):"
+			guard account.hasPrefix(prefix) else { return true }
+			return (vaults[String(account.dropFirst(prefix.count))] ?? minutes) == 0
+		}
+	}
+
+	/// Whether a session last used at `at`, while the phone's start was `boot`, is still open. `minutes` is
+	/// its window: 0 for none, negative for one with no timeout. None outlives a restart, which closes the
+	/// app too. The phone corrects its clock now and then, and the start it reports moves by as much, so
+	/// one within a minute is the same. A start that isn't known counts as another.
+	static func sessionLive(minutes: Int, at: Double, boot: Double?, now: Double, bootNow: Double?) -> Bool {
+		guard minutes != 0, let boot, let bootNow, abs(bootNow - boot) < 60 else { return false }
+		return minutes < 0 || now - at <= Double(minutes) * 60
+	}
+
+	/// When the phone started, in seconds since 1970.
+	static func bootTime() -> Double? {
+		var start = timeval()
+		var size = MemoryLayout<timeval>.stride
+		guard sysctlbyname("kern.boottime", &start, &size, nil, 0) == 0, start.tv_sec > 0 else { return nil }
+		return Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
+	}
+
 	// App Group keys: the keep-unlocked window, and whether the biometric VEK item was armed with a
 	// passcode-accepting gate (.userPresence) rather than biometry-only (.biometryCurrentSet), per
 	// vault (`<key>:<vaultId>`). The ACL is what actually enforces the latter; the extension reads
 	// the flag only to label its unlock button honestly.
 	static let keepUnlockedKey = "autofill.keepUnlockedMinutes"
+	// Each vault's own window, {vaultId: minutes}; one not in it goes by the key above.
+	static let keepUnlockedVaultsKey = "autofill.keepUnlockedMinutesByVault"
 	static let biometricPasscodeFallbackKey = "autofill.biometricPasscodeFallback"
 	// Each vault's copy is a file, autofill/<vaultId>.json (AutofillCopies). Builds before kept one
 	// vault's in these App Group keys, which the extension reads until the app writes a copy, and
@@ -45,6 +74,8 @@ enum BrambleVault {
 	// The vault a sheet unlocked last and when, in milliseconds ({"vaultId", "at"}): a request that
 	// names no vault starts on it, unless the app has written a copy since.
 	static let openedVaultKey = "autofill.openedVault"
+	// The app's `severalVaults` flag: whether a sheet may have several vaults open at once.
+	static let severalVaultsKey = "autofill.severalVaults"
 	// Where builds before AppGroupHandoff's file queues kept the minted-passkey and fill-and-save
 	// handoffs; AppGroupHandoff drains them once.
 	static let pendingPasskeysKey = "autofill.pendingPasskeys"

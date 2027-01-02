@@ -3,7 +3,7 @@
 //
 // The decrypted copy is plaintext, and there is no telling when the receiving app has finished
 // with it: a viewer reads the file after the share sheet has already closed. So it is not
-// deleted when the share resolves, but when the vault locks (and at startup, for anything a
+// deleted when the share resolves, but when its vault closes (and at startup, for anything a
 // crash left behind). Cache rather than Data: the OS may reclaim it, and it is never the only
 // copy of anything.
 
@@ -14,11 +14,9 @@ import { armFilePickGrace } from "../auto-lock";
 import { nativeFileCrypto } from "../native-crypto";
 import { blobDirFor } from "./blob-store";
 import { FileSaver } from "./file-saver";
+import { OPEN_DIR, openedCopiesOf } from "./opened-copies";
 import { pathFromUri, uriFromPath } from "./paths";
-import { onVaultStateChange } from "./vault-session";
-
-/** Decrypted copies live here, one folder per open, and only here. */
-const OPEN_DIR = "open";
+import { onVaultClosed, onVaultStateChange } from "./vault-session";
 
 /** A name safe as one path segment: the sealed name is shown to the user, so it may hold a
  * slash, which would otherwise become a folder. */
@@ -26,7 +24,7 @@ function fileNameFor(name: string): string {
 	return name.replace(/[/\\]/g, "_").trim() || "attachment";
 }
 
-/** Decrypt an attachment to a fresh folder under OPEN_DIR. */
+/** Decrypt an attachment to a fresh folder among its vault's copies. */
 async function decryptCopy(vaultId: string, sealer: FileSealer, record: FileRecord) {
 	const meta = await sealer.describe(record);
 	const blob = await Filesystem.getUri({
@@ -34,7 +32,7 @@ async function decryptCopy(vaultId: string, sealer: FileSealer, record: FileReco
 		directory: Directory.Data,
 	});
 	// A folder per open, so two files with one name never collide and each copy is findable.
-	const folder = `${OPEN_DIR}/${globalThis.crypto.randomUUID()}`;
+	const folder = `${openedCopiesOf(vaultId)}/${globalThis.crypto.randomUUID()}`;
 	await Filesystem.mkdir({ path: folder, directory: Directory.Cache, recursive: true });
 	const copy = await Filesystem.getUri({
 		path: `${folder}/${fileNameFor(meta.name)}`,
@@ -49,6 +47,7 @@ async function decryptCopy(vaultId: string, sealer: FileSealer, record: FileReco
 		noncePrefixB64: record.noncePrefix,
 		srcPath: pathFromUri(blob.uri),
 		dstPath,
+		vaultId,
 	});
 	return { meta, folder, dstPath };
 }
@@ -97,20 +96,25 @@ export function createMobileSaver(vaultId: string, sealer: FileSealer) {
 	};
 }
 
-/** Delete every decrypted copy. Safe to call at any time; there may be none. */
-async function sweepOpenedCopies(): Promise<void> {
+/** Delete decrypted copies: every one, or one vault's. Safe to call at any time; there may be none. */
+async function sweepOpenedCopies(path = OPEN_DIR): Promise<void> {
 	try {
-		await Filesystem.rmdir({ path: OPEN_DIR, directory: Directory.Cache, recursive: true });
+		await Filesystem.rmdir({ path, directory: Directory.Cache, recursive: true });
 	} catch {
 		// Nothing to sweep.
 	}
 }
 
-/** Sweep now, for anything a crash left behind, and again whenever the vault locks: a
+/** Sweep now, for anything a crash left behind, and again whenever a vault closes: a
  * decrypted copy must not outlive the session it was opened in. Returns an unsubscribe. */
 export function startOpenedCopySweeps(): () => void {
 	void sweepOpenedCopies();
-	return onVaultStateChange((locked) => {
+	const offOne = onVaultClosed((vaultId) => void sweepOpenedCopies(openedCopiesOf(vaultId)));
+	const offAll = onVaultStateChange((locked) => {
 		if (locked) void sweepOpenedCopies();
 	});
+	return () => {
+		offOne();
+		offAll();
+	};
 }

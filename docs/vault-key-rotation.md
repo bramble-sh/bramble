@@ -25,11 +25,26 @@ the key changes:
   file's sealed bytes and name stay as they are, so the blob store, blob sync and backups are
   untouched. Every attachment that opened before must open after (`describe`), or the rotation
   rolls back. One that already wouldn't open is carried as it was.
+- **This device's backup credentials are sealed again** (`backup/rekeyed-creds.ts`), for the targets
+  whose credentials the vault's key seals rather than the OS store. They are opened before the key
+  changes, sealed before the vault is written, and saved only once it verifies, so a failed change
+  leaves them as they were. Ones edited in between stay as edited. If saving them fails, the new key
+  stands, and the next backup says its credentials don't open. Pairing again does the same.
 - **A new emergency code** replaces the old one, shown once.
 - **Security-key slots are dropped** and **biometric unlock is turned off**: both hold the old key,
-  and wrapping the new one needs a tap or a prompt per key. Every key that travels gets a removal
-  record too, or the next reconcile would put its slot back
-  ([security-key-sync.md](security-key-sync.md)).
+  and wrapping the new one needs a tap or a prompt per key. The records of keys that travel go too, and
+  say which vault key they open, so one written back later puts no slot back
+  ([security-key-sync.md](security-key-sync.md)). A slot of a kind this build doesn't know goes too, for
+  the same reason.
+- **A new master password can go in with it** (`rotateSecret(password, newPassword)`). The form suggests
+  one, which can be skipped, when the group's roster has the key of a removed device that isn't back
+  (`removedKeys`): whoever has that device may know the current password. Nothing stored says when the
+  password last changed, so it shows even if it did since the removal. Devices leads there: once a
+  device is removed it asks whether someone else used the vault, with a button that opens this form
+  (`ROTATE_SECRET_SEARCH`). The current password is checked
+  and opens the old key; the new one gets the password slot, in the same write, and a failure leaves
+  the old key and the old password. If another window changed the password in between, nothing is
+  written.
 - **The vault leaves its sync group.** The lost device is in it. The group is taken out of storage
   *before* the key changes (`holdGroup`), because loading a key restarts every host's sync with
   whatever group is stored, and the new key's payload (synced settings in it, such as the alias
@@ -80,8 +95,8 @@ vault's synced settings). `useVault.pairAgain`:
    to them. The handshake also has a deadline: the code's expiry until the other device answers,
    then the host's approval wait once the emoji are up.
 4. **One verified write**: the group's key is loaded from the arrived vault's password slot; this
-   vault's own payload is sealed again under it, without its security key records (a key added
-   here since the rotation wraps the old key), and its file keys wrapped again; the two payloads
+   vault's own payload is sealed again under it, without the security keys that key doesn't open (one
+   added here since the rotation wraps the old key), and its file keys wrapped again; the two payloads
    are merged by the sync merge; the result goes into the arrived vault's slots (this device's new
    password slot and the group's emergency code).
 5. **Then it takes its place** in the group and starts syncing there.
@@ -109,6 +124,9 @@ outcome), then pairs the open vault again in place. The desktop's own rotation s
 
 Both flows run their key change and their one write under the vault write lock, and:
 
+- **One at a time.** A flow waits for one that runs in another window (`withKeyChangeLock`): each puts
+  the group aside before its turn to write, and settles after it which group the vault is in. A second
+  one in between could leave the vault in a group that doesn't have its key.
 - **Restore only what they wrote.** A storage adapter's restore puts back the snapshot taken by the
   last write. Before a flow's own write, that is the last save's, and restoring it would lose that
   save; so a failure before the write restores nothing (the file never changed) and only locks.
@@ -120,23 +138,60 @@ Both flows run their key change and their one write under the vault write lock, 
 - **Saves wait, and seal under the key they write with.** The extension's background saves (a login
   from the page, a passkey) seal inside the write lock. A sync merge drops, under the lock, any
   version it brings that the loaded key doesn't open (`keepOpenable`): one read before a key change
-  can write after it.
+  can write after it. One still waiting for its turn when sync stops, which both flows do first,
+  never runs. A window's save seals its entries in its turn, and takes the file's own seals
+  for the siblings and attachments it read earlier (`withSealsOf`). An attachment sealed before its
+  turn is refused if the key changed since. And each writer looks at the key once more when its
+  entries are sealed (`writeEntriesBlob`, the background's `sealOver`): a window that closes in the
+  middle of either flow lets go of the lock at once, and the key it asked for can still land after
+  that, in the middle of the next save. Only the key that opens what the file has may write it. A
+  window's save seals its entries before it reads anything, so it opens one of them with that key
+  too: they may have been sealed under the key change's, and an unlock have put the file's back since.
+- **A new unlock method has to open the file it goes into.** It is wrapped with whatever key is
+  loaded, and a window that closes in the middle of either flow leaves the new key loaded over a file
+  that still has the old one: its lock is gone at once, and the key change it asked for can land
+  after that. So each is checked in its turn, right before the write. A master password's or an
+  emergency code's slot is opened, and its key has to open the file's entries (`slotOpens`,
+  `everySlotOpens`); its verifier says nothing about the key. A security key's can't be opened without
+  another tap, so there the loaded key has to be the file's right before the slot is made and right
+  after (`requireFileKey`), as an unlock in another window can put it back in between.
+  When the loaded key isn't the file's, nothing is written and the vault locks: the next unlock, with
+  what opened it before, loads the right one. The slots of a two-factor backup and those an unlock
+  tidies go by the same checks.
+- **Both flows look once more right before their write.** An unlock in another window meanwhile loads
+  the old key again, and whatever was sealed since is under that one. The new key can't come back
+  after it, so one look at the end proves everything: the loaded key opens what is about to be
+  written, and not the file it replaces.
+- **An unlock that began before the change can't undo it.** Where the file's entries don't open, an unlock
+  puts back the copy from before the last write, and right after a key change that copy is the old
+  vault. So the key has to come from a slot the file still has (`recover-entries.ts`). One tapped late
+  on a security key, for an unlock another window began before, opens nothing.
+- **A slot that opens nothing goes back out.** A version from before these checks could write one,
+  with only that slot changed. When its password or emergency code is typed, the copy from before
+  that write goes back (`undoDeadSlot`) and the unlock screen says the method is out of date; the one
+  it replaced opens the vault again. Only while that write is still the last one.
 - **Other windows reload.** After the write, `notifyExternalChange` makes every other window of the
-  vault reload, so none writes back siblings or file keys it still holds under the old key.
+  vault reload. A load the change overlapped starts again (`openEntries`), and what it couldn't open
+  is tried once more before it is set aside (`quarantineEntries`). The window that changed the key
+  first takes over what it sealed again (`afterRekey`), unless it has read the vault since: another
+  window may have saved after the write.
 - **Lock when the key change may have put the new key in.** The extension's background can answer a
   key change with an error after installing the new key, when a lock or unlock elsewhere came
   meanwhile, and a page that gives up waiting can't tell whether it still will. Rotate secret stays
   unlocked only after a refusal (`vek_session_changed`, `vek_persistence_failed`) with the loaded key
   still opening the file on disk; Pair again checks the same after a failed join. Otherwise they
   lock: a late install is refused, the next unlock reads the old key from the file, and no save
-  seals entries under a key no slot holds.
+  seals entries under a key no slot holds. They do so before they give up the write lock, so a save
+  waiting its turn finds the vault locked.
 
 ## Costs
 
 - Every other device pairs again by hand, one at a time, and keeps syncing with the others in the
   old group until it does, the lost device included. Removing the lost device first only helps
   with the devices that hear of it before the rotation: the rotating device stops syncing at once.
-- The password typed to pair again has to be both this device's and the group's.
+- The password typed to pair again has to be both this device's and the group's. After a rotation with a
+  new master password, each other device changes its own to the same one first (Settings → Security),
+  then pairs again.
 - Security keys and biometric unlock are set up again on each device, the rotating one and each
   that pairs again, and each takes the new emergency code.
 - Attachments keep their own keys, so a lost device keeps opening the attachments it already held,
@@ -149,6 +204,8 @@ Both flows run their key change and their one write under the vault write lock, 
 
 ## Tests
 
+- `hooks/useVault.keyChange.test.tsx`: two windows, one of them changing the key, and a key loaded
+  that isn't the file's.
 - `hooks/useVault.rotateSecret.test.tsx`, `hooks/useVault.pairAgain.test.tsx`,
   `sync/former-groups.test.ts`, `sync/sync-keys.test.ts`, `sync/apply-remote.test.ts`
   (`keepOpenable`), `sync/transport/enroll-host.test.ts` (the required password exchange),

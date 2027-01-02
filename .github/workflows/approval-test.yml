@@ -1,0 +1,27 @@
+name: Approval test
+# Tries out how releases are approved, without a release: two jobs that wait for the environment
+# `approval-test` one after the other, as the release workflows' jobs wait for theirs. The
+# environment holds no secret, and the jobs only print a line.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  first:
+    name: First step
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: approval-test
+    steps:
+      - run: echo "First step approved"
+
+  second:
+    name: Second step
+    needs: first
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: approval-test
+    steps:
+      - run: echo "Second step approved"

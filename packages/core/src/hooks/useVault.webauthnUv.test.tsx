@@ -168,6 +168,17 @@ describe("adding a key", () => {
 		expect(labels()[NEW_SLOT_ID]).toMatchObject({ kind: "securityKey", uv: true });
 	});
 
+	it("uses the salt of the key this vault already has, so one prompt can ask for both", async () => {
+		const key = installKey([{ uv: true, secret: WITH_PIN }]);
+		const { actions } = await mountReady({ unlocked: true });
+
+		await act(() => actions().registerWebauthnKey("Key", "securityKey", MASTER));
+
+		expect(key.create).toHaveBeenCalledWith(
+			expect.objectContaining({ salt: new Uint8Array(LEN_HMAC_SECRET_SALT).fill(5) }),
+		);
+	});
+
 	it("names the keys this vault already has, so the same key isn't added twice", async () => {
 		const key = installKey([{ uv: true, secret: WITH_PIN }]);
 		const { actions } = await mountReady({ unlocked: true });
@@ -356,6 +367,21 @@ describe("a vault with more than one key", () => {
 					userVerification: "required",
 				}),
 			);
+		});
+
+		it("asks once when only one of them is a security key, whichever was added first", async () => {
+			twoKeys();
+			const get = installSaltMixingKey();
+			const { actions, state } = await mountReady({
+				label: { ...securityKey(true), kind: "platform" },
+				otherLabel: securityKey(true),
+				opens: new Uint8Array(32).fill(OTHER_SALT),
+			});
+
+			await act(() => actions().unlockWithWebauthnKey());
+
+			expect(state().isLocked).toBe(false);
+			expect(get).toHaveBeenCalledOnce();
 		});
 
 		it("asks only once more, then reports the mismatch", async () => {

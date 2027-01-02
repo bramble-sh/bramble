@@ -1,17 +1,14 @@
 package app.bramble.mobile
 
-import java.util.Base64
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Host-JVM tests for the pure-Kotlin ports the autofill provider relies on: the VLT1
-// container parser (validated against a real exported vault) and the TOTP generator
-// (validated against the RFC 6238 reference vectors). These cover the logic that can't be
-// exercised on-device without the master password.
+// Host-JVM tests for the pure-Kotlin logic the autofill provider relies on, which can't be exercised
+// on-device without the master password.
 class AutofillLogicTest {
 
     // --- autofill picker search ---
@@ -63,8 +60,23 @@ class AutofillLogicTest {
             is PickerRow.Login -> it.login.name
             is PickerRow.Empty -> "!${it.kind}"
             PickerRow.NewLogin -> "+NEW"
+            is PickerRow.VaultName -> "@${it.vault}"
+            is PickerRow.Unlock -> "unlock ${it.name}"
         }
     }
+
+    private fun open(name: String, logins: List<AutofillLogin>, matches: List<AutofillLogin> = emptyList()) =
+        OpenVault("id-$name", name, null, logins, matches)
+
+    /** The rows with one vault open and no other. */
+    private fun pickerRows(
+        logins: List<AutofillLogin>,
+        matches: List<AutofillLogin>,
+        showAll: Boolean,
+        hasLabel: Boolean,
+        tokens: List<String>,
+        canCreate: Boolean = false,
+    ) = pickerRows(listOf(open("Personal", logins, matches)), emptyList(), showAll, hasLabel, tokens, canCreate)
 
     private val github = login("GitHub", "me", "github.com")
     private val gitlab = login("GitLab", "me", "gitlab.com")
@@ -131,6 +143,99 @@ class AutofillLogicTest {
         )
     }
 
+    // --- several vaults ---
+
+    private val shop = login("Shop", "home@example.com", "shop.example.com")
+    private val bank = login("Bank", "home@example.com", "bank.example.com")
+    private val both = listOf(open("Personal", vault, listOf(github)), open("Family", listOf(bank, shop), listOf(shop)))
+    private val work = listOf("id-Work" to "Work")
+
+    @Test
+    fun `each open vault's logins are under its name, matches and the rest alike`() {
+        assertEquals(
+            listOf("#MATCHES", "@0", "GitHub", "@1", "Shop", "#OTHER_LOGINS", "@0", "GitLab", "Netflix", "@1", "Bank"),
+            describe(pickerRows(both, emptyList(), showAll = false, hasLabel = true, tokens = emptyList())),
+        )
+        assertEquals(
+            listOf("#ALL_LOGINS", "@0", "GitHub", "GitLab", "Netflix", "@1", "Bank", "Shop"),
+            describe(pickerRows(both, emptyList(), showAll = true, hasLabel = true, tokens = emptyList())),
+        )
+    }
+
+    @Test
+    fun `a vault is named even when it is the only one with a match, and left out with none`() {
+        val vaults = listOf(open("Personal", vault), open("Family", listOf(bank, shop), listOf(shop)))
+        assertEquals(
+            listOf("#MATCHES", "@1", "Shop", "#OTHER_LOGINS", "@0", "GitHub", "GitLab", "Netflix", "@1", "Bank"),
+            describe(pickerRows(vaults, emptyList(), showAll = false, hasLabel = true, tokens = emptyList())),
+        )
+        assertEquals(
+            listOf("@1", "Bank"),
+            describe(pickerRows(vaults, emptyList(), showAll = false, hasLabel = true, tokens = searchTokens("bank"))),
+        )
+    }
+
+    @Test
+    fun `the row that ends a vault's group says so`() {
+        val rows = pickerRows(both, emptyList(), showAll = true, hasLabel = true, tokens = emptyList())
+        assertEquals(
+            listOf("GitHub" to false, "GitLab" to false, "Netflix" to true, "Bank" to false, "Shop" to true),
+            rows.filterIsInstance<PickerRow.Login>().map { it.login.name to it.last },
+        )
+        val alone = pickerRows(vault, emptyList(), showAll = true, hasLabel = true, tokens = emptyList())
+        assertTrue(alone.filterIsInstance<PickerRow.Login>().all { it.vault == null })
+    }
+
+    @Test
+    fun `two vaults with an entry by the same id keep their own`() {
+        // A vault restored from a backup of another has the same ids.
+        val vaults = listOf(open("Personal", vault, listOf(github)), open("Restored", vault))
+        assertEquals(
+            listOf("#MATCHES", "@0", "GitHub", "#OTHER_LOGINS", "@0", "GitLab", "Netflix", "@1", "GitHub", "GitLab", "Netflix"),
+            describe(pickerRows(vaults, emptyList(), showAll = false, hasLabel = true, tokens = emptyList())),
+        )
+    }
+
+    @Test
+    fun `a closed vault is a row, after the page's logins or before the rest`() {
+        assertEquals(
+            listOf("#MATCHES", "GitHub", "unlock Work", "#OTHER_LOGINS", "GitLab", "Netflix"),
+            describe(pickerRows(both.take(1), work, showAll = false, hasLabel = true, tokens = emptyList())),
+        )
+        assertEquals(
+            listOf("+NEW", "#NO_MATCHES", "unlock Work", "GitHub", "GitLab", "Netflix"),
+            describe(pickerRows(listOf(open("Personal", vault)), work, showAll = false, hasLabel = true, tokens = emptyList(), canCreate = true)),
+        )
+        // Over the heading, which counts the logins below it.
+        assertEquals(
+            listOf("unlock Work", "#ALL_LOGINS", "GitHub", "GitLab", "Netflix"),
+            describe(pickerRows(both.take(1), work, showAll = true, hasLabel = true, tokens = emptyList())),
+        )
+        assertEquals(
+            listOf("!NO_RESULTS", "unlock Work"),
+            describe(pickerRows(both, work, showAll = false, hasLabel = true, tokens = searchTokens("zzz"))),
+        )
+        assertEquals(
+            listOf("unlock Work"),
+            describe(pickerRows(listOf(open("Personal", emptyList())), work, showAll = false, hasLabel = true, tokens = emptyList())),
+        )
+    }
+
+    @Test
+    fun `a new login starts in the vault that has one for the page, else the one used last`() {
+        assertEquals("Family", vaultForNew(listOf(open("Personal", vault), both[1]))?.name)
+        assertEquals("Personal", vaultForNew(both)?.name)
+        assertEquals("Personal", vaultForNew(listOf(open("Personal", vault), open("Family", listOf(shop))))?.name)
+        assertNull(vaultForNew(emptyList()))
+    }
+
+    @Test
+    fun `a suggestion names its vault before the username once several are open`() {
+        assertEquals("me", Datasets.secondLine(github, null))
+        assertEquals("Family · home@example.com", Datasets.secondLine(shop, both[1]))
+        assertEquals("Family", Datasets.secondLine(login("Wi-Fi", ""), both[1]))
+    }
+
     // --- logins made in the picker, before the app saves them ---
 
     @Test
@@ -158,6 +263,17 @@ class AutofillLogicTest {
         )
     }
 
+    @Test
+    fun `a login saved for an app's website doesn't hide one made in the app`() {
+        val web = AutofillLogin("id-web", "Collie", "me", "s3cret", null, listOf("collie.im"))
+        val app = AutofillLogin("id-app", "Collie", "me", "s3cret", null, emptyList(), apps = listOf("im.collie.app"))
+        val made = AutofillLogin(
+            "pending:1", "Collie", "me", "s3cret", null, listOf("im.collie.app", "collie.im"), apps = listOf("im.collie.app"),
+        )
+        assertEquals(listOf("id-web", "pending:1"), withPending(listOf(web), listOf(made)).map { it.id })
+        assertEquals(listOf("id-app"), withPending(listOf(app), listOf(made)).map { it.id })
+    }
+
     // --- password generator ---
 
     @Test
@@ -176,6 +292,16 @@ class AutofillLogicTest {
     @Test
     fun `generated passwords differ`() {
         assertEquals(50, (1..50).map { PasswordGenerator.generate() }.toSet().size)
+    }
+
+    @Test
+    fun `a passkey is signed with the algorithm stored for it, or not at all`() {
+        assertEquals(-7, VaultReader.signingAlg(-7))
+        assertEquals(-8, VaultReader.signingAlg(-8))
+        // One saved before passkeys named theirs.
+        assertEquals(-7, VaultReader.signingAlg(null))
+        // The last would be -7 if its high half were dropped.
+        for (alg in listOf(1.5, 1e300, "-7", Long.MAX_VALUE, 4_294_967_289L)) assertNull(VaultReader.signingAlg(alg))
     }
 
     // --- app-URI projection + native-app matching ("fill and save") ---
@@ -204,31 +330,10 @@ class AutofillLogicTest {
     }
 
     @Test
-    fun `a page is offered its own host's login before its parent's (#183)`() {
-        val page = listOf("stats.example.com")
-        assertEquals(0, VaultReader.hostRank(listOf("stats.example.com"), page))
-        assertEquals(1, VaultReader.hostRank(listOf("example.com"), page))
-        assertEquals(2, VaultReader.hostRank(listOf("example.com"), listOf("a.b.example.com")))
-        assertTrue(VaultReader.hostRank(listOf("a.stats.example.com"), page) > 1)
-        assertEquals(0, VaultReader.hostRank(listOf("d1.example.com", "stats.example.com"), page))
-        val offered = listOf("example.com", "stats.example.com").sortedBy { VaultReader.hostRank(listOf(it), page) }
-        assertEquals(listOf("stats.example.com", "example.com"), offered)
-    }
-
-    @Test
-    fun `a login's subdomain match setting narrows the pages it is offered on`() {
-        // Unset (or the extension's "etld1"): parent or child, either way.
-        assertTrue(VaultReader.hostMatches("example.com", "stats.example.com", null))
-        assertTrue(VaultReader.hostMatches("stats.example.com", "example.com", "etld1"))
-        assertFalse(VaultReader.hostMatches("example.org", "example.com", null))
-        // "exact": that host only.
-        assertTrue(VaultReader.hostMatches("example.com", "example.com", "exact"))
-        assertFalse(VaultReader.hostMatches("example.com", "stats.example.com", "exact"))
-        assertFalse(VaultReader.hostMatches("stats.example.com", "example.com", "exact"))
-        // "subdomain": that host and the hosts under it, never its parent.
-        assertTrue(VaultReader.hostMatches("example.com", "stats.example.com", "subdomain"))
-        assertFalse(VaultReader.hostMatches("stats.example.com", "example.com", "subdomain"))
-        assertFalse(VaultReader.hostMatches("ample.com", "example.com", "subdomain"))
+    fun `a website's rule becomes one a bare host can answer`() {
+        for (rule in listOf("host", "subdomain", "baseDomain", "never")) assertEquals(rule, VaultReader.explicitHostRule(rule))
+        for (rule in listOf("exact", "startsWith", "regex")) assertEquals("extensionOnly", VaultReader.explicitHostRule(rule))
+        for (rule in listOf(null, "", "NEVER", 1)) assertNull(VaultReader.explicitHostRule(rule))
     }
 
     @Test
@@ -248,10 +353,11 @@ class AutofillLogicTest {
     @Test
     fun `appCertHashesOf collects the pins of android URLs only, keyed by package`() {
         assertEquals(
-            mapOf("com.example.app" to "AABB", "com.other.app" to "CCDD"),
+            mapOf("com.example.app" to setOf("AABB", "EEFF"), "com.other.app" to setOf("CCDD")),
             VaultReader.appCertHashesOf(
                 listOf(
                     "android://AABB@com.example.app",
+                    "android://EEFF@com.example.app/",
                     "ANDROID://CCDD@com.other.app/ignored",
                     "androidapp://com.pinless.app", // Bitwarden's form carries no pin
                     "android://hashless@...".replace("hashless@", ""), // malformed, skipped
@@ -271,7 +377,7 @@ class AutofillLogicTest {
             "id-1", "Instagram", "me@x.y", "pw", null,
             listOf("instagram.com"),
             listOf("com.instagram.android"),
-            mapOf("com.instagram.android" to pin),
+            mapOf("com.instagram.android" to setOf(pin)),
         )
         assertTrue(VaultReader.matchesApp(pinned, "com.instagram.android", setOf(pin)))
         // A same-package impostor with a different certificate does not match.
@@ -280,6 +386,8 @@ class AutofillLogicTest {
         assertFalse(VaultReader.matchesApp(pinned, "com.instagram.android"))
         assertFalse(VaultReader.matchesApp(pinned, "com.instagram.android", setOf(pin.lowercase())))
         assertFalse(VaultReader.matchesApp(pinned, "com.instagram.android", setOf("$pin==")))
+        // An app that changed its signing key still proves the one it was saved with.
+        assertTrue(VaultReader.matchesApp(pinned, "com.instagram.android", linkedSetOf(pin, impostor)))
         // Unpinned (androidapp:// or a hashless android://) stays package-only.
         val unpinned = AutofillLogin(
             "id-2", "Instagram", "me@x.y", "pw", null,
@@ -303,99 +411,183 @@ class AutofillLogicTest {
 
     @Test
     fun `fill and save is offered only when a saved URI could make the entry match`() {
-        // android.net.Uri isn't mocked on the host JVM, so only the empty-hosts branch runs.
+        // The Rust core isn't on the host JVM, so only the empty-hosts branch runs.
         val pkg = "com.instagram.android"
         val pin = TrustedBrowsers.facetCertHash("play build".toByteArray())
         val fdroid = TrustedBrowsers.facetCertHash("f-droid build".toByteArray())
         val hostOnly = login("Instagram", "me@x.y", "instagram.com")
-        assertTrue(VaultReader.offersAssociation(hostOnly, emptyList(), pkg, setOf(fdroid)))
-        assertTrue(VaultReader.offersAssociation(hostOnly, emptyList(), null))
+        assertEquals(VaultReader.Link.CALLER, VaultReader.linkToOffer(hostOnly, emptyList(), pkg, setOf(fdroid)))
+        assertEquals(VaultReader.Link.CALLER, VaultReader.linkToOffer(hostOnly, emptyList(), null))
         val pinned = AutofillLogin(
             "id-1", "Instagram", "me@x.y", "pw", null,
-            listOf("instagram.com"), listOf(pkg), mapOf(pkg to pin),
+            listOf("instagram.com"), listOf(pkg), mapOf(pkg to setOf(pin)),
         )
-        assertFalse(VaultReader.offersAssociation(pinned, emptyList(), pkg, setOf(pin)))
-        // A different signer fails the pin; an androidapp:// URI can't fix that, so no prompt.
-        assertFalse(VaultReader.offersAssociation(pinned, emptyList(), pkg, setOf(fdroid)))
+        assertNull(VaultReader.linkToOffer(pinned, emptyList(), pkg, setOf(pin)))
+        // Another build of the app, from another store, is linked by its own certificate.
+        assertEquals(VaultReader.Link.CALLER, VaultReader.linkToOffer(pinned, emptyList(), pkg, setOf(fdroid)))
+        assertEquals(
+            VaultReader.Link.CALLER,
+            VaultReader.linkToOffer(pinned, emptyList(), pkg, setOf(fdroid), "instagram.com"),
+        )
+        // One whose certificate can't be read has nothing to add that would match.
+        assertNull(VaultReader.linkToOffer(pinned, emptyList(), pkg))
+        // A page that can't be told has no address to add.
+        assertNull(VaultReader.linkToOffer(pinned, emptyList(), pkg, setOf(pin), ""))
+    }
+
+    @Test
+    fun `an app is saved with its signing certificate, and the saved link matches that app only`() {
+        val pkg = "com.instagram.android"
+        val play = TrustedBrowsers.facetCertHash("play build".toByteArray())
+        val fdroid = TrustedBrowsers.facetCertHash("f-droid build".toByteArray())
+        val uri = VaultReader.appUri(pkg, setOf(play))
+        assertEquals("android://$play@$pkg", uri)
+        fun linked(vararg urls: String) = AutofillLogin(
+            "id-1", "Instagram", "me@x.y", "pw", null, emptyList(),
+            VaultReader.appIdsOf(urls.toList()), VaultReader.appCertHashesOf(urls.toList()),
+        )
+        assertTrue(VaultReader.matchesApp(linked(uri), pkg, setOf(play)))
+        assertFalse(VaultReader.matchesApp(linked(uri), pkg, setOf(fdroid)))
+        val both = linked(uri, VaultReader.appUri(pkg, setOf(fdroid)))
+        assertTrue(VaultReader.matchesApp(both, pkg, setOf(play)))
+        assertTrue(VaultReader.matchesApp(both, pkg, setOf(fdroid)))
+        // A certificate that can't be read leaves the name alone, as saved links have been.
+        assertEquals("androidapp://$pkg", VaultReader.appUri(pkg, emptySet()))
+        assertTrue(VaultReader.matchesApp(linked("androidapp://$pkg"), pkg, setOf(fdroid)))
+    }
+
+    @Test
+    fun `an app that changed its signing key is saved under its first one`() {
+        // Android 12 and older keep the first key, newer versions the last: both can prove the first.
+        val pkg = "com.example.app"
+        val first = TrustedBrowsers.facetCertHash("first key".toByteArray())
+        val second = TrustedBrowsers.facetCertHash("second key".toByteArray())
+        val saved = VaultReader.appUri(pkg, linkedSetOf(first, second))
+        assertEquals("android://$first@$pkg", saved)
+        val login = AutofillLogin(
+            "id-1", "Example", "me@x.y", "pw", null, emptyList(),
+            listOf(pkg), VaultReader.appCertHashesOf(listOf(saved)),
+        )
+        assertTrue(VaultReader.matchesApp(login, pkg, setOf(first)))
+        assertTrue(VaultReader.matchesApp(login, pkg, linkedSetOf(first, second)))
+        assertFalse(VaultReader.matchesApp(login, pkg, setOf(second)))
     }
 
     @Test
     fun `combined matching unions hosts and app ids, and an empty context matches nothing`() {
-        // android.net.Uri isn't mocked on the host JVM, so only the empty-hosts branch runs.
+        // The Rust core isn't on the host JVM, so only the empty-hosts branch runs.
         val associated = AutofillLogin(
             "id-1", "Instagram", "me@x.y", "pw", null,
             listOf("instagram.com"), listOf("com.instagram.android"),
         )
         assertTrue(VaultReader.matches(associated, emptyList(), "com.instagram.android"))
         assertFalse(VaultReader.matches(associated, emptyList(), null))
+        // Nor does a link to the app on a page in it that names no site. AppLinkInstrumentedTest has the rest.
+        assertFalse(VaultReader.matches(associated, emptyList(), "com.instagram.android", pageInApp = ""))
         val hostOnly = login("Instagram", "me@x.y", "instagram.com")
         assertFalse(VaultReader.matches(hostOnly, emptyList(), "com.instagram.android"))
     }
 
-
-    // A real VLT1 v2 vault blob (a password slot + a recovery slot + an empty entries
-    // payload), base64-encoded. Decoded structure is asserted below.
-    private val realVaultB64 =
-        "VkxUMQICAQB8NJOLV2EGI1dxkpzJrr1Y0gnGgMLSu6Myncco1F0gB00tlGzLsYZ8dOn7PN9XVL423S/3DY3O" +
-            "onanRFHv8OmTCwJ65rKVHi+VHs5cfsjAZe9IDjgG+PekhusgFQaG82TsDqqQpVcXPOdVyQdXxQ4ZSxfWF" +
-            "y2mDMS1xNSuTgMAfNNWSO6CSxPsNogcrceAAKcpKUgoVInZIzXynMRd0xezUvuZrEbtr2AIt1YDwneRgb7" +
-            "rvDbJntJH4tnG49is8H2D5MJaxFTZeZf6Pacn+ioSKM9tiI3KmOqZ6RUYJTUFBtoUq0dYnSnvA8TuNfCJe" +
-            "OTxjXKrVPJRR+0LJj08fns/j4gYRYDcdCmlQ/LcQuhHQ3Yz0sBBFitNgH7BpETQb8jJ1vkIgrOvjxLrqMw" +
-            "C+mcXheFAgFxy"
+    @Test
+    fun `a login with no urlMatches keeps every one of its URIs, in order`() {
+        val urls = listOf("https://github.com", "androidapp://com.github.android", "https://gitlab.com")
+        assertEquals(urls, VaultReader.offerableUrls(urls, VaultReader.urlMatchesOf(null)))
+        assertEquals(urls, VaultReader.offerableUrls(urls, emptyMap()))
+    }
 
     @Test
-    fun decodesRealVaultContainer() {
-        val blob = decodeVaultBlob(Base64.getDecoder().decode(realVaultB64))
-        val slot = blob.passwordSlot
-        assertNotNull("real vault must expose its master-password slot", slot)
-        assertEquals(16, slot!!.slotId.size)
-        assertEquals(16, slot.salt.size)
-        assertEquals(32, slot.verifier.size)
-        assertEquals(12, slot.wrapIv.size)
-        assertEquals(48, slot.wrappedVek.size)
-        assertEquals(12, blob.entriesIv.size)
-        // This vault has no entries yet, so the VEK-encrypted payload is small but present.
-        assertEquals(46, blob.entriesCiphertext.size)
+    fun `a rule that needs the page URL drops its URI, a host-level rule keeps it`() {
+        val url = "https://app.example.com/login"
+        for (rule in listOf("never", "exact", "startsWith", "regex")) {
+            assertEquals(emptyList<String>(), VaultReader.offerableUrls(listOf(url), mapOf(url to rule)))
+        }
+        for (rule in listOf("baseDomain", "host")) {
+            assertEquals(listOf(url), VaultReader.offerableUrls(listOf(url), mapOf(url to rule)))
+        }
     }
+
+    @Test
+    fun `only the URI carrying an excluded rule leaves an entry's URIs`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com", "androidapp://com.example.app")
+        assertEquals(
+            listOf("https://b.example.com", "androidapp://com.example.app"),
+            VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "startsWith")),
+        )
+    }
+
+    @Test
+    fun `an unrecognised stored rule falls back to today's matching`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com")
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "domain")))
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "NEVER")))
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to "")))
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf("https://gone.example.com" to "never")))
+    }
+
+    @Test
+    fun `a malformed urlMatches field behaves as absent`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com")
+        for (raw in listOf<Any?>(null, "never", 42, true, listOf("https://a.example.com"))) {
+            assertEquals(emptyMap<String, Any?>(), VaultReader.urlMatchesOf(raw))
+            assertEquals(urls, VaultReader.offerableUrls(urls, VaultReader.urlMatchesOf(raw)))
+        }
+    }
+
+    @Test
+    fun `a non-string rule value keeps its URI`() {
+        val urls = listOf("https://a.example.com", "https://b.example.com")
+        assertEquals(
+            urls,
+            VaultReader.offerableUrls(urls, mapOf("https://a.example.com" to 1, "https://b.example.com" to true)),
+        )
+        assertEquals(urls, VaultReader.offerableUrls(urls, mapOf<String, Any?>("https://a.example.com" to null)))
+    }
+
+    @Test
+    fun `an entry whose every URI is excluded is not offered, and does not throw`() {
+        val urls = listOf("https://a.example.com", "androidapp://com.example.app")
+        val rules = mapOf<String, Any?>(urls[0] to "never", urls[1] to "exact")
+        assertEquals(emptyList<String>(), VaultReader.offerableUrls(urls, rules))
+        val entry = AutofillLogin("id-1", "Example", "me", "pw", null, emptyList())
+        assertFalse(VaultReader.matches(entry, listOf("a.example.com")))
+        assertFalse(VaultReader.matches(entry, listOf("a.example.com"), "com.example.app"))
+        assertFalse(VaultReader.matchesApp(entry, "com.example.app"))
+        assertEquals(
+            listOf("#NO_MATCHES", "Example"),
+            describe(pickerRows(listOf(entry), emptyList(), showAll = false, hasLabel = true, tokens = emptyList())),
+        )
+    }
+
 
     @Test
     fun verifierPrefixIsMagicPlusVersion() {
         assertArrayEquals(byteArrayOf(0x56, 0x4c, 0x54, 0x31, 0x02), verifierPrefix())
     }
 
-    // RFC 6238 Appendix B reference vectors for SHA1, 6 digits (the seed "12345678901234567890").
-    private val rfcSecretB32 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
-
-    @Test
-    fun totpMatchesRfc6238() {
-        assertEquals("287082", Totp.generate(rfcSecretB32, 59_000L))
-        assertEquals("081804", Totp.generate(rfcSecretB32, 1_111_111_109_000L))
-        assertEquals("005924", Totp.generate(rfcSecretB32, 1_234_567_890_000L))
-    }
-
-    @Test
-    fun totpToleratesLowercaseSpacesAndPadding() {
-        // The generator uppercases, strips separators, and ignores base32 padding.
-        assertEquals("287082", Totp.generate("gezd gnbv gy3t qojq gezd gnbv gy3t qojq", 59_000L))
-    }
-
     @Test
     fun aCodeOnlyFormIsFilledOnlyFromALoginWithAKey() {
         // #47: Dataset.Builder.build() throws on a dataset with no value, so a login with nothing
-        // for the form's fields must be skipped rather than built.
-        val withKey = AutofillLogin("a", "otto", "me@example.com", "pw", rfcSecretB32, listOf("otto.de"))
+        // for the form's fields must be skipped rather than built. One with a key makes its code in
+        // the Rust core, so TotpInstrumentedTest has that half.
         val withoutKey = AutofillLogin("b", "otto", "me@example.com", "pw", null, listOf("otto.de"))
         val noUsername = AutofillLogin("c", "otto", "", "pw", null, listOf("otto.de"))
-        assertTrue(Datasets.canFill(withKey, hasUsername = false, hasPassword = false, hasOtp = true, nowMillis = 59_000L))
         assertFalse(Datasets.canFill(withoutKey, hasUsername = false, hasPassword = false, hasOtp = true, nowMillis = 59_000L))
         assertTrue(Datasets.canFill(withoutKey, hasUsername = false, hasPassword = true, hasOtp = true, nowMillis = 59_000L))
         assertFalse(Datasets.canFill(noUsername, hasUsername = true, hasPassword = false, hasOtp = false, nowMillis = 59_000L))
     }
 
     @Test
-    fun totpRejectsGarbageAndBlanks() {
+    fun aCodeSplitOverBoxesGoesInOneCharacterEach() {
+        assertEquals(listOf("2", "8", "7", "0", "8", "2"), Datasets.codeValues("287082", 6))
+        assertEquals(listOf("P", "V", "9", "M", "4"), Datasets.codeValues("PV9M4", 5))
+        assertEquals(listOf("287082"), Datasets.codeValues("287082", 1))
+        // Not one box per character (a hidden field may hold the whole code too): all of it in each.
+        assertEquals(List(7) { "287082" }, Datasets.codeValues("287082", 7))
+    }
+
+    @Test
+    fun aLoginWithoutAKeyMakesNoCode() {
         assertEquals(null, Totp.generate(null, 59_000L))
         assertEquals(null, Totp.generate("", 59_000L))
-        assertEquals(null, Totp.generate("not!base32!", 59_000L))
     }
 }

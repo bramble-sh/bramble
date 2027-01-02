@@ -1,0 +1,16 @@
+{
+	"password": "correct-horse-battery-9!Xq",
+	"oldPassword": "the password before 7!Zz",
+	"emergencyCode": "5X49M-SWSRN-6FTVK-MD861-J4F72-K27GF",
+	"login": {
+		"name": "Example Login",
+		"url": "https://example.com",
+		"username": "alice@example.com",
+		"password": "s3cr3t-pw-01"
+	},
+	"securityKey": {
+		"credentialId": "two-factor test key",
+		"secret": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+	},
+	"keyFile": "Bramble key file. Keep it apart from your vault and its backups.\nbramble-key-1 K7QM-0123-4567-89AB-CDEF-GHJK-MNPQ-RS1B\n"
+}

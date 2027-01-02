@@ -33,6 +33,21 @@ export const APP_STORE_URL = "https://apps.apple.com/app/id6783071787";
 /** Only an APK from our own releases is ever offered, whatever the manifest says. */
 const APK_PREFIX = `${REPO_URL}/releases/download/`;
 
+/** What follows it: one tag and one file, no query, fragment or escaped character. */
+const APK_PATH = /^[\w.-]+\/[\w.-]+\.apk$/;
+
+/** The address as the browser will read it, `..` resolved, or null if that isn't one of our APKs. */
+function releaseApk(raw: string): string | null {
+	try {
+		const { href } = new URL(raw);
+		return href.startsWith(APK_PREFIX) && APK_PATH.test(href.slice(APK_PREFIX.length))
+			? href
+			: null;
+	} catch {
+		return null;
+	}
+}
+
 export interface AvailableUpdate {
 	version: string;
 	/** Where "Update now" goes. */
@@ -86,11 +101,15 @@ export function normalizeAppUpdateState(raw: unknown): AppUpdateState {
 	if (!raw || typeof raw !== "object") return {};
 	const r = raw as Record<string, unknown>;
 	const latest = r.latest as Record<string, unknown> | undefined;
+	const url =
+		latest?.url === APP_STORE_URL
+			? APP_STORE_URL
+			: typeof latest?.url === "string" && releaseApk(latest.url);
 	return {
 		checkedAt: typeof r.checkedAt === "number" ? r.checkedAt : undefined,
 		latest:
-			latest && typeof latest.version === "string" && typeof latest.url === "string"
-				? { version: latest.version, url: latest.url }
+			latest && typeof latest.version === "string" && url
+				? { version: latest.version, url }
 				: undefined,
 		dismissed: typeof r.dismissed === "string" ? r.dismissed : undefined,
 	};
@@ -109,9 +128,9 @@ export function parseManifest(target: Target, raw: unknown): AvailableUpdate {
 	if (typeof m.version !== "string" || !VERSION.test(m.version))
 		throw new Error("manifest: bad version");
 	if (target === "ios") return { version: m.version, url: APP_STORE_URL };
-	if (typeof m.url !== "string" || !m.url.startsWith(APK_PREFIX) || !m.url.endsWith(".apk"))
-		throw new Error("manifest: bad url");
-	return { version: m.version, url: m.url };
+	const url = typeof m.url === "string" && releaseApk(m.url);
+	if (!url) throw new Error("manifest: bad url");
+	return { version: m.version, url };
 }
 
 /** One plain GET, no cookies, nothing about the vault or the device. */

@@ -271,6 +271,17 @@ export async function merge(releases: Release[]): Promise<Merged> {
 	return fallback;
 }
 
+/**
+ * A point as one line of plain text. The blog and Buttondown both render HTML in Markdown, and the
+ * points come from commit messages by way of a model. Entities, as a backslash before one can't
+ * undo it; in a code span they would show, so the backticks go.
+ */
+function plain(point: string): string {
+	const line = point.replace(/\s+/g, " ").trim();
+	if (!/[<[]/.test(line)) return line;
+	return line.replaceAll("`", "").replaceAll("<", "&lt;").replaceAll("[", "&#91;");
+}
+
 export function render(
 	merged: Merged,
 	releases: Release[],
@@ -282,7 +293,7 @@ export function render(
 		timeZone: "UTC",
 	});
 	const block = (title: string, items: string[]) =>
-		`## ${title}\n\n${items.map((i) => `- ${i}`).join("\n")}`;
+		`## ${title}\n\n${items.map((i) => `- ${plain(i)}`).join("\n")}`;
 	const blocks = [
 		merged.general.length ? block("General updates", merged.general) : "",
 		...ORDER.map((s) => (merged.sections[s]?.length ? block(SECTIONS[s], merged.sections[s]) : "")),

@@ -6,9 +6,15 @@ interface SshAgentRequests {
 	/** The request on screen: the oldest one not yet answered or finished. */
 	current: SshAgentRequest | null;
 	answer(approve: boolean): Promise<void>;
+	/** Tell the agent which request's line the unlock screen has up, or that none is. */
+	shown(id: string | null): void;
 }
 
-const Context = createContext<SshAgentRequests>({ current: null, answer: async () => {} });
+const Context = createContext<SshAgentRequests>({
+	current: null,
+	answer: async () => {},
+	shown: () => {},
+});
 
 /** One queue of the agent's requests for the whole window, so the cards and the unlock screen's
  * line see the same one, whichever mounted first. See docs/ssh-agent.md. */
@@ -45,7 +51,12 @@ export function SshAgentRequestsProvider({ children }: { children: ReactNode }) 
 		[sshAgent, current],
 	);
 
-	return <Context.Provider value={{ current, answer }}>{children}</Context.Provider>;
+	const shown = useCallback(
+		(id: string | null) => void sshAgent?.shown(id).catch(() => {}),
+		[sshAgent],
+	);
+
+	return <Context.Provider value={{ current, answer, shown }}>{children}</Context.Provider>;
 }
 
 export function useSshAgentRequests(): SshAgentRequests {

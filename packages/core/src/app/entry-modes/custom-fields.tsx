@@ -1,6 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, Copy, Eye, EyeOff, GripVertical, X } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import type { CustomField, EntryType } from "../../hooks/useVault";
@@ -19,6 +19,7 @@ import { ClickToCopy } from "../components/ui/click-to-copy";
 import { FieldAction } from "../components/ui/field-action";
 import { FormSectionAdd, FormSectionHeading } from "../components/ui/form-section";
 import { SelectField } from "../components/ui/select-field";
+import { SortRow } from "../components/ui/sort-row";
 import { TextArea } from "../components/ui/text-area";
 import { TextField } from "../components/ui/text-field";
 import { cn } from "../components/ui/utils";
@@ -136,41 +137,22 @@ export function CustomFieldsEditor({ entryType }: { entryType: EntryType }) {
 				<div ref={sort.listRef} className="relative -mb-3 divide-y divide-border/50">
 					{fields.map((field, index) => {
 						const name = values[index]?.key.trim() || t`Field ${index + 1}`;
-						const lifted = sort.lifted === index;
 						return (
-							<div
+							<SortRow
 								key={field.id}
-								data-sort-row
-								style={
-									sort.dragging ? { transform: `translateY(${sort.offsetOf(index)}px)` } : undefined
-								}
-								className={cn(
-									"flex gap-1.5 py-3 bg-background",
-									lifted && "relative z-10 rounded-xl shadow-lg ring-1 ring-border px-2 -mx-2",
-									sort.dragging &&
-										!lifted &&
-										"opacity-60 transition-transform duration-150 ease-out",
-								)}
+								sort={sort}
+								index={index}
+								name={name}
+								className="gap-1.5 py-3"
+								handleClassName="self-start mt-3"
 							>
-								<button
-									type="button"
-									{...sort.handleProps(index, name)}
-									aria-label={t`Move ${name}`}
-									className={cn(
-										"icon-sized shrink-0 self-start mt-3 -ms-1 p-0.5 rounded touch-none cursor-grab",
-										"text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-										lifted && "text-tint-ink cursor-grabbing",
-									)}
-								>
-									<GripVertical className="w-4 h-4" />
-								</button>
 								<CustomFieldRow
 									index={index}
 									entryType={entryType}
 									savedCodes={(field as unknown as CustomFieldFormValue).type === "codes"}
 									onRemove={() => remove(index)}
 								/>
-							</div>
+							</SortRow>
 						);
 					})}
 				</div>

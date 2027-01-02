@@ -17,6 +17,8 @@ keywords:
   - Until browser closes
   - Until Bramble quits
   - Until app closes
+  - autofill works while Bramble is locked
+  - autofill doesn't ask to unlock
   - keeps locking
   - locks too often
   - asks for master password every time
@@ -73,7 +75,7 @@ A linked browser unlocks through the desktop app, so lock the desktop app when y
 
 ### Autofill on your phone still fills
 
-Phone autofill keeps its own timer, set by **Auto-lock timeout**, and each fill restarts it. So autofill can stay unlocked after the app auto-locks. Locking the app yourself locks autofill too. With **Until app closes**, autofill stays unlocked until you lock the app. To make autofill ask every time, choose **Immediate**.
+Phone autofill keeps its own timer, set by **Auto-lock timeout**, and each fill restarts it. So autofill can stay unlocked after the app auto-locks. Locking the app yourself locks autofill too. With **Until app closes**, autofill stays unlocked until you lock the app<Since commit="90c6c1cc" on="ios android">, open the app and it's locked, or restart your phone</Since>. To make autofill ask every time, choose **Immediate**.
 
 ## Still not right?
 

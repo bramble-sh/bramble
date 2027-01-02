@@ -1,4 +1,5 @@
 name: Server deploy
+run-name: Server deploy ${{ inputs.service }}${{ inputs.dry_run && ' (dry run)' || '' }}
 # Deploys a hosted service to app1, the server that runs it since it left Cloudflare
 # (docs/hosted-service-transparency.md). From main, once CI has passed, with one approval, as
 # service-deploy.yml does for what stays on Cloudflare.
@@ -121,9 +122,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # Every timestamp in the image is the commit's, so the same commit builds the same digest.
-      - name: The commit's time
-        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      # Every timestamp in a published image is one time, IMAGE_EPOCH in scripts/server-watch.ts, so
+      # the same commit builds the same digest whenever it's built. Not the commit's own time: that
+      # can be later than this build, which would then keep the times it ran at.
+      - name: The image's time
+        env:
+          PUBLISHED: ${{ needs.build.outputs.published }}
+        run: |
+          if [ "$PUBLISHED" = true ]; then echo "SOURCE_DATE_EPOCH=0"
+          else echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)"; fi >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -188,13 +195,15 @@ jobs:
         run: |
           set -euo pipefail
           ssh=(ssh -i ~/.ssh/app1 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$HOST")
+          # A refusal ends the connection with an error, and its reason is in the answer.
+          refused() { echo "$answer"; exit 1; }
           if [ "$PUBLISHED" = true ]; then
             ref="$IMAGE@$DIGEST"
-            answer=$("${ssh[@]}" image "$SERVICE" "$ref" "$GITHUB_SHA")
+            answer=$("${ssh[@]}" image "$SERVICE" "$ref" "$GITHUB_SHA") || refused
           else
             id=$(docker image inspect -f '{{.Id}}' "bramble/$SERVICE:$GITHUB_SHA")
             ref="$id"
-            answer=$(docker save "bramble/$SERVICE:$GITHUB_SHA" | "${ssh[@]}" load "$SERVICE" "$id" "$GITHUB_SHA")
+            answer=$(docker save "bramble/$SERVICE:$GITHUB_SHA" | "${ssh[@]}" load "$SERVICE" "$id" "$GITHUB_SHA") || refused
           fi
           echo "$answer"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"

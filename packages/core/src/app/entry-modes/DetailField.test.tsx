@@ -115,7 +115,7 @@ describe("login detail websites", () => {
 		show(loginMode, login(["example.com:1234", "androidapp://com.bank.app"]));
 		const links = screen.getAllByRole("link", { name: "Open website" });
 		expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://example.com:1234/"]);
-		expect(screen.getAllByRole("button", { name: "Copy website" })).toHaveLength(2);
+		expect(screen.getAllByRole("button", { name: "Copy website" })).toHaveLength(1);
 	});
 });
 
@@ -218,7 +218,7 @@ describe("a click on a value copies it, as its copy button does", () => {
 
 	it("copies a login's website, username and password, masked or not", () => {
 		const copy = show(loginMode, login);
-		fireEvent.click(screen.getByText("https://bank.example/"));
+		fireEvent.click(screen.getByTitle("https://bank.example/"));
 		expect(copy).toHaveBeenLastCalledWith("website", "https://bank.example/");
 		fireEvent.click(screen.getByText("sam"));
 		expect(copy).toHaveBeenLastCalledWith("username", "sam");

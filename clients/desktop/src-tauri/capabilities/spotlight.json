@@ -1,7 +1,7 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "spotlight",
-	"description": "Permissions the quick-access panel needs. Separate from the main window's capability because this one is deliberately narrow: the panel is always-on-top and always alive, so it gets the smallest surface that still lets it dismiss itself and copy a credential. Of this crate's commands it gets only the ones the panel calls.",
+	"description": "Permissions the quick-access panel needs. Separate from the main window's capability because this one is deliberately narrow: the panel is always-on-top and always alive, so it gets only the commands of this crate that it calls, and none of Tauri's or a plugin's: the shell writes the clipboard for it.",
 	"windows": ["spotlight"],
 	"permissions": [
 		"allow-spotlight-set-height",
@@ -13,9 +13,6 @@
 		"allow-spotlight-request-fill",
 		"allow-spotlight-open-entry",
 		"allow-spotlight-open-main",
-		"allow-autolock-touch",
-		"core:default",
-		"clipboard-manager:allow-write-text",
-		"clipboard-manager:allow-clear"
+		"allow-autolock-touch"
 	]
 }

@@ -22,26 +22,33 @@ const h = vi.hoisted(() => ({
 	sealed: [] as string[],
 }));
 
+const keyOf = (vaultId: string | null) => ({
+	decryptWithVek: async (_iv: string, ct: string) => {
+		if (vaultId !== "v1") throw new Error("vault is locked");
+		if (!h.opens.has(ct)) throw new Error("aead::Error");
+		return h.plaintext;
+	},
+	encryptWithVek: async (plaintext: string) => {
+		if (vaultId !== "v1") throw new Error("vault is locked");
+		h.sealed.push(plaintext);
+		return { iv: "IV2", ciphertext: "CT2" };
+	},
+});
 vi.mock("../../context/PlatformContext", () => ({
 	usePlatform: () => ({
 		storage: {
 			getMeta: async (k: string) => h.store.get(k),
 			setMeta: async (k: string, v: unknown) => void h.store.set(k, v),
 		},
+		// A key per vault, as phones and the desktop hold them: a call that names none finds it locked.
 		crypto: {
-			decryptWithVek: async (_iv: string, ct: string) => {
-				if (!h.opens.has(ct)) throw new Error("aead::Error");
-				return h.plaintext;
-			},
-			encryptWithVek: async (plaintext: string) => {
-				h.sealed.push(plaintext);
-				return { iv: "IV2", ciphertext: "CT2" };
-			},
+			...keyOf(null),
+			withVault: keyOf,
 		},
 	}),
 }));
 vi.mock("../../hooks/useVaultRegistry", () => ({
-	useVaultRegistry: () => ({ vaults: h.vaults }),
+	useVaultRegistry: () => ({ vaults: h.vaults, activeId: "v1" }),
 }));
 
 const SECRETS = { username: "alice", password: "app-password" };

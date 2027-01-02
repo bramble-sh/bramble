@@ -99,4 +99,13 @@ describe("saving an alias provider", () => {
 		});
 		expect(written(h.set).apiKey).toBe("addy-key");
 	});
+
+	it("keeps a server address only for a provider whose settings show it", async () => {
+		const h = mount(undefined);
+		const baseUrl = "https://alias.example.com";
+		await act(() => h.save()({ provider: "addy", options: {}, apiKey: "k", baseUrl }));
+		expect(written(h.set).baseUrl).toBe(baseUrl);
+		await act(() => h.save()({ provider: "relay", options: {}, apiKey: "k", baseUrl }));
+		expect(written(h.set)).toEqual({ provider: "relay", options: {}, apiKey: "k" });
+	});
 });

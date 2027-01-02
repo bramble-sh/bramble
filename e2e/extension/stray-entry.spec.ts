@@ -26,30 +26,33 @@ async function readPayload(page: Page, vaultId: string): Promise<Payload> {
 	}, vaultId);
 }
 
-/** Re-seal a payload under the vault's loaded key and write it back, keeping the slot header. */
+/** Re-seal a payload under the vault's loaded key and write it back, keeping the slot header. Under
+ * the app's own write lock (vault/write-lock.ts): a vault's first open saves its colour into the
+ * file, and a save already under way would otherwise land on top of this one. */
 async function writePayload(page: Page, vaultId: string, payload: Payload): Promise<void> {
 	await page.evaluate(
-		async ({ id, json }) => {
-			const key = `vault-blob-b64:${id}`;
-			const b64 = (await chrome.storage.local.get(key))[key] as string;
-			const b = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-			let off = 6;
-			for (let i = 0; i < (b[5] ?? 0); i++) {
-				off += 3 + (((b[off + 1] ?? 0) << 8) | (b[off + 2] ?? 0));
-			}
-			const r = await chrome.runtime.sendMessage({
-				type: "CRYPTO_ENCRYPT_OUTER",
-				vaultId: id,
-				payload: { plaintext: json },
-			});
-			const dec = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-			const out = new Uint8Array([
-				...b.subarray(0, off),
-				...dec(r.data.iv),
-				...dec(r.data.ciphertext),
-			]);
-			await chrome.storage.local.set({ [key]: btoa(String.fromCharCode(...out)) });
-		},
+		({ id, json }) =>
+			navigator.locks.request("bramble:vault-write", async () => {
+				const key = `vault-blob-b64:${id}`;
+				const b64 = (await chrome.storage.local.get(key))[key] as string;
+				const b = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+				let off = 6;
+				for (let i = 0; i < (b[5] ?? 0); i++) {
+					off += 3 + (((b[off + 1] ?? 0) << 8) | (b[off + 2] ?? 0));
+				}
+				const r = await chrome.runtime.sendMessage({
+					type: "CRYPTO_ENCRYPT_OUTER",
+					vaultId: id,
+					payload: { plaintext: json },
+				});
+				const dec = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+				const out = new Uint8Array([
+					...b.subarray(0, off),
+					...dec(r.data.iv),
+					...dec(r.data.ciphertext),
+				]);
+				await chrome.storage.local.set({ [key]: btoa(String.fromCharCode(...out)) });
+			}),
 		{ id: vaultId, json: JSON.stringify(payload) },
 	);
 }

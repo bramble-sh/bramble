@@ -295,6 +295,16 @@ Lock state is shared between the background service worker and the open UI:
 - **External vault change** (a corner-prompt save committed in the background):
   the UI re-runs `loadEntries` so its in-memory entries and autofill index stay
   in sync with disk.
+- **Leaving the vault by hand** (`leaveVault`): the header's Lock button, Ctrl/Cmd+L in the
+  extension and the desktop app, and whatever switches to another vault (the header's menu, moving
+  or importing entries into it, an SSH request for one of its keys). It waits for an entry form's
+  running save, which needs the key for several round trips; without that, locking or switching
+  straight after saving lost the entry. If the save fails the vault stays open on the form, and one
+  stuck for 15 seconds no longer holds the lock. Auto-lock and the browser's `lock-vault` command
+  don't wait.
+
+Ctrl/Cmd+L, and Ctrl/Cmd+S, which presses the entry form's Save, are `useVaultShortcuts`. `AppLayout`
+mounts it, so on the unlock screen both keys are the browser's again.
 
 The router guards that act on this (including the deliberate hydration asymmetry
 that avoids redirect loops during mount) are documented in

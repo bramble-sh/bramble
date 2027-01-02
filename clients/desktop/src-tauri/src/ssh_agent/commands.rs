@@ -230,7 +230,7 @@ pub async fn ssh_agent_set_keys(
         &vault_name,
         &listed_vault_ids,
         prepared,
-        &vault_crypto::is_locked,
+        &|| !crate::open_vaults::is_open(&vault_id),
     );
     match saved {
         Ok(Some(left_out)) => {
@@ -256,6 +256,14 @@ pub async fn ssh_agent_set_keys(
 pub fn ssh_agent_pending(window: Window) -> Result<Vec<Ask>, String> {
     main_only(window.label())?;
     Ok(agent()?.store.pending_asks())
+}
+
+/// The unlock screen has this question's line up, or none.
+#[tauri::command]
+pub fn ssh_agent_shown(window: Window, request_id: Option<String>) -> Result<(), String> {
+    main_only(window.label())?;
+    agent()?.shown(request_id);
+    Ok(())
 }
 
 #[tauri::command]

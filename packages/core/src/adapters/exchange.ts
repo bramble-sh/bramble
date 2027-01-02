@@ -34,6 +34,8 @@ export interface CredentialExchangeAdapter {
 	 * launch without consuming the token the screen itself needs.
 	 */
 	hasPendingImport(): Promise<boolean>;
+	/** Calls back when a transfer arrives while the app is running. Returns an unsubscribe. */
+	onImportAvailable(cb: () => void): () => void;
 	/**
 	 * Take the token for an inbound transfer, or null when none is waiting. Safe while
 	 * locked: a token carries no credentials. Destructive, so it can't be redeemed twice.

@@ -77,6 +77,7 @@ export type CeremonyRequest = CeremonyCreateRequest | CeremonyGetRequest;
  * - `credentialId` (get): the chosen credential, STANDARD base64.
  * - `placement` (create): "new" to force a fresh login, `{ entryId }` to attach to a
  *   specific login, or omitted to let automatic placement decide.
+ * - `vaultId` (create): the vault picked for a fresh login, where there is a choice.
  */
 export type CeremonyDecision =
 	| { approved: false; passthrough?: true }
@@ -85,34 +86,45 @@ export type CeremonyDecision =
 			userVerified: boolean;
 			credentialId?: string;
 			placement?: "new" | { entryId: string };
+			vaultId?: string;
 	  };
 export type CeremonyFn = (req: CeremonyRequest) => Promise<CeremonyDecision>;
 
-/** A shown card's reply: approved, and (for the create picker) the chosen login id or "new". */
+/** A shown card's reply: approved, and (for a create) the chosen login id or "new", and the vault
+ *  picked for a new login. */
 export interface CardReply {
 	approved: boolean;
 	choice?: string;
+	vaultId?: string;
 }
 
 /**
  * The platform side a ceremony drives: show a card (the variant is chosen by which fields
- * are passed), report/await unlock, and read the vault. Injected so the create/get
- * ceremony flow below is unit-tested without chrome. `webauthn-proxy-init` supplies the
+ * are passed), report/await unlock, and read the open vaults. An entry's id says which one it
+ * is in. Injected so the create/get ceremony flow below is unit-tested without chrome. `webauthn-proxy-init` supplies the
  * real one (corner card + popup unlock + offscreen decrypt).
  */
 export interface CeremonyHost {
 	showCard: (opts: {
-		existingLoginName?: string;
+		existingLogin?: { id: string; name: string };
 		candidates?: { id: string; name: string; username: string }[];
-		passkeyChoices?: { credentialId: string; label: string }[];
+		passkeyChoices?: { credentialId: string; label: string; entryId: string }[];
 	}) => Promise<CardReply>;
+	/** No vault was open when the ceremony began. */
 	isLocked: () => boolean;
-	ensureUnlocked: () => Promise<boolean>;
-	/** "Confirm passkeys once per unlock": the unlock that opened the vault is the verification. */
-	unlockVerifies: boolean;
-	/** Ask the user to confirm it's them (master password or security key) on an unlocked vault. */
-	verifyUser: () => Promise<boolean>;
-	loadEntries: () => Promise<Entry[]>;
+	isOpen: (vaultId: string) => boolean;
+	/** Whether `loadEntries()` draws on more than one vault. */
+	severalOpen: () => boolean;
+	/** Have the user unlock this vault, or any one. */
+	ensureUnlocked: (vaultId?: string) => Promise<boolean>;
+	/** "Confirm passkeys once per unlock", for the vault that entry or new login is in: the unlock
+	 *  that opened it is the verification. */
+	unlockVerifies: (where: { entryId?: string; vaultId?: string }) => Promise<boolean>;
+	/** Ask the user to confirm it's them, with the master password or security key of the open vault
+	 *  that entry or new login is in. */
+	verifyUser: (where: { entryId?: string; vaultId?: string }) => Promise<boolean>;
+	/** The entries of every open vault, or of one. */
+	loadEntries: (vaultId?: string) => Promise<Entry[]>;
 }
 
 /** Label a passkey for the get picker: its account name, else display name, else generic. */
@@ -127,23 +139,27 @@ function needsVerification(opts: { userVerification?: string; prf?: unknown }): 
 	return opts.userVerification === "required" || opts.prf !== undefined;
 }
 
+/** The vaults a ceremony draws on. `unlocked`: the user unlocked one of them in it. */
+interface Opened {
+	unlocked: boolean;
+	entries: Entry[];
+	/** The one the user picked for a new login. */
+	vaultId?: string;
+}
+
+/** An unreadable vault reads as empty. */
+const readEntries = (host: CeremonyHost, vaultId?: string): Promise<Entry[]> =>
+	host.loadEntries(vaultId).catch(() => []);
+
 /**
- * Confirm and unlock a locked vault, then read it (an unreadable vault reads as empty). Null when
- * the user declined either step.
+ * With none open, confirm and unlock one; then read what is open. Null when the user declined
+ * either step.
  */
-async function unlockAndLoad(
-	host: CeremonyHost,
-): Promise<{ startedLocked: boolean; entries: Entry[] } | null> {
-	const startedLocked = host.isLocked();
-	if (startedLocked) {
-		if (!(await host.showCard({})).approved) return null;
-		if (!(await host.ensureUnlocked())) return null;
-	}
-	let entries: Entry[] = [];
-	try {
-		entries = await host.loadEntries();
-	} catch {}
-	return { startedLocked, entries };
+async function unlockAndLoad(host: CeremonyHost): Promise<Opened | null> {
+	if (!host.isLocked()) return { unlocked: false, entries: await readEntries(host) };
+	const { approved, vaultId } = await host.showCard({});
+	if (!approved || !(await host.ensureUnlocked(vaultId))) return null;
+	return { unlocked: true, vaultId, entries: await readEntries(host, vaultId) };
 }
 
 /**
@@ -155,13 +171,14 @@ async function unlockAndLoad(
 async function approve(
 	req: CeremonyRequest,
 	host: CeremonyHost,
-	startedLocked: boolean,
+	unlocked: boolean,
 	choice: Omit<Approved, "approved" | "userVerified">,
+	where: { entryId?: string; vaultId?: string },
 ): Promise<CeremonyDecision> {
-	if (startedLocked || host.unlockVerifies)
+	if (unlocked || (await host.unlockVerifies(where)))
 		return { approved: true, userVerified: true, ...choice };
 	if (!req.needsVerification) return { approved: true, userVerified: false, ...choice };
-	if (!(await host.verifyUser())) return { approved: false };
+	if (!(await host.verifyUser(where))) return { approved: false };
 	return { approved: true, userVerified: true, ...choice };
 }
 
@@ -176,19 +193,25 @@ export async function runGetCeremony(
 ): Promise<CeremonyDecision> {
 	const opened = await unlockAndLoad(host);
 	if (!opened) return { approved: false };
-	const { startedLocked, entries } = opened;
-	const matches = findPasskeys(entries, req.rpId, req.allowCredentials);
+	const { unlocked, entries } = opened;
+	// Once each: a copy of a vault holds the same passkeys.
+	const seen = new Set<string>();
+	const matches = findPasskeys(entries, req.rpId, req.allowCredentials).filter(
+		({ passkey }) => !seen.has(passkey.credentialId) && seen.add(passkey.credentialId),
+	);
+	const signIn = (credentialId: string | undefined) => {
+		const match = matches.find((m) => m.passkey.credentialId === credentialId);
+		return approve(req, host, unlocked, { credentialId }, { entryId: match?.entryId });
+	};
 
 	// Still ask first, so the answer can't tell a page what the vault holds.
 	if (matches.length === 0) {
-		if (!startedLocked && !(await host.showCard({})).approved) return { approved: false };
+		if (!unlocked && !(await host.showCard({})).approved) return { approved: false };
 		return { approved: false, passthrough: true };
 	}
 
 	// The locked path already confirmed via the unlock card, so a single match just proceeds.
-	if (startedLocked && matches.length === 1) {
-		return approve(req, host, startedLocked, { credentialId: matches[0]?.passkey.credentialId });
-	}
+	if (unlocked && matches.length === 1) return signIn(matches[0]?.passkey.credentialId);
 
 	// Otherwise always show which account(s): one so the user sees who they're signing in as,
 	// several so they can choose. A one-item list preselects it; reply.choice is the pick.
@@ -196,19 +219,19 @@ export async function runGetCeremony(
 		passkeyChoices: matches.map((m) => ({
 			credentialId: m.passkey.credentialId,
 			label: passkeyLabel(m.passkey),
+			entryId: m.entryId,
 		})),
 	});
 	if (!reply.approved) return { approved: false };
-	return approve(req, host, startedLocked, {
-		credentialId: reply.choice ?? matches[0]?.passkey.credentialId,
-	});
+	return signIn(reply.choice ?? matches[0]?.passkey.credentialId);
 }
 
 /**
  * create(): confirm + unlock, then resolve which login the passkey attaches to. When
  * locked we confirm generically first (the vault can't be read yet); once unlocked we
  * attach to the unambiguous account, create a new login when the domain has none, or
- * show a picker (candidates + "create new") when several accounts are ambiguous.
+ * show a picker (candidates + "create new") when several accounts are ambiguous. A new login
+ * goes in the vault picked on the card, which is unlocked first if it has to be.
  */
 export async function runCreateCeremony(
 	req: CeremonyCreateRequest,
@@ -216,39 +239,63 @@ export async function runCreateCeremony(
 ): Promise<CeremonyDecision> {
 	const opened = await unlockAndLoad(host);
 	if (!opened) return { approved: false };
-	const { startedLocked, entries } = opened;
+	return place(req, host, opened);
+}
+
+const sameName = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+async function place(
+	req: CeremonyCreateRequest,
+	host: CeremonyHost,
+	{ unlocked, entries, vaultId }: Opened,
+): Promise<CeremonyDecision> {
+	const attach = (entryId: string) =>
+		approve(req, host, unlocked, { placement: { entryId } }, { entryId });
+	const saveNew = (into: string | undefined) =>
+		approve(req, host, unlocked, { placement: "new", vaultId: into }, { vaultId: into });
 
 	const target = passkeyAttachTarget(entries, req.rpId, req.userName);
-	if (target) {
+	// A vault's only login for the site takes the passkey whatever it is called. Among several vaults
+	// it may be someone else's, in a vault they share: ask.
+	const sure =
+		vaultId !== undefined || !host.severalOpen() || sameName(target?.username, req.userName);
+	if (target && sure) {
 		// Confident account. The locked path already confirmed; otherwise confirm "Add to X".
-		if (!startedLocked && !(await host.showCard({ existingLoginName: target.name })).approved) {
+		const { id, name } = target;
+		if (!unlocked && !(await host.showCard({ existingLogin: { id, name } })).approved) {
 			return { approved: false };
 		}
-		return approve(req, host, startedLocked, { placement: { entryId: target.id } });
+		return attach(id);
 	}
 
 	const candidates = loginsCoveringRpId(entries, req.rpId);
-	if (candidates.length === 0) {
-		if (!startedLocked && !(await host.showCard({})).approved) return { approved: false };
-		return approve(req, host, startedLocked, { placement: "new" });
-	}
+	if (candidates.length === 0 && unlocked) return saveNew(vaultId);
 
 	// Several accounts on this domain and no clear match: let the user pick one or create new.
-	const reply = await host.showCard({
-		candidates: candidates.map((c) => ({ id: c.id, name: c.name, username: c.username })),
-	});
+	const reply = await host.showCard(
+		candidates.length === 0
+			? {}
+			: { candidates: candidates.map((c) => ({ id: c.id, name: c.name, username: c.username })) },
+	);
 	if (!reply.approved) return { approved: false };
-	return approve(req, host, startedLocked, {
-		placement: reply.choice && reply.choice !== "new" ? { entryId: reply.choice } : "new",
+	if (reply.choice && reply.choice !== "new") return attach(reply.choice);
+	const into = reply.vaultId ?? vaultId;
+	if (into === undefined || host.isOpen(into)) return saveNew(into);
+	if (!(await host.ensureUnlocked(into))) return { approved: false };
+	// It may hold a login for the site, which couldn't be seen until now.
+	return place(req, host, {
+		unlocked: true,
+		vaultId: into,
+		entries: await readEntries(host, into),
 	});
 }
 
 export interface PasskeyProxyDeps {
 	crypto: Pick<CryptoAdapter, "passkeyMakeCredential" | "passkeyGetAssertion" | "passkeyPrfEval">;
-	/** Decrypt and return all vault entries. Caller guarantees the vault is unlocked first. */
+	/** Decrypt and return the entries of every open vault. Throws when none is open. */
 	loadEntries: () => Promise<Entry[]>;
-	/** Persist a freshly minted passkey (attach to / create a login). */
-	savePlacement: (plan: PasskeyPlacement) => Promise<void>;
+	/** Persist a freshly minted passkey (attach to / create a login). `vaultId`: where a new login goes. */
+	savePlacement: (plan: PasskeyPlacement, vaultId?: string) => Promise<void>;
 	ceremony: CeremonyFn;
 	/** SHA-256(bytes) -> STANDARD base64. WebCrypto in the service worker. */
 	sha256: (bytes: Uint8Array) => Promise<string>;
@@ -309,7 +356,9 @@ function resolveCreatePlan(
 			(e): e is Extract<Entry, { type: "login" }> =>
 				e.type === "login" && e.id === placement.entryId,
 		);
-		if (target) return attachPasskeyTo(target, credential);
+		// Gone since it was picked, or its vault has locked: nowhere else was agreed to.
+		if (!target) throw new WebAuthnError("NotAllowedError", "the chosen login is gone");
+		return attachPasskeyTo(target, credential);
 	}
 	return planPasskeyPlacement(entries, rpId, rpName, credential);
 }
@@ -375,7 +424,7 @@ export async function handleCreate(
 			prf: reg.prf,
 		};
 		const plan = resolveCreatePlan(decision, entries, rpId, opts.rpName, credential);
-		await deps.savePlacement(plan);
+		await deps.savePlacement(plan, decision.vaultId);
 		deps.onSaved?.({
 			rpId,
 			created: plan.kind === "create",

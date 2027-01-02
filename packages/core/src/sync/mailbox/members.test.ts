@@ -35,4 +35,21 @@ describe("ensureAccount", () => {
 		expect(await ensureAccount(ctxWith(full), state)).toBe("full");
 		expect(state.account).toBeNull();
 	});
+
+	it.each([
+		[404, "not_found"],
+		[403, "not_member"],
+		[403, "not_active"],
+	] as const)("a server answering %i %s doesn't list this device", async (status, code) => {
+		const state = { ...freshState(random), active: true };
+		const refused = () => Promise.reject(new MailboxApiError(status, code));
+		expect(await ensureAccount(ctxWith(refused), state)).toBe("unlisted");
+		expect(state.account).toBeNull();
+	});
+
+	it("any other failure says nothing about the list", async () => {
+		const state = { ...freshState(random), active: true };
+		const busy = () => Promise.reject(new MailboxApiError(429, "rate_limited"));
+		await expect(ensureAccount(ctxWith(busy), state)).rejects.toThrow("rate_limited");
+	});
 });

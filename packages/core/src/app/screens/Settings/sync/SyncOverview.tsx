@@ -113,7 +113,10 @@ function useDevicesStatus(): Status | null {
 	}
 	if (!summary) return null;
 	if (summary.kind === "local") return { tone: "off", text: <Trans>Only this device</Trans> };
-	if (summary.kind === "stopped") return { tone: "attention", text: <Trans>Not syncing</Trans> };
+	// The mailbox may keep the vault in sync all the same; it has a row of its own.
+	if (summary.kind === "stopped" || summary.directStopped) {
+		return { tone: "attention", text: <Trans>Not syncing</Trans> };
+	}
 	const count = summary.devices;
 	const ago = summary.at !== undefined ? formatAgo(summary.at) : null;
 	return {

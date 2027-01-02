@@ -11,7 +11,7 @@ import { desk, expect, test } from "./fixtures";
 // this test plays the browser coming back, and the token endpoint and Google's "who is this" are a
 // local server (BRAMBLE_E2E_OAUTH_TOKEN_URL, BRAMBLE_E2E_OAUTH_ACCOUNT_URL). The app inherits them
 // when it starts, so this spec has its own app.
-test.use({ ownApp: true });
+test.use({ ownApp: "oauth" });
 
 const TOKEN_PORT = Number(process.env.BRAMBLE_E2E_OAUTH_TOKEN_PORT ?? 47811);
 const URL_FILE = path.join(tmpdir(), `bramble-e2e-oauth-${process.pid}.txt`);

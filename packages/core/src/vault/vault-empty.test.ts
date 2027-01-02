@@ -7,6 +7,8 @@ const empty = {
 	quarantineRaw: null,
 	rosterDevices: 1,
 	hasAliasConfig: false,
+	hasMailbox: false,
+	backupTargets: 0,
 };
 
 describe("isVaultEmpty", () => {
@@ -42,6 +44,14 @@ describe("isVaultEmpty", () => {
 	it("is not empty with an alias provider configured", () => {
 		expect(isVaultEmpty({ ...empty, hasAliasConfig: true })).toBe(false);
 	});
+
+	it("is not empty with a backup target, whose folder and sign-in would go with it", () => {
+		expect(isVaultEmpty({ ...empty, backupTargets: 1 })).toBe(false);
+	});
+
+	it("is not empty with a mailbox account or a mailbox server of its own", () => {
+		expect(isVaultEmpty({ ...empty, hasMailbox: true })).toBe(false);
+	});
 });
 
 describe("readVaultContents", () => {
@@ -57,6 +67,8 @@ describe("readVaultContents", () => {
 			{
 				"sync.group:v1": { roster: { devices: [{ publicKey: "a" }, { publicKey: "b" }] } },
 				"alias.config:v1": { provider: "addy" },
+				"backup.targets:v1": [{ id: "t1" }, { id: "t2" }],
+				"backup.targets:v2": [{ id: "t3" }],
 			},
 			"[]",
 		);
@@ -66,6 +78,8 @@ describe("readVaultContents", () => {
 			quarantineRaw: "[]",
 			rosterDevices: 2,
 			hasAliasConfig: true,
+			hasMailbox: false,
+			backupTargets: 2,
 		});
 	});
 
@@ -81,6 +95,43 @@ describe("readVaultContents", () => {
 			quarantineRaw: null,
 			rosterDevices: 1,
 			hasAliasConfig: false,
+			hasMailbox: false,
+			backupTargets: 0,
+		});
+	});
+
+	describe("what the vault's own settings say", () => {
+		const read = (settings: Record<string, unknown>) =>
+			readVaultContents(
+				storage({}),
+				"v1",
+				0,
+				0,
+				Object.fromEntries(
+					Object.entries(settings).map(([k, value]) => [
+						k,
+						{ hlc: { wall: 1, counter: 0, node: "n" }, value },
+					]),
+				),
+			);
+
+		it("sees a mailbox account, which may be paid for, and a server of the user's own", async () => {
+			expect((await read({ "pref.mailboxAccount": "1234" })).hasMailbox).toBe(true);
+			const custom = { kind: "custom", url: "https://mail.example" };
+			expect((await read({ "pref.mailbox": custom })).hasMailbox).toBe(true);
+		});
+
+		it("does not count the hosted mailbox with no account, nor one signed out of", async () => {
+			expect((await read({ "pref.mailbox": { kind: "hosted" } })).hasMailbox).toBe(false);
+			const out = await read({ "pref.mailbox": null, "pref.mailboxAccount": null });
+			expect(out.hasMailbox).toBe(false);
+		});
+
+		it("sees an alias provider this device has no hint of yet", async () => {
+			expect((await read({ "pref.aliasProvider": { provider: "addy" } })).hasAliasConfig).toBe(
+				true,
+			);
+			expect((await read({ "pref.aliasProvider": null })).hasAliasConfig).toBe(false);
 		});
 	});
 });

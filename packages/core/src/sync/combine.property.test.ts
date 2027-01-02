@@ -6,14 +6,21 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Entry, EntryData } from "../hooks/useVault";
-import { ITEM_LISTS, itemsOf, partsEqual, partsOf, withPartStamps } from "../vault/parts";
+import {
+	ITEM_LISTS,
+	itemsOf,
+	partsEqual,
+	partsOf,
+	URL_ORDER,
+	withPartStamps,
+} from "../vault/parts";
 import { tagKey } from "../vault/tags";
 import type { EncryptedEntry } from "../vault-format";
 import { applyRemotePayload } from "./apply-remote";
 import { causalKey, nextCausal, nextVersion, type Versioned } from "./causal";
 import { type CombineCrypto, combinePayload } from "./combine";
 import type { EntriesPayload, Tombstone } from "./entries-payload";
-import { HybridClock } from "./hlc";
+import { compareHlc, HybridClock } from "./hlc";
 import { entryConflicts, heldVersions, mergeEntriesPayload } from "./vault-merge";
 
 function mulberry32(seed: number): () => number {
@@ -61,6 +68,8 @@ interface Write {
 	ancestors: ReadonlySet<string>;
 	/** List items (`list:key`) this write put there that a version it superseded lacked. */
 	adds: ReadonlySet<string>;
+	/** It put the websites in this order: a reorder, or a resolution's choice. */
+	orders?: boolean;
 }
 
 const empty = (): EntriesPayload => ({ entries: [], tombstones: [] });
@@ -91,7 +100,12 @@ class Sim {
 	private time = 1000;
 	private labels = 0;
 
-	constructor(seed: number, mixed: boolean) {
+	constructor(
+		seed: number,
+		mixed: boolean,
+		/** Whether edits also reorder websites. */
+		private readonly reorders = false,
+	) {
 		this.rand = mulberry32(seed);
 		this.devices = ["laptop", "phone", "tablet"].map((name) => {
 			const skew = Math.floor(this.rand() * 3);
@@ -150,7 +164,10 @@ class Sim {
 			hlc: version.hlc,
 			...version.causal,
 		};
-		this.writes.push({ ...w, data: data as EntryData });
+		// A resolution chooses an order only where a version it dropped had another.
+		const stamp = (data as EntryData).partStamps?.[URL_ORDER];
+		const orders = w.orders ?? (stamp !== undefined && compareHlc(stamp, version.hlc) === 0);
+		this.writes.push({ ...w, orders, data: data as EntryData });
 		this.truth.set(keyOf(w.id, env), new Set([w.label, ...w.ancestors]));
 		d.payload = mergeEntriesPayload(d.payload, { entries: [env], tombstones: [] });
 	}
@@ -186,8 +203,9 @@ class Sim {
 		const prev = open(shown);
 		const next = { ...prev } as Record<string, unknown>;
 		const label = this.label();
-		const r = Math.floor(this.rand() * 7);
+		const r = Math.floor(this.rand() * (this.reorders ? 8 : 7));
 		const tags = (prev.tags ?? []) as string[];
+		let orders = false;
 		if (r === 0) {
 			next.password = `pw@${label}`;
 			if (this.rand() < 0.5) next.username = `u@${label}`;
@@ -201,6 +219,10 @@ class Sim {
 			const gone = this.pick(tags);
 			next.tags = tags.filter((t) => t !== gone);
 			if ((next.tags as string[]).length === 0) delete next.tags;
+		} else if (r === 7 && ((next.urls ?? []) as string[]).length > 1) {
+			const [first, ...rest] = next.urls as string[];
+			next.urls = [...rest, first];
+			orders = true;
 		} else {
 			const url = `https://s${Math.floor(this.rand() * 4)}.example`;
 			const urls = (next.urls ?? []) as string[];
@@ -225,6 +247,7 @@ class Sim {
 				sets,
 				ancestors: this.inherit(d, id, [shown], false),
 				adds,
+				orders,
 			},
 			version,
 			{ data: prev, version: shown },
@@ -387,8 +410,8 @@ interface Run {
 }
 
 /** Two entries every device starts with, random steps, then gossip until nothing changes. */
-async function run(seed: number, mixed: boolean): Promise<Run> {
-	const sim = new Sim(seed, mixed);
+async function run(seed: number, mixed: boolean, reorders = false): Promise<Run> {
+	const sim = new Sim(seed, mixed, reorders);
 	const [first] = sim.devices as [Device];
 	sim.add(first, "e1");
 	sim.add(first, "e2");
@@ -420,6 +443,21 @@ function settled({ sim }: Run) {
 	return payload.entries
 		.filter((e) => !conflicted.has(e.id))
 		.map((e) => ({ e, data: open(e), writes: sim.writes.filter((w) => w.id === e.id) }));
+}
+
+/** A list item is there exactly while some write added it and nothing that saw that write removed it. */
+function expectItemsStand(r: Run): void {
+	for (const { e, data, writes } of settled(r)) {
+		const have = new Set(itemKeys(data));
+		for (const k of new Set(writes.flatMap((w) => [...w.adds]))) {
+			const stands = writes.some(
+				(w) =>
+					w.adds.has(k) &&
+					!writes.some((o) => o.ancestors.has(w.label) && !itemKeys(o.data).includes(k)),
+			);
+			expect(have.has(k), `seed ${r.seed}: ${e.id} ${k}`).toBe(stands);
+		}
+	}
 }
 
 describe.each([
@@ -467,21 +505,59 @@ describe.each([
 	});
 
 	it("a list item stays exactly while some write added it and nothing that saw it removed it", async () => {
-		for (const r of await runsFor(mixed)) {
+		for (const r of await runsFor(mixed)) expectItemsStand(r);
+	});
+});
+
+describe("website order", () => {
+	const all: Record<"newer" | "mixed", Run[]> = { newer: [], mixed: [] };
+	beforeAll(async () => {
+		for (const seed of SEEDS) {
+			all.newer.push(await run(seed, false, true));
+			all.mixed.push(await run(seed, true, true));
+		}
+	}, 120_000);
+
+	it("converges to one order on every device", () => {
+		for (const { seed, sim, rounds } of [...all.newer, ...all.mixed]) {
+			expect(rounds, `seed ${seed} gossip rounds`).toBeLessThanOrEqual(20);
+			const orders = sim.devices.map((d) =>
+				live(d.payload)
+					.map((e) => `${keyOf(e.id, e)}=${itemKeys(open(e)).join()}`)
+					.sort()
+					.join("\n"),
+			);
+			for (const other of orders) expect(other, `seed ${seed} devices agree`).toBe(orders[0]);
+		}
+	});
+
+	// Its histories include one item added on two devices apart, then removed by a device that saw
+	// only one of the adds (seed 83).
+	it("keeps the items it orders", () => {
+		for (const r of all.newer) expectItemsStand(r);
+	});
+
+	it("ends as a reorder nothing else superseded left it", () => {
+		let checked = 0;
+		for (const r of all.newer) {
 			for (const { e, data, writes } of settled(r)) {
-				const have = new Set(itemKeys(data));
-				for (const k of new Set(writes.flatMap((w) => [...w.adds]))) {
-					const standing = writes
-						.filter((w) => w.adds.has(k))
-						.filter(
-							(w) =>
-								!writes.some(
-									(later) => later.ancestors.has(w.label) && !itemKeys(later.data).includes(k),
-								),
-						);
-					expect(have.has(k), `seed ${r.seed}: ${e.id} ${k}`).toBe(standing.length > 0);
-				}
+				const orders = writes.filter((w) => w.orders);
+				const standing = orders.filter((w) => !orders.some((o) => o.ancestors.has(w.label)));
+				if (standing.length === 0) continue;
+				const final = [...itemsOf(data, "urls").keys()];
+				const matches = standing.some((w) => {
+					// A website added by a write the reorder never saw has no place in it.
+					const placed = [...itemsOf(w.data, "urls").keys()].filter(
+						(k) =>
+							final.includes(k) &&
+							!writes.some((o) => o !== w && !w.ancestors.has(o.label) && o.adds.has(`urls:${k}`)),
+					);
+					if (placed.length > 1) checked++;
+					return placed.join() === final.filter((k) => placed.includes(k)).join();
+				});
+				expect(matches, `seed ${r.seed}: ${e.id} ${final.join()}`).toBe(true);
 			}
 		}
+		expect(checked).toBeGreaterThan(100);
 	});
 });

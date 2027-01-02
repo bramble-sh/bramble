@@ -1,8 +1,18 @@
 import { zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
+import type { CryptoAdapter } from "../adapters/crypto";
 import type { FileAdapter } from "../adapters/files";
 import { memoryBlobStore, sha256Hex } from "../test/memory-blob-store";
-import { fileRecord, fill, testVaultBytes } from "../test/vault-fixtures";
+import {
+	fileRecord,
+	fill,
+	passwordSlot,
+	securityKeySlot,
+	testVaultBlob,
+	testVaultBytes,
+	twoFactorSlot,
+} from "../test/vault-fixtures";
+import { SecondFactorError } from "../vault/two-factor";
 import {
 	encodeVaultBlob,
 	LEN_HMAC_SECRET_SALT,
@@ -11,11 +21,13 @@ import {
 	LEN_VERIFIER,
 	LEN_WRAP_IV,
 	LEN_WRAPPED_VEK,
+	SLOT_KIND_RECOVERY,
 	SLOT_KIND_WEBAUTHN,
+	type VaultBlob,
 } from "../vault-format";
 import { VAULT_ENTRY } from "./archive";
 import {
-	checkBackupPassword,
+	checkBackupKey,
 	commitRestore,
 	fileSource,
 	readPickedBackup as readSource,
@@ -25,6 +37,15 @@ import { bytesSource } from "./zip";
 const readPickedBackup = (bytes: Uint8Array) => readSource(bytesSource(bytes));
 
 const stored = (bytes: Uint8Array) => [bytes, { level: 0 as const }] as [Uint8Array, { level: 0 }];
+
+type OpenInput = Parameters<NonNullable<CryptoAdapter["openPortableVault"]>>[0];
+
+const PW = { password: "pw" };
+const readKeyFile = vi.fn(async () => ({
+	found: "not-a-key-file" as const,
+	keyId: "",
+	secret: "",
+}));
 
 const passwordVault = () => testVaultBytes(fill(20, 7));
 
@@ -82,7 +103,7 @@ describe("readPickedBackup", () => {
 			entriesIv: fill(LEN_IV, 6),
 			entriesCiphertext: fill(20, 7),
 		});
-		expect(await readPickedBackup(keyOnly)).toEqual({ ok: false, reason: "no-password" });
+		expect(await readPickedBackup(keyOnly)).toEqual({ ok: false, reason: "no-way-in" });
 	});
 
 	// No size limit: a picked file is read a slice at a time, the attachments only at restore.
@@ -131,11 +152,12 @@ describe("commitRestore", () => {
 				writeVaultBlob: vi.fn(async (_b: Uint8Array, id: string) => {
 					calls.push(`write:${id}`);
 				}),
+				meta: { setMeta: async () => void calls.push("noted") },
 				files,
 				resetSyncState: vi.fn(async () => {
 					calls.push("reset");
 				}),
-				unlock: vi.fn(async (_pw: string, id: string) => {
+				unlock: vi.fn(async (id: string) => {
 					calls.push(`unlock:${id}`);
 				}),
 			},
@@ -150,7 +172,7 @@ describe("commitRestore", () => {
 		if (!read.ok) throw new Error(read.reason);
 		const h = deps({ hasVault: false });
 
-		const outcome = await commitRestore(h.deps, read.picked, "pw");
+		const outcome = await commitRestore(h.deps, read.picked);
 		expect(h.calls).toEqual([
 			"record:",
 			"write:new-id",
@@ -168,7 +190,7 @@ describe("commitRestore", () => {
 		if (!read.ok) throw new Error(read.reason);
 		const h = deps({ hasVault: true });
 
-		const outcome = await commitRestore(h.deps, read.picked, "pw", "  From backup  ");
+		const outcome = await commitRestore(h.deps, read.picked, "  From backup  ");
 		expect(h.calls).toEqual(["record:From backup", "write:new-id", "files:new-id", "receive"]);
 		expect(h.deps.unlock).not.toHaveBeenCalled();
 		expect(outcome.addedNew).toBe(true);
@@ -180,7 +202,7 @@ describe("commitRestore", () => {
 		const read = await readPickedBackup(bytes);
 		if (!read.ok) throw new Error(read.reason);
 		const h = deps({ hasVault: true });
-		await commitRestore(h.deps, read.picked, "pw");
+		await commitRestore(h.deps, read.picked);
 		expect(h.deps.writeVaultBlob).toHaveBeenCalledWith(vault, "new-id");
 	});
 
@@ -189,7 +211,7 @@ describe("commitRestore", () => {
 		const read = await readPickedBackup(bytes);
 		if (!read.ok) throw new Error(read.reason);
 		const h = deps({ hasVault: true });
-		const outcome = await commitRestore({ ...h.deps, files: undefined }, read.picked, "pw");
+		const outcome = await commitRestore({ ...h.deps, files: undefined }, read.picked);
 		expect(outcome).toEqual({ addedNew: true, restored: 0, rejected: 0, unstorable: 2 });
 	});
 
@@ -197,7 +219,7 @@ describe("commitRestore", () => {
 		const read = await readPickedBackup(passwordVault());
 		if (!read.ok) throw new Error(read.reason);
 		const h = deps({ hasVault: true });
-		const outcome = await commitRestore(h.deps, read.picked, "pw");
+		const outcome = await commitRestore(h.deps, read.picked);
 		expect(h.calls).not.toContain("receive");
 		expect(outcome).toEqual({ addedNew: true, restored: 0, rejected: 0, unstorable: 0 });
 	});
@@ -205,7 +227,7 @@ describe("commitRestore", () => {
 
 // A backup made while its vault was locked carries what a cached list named. The restore is where a
 // short one has to show, because its vault still lists every file.
-describe("checkBackupPassword", () => {
+describe("checkBackupKey", () => {
 	const listing = (hashes: string[]) =>
 		JSON.stringify({
 			entries: [],
@@ -225,8 +247,9 @@ describe("checkBackupPassword", () => {
 		const crypto = {
 			openPortableVault: vi.fn(async () => listing([...hashes, "b".repeat(64), "c".repeat(64)])),
 			verifyPasswordSlot: vi.fn(async () => true),
+			readKeyFile,
 		};
-		expect(await checkBackupPassword(crypto, p, "pw")).toEqual({ notCarried: 2 });
+		expect(await checkBackupKey(crypto, p, PW)).toEqual({ notCarried: 2 });
 		expect(crypto.verifyPasswordSlot).not.toHaveBeenCalled();
 	});
 
@@ -235,8 +258,9 @@ describe("checkBackupPassword", () => {
 		const crypto = {
 			openPortableVault: vi.fn(async () => listing(hashes)),
 			verifyPasswordSlot: vi.fn(async () => true),
+			readKeyFile,
 		};
-		expect(await checkBackupPassword(crypto, p, "pw")).toEqual({ notCarried: 0 });
+		expect(await checkBackupKey(crypto, p, PW)).toEqual({ notCarried: 0 });
 	});
 
 	it("refuses a wrong password", async () => {
@@ -244,29 +268,126 @@ describe("checkBackupPassword", () => {
 		const crypto = {
 			openPortableVault: vi.fn(async () => null),
 			verifyPasswordSlot: vi.fn(async () => true),
+			readKeyFile,
 		};
-		expect(await checkBackupPassword(crypto, p, "pw")).toBe(false);
+		expect(await checkBackupKey(crypto, p, PW)).toBe(false);
 	});
 
 	it("only checks the password where the vault won't open this way", async () => {
 		const { picked: p } = await picked([]);
 		expect(
-			await checkBackupPassword({ verifyPasswordSlot: vi.fn(async () => true) }, p, "pw"),
+			await checkBackupKey({ verifyPasswordSlot: vi.fn(async () => true), readKeyFile }, p, PW),
 		).toEqual({ notCarried: null });
 		expect(
-			await checkBackupPassword({ verifyPasswordSlot: vi.fn(async () => false) }, p, "pw"),
+			await checkBackupKey({ verifyPasswordSlot: vi.fn(async () => false), readKeyFile }, p, PW),
 		).toBe(false);
 		const failing = {
 			openPortableVault: vi.fn(async () => {
 				throw new Error("not available");
 			}),
 			verifyPasswordSlot: vi.fn(async () => true),
+			readKeyFile,
 		};
-		expect(await checkBackupPassword(failing, p, "pw")).toEqual({ notCarried: null });
+		expect(await checkBackupKey(failing, p, PW)).toEqual({ notCarried: null });
 		const unreadable = {
 			openPortableVault: vi.fn(async () => "not a vault"),
 			verifyPasswordSlot: vi.fn(async () => true),
+			readKeyFile,
 		};
-		expect(await checkBackupPassword(unreadable, p, "pw")).toEqual({ notCarried: null });
+		expect(await checkBackupKey(unreadable, p, PW)).toEqual({ notCarried: null });
+	});
+});
+
+describe("what opens a backup", () => {
+	const recovery = (base: number) => ({
+		...passwordSlot(),
+		kind: SLOT_KIND_RECOVERY as typeof SLOT_KIND_RECOVERY,
+		slotId: fill(LEN_SLOT_ID, base),
+	});
+	const keyFile = twoFactorSlot(3, new TextEncoder().encode("7K2M"));
+
+	async function pickedWith(slots: VaultBlob["slots"]) {
+		const read = await readPickedBackup(encodeVaultBlob({ ...testVaultBlob(fill(20, 7)), slots }));
+		if (!read.ok) throw new Error(read.reason);
+		return read.picked;
+	}
+	const cryptoOf = (open: (input: OpenInput) => string | null) => ({
+		openPortableVault: vi.fn(async (input: OpenInput) => open(input)),
+		verifyPasswordSlot: vi.fn(async () => true),
+		readKeyFile: vi.fn(async () => ({ found: "ok" as const, keyId: "7K2M", secret: "c2VjcmV0" })),
+	});
+	const LISTING = JSON.stringify({ entries: [], tombstones: [] });
+
+	it("says what each backup asks for", async () => {
+		expect((await pickedWith([passwordSlot()])).asks).toEqual({
+			password: true,
+			secondFactors: null,
+			emergencyCode: false,
+		});
+		expect((await pickedWith([keyFile, recovery(1)])).asks).toEqual({
+			password: true,
+			secondFactors: { keyFile: true, securityKey: false },
+			emergencyCode: true,
+		});
+		// A key under an rpID only the file names is never asked for.
+		const elsewhere = securityKeySlot("cred", { rpId: "example.com" });
+		expect((await pickedWith([elsewhere])).asks.secondFactors).toEqual({
+			keyFile: false,
+			securityKey: false,
+		});
+		// The password alone is enough where an older Bramble put its slot back.
+		expect((await pickedWith([passwordSlot(), keyFile])).asks.secondFactors).toBeNull();
+	});
+
+	it("opens with the emergency code, as its slot takes it, whichever slot it is for", async () => {
+		const p = await pickedWith([passwordSlot(), recovery(1), recovery(2)]);
+		const second = btoa(String.fromCharCode(...fill(LEN_SLOT_ID, 2)));
+		const crypto = cryptoOf(({ file }) => (file.slotId === second ? LISTING : null));
+		expect(await checkBackupKey(crypto, p, { emergencyCode: "abcd-efgh ijkl" })).toEqual({
+			notCarried: 0,
+		});
+		expect(crypto.openPortableVault.mock.calls.map(([i]) => i.password)).toEqual([
+			"ABCDEFGH1JK1",
+			"ABCDEFGH1JK1",
+		]);
+	});
+
+	it("turns down a wrong emergency code", async () => {
+		const p = await pickedWith([passwordSlot(), recovery(1)]);
+		const crypto = cryptoOf(() => null);
+		expect(await checkBackupKey(crypto, p, { emergencyCode: "WRONG" })).toBe(false);
+		expect(crypto.openPortableVault).toHaveBeenCalledOnce();
+	});
+
+	it("opens with both halves, and keeps the second for the unlock that follows", async () => {
+		const p = await pickedWith([keyFile, recovery(1)]);
+		const crypto = cryptoOf(({ file }) => (file.twoFactor ? LISTING : null));
+		const got = await checkBackupKey(crypto, p, {
+			password: "pw",
+			factor: { kind: "key-file", text: "the file" },
+		});
+		expect(got).toEqual({
+			notCarried: 0,
+			held: { kind: "held", payloadB64: expect.any(String), secretB64: "c2VjcmV0" },
+		});
+		expect(crypto.verifyPasswordSlot).not.toHaveBeenCalled();
+	});
+
+	it("doesn't take the password alone", async () => {
+		const crypto = cryptoOf(() => LISTING);
+		expect(await checkBackupKey(crypto, await pickedWith([keyFile]), PW)).toBe(false);
+		expect(crypto.openPortableVault).not.toHaveBeenCalled();
+	});
+
+	it("says a second factor holds a key the vault no longer uses", async () => {
+		const crypto = cryptoOf(() => {
+			throw new Error("aes decrypt: aead::Error");
+		});
+		const err = await checkBackupKey(crypto, await pickedWith([keyFile]), {
+			password: "pw",
+			factor: { kind: "key-file", text: "the file" },
+		}).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(SecondFactorError);
+		expect((err as SecondFactorError).reason).toBe("out-of-date");
 	});
 });

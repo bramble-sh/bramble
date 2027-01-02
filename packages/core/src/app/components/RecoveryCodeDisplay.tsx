@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, Copy, Download } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
+import { saveTextFile } from "../save-text-file";
 import { Button } from "./ui/button";
 import { Notice } from "./ui/notice";
 
@@ -27,7 +28,7 @@ export function RecoveryCodeDisplay({
 	onContinue,
 }: RecoveryCodeDisplayProps) {
 	const { t } = useLingui();
-	const { shell } = usePlatform();
+	const { shell, clipboard } = usePlatform();
 	const appName = shell.appName;
 	const [copied, setCopied] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -37,7 +38,7 @@ export function RecoveryCodeDisplay({
 
 	const copy = async () => {
 		try {
-			await navigator.clipboard.writeText(code);
+			await clipboard.copy(code);
 			setCopied(true);
 			setTimeout(() => setCopied(false), 1500);
 		} catch {
@@ -63,22 +64,8 @@ export function RecoveryCodeDisplay({
 		// matches the `.bramble` extension the rest of the app writes.
 		const name = "bramble-emergency-code.txt";
 		try {
-			// The shell saves it: on Android through the system save dialog, on iOS through the
-			// share sheet ("Save to Files", Mail, ...), elsewhere as a download or through a save
-			// dialog. A WKWebView ignores <a download>, so the blob path below is only a fallback.
-			// Backing out of the dialog or the sheet resolves false: nothing saved, nothing failed,
-			// so nothing to say.
-			if (shell.exportBytes) {
-				await shell.exportBytes(name, new TextEncoder().encode(body), "text/plain");
-				return;
-			}
-			// A download gives no answer back, as in the extension, so one that starts counts as saved.
-			const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = name;
-			a.click();
-			URL.revokeObjectURL(url);
+			// Backing out resolves false: nothing saved, nothing failed, so nothing to say.
+			await saveTextFile(shell, name, body);
 		} catch {
 			// The code is never shown again, so a failed save says so. It's still on screen to copy
 			// or write down.

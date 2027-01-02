@@ -32,6 +32,17 @@ beforeAll(async () => {
 	await import("./offscreen");
 });
 
+describe("the Chrome bridge's seal", () => {
+	it("is null whenever the background gives none, so the vault is opened to see", async () => {
+		h.answer = { ok: true, data: "5ea1" };
+		await expect(h.bridge!.fetchLocalSeal!("A")).resolves.toBe("5ea1");
+		for (const answer of [{ ok: true, data: null }, { ok: false, error: "no" }, undefined]) {
+			h.answer = answer;
+			await expect(h.bridge!.fetchLocalSeal!("A")).resolves.toBeNull();
+		}
+	});
+});
+
 describe("the Chrome bridge's merges", () => {
 	it("reject when the background says the merge failed", async () => {
 		h.answer = { ok: false, error: "outer decrypt failed" };

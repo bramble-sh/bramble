@@ -287,7 +287,8 @@ struct GeneratorSettings: Decodable, Equatable {
 		let d = GeneratorSettings()
 		func num(_ key: CodingKeys, _ range: ClosedRange<Int>, _ fallback: Int) -> Int {
 			guard let v = try? c.decodeIfPresent(Double.self, forKey: key), v.isFinite else { return fallback }
-			return min(range.upperBound, max(range.lowerBound, Int(v.rounded())))
+			// In range first: Int traps on a number it can't hold.
+			return Int(min(Double(range.upperBound), max(Double(range.lowerBound), v.rounded())))
 		}
 		func flag(_ key: CodingKeys, _ fallback: Bool) -> Bool {
 			(try? c.decodeIfPresent(Bool.self, forKey: key)) ?? fallback

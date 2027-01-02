@@ -4,19 +4,12 @@
 import type { SharedColors } from "@core/app/palettes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Extension storage as the popup leaves it, and the listeners a change reaches.
-const h = vi.hoisted(() => ({
-	stored: {} as Record<string, unknown>,
-	listeners: [] as ((changes: Record<string, { newValue?: unknown }>, area: string) => void)[],
-}));
-vi.mock("./content-api", () => ({
-	api: {
-		storage: {
-			local: { get: async (key: string) => ({ [key]: h.stored[key] }) },
-			onChanged: { addListener: (cb: (typeof h.listeners)[number]) => h.listeners.push(cb) },
-		},
-	},
-}));
+// What the background answers with, as the popup stored it.
+const h = vi.hoisted(() => ({ stored: {} as Record<string, unknown> }));
+vi.mock("./lifecycle", () => ({ safeRequest: async () => ({ ok: true, data: h.stored }) }));
+/** The background's push of a change. */
+const push = async (colors: unknown) =>
+	(await import("./page-settings")).pushPageSettings({ "display.colors": colors });
 
 const MOCHA: SharedColors = {
 	mode: "system",
@@ -59,7 +52,6 @@ beforeEach(() => {
 	vi.resetModules();
 	osDark = false;
 	h.stored = {};
-	h.listeners = [];
 	vi.stubGlobal("matchMedia", (query: string) => ({
 		matches: query === "(prefers-color-scheme: dark)" && osDark,
 		addEventListener: () => {},
@@ -143,8 +135,7 @@ describe("applyColors", () => {
 		applyColors(el);
 		await vi.waitFor(() => expect(el.style.getPropertyValue("--tp-surface")).toBe("#313244"));
 
-		for (const cb of h.listeners)
-			cb({ "display.colors": { newValue: { mode: "light" } } }, "local");
+		await push({ mode: "light" });
 		expect(el.classList.contains("tp-dark")).toBe(false);
 		expect(el.style.getPropertyValue("--tp-surface")).toBe("");
 	});
@@ -156,10 +147,21 @@ describe("applyColors", () => {
 		for (const el of [menu, card, gone]) applyColors(el);
 		await new Promise((r) => setTimeout(r, 0));
 
-		for (const cb of h.listeners) cb({ "display.colors": { newValue: MOCHA } }, "local");
+		await push(MOCHA);
 		for (const el of [menu, card])
 			expect(el.style.getPropertyValue("--tp-surface")).toBe("#eff1f5");
 		expect(gone.style.getPropertyValue("--tp-surface")).toBe("");
+	});
+
+	it("paints in the colours at once when they came before anything was drawn", async () => {
+		h.stored["display.colors"] = { ...MOCHA, mode: "dark" };
+		const { askPageSettings } = await import("./page-settings");
+		askPageSettings();
+		await new Promise((r) => setTimeout(r, 0));
+		const { applyColors } = await import("./theme-colors");
+		const el = box();
+		applyColors(el);
+		expect(el.style.getPropertyValue("--tp-surface")).toBe("#313244");
 	});
 
 	it("reads a value it doesn't know as Bramble's own colours", async () => {
@@ -197,7 +199,7 @@ describe("applyColors", () => {
 		await vi.waitFor(() => expect(menu.style.getPropertyValue("--tp-surface")).toBe("#eff1f5"));
 
 		// The app switches to Light. The save card follows; the menu keeps the field's light scheme.
-		for (const cb of h.listeners) cb({ "display.colors": { newValue: MOCHA } }, "local");
+		await push(MOCHA);
 		expect(menu.classList.contains("tp-dark")).toBe(false);
 		expect(menu.style.getPropertyValue("--tp-surface")).toBe("#eff1f5");
 		expect(card.classList.contains("tp-dark")).toBe(false);

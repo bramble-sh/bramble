@@ -4,7 +4,7 @@ import type { MailboxApi } from "./api";
 import type { MailboxContext } from "./context";
 import { LIMITS } from "./limits";
 import { MAX_MEMBERS } from "./protocol";
-import { postChanges, postSnapshot, requestSnapshot } from "./send";
+import { answerRequests, postChanges, postSnapshot, requestSnapshot } from "./send";
 import { freshState } from "./state";
 
 const MAILBOX = "M".repeat(43);
@@ -47,6 +47,7 @@ const rosterOf = (sigKeys: string[]) => ({
 	revoked: [],
 });
 const emptyEntries = { entries: [], tombstones: [] };
+const stamp = { wall: 1, counter: 0, node: "a" };
 
 describe("who a post is for", () => {
 	it("a device alone in its roster sends nothing", async () => {
@@ -80,6 +81,40 @@ describe("answering and asking about a gap", () => {
 			gone,
 		);
 		expect(s.sealed[0]).toMatchObject({ answers: gone, covers: { epoch: E, through: 4 } });
+	});
+
+	it("an answer that reached nobody doesn't make the next request wait", async () => {
+		const s = await setup({ at: 1000 });
+		const local = { entries: emptyEntries, roster: rosterOf([s.ctx.sigKey, gone]) };
+		s.post.mockResolvedValueOnce({ stored: false, recipients: 0 });
+		s.state.toAnswer[gone] = null;
+		await answerRequests(s.ctx, s.state, local);
+		// Not kept either: it asks once it is on this server.
+		expect(s.state.toAnswer).toEqual({});
+		s.state.toAnswer[gone] = null;
+		await answerRequests(s.ctx, s.state, local);
+		expect(s.post).toHaveBeenCalledTimes(2);
+		// That one was delivered, so another request waits.
+		s.state.toAnswer[gone] = null;
+		await answerRequests(s.ctx, s.state, local);
+		expect(s.post).toHaveBeenCalledTimes(2);
+		expect(s.state.toAnswer).toEqual({ [gone]: null });
+	});
+
+	it("nor does one whose first part went out before the device was there", async () => {
+		const s = await setup({ at: 1000 });
+		s.ctx.limits = { partBudget: 700 };
+		const sealed = { ciphertext: "c".repeat(400), iv: "i", wrappedDek: "w", dekIv: "d" };
+		const entries = ["a", "b"].map((id) => ({ id, ...sealed, hlc: stamp }));
+		const local = {
+			entries: { entries, tombstones: [] },
+			roster: rosterOf([s.ctx.sigKey, gone]),
+		};
+		s.post.mockResolvedValueOnce({ stored: false, recipients: 0 });
+		s.state.toAnswer[gone] = null;
+		await answerRequests(s.ctx, s.state, local);
+		expect(s.post).toHaveBeenCalledTimes(2);
+		expect(s.state.answered).toEqual({});
 	});
 
 	it("an uncovered gap is asked about again only after uncoveredRetryMs", async () => {

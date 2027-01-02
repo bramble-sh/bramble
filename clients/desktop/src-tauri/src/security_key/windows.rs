@@ -703,6 +703,7 @@ unsafe fn read_assertion(
 
 #[cfg(test)]
 mod tests {
+    use super::super::UNLOCK_RP_ID;
     use super::*;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
@@ -722,7 +723,7 @@ mod tests {
     fn registration(api: i32, exclude: &[Vec<u8>]) -> Box<Registration> {
         build_registration(
             api as u32,
-            "bramble.sh",
+            UNLOCK_RP_ID,
             "YubiKey",
             &[7; 16],
             &SALT,
@@ -740,7 +741,7 @@ mod tests {
         let shared = vec![0x5A; 32];
         let request = build_assertion(
             WEBAUTHN_API_VERSION_4 as u32,
-            "bramble.sh",
+            UNLOCK_RP_ID,
             &allow,
             &shared,
             "required",
@@ -805,7 +806,7 @@ mod tests {
         ] {
             let request = build_assertion(
                 WEBAUTHN_API_VERSION_8 as u32,
-                "bramble.sh",
+                UNLOCK_RP_ID,
                 &[(vec![1], vec![2; 32])],
                 &[3; 32],
                 asked,
@@ -829,7 +830,7 @@ mod tests {
     fn api_8_reads_go_straight_to_the_security_key() {
         let request = build_assertion(
             WEBAUTHN_API_VERSION_8 as u32,
-            "bramble.sh",
+            UNLOCK_RP_ID,
             &[(vec![1, 1], vec![0xA1; 32])],
             &[0x5A; 32],
             "required",
@@ -953,10 +954,10 @@ mod tests {
     #[test]
     fn client_data_is_json_with_a_fresh_challenge() {
         let parse = |json: Vec<u8>| serde_json::from_slice::<serde_json::Value>(&json).unwrap();
-        let first = parse(client_data_json("webauthn.get", "bramble.sh"));
-        let second = parse(client_data_json("webauthn.get", "bramble.sh"));
+        let first = parse(client_data_json("webauthn.get", UNLOCK_RP_ID));
+        let second = parse(client_data_json("webauthn.get", UNLOCK_RP_ID));
         assert_eq!(first["type"], "webauthn.get");
-        assert_eq!(first["origin"], "https://bramble.sh");
+        assert_eq!(first["origin"], "https://unlock.bramble.sh");
         let challenge = first["challenge"].as_str().unwrap();
         assert_eq!(URL_SAFE_NO_PAD.decode(challenge).unwrap().len(), 32);
         assert_ne!(first["challenge"], second["challenge"]);

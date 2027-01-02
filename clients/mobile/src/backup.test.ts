@@ -1,5 +1,7 @@
-import type { BackupTargetConfig } from "@core/backup/config";
+import { type BackupTargetConfig, FOREIGN_CREDS_ERROR } from "@core/backup/config";
 import type { ScheduledBackupDeps, VaultBackup } from "@core/backup/run";
+import { clearOverrides, setOverride } from "@core/dev-flags";
+import { backupsNeedTwoFactor, vaultWithSettings } from "@core/test/vault-fixtures";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Opportunistic backups. What is worth pinning is not the orchestration (that is @core's, and
@@ -17,6 +19,11 @@ const h = vi.hoisted(() => ({
 	targetsFor: {} as Record<string, unknown[]>,
 	vaults: [{ id: "v1", isDefault: true }],
 	decryptOk: true,
+	/** Awaited inside a run. */
+	whileRunning: async () => {},
+	runsStarted: 0,
+	/** Vaults that aren't open. */
+	closed: [] as string[],
 	createdWith: [] as { cfg: unknown; transport: unknown }[],
 	signingCalls: [] as { cfg: unknown; send: unknown }[],
 	/** Bodies runBackup was handed, to check what actually went up. */
@@ -27,6 +34,8 @@ const h = vi.hoisted(() => ({
 	 * any other decrypt is a credential. */
 	payloadCt: null as string | null,
 	payloadJson: "",
+	/** The vault key only takes base64 off, for the fixtures that need one that opens. */
+	base64Key: false,
 	blobs: null as unknown,
 }));
 
@@ -51,20 +60,24 @@ vi.mock("./adapters/storage", () => ({
 		getMeta: async (key: string) =>
 			key.startsWith("backup.targets:")
 				? (h.targetsFor[key.slice("backup.targets:".length)] ?? [])
-				: { vaults: h.vaults },
+				: key.startsWith("backup.twoFactor:")
+					? undefined
+					: { vaults: h.vaults },
 		setMeta: async () => {},
 		readVaultBlob: async () => new Uint8Array([1, 2, 3]),
 	},
 }));
 
 vi.mock("./adapters/crypto", () => ({
-	mobileCrypto: {
+	cryptoFor: (vaultId: string) => ({
 		decryptWithVek: async (_iv: string, ct: string) => {
-			if (!h.decryptOk) throw new Error("aead::Error");
+			if (!h.decryptOk || h.closed.includes(vaultId)) throw new Error("aead::Error");
+			if (h.base64Key) return atob(ct);
 			if (h.payloadCt !== null && ct === h.payloadCt) return h.payloadJson;
 			return JSON.stringify({ username: "u", password: "p" });
 		},
-	},
+		isLocked: async () => h.closed.includes(vaultId),
+	}),
 }));
 
 vi.mock("./adapters/http", () => ({ mobileHttp: { send: async () => ({}) } }));
@@ -99,6 +112,8 @@ vi.mock("@core/backup/run", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@core/backup/run")>()),
 	runScheduledBackups: async (deps: ScheduledBackupDeps) => {
 		h.deps = deps;
+		h.runsStarted += 1;
+		await h.whileRunning();
 		// Drive the parts this file owns, in the order the real runner does.
 		for (const v of await deps.listVaults()) await deps.loadTargets(v.id);
 		return { attempted: 0, succeeded: [], failed: [], skipped: 0 };
@@ -113,11 +128,14 @@ beforeEach(() => {
 	h.deps = null;
 	h.runs = 0;
 	h.decryptOk = true;
+	h.closed = [];
+	h.whileRunning = async () => {};
 	h.createdWith = [];
 	h.signingCalls = [];
 	h.uploaded = [];
 	h.records = [];
 	h.payloadCt = null;
+	h.base64Key = false;
 	h.blobs = null;
 });
 
@@ -205,14 +223,40 @@ describe("mobile backup runs", () => {
 		expect(h.runs).toBe(1);
 	});
 
-	// A target wrapped under another vault's key. Nothing is wrong with the run, so it is a skip
-	// rather than a failure the user has to interpret.
-	it("treats an unopenable credential as a skip, not an error", async () => {
+	it("opens each target with its own vault's key, and skips a closed vault's", async () => {
+		startBackupRuns();
+		unlock();
+		await runDueBackups();
+		h.closed = ["v2"];
+		expect(await h.deps?.openCreds("v1", { iv: "i", ciphertext: "c" })).not.toBeNull();
+		expect(await h.deps?.openCreds("v2", { iv: "i", ciphertext: "c" })).toBeNull();
+	});
+
+	it("runs again for a vault opened during a run, once", async () => {
+		startBackupRuns();
+		let finish = () => {};
+		h.whileRunning = () => new Promise<void>((done) => (finish = done));
+		h.runsStarted = 0;
+		unlock();
+		await vi.waitFor(() => expect(h.runsStarted).toBe(1));
+		unlock();
+		unlock();
+		h.whileRunning = async () => {};
+		finish();
+		await vi.waitFor(() => expect(h.runsStarted).toBe(2));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(h.runsStarted).toBe(2);
+	});
+
+	// Skipped like a closed vault's, a target that can never open would stop without a word.
+	it("fails a target whose credentials its open vault can't open", async () => {
 		startBackupRuns();
 		unlock();
 		await runDueBackups();
 		h.decryptOk = false;
-		expect(await h.deps?.openCreds("v1", { iv: "i", ciphertext: "c" })).toBeNull();
+		await expect(h.deps?.openCreds("v1", { iv: "i", ciphertext: "c" })).rejects.toThrow(
+			FOREIGN_CREDS_ERROR,
+		);
 	});
 
 	// The whole reason mobile can do this at all: signed here with the secret just unwrapped,
@@ -297,5 +341,20 @@ describe("mobile backups carry the unlocked vault's attachments", () => {
 			h.deps?.upload("v1", TARGET, { username: "u", password: "p" }, vault),
 		).rejects.toThrow(/locked/);
 		expect(h.uploaded).toHaveLength(0);
+	});
+});
+
+describe("two-factor backups on a phone", () => {
+	it("wait rather than go up without their second factor, and only with the feature on", async () => {
+		startBackupRuns();
+		unlock();
+		h.base64Key = true;
+		const vault = { ...VAULT, blob: vaultWithSettings(backupsNeedTwoFactor()) };
+		await runDueBackups();
+		expect(await h.deps?.blocked?.(vault)).toBeUndefined();
+		setOverride("twoFactor", true);
+		await runDueBackups();
+		expect(await h.deps?.blocked?.(vault)).toEqual({ reason: "two-factor", need: "factor" });
+		clearOverrides();
 	});
 });

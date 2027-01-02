@@ -2,6 +2,7 @@
 <resources>
     <string name="af_unlock_subtitle">Sblocca il tuo caveau per continuare</string>
     <string name="af_vault_switch">%1$s, scegli un altro caveau</string>
+    <string name="af_unlock_named">Sblocca %1$s</string>
     <string name="af_vault_label">Caveau: %1$s</string>
     <string name="af_unlock_biometrics">Sblocca con i biometrici</string>
     <string name="af_master_password">Password principale</string>
@@ -9,7 +10,7 @@
     <string name="af_biometric_prompt_title">Sblocca Bramble</string>
     <string name="af_err_enter_password">Inserisci la password principale.</string>
     <string name="af_err_biometrics_changed">I biometrici sono stati modificati. Utilizza la password principale.</string>
-    <string name="af_err_no_password">Questo caveau non ha una password principale.</string>
+    <string name="af_err_no_password">Questo vault non può essere sbloccato qui solo con la password principale. Usa lo sblocco biometrico, che puoi attivare in Bramble.</string>
     <string name="af_err_incorrect_password">Password principale errata</string>
     <string name="af_err_unlock_failed">Sblocco fallito</string>
     <string name="af_err_wait">Troppi tentativi. Riprovi tra %s.</string>

@@ -2,12 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import { CameraOff } from "lucide-react";
 import { usePlatform } from "../../../../context/PlatformContext";
 import { usePrefs } from "../../../../hooks/usePrefs";
+import { isMac } from "../../../../util/device-label";
 import { Button } from "../../../components/ui/button";
 import { Toggle } from "../../../components/ui/toggle";
 import { useScreenCapture } from "../../../screen-capture";
 import { Row } from "./primitives";
 
-const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
+const mac = isMac();
 
 /** "Block screenshots", with a 10-minute pause. See docs/screen-capture-blocking.md. */
 export function ScreenCaptureRow() {
@@ -26,12 +27,11 @@ export function ScreenCaptureRow() {
 				minute: "2-digit",
 			})
 		: "";
-	// macOS's ScreenCaptureKit ignores the window setting, and most capture tools now use it.
 	const about =
 		target !== "desktop"
 			? t`Keeps Bramble out of screenshots, screen recordings and AI assistants.`
 			: mac
-				? t`Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it.`
+				? t`Hides Bramble from screenshots and screen sharing. Some apps can still capture it.`
 				: t`Keeps Bramble out of screenshots, screen sharing and Recall.`;
 
 	return (

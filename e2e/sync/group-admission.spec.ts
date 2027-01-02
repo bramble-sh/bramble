@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { popupUrl } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	expect,
 	expectPaired,
@@ -47,8 +49,8 @@ async function joinWith(joiner: Page, code: string, password: string): Promise<v
 }
 
 async function approve(inviter: Page): Promise<void> {
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 }
 
 /** The Sync panel on a joined extension, from its popup. */
@@ -92,7 +94,7 @@ test("a wrong master password on the joining device ends the pairing with nothin
 	await expect(
 		ext.page.getByText("That device's master password doesn't match this one. Nothing was sent."),
 	).toBeVisible({ timeout: 90_000 });
-	await expect(ext.page.getByText(/Is this your device\?/i)).toHaveCount(0);
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toHaveCount(0);
 	// The joiner is told the real reason, not that the other device didn't confirm.
 	await expect(
 		ext2.page.getByText("That doesn't match your other device's master password."),
@@ -124,7 +126,7 @@ test("a device added after a password change is confirmed on one still on the ol
 	await ext.page.getByRole("button", { name: "Sync", exact: true }).click();
 	await openDevicesPage(ext.page);
 	const code = await inviteWith(ext.page, NEW_PW);
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await joinWith(mobile.page, code, NEW_PW);
 	await approve(ext.page);
 

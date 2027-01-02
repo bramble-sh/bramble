@@ -198,7 +198,7 @@ fn gate_of(vault_id: &str) -> Option<Gate> {
 }
 
 pub fn arm(vault_id: &str, allow_passcode: bool) -> BioResult<()> {
-    let vek = session_vek()?;
+    let vek = session_vek(vault_id)?;
     // The gate is fixed at write time, so re-arming replaces the item rather than updating it.
     delete(vault_id)?;
     write_for(vault_id, vek.as_bytes(), allow_passcode)
@@ -218,7 +218,7 @@ fn write_for(vault_id: &str, secret: &[u8], allow_passcode: bool) -> BioResult<(
 }
 
 pub fn unlock(vault_id: &str, allow_passcode: bool) -> BioResult<()> {
-    install_vek(load(vault_id, allow_passcode)?)
+    install_vek(vault_id, load(vault_id, allow_passcode)?)
 }
 
 fn write(vault_id: &str, secret: &[u8], gate: AccessControlOptions, label: &str) -> BioResult<()> {

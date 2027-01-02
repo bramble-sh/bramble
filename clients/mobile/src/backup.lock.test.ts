@@ -61,7 +61,7 @@ vi.mock("./adapters/crypto", async () => {
 		{ username: "u", password: "p" },
 		{ provider: "webdav", serverUrl: "https://dav.example/" },
 	);
-	return { mobileCrypto: { decryptWithVek: async () => sealed } };
+	return { cryptoFor: () => ({ decryptWithVek: async () => sealed }) };
 });
 vi.mock("./adapters/http", () => ({ mobileHttp: { send: async () => ({}) } }));
 // An empty in-memory attachment store: the runner plans each vault's backup, and planning may

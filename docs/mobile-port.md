@@ -175,19 +175,31 @@ ground truth of what exists.
     keep-unlocked window. Immediately = lock on app-leave + ask for the master password every fill; 5/15/30/60
     min = that window; Never = stay unlocked. The old separate "keep autofill unlocked" toggle was removed.
     Mapping to the extension (a device-unlock-gated, time-stamped Keychain session): Immediately -> 0 (off),
-    N -> N, Never -> -1 (never expire). "Immediately" is mobile-gated (the browser extension is untouched).
+    N -> N, "Until app closes" (once "Never") -> -1 (no timeout). A vault may have a timeout of its own
+    ([What locks](multiple-vaults.md#what-locks)). "Immediately" is mobile-gated (the browser extension is untouched).
     Every app lock except an auto-lock timeout (the Lock button, a delete) also ends the provider's session
-    (`AutofillBridge.lock`, from `startAutofillLockSync`): iOS deletes the session Keychain items; Android
-    deletes the Keystore key that wraps `KeepUnlockedStore`'s copy, which works across the `:autofill` process
+    (`AutofillBridge.lock`, from `startAutofillLockSync`; for one vault when only that is locked): iOS deletes the
+    session Keychain items; Android deletes the Keystore keys, one per vault, that wrap `KeepUnlockedStore`'s
+    sessions, which works across the `:autofill` process
     boundary where a prefs write from the app process would not. An auto-lock (`lockForLifecycle`, cause
     `"auto"`) leaves it: the provider's window runs on the same timeout and each fill slides it, which the
-    app's timer can't see, so ending it there logged autofill out mid-use whenever the app was opened.
+    app's timer can't see, so ending it there logged autofill out mid-use whenever the app was opened. A fill
+    only slides a session that is still there; an unlock on an autofill screen is what starts one. Choosing
+    "Immediately" ends the sessions it applies to.
+  - **"Until app closes" locks the provider with the app.** It has no timer to end the session, and the provider
+    can't see the app's process end. So each time the app starts or comes back to the front, it ends the session of
+    every vault with no timeout that isn't open in it (`endLockedSessions`): a vault the app shows locked is locked in
+    the provider too. The provider doesn't check whether the app is running: the OS ends it in the background when it
+    likes, and an unlock on an autofill screen doesn't start it, so that would ask on almost every fill.
+  - **No session outlives a restart of the phone**, whatever the timeout, since the app doesn't either. The session is
+    on disk, so it notes the start it was made in: iOS the time (`kern.boottime`, within a minute, as clock corrections
+    move it), Android the count (`Settings.Global.BOOT_COUNT`). One that notes none, or another, is over.
   - **Domain filtering + QuickType opt-in (build 204423099).** The list now **filters to the page's logins**:
     the requested service id (Safari passes the full page URL) and the stored hostnames are normalized to a
     bare host before matching, with a "Show all items" fallback. Previously it only *sorted* by match, and
     since a full URL never equalled a bare host, nothing matched and the whole vault showed.
     **QuickType is now an opt-in setting** ("Keyboard suggestions" in General, off by default; `autofillQuickType`
-    pref): when on, the app populates `ASCredentialIdentityStore` (usernames + domains, never passwords) via
+    pref, each vault's own since 2026-12): when on, the app populates `ASCredentialIdentityStore` (usernames + domains, never passwords) via
     `AutofillBridge` so logins surface inline in the keyboard, and `provideCredentialWithoutUserInteraction`
     fills **silently** when a keep-unlocked session is live (otherwise it asks for auth, then fills the chosen
     record directly). With Auto-lock = "Immediately" every fill still authenticates by design.
@@ -242,7 +254,7 @@ ground truth of what exists.
   `AutofillService` (`BrambleAutofillService` + `Datasets`/`InlineHelper`/`AutofillCaps`, registered via
   `res/xml/autofill_service.xml` + the manifest) runs in its own `:autofill` process, reads the real vault
   via the uniffi core (`VaultReader`), and fills with dataset-level auth through an `AutofillUnlockActivity`
-  unlock screen (`setAuthentication`), plus a `KeepUnlockedStore` keep-unlocked window, inline (IME)
+  unlock screen (`setAuthentication`), plus a `KeepUnlockedStore` keep-unlocked window per vault, inline (IME)
   suggestions, and TOTP. The auth-first + encrypted-bundle design carries over from iOS (same-package
   storage + Keystore, no App Group). **Confirmed working on an Android device by the user**, so **both
   platforms now have native crypto + system autofill**.
@@ -518,8 +530,9 @@ it covers native-app fields and mobile-browser web fields together.
   either way, so one extension serves both surfaces.
 - **Android.** In `AutofillService.onFillRequest` you walk the `AssistStructure`: a `ViewNode`
   exposes `getIdPackage()` (native-app match) and `getWebDomain()` / `getWebScheme()` (browser
-  web-field match), so the same service fills native apps and in-browser fields. For passkeys in a
-  browser, the request arrives via Credential Manager and the true site origin is resolved with
+  web-field match), so the same service fills native apps and in-browser fields. The host
+  matched is that of the page or frame the tapped field is in (see `docs/autofill.md`). For
+  passkeys in a browser, the request arrives via Credential Manager and the true site origin is resolved with
   `CallingAppInfo.getOrigin()` against a privileged-browser allowlist. Caveat: per-browser fill
   fidelity varies, and some browsers fill only through the keyboard (IME), which is why managers like
   KeePassDX also ship a fallback keyboard. Budget for that if broad browser coverage matters.
@@ -544,9 +557,9 @@ deferred with passkey hosting. Lifecycle:
   path gets its own `prepareOneTimeCodeCredentialList(for:)`. All three set `pendingOneTimeCode`,
   so the shared post-unlock path completes with `ASOneTimeCodeCredential(code:)` instead of the
   password, and narrows the list to logins whose key actually generates a code. The seed rides the
-  existing VEK-encrypted bundle (`Cred.totp`) and never leaves it: `Totp.swift` derives the digits
-  in-process, mirroring `android/.../Totp.kt` and `util/totp.ts` (RFC 6238, SHA1/256/512, verified
-  against the appendix-B vectors). `ASOneTimeCodeCredentialIdentity` entries are published in the
+  existing VEK-encrypted bundle (`Cred.totp`) and never leaves it: the Rust core derives the
+  digits in-process, as it does on Android (core-rust's `totp.rs`, see [totp.md](totp.md)).
+  `ASOneTimeCodeCredentialIdentity` entries are published in the
   SAME `replaceCredentialIdentities` call as passwords and passkeys (it clears the whole store, so
   they must go together) and behind the SAME "Keyboard suggestions" opt-in as QuickType, since a
   code identity's cleartext domain reveals which sites have 2FA.
@@ -576,6 +589,12 @@ existing design, which already separates match summaries from secrets in `autofi
   services (Bitwarden's shape: one `AutofillService` plus one `@RequiresApi(34)
   CredentialProviderService`), adding `BIND_CREDENTIAL_PROVIDER_SERVICE` and a `provider.xml` with
   `TYPE_PUBLIC_KEY_CREDENTIAL`.
+
+**Bramble's own screens and other autofill apps.** Neither the app nor the unlock sheet is ever sent
+to the phone's autofill service (`OwnScreens`): their `getSystemService` answers null for the autofill
+manager. `importantForAutofill` isn't enough. Android 16 sent the master password box to the service
+from a web view and from a native sheet both marked with it. To check on a device, open the screen
+with another autofill service chosen, tap the field, and look for Bramble in `dumpsys autofill`.
 
 **Master-password tries.** The providers' unlock sheet (`BrambleUnlockActivity`, `:autofill`
 process) and the app's own unlock (`NativeCryptoPlugin.unwrapVekPassword`, which emergency codes
@@ -618,8 +637,12 @@ each capture to its own file under `autofill_pending_saves/` in the app's files 
 (`PendingSave.kt`): named `<millis>-<uuid>.json` so a listing sorts by arrival, written to a
 `.tmp` and renamed, so no reader sees half of one, and excluded from backup and device transfer.
 A capture names the site or app the way a "fill and save" pick would (below): a verified
-browser's `https://<host>`, an app's `androidapp://<package>` under its label, and no URL for an
-unverified browser. The app lists the folder on launch and resume (`autofill-pending.ts`; a single
+browser's `https://<host>`, an app's `android://<cert hash>@<package>` under its label, and no URL for an
+unverified browser. When the app's own site vouches for it (Digital Asset Links, a check still
+current), the capture also carries that `https://` website, so the login works on the site and in
+the app's other release tracks (#393). The site asked is the one the package name's first two parts
+spell, so an app under another name isn't reached. A form showing another site's page (an in-app
+browser) gets no website, only that site's host as its name, and a check that got no answer is asked again rather than cached. The app lists the folder on launch and resume (`autofill-pending.ts`; a single
 `autofill_pending_save.json` an older build left reads as the oldest, its bare `host` as the name
 only, since it can't say whether that was a site or an app). Root offers App one capture
 at a time; App opens a prefilled add-login form once the vault is unlocked and no entry form is
@@ -634,12 +657,14 @@ the clear, and so is a `.tmp` a write left behind.
 
 When a pick from the searchable list does not match the fill context and the caller has a
 trustworthy identifier, the provider offers to save it onto the picked entry: a verified
-browser's webDomain (`https://<host>`) or a native caller's package (`androidapp://<package>`,
-Bitwarden's convention). The prompt shows the caller's app label or web host; the OS-verified
+browser's webDomain (`https://<host>`) or a native caller's package and signer
+(`android://<cert hash>@<package>`, see docs/autofill.md). The prompt shows the caller's app label or web host; the OS-verified
 identifier is what gets saved. Browsers off the trusted list get neither a prompt nor package
 matching (a browser's package is not its pages' identity), already-matching entries get no
-prompt, nor does an entry whose `android://` pin rejects the caller's signer (no added URI could
-make it match), and declining ("Just fill") never blocks the fill.
+prompt, an entry whose `android://` pin rejects the caller's signer is offered that signer as well
+(the same app from another store), and declining ("Just fill") never blocks the fill. On a website an app is showing,
+a login already linked to the app is offered that website's `https://<host>` instead
+(`VaultReader.linkToOffer`), since it must match both to be suggested there.
 
 The provider never writes the vault. It stashes a VEK-encrypted **PendingAssociation**
 (entry id, URI, label, vault id) - Android in an app-private file (`PendingAssociation.kt`),
@@ -649,8 +674,8 @@ the two whole-vault writes cannot race. Archived or deleted entries and duplicat
 dropped; records sealed under another vault's VEK are re-stashed until that vault is the one
 unlocked. What survives is applied through the ordinary `update` mutation. The Android matcher
 then matches the caller's package against the entry's `androidapp://` / `android://` app ids
-by exact equality, and an `android://<hash>@<package>` pin must additionally match the
-caller's signing certificate (never reversed into a domain; app URIs stay out of the browser
+by exact equality, and an `android://<hash>@<package>` pin must additionally match a
+signing certificate the caller has or had (never reversed into a domain; app URIs stay out of the browser
 index). iOS needs no new matching: the saved `https://` URL flows through the existing
 hostname filter and QuickType identities.
 
@@ -673,7 +698,8 @@ the login it updates) in its own handoff (`autofill_pending_logins.json`
 on Android, `pending-logins.json` in the App Group on iOS) and only then fills; if the queue write
 fails nothing is filled, since a password on the site and saved nowhere locks the user out of the
 new account. The URL is the same identifier "fill and save" would record (`https://<host>` or
-`androidapp://<package>`), empty when there is none.
+`android://<cert hash>@<package>`), empty when there is none; Android adds the app's confirmed website, as
+for a capture. A "fill and save" pick still records only the app its prompt names.
 
 Unlike the other handoffs the app never takes this queue: `peekPendingLogins` reads it, each login
 is added through the ordinary `add` mutation, and only then is its record removed by iv

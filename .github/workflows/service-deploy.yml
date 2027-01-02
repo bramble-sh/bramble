@@ -1,4 +1,5 @@
 name: Service deploy
+run-name: Service deploy ${{ inputs.service }}${{ inputs.dry_run && ' (dry run)' || '' }}
 # Deploys a hosted service from main: the mailbox (services/mailbox, mailbox.bramble.sh), the
 # signalling relay (services/nostr-relay/cf-worker, relay.bramble.sh) or the site router
 # (services/site-router, bramble.sh and www.bramble.sh). It is the only way any of them is

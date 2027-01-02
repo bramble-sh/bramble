@@ -191,7 +191,7 @@ private final class Request: NSObject, ASAuthorizationControllerDelegate,
 		case ASAuthorizationError.matchedExcludedCredential.rawValue:
 			call.reject("This key is already added.", "AlreadyAdded")
 		case ASAuthorizationError.failed.rawValue:
-			// Most often the app isn't associated with bramble.sh: the entitlement or the
+			// Most often the app isn't associated with the rpID's site: the entitlement or that site's
 			// apple-app-site-association file broke.
 			NSLog("[SecurityKey] request failed: %@ %d %@", ns.domain, ns.code, ns.userInfo)
 			call.reject("Bramble can't use security keys right now. (\(ns.code))")

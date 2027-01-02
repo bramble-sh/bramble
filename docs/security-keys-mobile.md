@@ -88,9 +88,13 @@ Problems the spike hit, each handled below:
 
 AuthenticationServices is the only route to a key's FIDO function on iOS: apps get NFC through
 Core NFC but no FIDO over USB, and Apple's API covers NFC, USB-C and Lightning in one sheet. It
-needs iOS 26.4 for PRF and an associated domain (`webcredentials:bramble.sh`); both are in place.
+needs iOS 26.4 for PRF and an associated domain for each rpID the app asks under:
+`webcredentials:unlock.bramble.sh` for new keys and `webcredentials:bramble.sh` for those from
+before ([security-keys.md](security-keys.md), "One rpID for every key").
 `/.well-known/apple-app-site-association` is live on bramble.sh (fc46c748) and the App ID has the
-Associated Domains capability. iOS draws its own sheet and asks for the PIN itself, like Windows.
+Associated Domains capability. **The same file has to be live on `unlock.bramble.sh` before an iOS
+build with that rpID ships**, or adding a security key fails there; its server block is in the
+private infra repo. Apple's servers fetch the file and keep a copy, so put it up a day ahead. iOS draws its own sheet and asks for the PIN itself, like Windows.
 
 ### Android
 
@@ -122,7 +126,7 @@ class, so B stays a local swap.
 ### 1. Capabilities and rpID
 
 `securityKeys` turns on for `android` and `ios` in `flags.ts`; `platformKeys` and `keyOnlyUnlock`
-stay off on both. Security keys use `bramble.sh` on both, installed with `setWebauthnRpId`, as on
+stay off on both. Security keys use the shared rpID on both, installed with `setWebauthnRpId`, as on
 desktop. The runtime check hides the feature where nothing can reach a key: iOS before 26.4, an
 Android phone with neither NFC nor USB host.
 
@@ -168,7 +172,7 @@ Swift, `#available(iOS 26.4, *)`, one `ASAuthorizationController` per request.
   fresh for every request and released when it ends, which is the nearest thing to the relaunch
   that cleared it; the help article says to close and reopen Bramble if iOS keeps refusing a PIN
   that is right. Check on a device whether a fresh controller is enough.
-- `com.apple.developer.associated-domains` = `webcredentials:bramble.sh` joins `App.entitlements`;
+- `com.apple.developer.associated-domains` (one `webcredentials:` entry per rpID) joins `App.entitlements`;
   the App Store profile has to be regenerated to carry it.
 
 ### 4. Android

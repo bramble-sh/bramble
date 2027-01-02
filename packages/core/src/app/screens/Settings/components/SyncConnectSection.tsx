@@ -1,12 +1,14 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, ChevronDown, ChevronRight, Copy, MoreHorizontal, X } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
-import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCan, usePlatform } from "../../../../context/PlatformContext";
+import { Check, Copy, MonitorSmartphone, MoreHorizontal, TimerOff, Unlink } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { serverOf } from "../../../../aliases";
+import { usePlatform } from "../../../../context/PlatformContext";
 import { usePendingEnrollApproval } from "../../../../hooks/usePendingEnrollApproval";
+import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault, useVaultActions } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
+import { hostLabel } from "../../../../import/shared";
 import {
 	activeDevices,
 	alsoRemoved,
@@ -26,28 +28,30 @@ import {
 import { SyncKeysLostError } from "../../../../sync/host/device-keys";
 import { OldPasswordError } from "../../../../sync/sync-enrollment";
 import { leaveGroup, readSyncStopped, type SyncStopped } from "../../../../sync/sync-keys";
-import { deriveIceUrl, iceUrlForRelay } from "../../../../sync/transport/ice";
+import { deriveIceUrl, iceOrDefault, iceUrlForRelay } from "../../../../sync/transport/ice";
 import { DEFAULT_RELAY, relayOrDefault } from "../../../../sync/transport/relay-url";
+import { errorMessage } from "../../../../util/error-message";
 import { formatAgo, formatDate } from "../../../../util/format-date";
-import { SasDisplay } from "../../../components/SasDisplay";
+import { StateScreen } from "../../../components/StateScreen";
 import { SyncKeysLost } from "../../../components/SyncKeysLost";
 import { AdvancedDisclosure } from "../../../components/ui/advanced-disclosure";
-import { breakable } from "../../../components/ui/breakable";
 import { Button } from "../../../components/ui/button";
+import { Checkbox } from "../../../components/ui/checkbox";
 import { DropdownMenu, DropdownMenuItem } from "../../../components/ui/dropdown-menu";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
-import { Modal } from "../../../components/ui/modal";
+import { Modal, ModalHeader } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
 import { TextField } from "../../../components/ui/text-field";
 import { cn } from "../../../components/ui/utils";
+import { useCanRotateSecret } from "../../../hooks/useCanRotateSecret";
 import { useDeviceNames } from "../../../hooks/useDeviceNames";
+import { ROTATE_SECRET_SEARCH } from "../settings-search";
+import { AddDeviceSteps, ApproveDevice } from "./AddDevice";
 import { MailboxCheckIn, useMailboxCheckIns } from "./MailboxSection";
 import { PairAgainButton, PairAgainDialog } from "./PairAgain";
 import { RelayOnlyRow } from "./RelayOnlyRow";
+import { StopSyncing } from "./StopSyncing";
 import { deviceNamer, fingerprint, fullStamp, shortStamp } from "./sync-log";
-
-const inputClass =
-	"w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-input-border bg-transparent focus:outline-none focus:border-primary";
 
 interface SyncGroup {
 	groupKey: string;
@@ -61,32 +65,19 @@ interface LogLine {
 }
 const logLine = (text: string): LogLine => ({ at: Date.now(), text });
 
-/** A short code with a soft break after each hyphen, as digits either side of one don't break on
- * their own; a relay after "@" breaks like an address. */
-function shortCodeWithBreaks(code: string): ReactNode {
-	const [digits = "", relay] = code.split(" @ ");
-	const groups = digits.split("-");
-	return (
-		<>
-			{groups.map((group, i) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a group can repeat; its place is its identity
-				<Fragment key={i}>
-					{group}
-					{i < groups.length - 1 && (
-						<>
-							-<wbr />
-						</>
-					)}
-				</Fragment>
-			))}
-			{relay !== undefined && <> @ {breakable(relay)}</>}
-		</>
-	);
+/** When a device was added, when that's a date. */
+function AddedOn({ at }: { at: number }) {
+	const { t } = useLingui();
+	const added = formatDate(at);
+	return added ? <p className="text-xs text-muted-foreground">{t`Added ${added}`}</p> : null;
 }
 
-/** A device's key, and when it was added when that's a date. */
+/** A waiting device's key, to compare with the one under Advanced on the device it may be, and when
+ * it was added when that's a date. The device list shows no keys: nothing there asks to compare. */
 function KeyAndDate({ publicKey, addedAt }: { publicKey: string; addedAt?: number }) {
-	if (addedAt === undefined || !formatDate(addedAt)) return fingerprint(publicKey);
+	if (addedAt === undefined || !formatDate(addedAt)) {
+		return <span dir="ltr">{fingerprint(publicKey)}</span>;
+	}
 	return (
 		<Trans>
 			{fingerprint(publicKey)} · added {formatDate(addedAt)}
@@ -94,9 +85,10 @@ function KeyAndDate({ publicKey, addedAt }: { publicKey: string; addedAt?: numbe
 	);
 }
 
-/** m:ss for the invite countdown. */
-const mmss = (seconds: number): string =>
-	`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+/** Darker than other dialogs': nothing behind the code competes with it for a camera. */
+const INVITE_BACKDROP = "bg-black/90";
+/** How long a device that used the short code gets to show up. */
+const ARRIVING_MS = 20_000;
 
 /** A device's name, edited in place. Enter or leaving the field saves; Escape cancels (null). */
 function DeviceNameField({
@@ -152,7 +144,6 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 	const { hasPasswordSlot } = useVault();
 	const navigate = useNavigate();
 	const { syncKey } = useVaultRegistry();
-	const canPerVaultSync = useCan("perVaultSync");
 	const { t } = useLingui();
 	// The panel is active-vault-scoped on every platform: refreshGroup, inviteDevice, and the
 	// background sync-manager all read/write this vault's namespaced `sync.group`, so the devices,
@@ -167,11 +158,17 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 	/** The host stopped serving it: its room never opened, or a device used it. Can arrive before
 	 * the invite returns, so it's a flag cleared before asking rather than clearing the code. */
 	const [shortEnded, setShortEnded] = useState(false);
-	const shortCode = shortEnded ? null : offeredShort;
-	/** Too many wrong short codes: the host stopped serving it. The QR and full code still work. */
+	/** Too many wrong short codes: the host stopped serving it. The full code still works. */
 	const [shortWithdrawn, setShortWithdrawn] = useState(false);
-	const [showFullCode, setShowFullCode] = useState(false);
-	const [shortCopied, setShortCopied] = useState(false);
+	const shortCode = shortEnded || shortWithdrawn ? null : offeredShort;
+	/** A device used the short code and is joining. For a while only: if it never arrives, the full
+	 * code still works, and goes up. */
+	const [arriving, setArriving] = useState(false);
+	useEffect(() => {
+		if (!arriving) return;
+		const id = setTimeout(() => setArriving(false), ARRIVING_MS);
+		return () => clearTimeout(id);
+	}, [arriving]);
 	// Seconds left on the open invite. Cosmetic: the host enforces the window with its own timer.
 	const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 	// The last gate before the vault leaves this device: until it is answered the joiner is
@@ -186,6 +183,23 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 	const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 	const [pairingAgain, setPairingAgain] = useState(false);
 	const [removingId, setRemovingId] = useState<string | null>(null);
+	/** A device was removed: whoever has it still holds a copy of the vault. */
+	const [offerRotate, setOfferRotate] = useState(false);
+	const canRotate = useCanRotateSecret();
+	const { prefs, update } = usePrefs();
+	const mailboxServer = prefs.mailbox?.kind === "custom" ? hostLabel(prefs.mailbox.url) : "";
+	const aliasServer = hostLabel(
+		(prefs.aliasProvider && serverOf(prefs.aliasProvider.provider, prefs.aliasProvider.baseUrl)) ??
+			"",
+	);
+	/** The servers of one's own to stop using along with the device being removed. */
+	const [stopMailbox, setStopMailbox] = useState(false);
+	const [stopAliases, setStopAliases] = useState(false);
+	const askToRemove = (id: string | null) => {
+		setRemovingId(id);
+		setStopMailbox(false);
+		setStopAliases(false);
+	};
 	// Names are synced settings, so any device can name any device. See useDeviceNames.
 	const { nameOf, rename, canRename } = useDeviceNames();
 	const checkIns = useMailboxCheckIns();
@@ -265,9 +279,11 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 				storage.getMeta<string>("sync.relay"),
 				storage.getMeta<string>("sync.iceUrl"),
 			]);
-			if (r) setRelayUrl(r);
-			// Show the stored endpoint, else the one derived from the relay (never blank).
-			setIceUrl(i || deriveIceUrl(r || DEFAULT_RELAY));
+			// What sync uses: one saved by an earlier version may still name the hosted relay's old
+			// address. The ICE endpoint is the stored one, else the relay's own (never blank).
+			const relay = relayOrDefault(r);
+			setRelayUrl(relay);
+			setIceUrl(iceOrDefault(i, relay));
 		})();
 	}, [storage]);
 
@@ -301,12 +317,20 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 			if (e.kind === "enroll-expired") setHostExpired(true);
 			if (e.kind === "enroll-failed") setInviteError(e.message || null);
 			// Non-fatal: the code is still live, so keep it up and just say what happened.
-			if (e.kind === "enroll-attempt-failed") setAttemptNote(e.message || null);
+			if (e.kind === "enroll-attempt-failed") {
+				setAttemptNote(e.message || null);
+				setArriving(false);
+			}
 			// A later attempt got further, so the earlier note is stale.
 			if (e.kind === "enroll-approval") setAttemptNote(null);
 			if (e.kind === "short-code-wrong-try")
 				setAttemptNote(t`A wrong code was entered on another device.`);
-			if (e.kind === "short-code-ended") setShortEnded(true);
+			if (e.kind === "short-code-ended") {
+				setShortEnded(true);
+				setArriving(e.claimed === true);
+				// The right code went in, so a note about a wrong one is stale.
+				if (e.claimed) setAttemptNote(null);
+			}
 			if (e.kind === "short-code-withdrawn") {
 				setShortWithdrawn(true);
 				setAttemptNote(null);
@@ -391,14 +415,14 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 			const message =
 				e instanceof OldPasswordError
 					? t`This device still uses your old master password. Change it here first.`
-					: (e as Error).message;
+					: errorMessage(e);
 			note(e instanceof OldPasswordError ? message : `error: ${message}`);
 			setActionError(message);
 		}
 	};
 	/** A failure outside `run`: logged, and said on screen. */
 	const failed = (e: unknown) => {
-		const message = (e as Error).message;
+		const message = errorMessage(e);
 		note(`error: ${message}`);
 		setActionError(message);
 	};
@@ -442,16 +466,6 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 	const carryingCode = useCallback(() => {
 		if (inviteExp !== null) shell.keepUnlockedWhileAway?.(inviteExp);
 	}, [shell, inviteExp]);
-	const copyShortCode = async (code: string) => {
-		carryingCode();
-		try {
-			await navigator.clipboard.writeText(code);
-			setShortCopied(true);
-			setTimeout(() => setShortCopied(false), 1500);
-		} catch {
-			// Clipboard can be blocked; the code stays on screen to type.
-		}
-	};
 	useEffect(() => {
 		if (pairingCode === null) return;
 		return () => shell.keepUnlockedWhileAway?.(0);
@@ -519,6 +533,7 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 			setInviteError(null);
 			setAttemptNote(null);
 			setShortEnded(false);
+			setArriving(false);
 			const invite = await inviteDevice(
 				relayOrDefault(relayUrl),
 				iceUrl.trim() || undefined,
@@ -526,7 +541,6 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 			);
 			setOfferedShort(invite.shortCode);
 			setShortWithdrawn(false);
-			setShowFullCode(false);
 			setPairingCode(invite.code);
 			await refreshGroup();
 		});
@@ -602,10 +616,17 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 		await refreshGroup().catch(() => {});
 	};
 	const remove = async (d: RosterEntry) => {
-		setRemovingId(null);
+		askToRemove(null);
 		try {
-			await removeDevice(d.id); // roster tombstone; ongoing sync propagates it
-			await refreshGroup();
+			try {
+				await removeDevice(d.id); // roster tombstone; ongoing sync propagates it
+				setOfferRotate(true);
+				if (stopAliases) await update("aliasProvider", null);
+				// Last: its final round takes the rest to devices that only meet there.
+				if (stopMailbox) await update("mailbox", null);
+			} finally {
+				await refreshGroup();
+			}
 		} catch (e) {
 			failed(e);
 		}
@@ -656,25 +677,27 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 			{syncingNow ? <Trans>Syncing…</Trans> : <Trans>Sync now</Trans>}
 		</button>
 	);
-	// Joining another device's vault makes a vault of its own, which only per-vault-sync hosts (the
-	// extension) can do from here; on single-active mobile the join path is the first-run setup.
-	const addButtons = (
-		<>
-			<div className="flex flex-wrap items-center gap-2">
-				<Button variant="primary" size="sm" onClick={beginAddDevice} disabled={notSyncing}>
-					<Trans>Add a device</Trans>
-				</Button>
-				{canPerVaultSync && (
-					<Button variant="secondary" size="sm" onClick={() => void shell.openSetup("join")}>
-						<Trans>Join a device</Trans>
-					</Button>
-				)}
-			</div>
-		</>
+	const addButton = (size: "sm" | "md") => (
+		<Button variant="primary" size={size} onClick={beginAddDevice} disabled={notSyncing}>
+			<Trans>Add a device</Trans>
+		</Button>
 	);
+	const newCode = (
+		<Button
+			variant="secondary"
+			onClick={() => {
+				setPairingCode(null);
+				beginAddDevice();
+			}}
+		>
+			<Trans>Generate a new code</Trans>
+		</Button>
+	);
+	const centred = group !== undefined && !inGroup && !keysLost;
+	const failure = actionError && <p className="text-xs text-destructive">{actionError}</p>;
 
 	return (
-		<div className="space-y-4 pt-4">
+		<div className={centred ? "flex flex-1 flex-col" : "space-y-4 pt-4"}>
 			{/* Nothing until the group is read, so a paired vault never flashes the invite screen. */}
 			{group === undefined ? (
 				groupUnreadable && (
@@ -847,6 +870,32 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 						</p>
 					)}
 
+					{offerRotate && canRotate && (
+						<div role="status" className="space-y-1 rounded-xl bg-tint/15 p-3 text-xs">
+							<p className="text-sm font-medium">
+								<Trans>Did someone else use this vault?</Trans>
+							</p>
+							<p className="text-muted-foreground">
+								<Trans>
+									They still have a copy. Rotate this vault's secret and choose a new master
+									password.
+								</Trans>
+							</p>
+							<div className="flex gap-2 pt-1.5">
+								<Button
+									variant="primary"
+									size="sm"
+									onClick={() => void navigate({ to: "/settings", search: ROTATE_SECRET_SEARCH })}
+								>
+									<Trans>Rotate secret</Trans>
+								</Button>
+								<Button variant="secondary" size="sm" onClick={() => setOfferRotate(false)}>
+									<Trans>Not now</Trans>
+								</Button>
+							</div>
+						</div>
+					)}
+
 					<ul className="divide-y divide-border border-y border-border">
 						{sortedDevices.map((d: RosterEntry) => {
 							const name = nameOf(d) || t`Unnamed device`;
@@ -866,7 +915,7 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 										</DropdownMenuItem>
 									)}
 									{!mine && (
-										<DropdownMenuItem destructive onSelect={() => setRemovingId(d.id)}>
+										<DropdownMenuItem destructive onSelect={() => askToRemove(d.id)}>
 											<Trans>Remove</Trans>
 										</DropdownMenuItem>
 									)}
@@ -903,9 +952,7 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 												)}
 											</p>
 										)}
-										<p className="text-xs text-muted-foreground">
-											<KeyAndDate publicKey={d.publicKey} addedAt={d.addedAt} />
-										</p>
+										<AddedOn at={d.addedAt} />
 										<MailboxCheckIn member={d.sigKey ? checkIns?.get(d.sigKey) : undefined} />
 									</div>
 									{menu &&
@@ -915,7 +962,7 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 											<InlineConfirm
 												className="shrink-0"
 												armed={removingId === d.id}
-												onArmedChange={(armed) => setRemovingId(armed ? d.id : null)}
+												onArmedChange={(armed) => askToRemove(armed ? d.id : null)}
 												confirmLabel={<Trans>Remove</Trans>}
 												onConfirm={() => remove(d)}
 												trigger={() => menu}
@@ -929,33 +976,61 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 											</Trans>
 										</p>
 									)}
+									{removingId === d.id && (mailboxServer || aliasServer) && (
+										<fieldset className="basis-full space-y-2 text-xs">
+											<legend className="mb-2 text-muted-foreground">
+												<Trans>Also stop using a server its owner runs:</Trans>
+											</legend>
+											{mailboxServer && (
+												<Checkbox
+													checked={stopMailbox}
+													onChange={setStopMailbox}
+													className="text-xs"
+												>
+													<span className="min-w-0 break-all">{t`Mailbox: ${mailboxServer}`}</span>
+												</Checkbox>
+											)}
+											{aliasServer && (
+												<Checkbox
+													checked={stopAliases}
+													onChange={setStopAliases}
+													className="text-xs"
+												>
+													<span className="min-w-0 break-all">
+														{t`Email aliases: ${aliasServer}`}
+													</span>
+												</Checkbox>
+											)}
+										</fieldset>
+									)}
 								</li>
 							);
 						})}
 					</ul>
 
-					{addButtons}
+					{addButton("sm")}
 				</>
-			) : (
-				// Not in a group yet: invite a device to this vault, or join another's. Neither can work
-				// while another vault here holds the keys that are gone.
+			) : keysLost ? (
+				// Inviting or joining can't work while another vault here holds the keys that are gone.
 				<>
 					<p className="text-sm">
-						{keysLost ? (
-							<Trans>Not syncing: this device's sync keys are gone.</Trans>
-						) : (
-							<Trans>Sync this vault with your phone, computer or another browser.</Trans>
-						)}
+						<Trans>Not syncing: this device's sync keys are gone.</Trans>
 					</p>
-					{keysLost ? (
-						<SyncKeysLost vaultIds={keysLost} onDone={() => void refreshGroup()} />
-					) : (
-						addButtons
-					)}
+					<SyncKeysLost vaultIds={keysLost} onDone={() => void refreshGroup()} />
 				</>
+			) : (
+				// Not in a group yet: invite a device to this vault.
+				<StateScreen
+					icon={MonitorSmartphone}
+					title={<Trans>Sync your devices</Trans>}
+					text={<Trans>Sync this vault with your phone, computer or another browser.</Trans>}
+					actions={addButton("md")}
+				>
+					{failure}
+				</StateScreen>
 			)}
 
-			{actionError && <p className="text-xs text-destructive">{actionError}</p>}
+			{!centred && failure}
 
 			{/* Outside the group branch: pairing again holds the group out of storage meanwhile. */}
 			<PairAgainDialog
@@ -1053,244 +1128,57 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 				</form>
 			</Modal>
 
+			{/* The steps, then the symbols in their place once a device joins. */}
 			<Modal
-				open={pairingCode !== null}
+				open={pairingCode !== null && approval === null}
 				onClose={closeInvite}
-				backdropClassName="bg-black/90"
-				className="max-w-lg"
+				backdropClassName={INVITE_BACKDROP}
 			>
-				{pairingCode !== null && (
-					<div className="p-5 space-y-4">
-						<div className="flex items-center justify-between">
-							<h2 className="text-base font-medium">
-								<Trans>Add a device</Trans>
-							</h2>
-							<Button
-								variant="link"
-								size="none"
-								onClick={closeInvite}
-								aria-label={t`Close`}
-								className="transition-colors"
-							>
-								<X className="w-4 h-4" />
-							</Button>
+				{pairingCode !== null &&
+					(inviteError === null && !inviteExpired ? (
+						<AddDeviceSteps
+							code={pairingCode}
+							shortCode={shortCode}
+							withdrawn={shortWithdrawn}
+							arriving={arriving}
+							note={attemptNote}
+							secondsLeft={secondsLeft}
+							onCopy={carryingCode}
+							onClose={closeInvite}
+						/>
+					) : (
+						// The invite is dead on the host too, so the code goes: a QR that can no longer
+						// pair just gets scanned again.
+						<div className="p-5 space-y-4">
+							<ModalHeader title={<Trans>Add a device</Trans>} onClose={closeInvite} />
+							{inviteError !== null ? (
+								<StateScreen
+									icon={Unlink}
+									warning
+									title={<Trans>Pairing didn't complete</Trans>}
+									text={inviteError}
+									actions={newCode}
+								/>
+							) : (
+								<StateScreen
+									icon={TimerOff}
+									title={<Trans>This code has expired</Trans>}
+									actions={newCode}
+								/>
+							)}
 						</div>
-						{inviteError !== null ? (
-							// A device tried and it didn't work. The invite is spent, so the code must go: a
-							// QR that can no longer pair is worse than none, because it just gets scanned again.
-							<>
-								<p className="text-sm">
-									<Trans>Pairing didn't complete.</Trans>
-								</p>
-								<p className="text-xs text-muted-foreground">{inviteError}</p>
-								<Button
-									variant="secondary"
-									size="sm"
-									onClick={() => {
-										setPairingCode(null);
-										beginAddDevice();
-									}}
-								>
-									<Trans>Generate a new code</Trans>
-								</Button>
-							</>
-						) : inviteExpired ? (
-							// Expired: hide the code outright rather than leaving a dead one on screen to be
-							// photographed. The invite is already dead on the host side (its own timer).
-							<>
-								<p className="text-sm">
-									<Trans>This code has expired.</Trans>
-								</p>
-
-								<Button
-									variant="secondary"
-									size="sm"
-									onClick={() => {
-										setPairingCode(null);
-										beginAddDevice();
-									}}
-								>
-									<Trans>Generate a new code</Trans>
-								</Button>
-							</>
-						) : (
-							<>
-								<p className="text-xs text-muted-foreground">
-									{shortCode !== null ? (
-										<Trans>
-											Scan this on your other device, or type the code below. Keep it private.
-										</Trans>
-									) : (
-										<Trans>
-											Scan this on your other device, or copy the code below. Keep it private.
-										</Trans>
-									)}
-								</p>
-								{/* A failed attempt that did NOT spend the code, so it sits alongside rather
-								    than replacing it. */}
-								{attemptNote !== null && <p className="text-xs text-warning">{attemptNote}</p>}
-								<div className="rounded-xl bg-white p-4">
-									<QRCodeSVG
-										value={pairingCode}
-										size={320}
-										marginSize={2}
-										title={t`QR code`}
-										className="h-auto w-full"
-									/>
-								</div>
-								{shortCode !== null &&
-									(shortWithdrawn ? (
-										<p className="text-xs text-warning">
-											<Trans>Too many wrong tries. Scan the QR code, or generate a new code.</Trans>
-										</p>
-									) : (
-										<div className="space-y-1 text-center">
-											<p className="text-xs text-muted-foreground">
-												<Trans>Or type this code on your other device:</Trans>
-											</p>
-											{/* The code centred with its button after it, in the middle of three columns: the
-											    empty first one gives way before the code does. Its type shrinks to fit one line
-											    (a monospace character is 0.65 to 0.67em, tracked), down to 1rem; past that it
-											    wraps after a hyphen, and only shrinks further to keep a group of four and its
-											    hyphen whole beside the button. A one-line input ran off a phone's edge (#423). */}
-											<div className="@container">
-												<div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center">
-													{/* biome-ignore lint/a11y/useSemanticElements: an input can't wrap */}
-													{/* biome-ignore lint/a11y/useKeyWithClickEvents: the Copy button is the keyboard's way to copy */}
-													<div
-														role="textbox"
-														aria-readonly
-														aria-label={t`Short code`}
-														tabIndex={0}
-														onFocus={(e) =>
-															window.getSelection()?.selectAllChildren(e.currentTarget)
-														}
-														onClick={() => void copyShortCode(shortCode)}
-														style={{
-															fontSize: `min(max(1rem, min(1.5rem, calc((100cqi - 4rem) / ${shortCode.length * 0.65}))), calc((100cqi - 20px - 16px * var(--icon-scale)) / 3.4))`,
-														}}
-														className="col-start-2 cursor-pointer text-center font-mono text-2xl tracking-wider text-balance wrap-break-word select-all focus:outline-none"
-													>
-														{shortCodeWithBreaks(shortCode)}
-													</div>
-													<Button
-														variant="ghost"
-														size="none"
-														onClick={() => void copyShortCode(shortCode)}
-														className="ms-1 justify-self-start p-1.5"
-														aria-label={t`Copy short code`}
-													>
-														{shortCopied ? (
-															<Check className="w-4 h-4 text-tint-ink" />
-														) : (
-															<Copy className="w-4 h-4" />
-														)}
-													</Button>
-												</div>
-											</div>
-										</div>
-									))}
-								{shortCode !== null && (
-									<Button
-										variant="link"
-										size="none"
-										onClick={() => setShowFullCode((v) => !v)}
-										className="gap-1.5 text-xs"
-										aria-expanded={showFullCode}
-									>
-										{showFullCode ? (
-											<ChevronDown className="w-3 h-3 shrink-0" />
-										) : (
-											<ChevronRight className="w-3 h-3 shrink-0" />
-										)}
-										<Trans>Show full code (for older versions)</Trans>
-									</Button>
-								)}
-								{/* Wrapped, not one line: a one-line field showed a few dozen of its ~300
-									    characters, and that part got typed by hand (issue #283). */}
-								{(shortCode === null || showFullCode) && (
-									<div className="flex items-start gap-2">
-										<textarea
-											readOnly
-											aria-label={t`Pairing code`}
-											value={pairingCode}
-											rows={4}
-											spellCheck={false}
-											onFocus={(e) => e.currentTarget.select()}
-											className={`${inputClass} flex-1 break-all resize-none`}
-										/>
-										<div className="flex flex-col gap-2">
-											<Button
-												variant="secondary"
-												size="sm"
-												onClick={() => {
-													carryingCode();
-													void navigator.clipboard?.writeText(pairingCode);
-												}}
-											>
-												<Trans>Copy</Trans>
-											</Button>
-											{shell.shareText && (
-												<Button
-													variant="secondary"
-													size="sm"
-													onClick={() => {
-														carryingCode();
-														void shell.shareText?.(pairingCode);
-													}}
-												>
-													<Trans>Share</Trans>
-												</Button>
-											)}
-										</div>
-									</div>
-								)}
-								{secondsLeft !== null && (
-									<p className="text-xs text-muted-foreground text-center">
-										<Trans>
-											Expires in {mmss(secondsLeft)} · keep this window open until pairing finishes
-										</Trans>
-									</p>
-								)}
-							</>
-						)}
-					</div>
-				)}
+					))}
 			</Modal>
 
-			{/* The approval gate. Stacked over the pairing modal, since the QR is still up when the
-			    joiner arrives. Not dismissable by backdrop: an accidental click must not be able to
-			    answer for the user, and closing it IS a refusal (the host treats it as one). */}
-			<Modal open={approval !== null} onClose={() => answerApproval(false)} className="max-w-md">
+			{/* Not only after the steps: the browser link raises it on its own, and so does a popup
+			    reopened mid-pairing. */}
+			<Modal
+				open={approval !== null}
+				onClose={() => answerApproval(false)}
+				backdropClassName={pairingCode !== null ? INVITE_BACKDROP : undefined}
+			>
 				{approval !== null && (
-					<div className="p-5 space-y-4">
-						<h2 className="text-base font-medium">
-							<Trans>Is this your device?</Trans>
-						</h2>
-						<p className="text-xs text-muted-foreground">
-							<Trans>
-								A device used your pairing code. Approve only if it shows these exact symbols.
-							</Trans>
-						</p>
-						<SasDisplay digits={approval.sas} emoji={approval.sasEmoji} />
-						{approval.label && (
-							// The label is chosen by whoever is joining, so it is context, not evidence. Said
-							// plainly here rather than left to be read as confirmation.
-							<p className="text-center text-xs text-muted-foreground">
-								<Trans>
-									It calls itself "{approval.label}". Only the symbols above prove who it is.
-								</Trans>
-							</p>
-						)}
-						<div className="flex justify-end gap-2">
-							<Button variant="destructiveOutline" size="sm" onClick={() => answerApproval(false)}>
-								<Trans>Reject</Trans>
-							</Button>
-							<Button variant="secondary" size="sm" onClick={() => answerApproval(true)}>
-								<Trans>They match, approve</Trans>
-							</Button>
-						</div>
-					</div>
+					<ApproveDevice key={approval.sas} approval={approval} onAnswer={answerApproval} />
 				)}
 			</Modal>
 
@@ -1324,6 +1212,17 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 					</div>
 					{target === "android" && <RelayOnlyRow />}
 					{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
+					{/* What another device shows of this one when it asks to be let in there. */}
+					{inGroup && myPub && (
+						<p className="text-xs text-muted-foreground">
+							<Trans>
+								This device's ID:{" "}
+								<span className="font-mono" dir="ltr">
+									{fingerprint(myPub)}
+								</span>
+							</Trans>
+						</p>
+					)}
 					{/* What sync and pairing did, for a bug report: copied without device names. */}
 					{log.length > 0 && (
 						<div className="relative">
@@ -1359,23 +1258,11 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 			</div>
 
 			{inGroup && (
-				<InlineConfirm
-					align="start"
-					variant="destructiveOutline"
+				<StopSyncing
+					asks={paired && !notSyncing}
 					armed={confirmDisconnect}
 					onArmedChange={setConfirmDisconnect}
-					confirmLabel={<Trans>Stop syncing</Trans>}
-					onConfirm={disconnect}
-					note={<Trans>Stops syncing this device. Nothing is deleted.</Trans>}
-					trigger={(arm) => (
-						<button
-							type="button"
-							onClick={arm}
-							className="text-sm font-medium text-destructive hover:underline underline-offset-2"
-						>
-							<Trans>Stop syncing this device</Trans>
-						</button>
-					)}
+					onStop={disconnect}
 				/>
 			)}
 		</div>

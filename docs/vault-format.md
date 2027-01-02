@@ -47,7 +47,8 @@ Three kinds are understood:
 Unknown slot kinds are preserved verbatim as an `OpaqueSlot` (kind + raw
 payload). A build that does not understand a slot kind still round-trips a blob
 containing it without losing data, so a newer build can add slot kinds and an
-older build can read and re-emit those blobs.
+older build can read and re-emit those blobs. **Rotate secret** is the exception: a new
+vault key keeps only the slots made for it.
 
 Entry *fields* have the same property one layer in. A decrypted entry is JSON,
 `normalizeEntryData` returns the parsed object rather than a schema-stripped

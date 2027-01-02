@@ -13,7 +13,7 @@ import { debug, error, info, warn } from "@tauri-apps/plugin-log";
 //
 // Main window only. The spotlight has its own capability, kept deliberately narrow because that
 // window is always alive and always on top, and nothing worth diagnosing here happens in it. Adding
-// this there means adding `log:default` to spotlight.json too.
+// this there means adding `log:allow-log` to spotlight.json too.
 
 /** Console methods worth persisting. `trace` is left alone: it is noise, and it is never load-bearing. */
 const LEVELS = {

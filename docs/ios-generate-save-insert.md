@@ -67,8 +67,9 @@ across pages, so Bramble doesn't use it.
 
 ### Deciding, once the vault is open
 
-Against the logins for the requested host (the bundle plus pending logins, matched as filling
-matches them). An app with no website has no host to match by: its login is done if the same
+Against the logins for the requested host in every open vault (each bundle plus its pending logins,
+matched as filling matches them). Once a vault is chosen on the sheet, by its unlock or its menu, only
+that one is looked in: the same login may be wanted in two. An app with no website has no host to match by: its login is done if the same
 username and password are anywhere in the vault, and queued new otherwise.
 
 | Found | generatedPasswordFilled | formDidDisappear | userInitiated |
@@ -78,9 +79,16 @@ username and password are anywhere in the vault, and queued new otherwise.
 | This username, other password | queue new (not sent yet) | ask "Update password?" | queue update |
 | No username, other logins here | queue new | ask which login to update | ask which login to update |
 
+With several vaults open (the `severalVaults` flag, off), an update goes to the vault its login is in, and a username found in more than
+one is asked about even for `userInitiated`. A new login goes to the vault that took an earlier telling
+of it, else to an open one with a login for the site, the one used last first, else to the vault unlocked
+last. When that one is closed, it is handled as below.
+
 Queued records are VEK-encrypted pending logins, so the app adds them on its next open and the
 extension offers them meanwhile. A new login is named by its site's host, as New login names one,
-or by the app's own name. An update record names the entry (`entryId`); the app applies it
+or by the app's own name. A login for another host of the same site (`accounts.example.com` on
+`shop.example.com`) may have a password of its own, so "Save password" asks before updating it too. An
+update record names the entry (`entryId`); the app applies it
 with the ordinary update, which moves the old password into the password changelog
 (docs/password-changelog.md), so an update is never destructive. "Save as new login" is always the
 other choice. A record replaces an earlier one it tells again with as much or more: same site, same
@@ -128,7 +136,7 @@ before this device's next unlock.
 ## Insert
 
 `prepareInterfaceForUserChoosingTextToInsert()` unlocks (session or sheet, as for filling), then
-lists every login, card and identity in the bundle, searchable. Picking one shows its fields; picking
+lists every login, card and identity in the open vaults, searchable. Picking one shows its fields; picking
 a field inserts its text with `completeRequest(withTextToInsert:)`:
 
 - login: username, password, one-time code (made at the tap), custom fields

@@ -213,7 +213,8 @@ in the extension popup is left alone.
   the app reaches it through the App Group the app already shares with it, applied with
   `.dynamicTypeSize(_:)`.
 - **macOS AutoFill sheet:** its 17 fixed fonts take the desktop app's Text size, shared the same
-  way. macOS has no system text size to follow.
+  way. macOS has no system text size to follow. The app writes, and the sheet reads, only sizes
+  within the setting's own 0.75 to 3.5.
 - **Android autofill and unlock screens:** already in `sp`, so they follow the system. An
   explicit step applies through a configuration context with that font scale.
 - **Extension in-page UI** (the picker, save card and corner field): its 32 px sizes become
@@ -296,7 +297,8 @@ The spike ran in Chromium only. Before calling each phase done:
 - **What large text gives up first:** the header's buttons take a row of their own before the
   vault's name is cut (it keeps 9rem); a detail row's buttons go under the value (it keeps
   12rem); a full-width button's icon goes over its label; the Overview starts folded until the
-  user opens or folds it themselves; addresses break at "@", "//" and dots (`breakable`).
+  user opens or folds it themselves; addresses break at "@", "//" and dots (`breakable`); the
+  shortcut keys in the vault's bottom corner go when they no longer fit on the bar's line.
 
 - **Icon sizes:** no codemod. `svg.lucide` sets `--spacing` to the icon rate, so every size
   utility on an icon grows with it, and `icon-sized` does the same for the tiles that hold them.
@@ -308,7 +310,8 @@ The spike ran in Chromium only. Before calling each phase done:
   heights. Above the default size the whole screen scrolls as one, with the list's header pinned,
   because the search, filters and overview left the list no room in a popup. The status bar stays
   pinned at the bottom while the two bars leave the rows half the screen (175% in the popup, 250%
-  on an iPad held sideways), and waits at the end of the list past that.
+  on an iPad held sideways), and waits at the end of the list past that. Menus show over the status
+  bar, and the New menu, which hangs from the pinned header, scrolls itself where it is too tall.
 - **Contrast values:** muted text at oklch 38% (light) and 86% (dark), borders and field edges
   at 3:1 or better against the page. Not yet measured with the visual round's pixel method.
 - **Breakpoints:** container queries at 15rem (entry rows, filter pills), 17rem (the entry

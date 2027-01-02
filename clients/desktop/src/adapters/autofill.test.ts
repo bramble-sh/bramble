@@ -1,13 +1,15 @@
-import { PREF_AUTOFILL_QUICKTYPE } from "@core/hooks/usePrefs";
 import type { IndexEntry } from "@core/index";
+import { PREF_AUTOFILL_QUICKTYPE } from "@core/vault/own-switches";
 import { VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invoke, meta, encrypt, readVaultBlob, events } = vi.hoisted(() => ({
+const { invoke, meta, encrypt, boundTo, readVaultBlob, events } = vi.hoisted(() => ({
 	events: new Map<string, () => void>(),
 	invoke: vi.fn(async (_cmd: string, _args?: unknown) => {}),
 	meta: new Map<string, unknown>(),
 	encrypt: vi.fn(async (plaintext: string) => ({ iv: "IV", ciphertext: plaintext })),
+	/** The vaults whose key was asked for. */
+	boundTo: [] as string[],
 	// No blob in the test store: the slot read swallows the throw and leaves the slot out.
 	readVaultBlob: vi.fn(async (_vaultId?: string): Promise<Uint8Array> => {
 		throw new Error("no vault stored");
@@ -20,7 +22,12 @@ vi.mock("@tauri-apps/api/event", () => ({
 		return () => events.delete(event);
 	},
 }));
-vi.mock("./crypto", () => ({ desktopCrypto: { encryptWithVek: encrypt } }));
+vi.mock("./crypto", () => ({
+	cryptoFor: (vaultId: string) => {
+		boundTo.push(vaultId);
+		return { encryptWithVek: encrypt };
+	},
+}));
 vi.mock("./storage", () => ({
 	desktopStorage: { getMeta: async (k: string) => meta.get(k), readVaultBlob },
 }));
@@ -62,6 +69,7 @@ const mirrorCall = () =>
 beforeEach(() => {
 	invoke.mockClear();
 	encrypt.mockClear();
+	boundTo.length = 0;
 	readVaultBlob.mockClear();
 	meta.clear();
 	meta.set(VAULT_REGISTRY_KEY, {
@@ -77,9 +85,10 @@ describe("desktopAutofill", () => {
 		onMac(true);
 		meta.set(PREF_AUTOFILL_QUICKTYPE, true);
 		await personal().setIndex([login]);
-		expect(invoke).toHaveBeenCalledWith("link_set_index", { entries: [login] });
+		expect(invoke).toHaveBeenCalledWith("link_set_index", { vaultId: "v1", entries: [login] });
 		const m = mirrorCall()?.mirror;
 		expect(m?.vaultId).toBe("v1");
+		expect(new Set(boundTo)).toEqual(new Set(["v1"]));
 		expect(JSON.parse(m?.ciphertext ?? "[]")[0]).toMatchObject({ recordId: "e1", password: "pw" });
 		expect(m?.identities).toEqual([
 			{ recordId: "e1", username: "me@example.com", service: "github.com" },
@@ -90,7 +99,7 @@ describe("desktopAutofill", () => {
 		onMac(true);
 		encrypt.mockRejectedValueOnce(new Error("locked"));
 		await expect(personal().setIndex([login])).resolves.toBeUndefined();
-		expect(invoke).toHaveBeenCalledWith("link_set_index", { entries: [login] });
+		expect(invoke).toHaveBeenCalledWith("link_set_index", { vaultId: "v1", entries: [login] });
 	});
 
 	it("does nothing for the provider off macOS", async () => {
@@ -155,16 +164,16 @@ describe("desktopAutofill", () => {
 			id: "u",
 			passkey: {
 				credentialId: "Y2lk",
-				rpId: "bramble.sh",
+				rpId: "unlock.bramble.sh",
 				userHandle: "dWg=",
 				alg: -7,
 				privateKey: "sk",
 			},
 		} as unknown as IndexEntry;
 		await personal().setIndex([login, unlock]);
-		expect(invoke).toHaveBeenCalledWith("link_set_index", { entries: [login] });
+		expect(invoke).toHaveBeenCalledWith("link_set_index", { vaultId: "v1", entries: [login] });
 		const m = mirrorCall()?.mirror as unknown as { passkeyIdentities: { rpId: string }[] };
-		expect(m.passkeyIdentities.map((p) => p.rpId)).toEqual(["bramble.sh"]);
+		expect(m.passkeyIdentities.map((p) => p.rpId)).toEqual(["unlock.bramble.sh"]);
 	});
 
 	// The active-vault setting still names the last vault partway through an unlock: a copy built
@@ -220,12 +229,17 @@ describe("desktopAutofill", () => {
 		expect(mirrorCall()?.mirror.vaultName).toBe("Personal");
 	});
 
-	it("writes no copy without a vault to write it for, but keeps the browser link", async () => {
+	it("files nothing without a vault to file it under", async () => {
 		onMac(true);
 		meta.set("active-vault", "v1");
 		await desktopAutofill.setIndex([login]);
-		expect(invoke).toHaveBeenCalledWith("link_set_index", { entries: [login] });
-		expect(mirrorCall()).toBeUndefined();
+		await desktopAutofill.clearIndex();
+		expect(invoke).not.toHaveBeenCalled();
+	});
+
+	it("clears only its own vault's entries", async () => {
+		await personal().clearIndex();
+		expect(invoke.mock.calls).toEqual([["link_clear_index", { vaultId: "v1" }]]);
 	});
 
 	it("offers AutoFill suggestions only on a Mac", async () => {
@@ -235,15 +249,20 @@ describe("desktopAutofill", () => {
 		expect(await desktopAutofill.inlineSuggestionsAvailable?.()).toBe(false);
 	});
 
-	// Off, every vault's login and code suggestions leave macOS, not only the open vault's.
-	it("tells the copy whether login suggestions are on", async () => {
+	it("suggests the logins of the vaults that opted in, and no other's", async () => {
 		onMac(true);
-		await personal().setIndex([login]);
-		expect(mirrorCall()?.mirror.suggestLogins).toBe(false);
-		meta.set(PREF_AUTOFILL_QUICKTYPE, true);
-		invoke.mockClear();
-		await personal().setIndex([login]);
-		expect(mirrorCall()?.mirror.suggestLogins).toBe(true);
+		const sent = async () => {
+			invoke.mockClear();
+			await personal().setIndex([login]);
+			const m = mirrorCall()?.mirror;
+			return { mine: m?.identities.length, any: m?.suggestLogins };
+		};
+		// Off in every vault: everything leaves macOS.
+		expect(await sent()).toEqual({ mine: 0, any: false });
+		meta.set(`${PREF_AUTOFILL_QUICKTYPE}:v0`, true);
+		expect(await sent()).toEqual({ mine: 0, any: true });
+		meta.set(`${PREF_AUTOFILL_QUICKTYPE}:v1`, true);
+		expect(await sent()).toEqual({ mine: 1, any: true });
 	});
 
 	it("hears Bramble being switched on in AutoFill, until unsubscribed", async () => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePlatform } from "../context/PlatformContext";
+import { errorMessage } from "../util/error-message";
 
 /**
  * Whether the app starts when the user signs in, read from the OS rather than stored as a pref.
@@ -78,7 +79,7 @@ export function useAutostart(): UseAutostart {
 				publish(await autostart.isEnabled());
 			} catch (e) {
 				publish(previous);
-				setError((e as Error).message);
+				setError(errorMessage(e));
 			}
 		},
 		[autostart],

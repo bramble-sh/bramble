@@ -1,5 +1,7 @@
 import { t } from "../i18n";
 import { html, nest } from "../template";
+import type { PromptLogin, PromptVault, VaultLabel } from "../types";
+import { vaultField, vaultTag } from "./card-vault";
 
 // The dropdown's New login plus (lucide plus): an action, not an account, so no initials.
 const plus = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>`;
@@ -26,12 +28,13 @@ function initialsOf(label: string): string {
 /** One account row. The whole row is a button: clicking it picks that account and acts
  *  immediately (sign in / attach), so there are no separate confirm buttons. `value` is the
  *  credentialId (get) or the login id / "new" (create); the content script reads it as `choice`. */
-function choiceRow(value: string, primary: string, sub: string | undefined) {
+function choiceRow(value: string, primary: string, sub?: string, vault?: VaultLabel) {
 	return html`<button type="button" class="tp-choice" data-tp-action="passkey-pick" data-tp-value="${value}">
 		${value === "new" ? nest(`<span class="tp-avatar">${plus}</span>`) : nest(html`<span class="tp-avatar" data-tp-text="${initialsOf(primary)}"></span>`)}
 		<span class="tp-choice-text">
 			<span class="tp-choice-primary" data-tp-text="${primary}"></span>
 			${sub ? nest(html`<span class="tp-choice-sub" data-tp-text="${sub}"></span>`) : ""}
+			${nest(vaultTag(vault))}
 		</span>
 		${nest(chevron)}
 	</button>`;
@@ -46,8 +49,10 @@ export function savePasskeyBody({
 	userName,
 	intent,
 	existingLoginName,
+	existingLoginVault,
 	candidates,
 	passkeyChoices,
+	vault,
 	primaryLabel,
 	locked,
 	requester,
@@ -58,8 +63,11 @@ export function savePasskeyBody({
 	userName?: string;
 	intent: "create" | "get";
 	existingLoginName?: string;
-	candidates?: { id: string; name: string; username: string }[];
-	passkeyChoices?: { credentialId: string; label: string }[];
+	existingLoginVault?: VaultLabel;
+	candidates?: PromptLogin[];
+	passkeyChoices?: { credentialId: string; label: string; vault?: VaultLabel }[];
+	/** Where a new login goes, once there is a choice. */
+	vault?: PromptVault;
 	primaryLabel: string;
 	locked?: boolean;
 	/** Origin of the page that made the request, and of the page this card is shown on. */
@@ -91,17 +99,19 @@ export function savePasskeyBody({
 		middle = [html`<div class="tp-note">${note}</div>`];
 	} else if (isGetList) {
 		middle = [
-			html`<div class="tp-choices">${nest(...passkeyChoices.map((c) => choiceRow(c.credentialId, c.label, undefined)))}</div>`,
+			html`<div class="tp-choices">${nest(...passkeyChoices.map((c) => choiceRow(c.credentialId, c.label, undefined, c.vault)))}</div>`,
 		];
 	} else if (isCreatePicker) {
-		const rows = (candidates ?? []).map((c) => choiceRow(c.id, c.name, c.username || undefined));
-		rows.push(choiceRow("new", t("passkeyCreateNewLogin"), undefined));
+		const rows = (candidates ?? []).map((c) =>
+			choiceRow(c.id, c.name, c.username || undefined, c.vault),
+		);
+		rows.push(choiceRow("new", t("passkeyCreateNewLogin")));
 		middle = [html`<div class="tp-choices">${nest(...rows)}</div>`];
 	} else {
 		const rows: string[] = [];
 		if (existingLoginName) {
 			rows.push(
-				html`<div class="tp-row"><div class="tp-label">${t("passkeyAddsTo")}</div><div data-tp-text="${existingLoginName}"></div></div>`,
+				html`<div class="tp-row"><div class="tp-label">${t("passkeyAddsTo")}</div><div data-tp-text="${existingLoginName}"></div>${nest(vaultTag(existingLoginVault))}</div>`,
 			);
 		}
 		if (userName) {
@@ -144,6 +154,7 @@ export function savePasskeyBody({
 		</div>
 		${nest(...requesterRow)}
 		${nest(...middle)}
+		${nest(vaultField(vault))}
 		${nest(...actions)}
 	`;
 }

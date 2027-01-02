@@ -159,7 +159,7 @@ export function createCliSync(deps: {
 			rotateDeviceId: (id) => session.rotateDeviceId(vaultId, id),
 			readDecodedBlob: () => session.readDecodedBlob(vaultId),
 			unlock: async (password) => {
-				if (!(await session.unlock(vault, password))) throw new WrongPasswordError();
+				if (!(await session.unlock(vault, { password }))) throw new WrongPasswordError();
 			},
 			readEntriesPayload: () => session.entriesPayload(),
 			oneGroupWriteAtATime,

@@ -27,12 +27,13 @@ object UnlockAttempts {
         data class Done(val ok: Boolean) : Try
     }
 
-    /** Runs the password `check` unless a try must wait first. A true result clears the count. */
-    fun attempt(context: Context, check: () -> Boolean): Try =
-        attempt(File(context.filesDir, FILE), SystemClock.elapsedRealtime(), check)
+    /** Runs the password `check` unless a try must wait first. A true result clears the count.
+     * `sameTry` goes on with the one last let through, where a password is tried on several slots. */
+    fun attempt(context: Context, sameTry: Boolean = false, check: () -> Boolean): Try =
+        attempt(File(context.filesDir, FILE), SystemClock.elapsedRealtime(), sameTry, check)
 
-    internal fun attempt(file: File, now: Long, check: () -> Boolean): Try {
-        val wait = begin(file, now)
+    internal fun attempt(file: File, now: Long, sameTry: Boolean = false, check: () -> Boolean): Try {
+        val wait = if (sameTry) 0 else begin(file, now)
         if (wait > 0) return Try.Wait(wait)
         val ok = check()
         if (ok) LockedFile.update(file) { null }

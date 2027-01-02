@@ -283,6 +283,16 @@ pub enum Command {
     Unlock {
         /// Its number from `bramble vaults`, its name, or its id
         vault: Option<String>,
+        // Left out of the help while no app can make a vault that asks for one.
+        #[arg(
+            long,
+            value_name = "FILE",
+            value_hint = ValueHint::FilePath,
+            hide = true
+        )]
+        key_file: Option<PathBuf>,
+        #[command(flatten)]
+        code: EmergencyCode,
     },
 
     /// Lock now
@@ -380,7 +390,7 @@ pub enum Command {
 
     /// Show or change this app's settings: `config`, `config language`, `config idle-lock 30`
     Config {
-        /// A setting's name (idle-lock, max-unlock, language)
+        /// A setting's name (idle-lock, max-unlock, password-echo, language)
         key: Option<String>,
         /// Its new value
         value: Option<String>,
@@ -490,13 +500,36 @@ pub enum MailboxCommand {
     },
 }
 
+#[derive(Args, Default)]
+pub struct EmergencyCode {
+    /// Use the emergency code instead of the master password: piped in or typed unseen
+    #[arg(long, conflicts_with = "key_file")]
+    pub emergency_code: bool,
+    /// Read from standard input, never from the command line
+    #[arg(skip)]
+    pub piped: Option<String>,
+}
+
+impl EmergencyCode {
+    /// The code, `true` to ask for it, or null.
+    fn value(self) -> Value {
+        match (self.emergency_code, self.piped) {
+            (true, Some(code)) => json!(code),
+            (true, None) => json!(true),
+            (false, _) => Value::Null,
+        }
+    }
+}
+
 #[derive(Args)]
+#[group(skip)]
+#[command(group = clap::ArgGroup::new("source").args(["backup_file", "import"]))]
 pub struct CreateArgs {
     /// The vault's name
     #[arg(long)]
     pub name: Option<String>,
     /// Create it from this backup, opened with the master password it was backed up with
-    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath, conflicts_with = "import")]
+    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub backup_file: Option<PathBuf>,
     /// Create it holding another app's export, as `import` reads one. An export with several
     /// vaults makes one of each, under one master password and one emergency code
@@ -511,9 +544,11 @@ pub struct CreateArgs {
         long,
         value_name = "FILE",
         value_hint = ValueHint::FilePath,
-        requires = "import"
+        requires = "source"
     )]
     pub key_file: Option<PathBuf>,
+    #[command(flatten)]
+    pub code: EmergencyCode,
     /// The password a KeePass or Bramble file was saved with. Shows in `ps`: prefer being asked,
     /// or BRAMBLE_FILE_PASSWORD
     #[arg(
@@ -567,6 +602,8 @@ pub struct ImportArgs {
     /// A KeePass database's key file
     #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub key_file: Option<PathBuf>,
+    #[command(flatten)]
+    pub code: EmergencyCode,
     /// The password a KeePass or Bramble file was saved with. Shows in `ps`: prefer being asked,
     /// or BRAMBLE_FILE_PASSWORD
     #[arg(
@@ -703,6 +740,8 @@ pub struct Files {
     pub reads: Vec<PathBuf>,
     /// Created or replaced: `export`'s file.
     pub writes: Vec<PathBuf>,
+    /// The key file of the vault, or of the backup, this opens. Read too.
+    pub key: Option<PathBuf>,
 }
 
 fn absolute(path: &std::path::Path) -> Result<PathBuf, String> {
@@ -717,18 +756,33 @@ pub fn request(command: Command) -> Result<(String, Value, Files), String> {
             command: Some(VaultCommand::Create(args)),
         } => {
             let backup = args.backup_file.as_deref().map(absolute).transpose()?;
+            if args.code.emergency_code && backup.is_none() {
+                return Err(
+                    tr("`--emergency-code` opens a backup: pass the backup's path with `--backup-file`.").into(),
+                );
+            }
             let export = args.import.as_deref().map(absolute).transpose()?;
-            // A key file goes only with an export: a backup opens with its master password alone.
-            let key = match &export {
-                Some(_) => args.key_file.as_deref().map(absolute).transpose()?,
-                None => None,
+            // An export's key file is KeePass's; a backup's is the vault's own.
+            let named = args.key_file.as_deref().map(absolute).transpose()?;
+            let (export_key, key) = match &export {
+                Some(_) => (named, None),
+                None => (None, named),
             };
-            let reads = backup.iter().chain(&export).chain(&key).cloned().collect();
-            let mut request = json!({ "name": args.name, "backupFile": backup });
+            let reads = backup
+                .iter()
+                .chain(&export)
+                .chain(&export_key)
+                .cloned()
+                .collect();
+            let mut request = json!({
+                "name": args.name,
+                "backupFile": backup,
+                "emergencyCode": args.code.value(),
+            });
             if let Some(export) = export {
                 request["importFile"] = json!(export);
                 request["from"] = json!(args.from.map(ImportFrom::name));
-                request["keyFile"] = json!(key);
+                request["keyFile"] = json!(export_key);
                 request["filePassword"] = json!(args.file_password);
                 request["skipVault"] = json!(args.skip_vault);
             }
@@ -737,6 +791,7 @@ pub fn request(command: Command) -> Result<(String, Value, Files), String> {
                 request,
                 Files {
                     reads,
+                    key,
                     ..Files::default()
                 },
             )
@@ -752,7 +807,18 @@ pub fn request(command: Command) -> Result<(String, Value, Files), String> {
             Files::default(),
         ),
         Command::Select { vault } => ("select".into(), json!({ "vault": vault }), Files::default()),
-        Command::Unlock { vault } => ("unlock".into(), json!({ "vault": vault }), Files::default()),
+        Command::Unlock {
+            vault,
+            key_file,
+            code,
+        } => (
+            "unlock".into(),
+            json!({ "vault": vault, "emergencyCode": code.value() }),
+            Files {
+                key: key_file.as_deref().map(absolute).transpose()?,
+                ..Files::default()
+            },
+        ),
         Command::Lock => ("lock".into(), none, Files::default()),
         Command::Status => ("status".into(), none, Files::default()),
         Command::List { kind } => (
@@ -898,6 +964,7 @@ pub fn request(command: Command) -> Result<(String, Value, Files), String> {
                     "from": a.from.map(ImportFrom::name),
                     "keyFile": key,
                     "filePassword": a.file_password,
+                    "emergencyCode": a.code.value(),
                     "similar": a.include_similar,
                 }),
                 Files {
@@ -979,18 +1046,37 @@ pub fn with_file(
 }
 
 /// Whether `command` takes a line from standard input when one is piped in: the mailbox's account
-/// number, or its server's access token. A secret, so never an argument, which shells keep.
+/// number, its server's access token, or an emergency code. A secret, so never an argument, which
+/// shells keep.
 pub fn reads_stdin(command: &Command) -> bool {
-    matches!(
-        command,
+    match command {
         Command::Mailbox {
-            command: Some(MailboxCommand::Account { .. } | MailboxCommand::Server { .. })
-        }
-    )
+            command: Some(MailboxCommand::Account { .. } | MailboxCommand::Server { .. }),
+        } => true,
+        Command::Unlock { code, .. } => code.emergency_code,
+        Command::Import(a) => a.code.emergency_code,
+        Command::Init(a)
+        | Command::Vault {
+            command: Some(VaultCommand::Create(a)),
+        } => a.code.emergency_code,
+        _ => false,
+    }
 }
 
 /// `command` with the line piped in to it.
-pub fn with_piped(command: Command, line: String) -> Command {
+pub fn with_piped(mut command: Command, line: String) -> Command {
+    match &mut command {
+        Command::Unlock { code, .. }
+        | Command::Import(ImportArgs { code, .. })
+        | Command::Init(CreateArgs { code, .. })
+        | Command::Vault {
+            command: Some(VaultCommand::Create(CreateArgs { code, .. })),
+        } => {
+            code.piped = Some(line);
+            return command;
+        }
+        _ => {}
+    }
     match command {
         Command::Mailbox {
             command: Some(MailboxCommand::Account { .. }),
@@ -1067,16 +1153,24 @@ pub fn to_request(
     command: Command,
     vault: Option<String>,
     password: Option<String>,
+    key_file: Option<PathBuf>,
     interactive: bool,
     json: bool,
 ) -> Result<Request, String> {
-    let (command, args, files) = request(command)?;
+    let (command, args, mut files) = request(command)?;
+    // The one named on the command, else BRAMBLE_KEY_FILE's.
+    let key_file = match files.key {
+        Some(named) => Some(named),
+        None => key_file.as_deref().map(absolute).transpose()?,
+    };
+    files.reads.extend(key_file.clone());
     Ok(Request {
         command,
         args: without_nulls(args),
         interactive,
         vault,
         password,
+        key_file,
         grants: files.reads,
         writes: files.writes,
         // As `vp` does: a picker only for a person at a terminal, never for `--json`.
@@ -1107,6 +1201,7 @@ mod tests {
             "keepass-xml",
             "idle-lock",
             "max-unlock",
+            "password-echo",
         ] {
             assert!(zsh.contains(word), "{word}");
         }
@@ -1158,6 +1253,65 @@ mod tests {
         let (_, args, files) = request(cli.command.unwrap()).unwrap();
         assert!(args.get("importFile").is_none());
         assert_eq!(files.reads.len(), 1);
+    }
+
+    #[test]
+    fn what_opens_a_vault_can_be_its_key_file_or_its_emergency_code() {
+        let parsed =
+            |line: &[&str]| parse_from(std::iter::once("bramble").chain(line.iter().copied()));
+        let sent = |line: &[&str], env: Option<&str>| {
+            let command = parsed(line).unwrap().command.unwrap();
+            to_request(command, None, None, env.map(PathBuf::from), false, false).unwrap()
+        };
+        let ends = |path: &Option<PathBuf>, name: &str| path.as_ref().unwrap().ends_with(name);
+
+        let named = sent(&["unlock", "--key-file", "my.key"], Some("/env.key"));
+        assert!(ends(&named.key_file, "my.key"));
+        assert_eq!(named.grants, vec![named.key_file.clone().unwrap()]);
+        // Any command may unlock, so any may need it.
+        let env = sent(&["get", "gh"], Some("/env.key"));
+        assert_eq!(env.key_file, Some("/env.key".into()));
+        assert_eq!(env.grants, vec![PathBuf::from("/env.key")]);
+        assert!(sent(&["get", "gh"], None).key_file.is_none());
+
+        let backup = sent(
+            &["init", "--backup-file", "b.bramble", "--key-file", "my.key"],
+            None,
+        );
+        assert!(ends(&backup.key_file, "my.key"));
+        assert_eq!(backup.grants.len(), 2);
+        assert!(backup.args.get("keyFile").is_none());
+        // KeePass's own key file isn't the vault's.
+        let export = sent(
+            &["init", "--import", "a.kdbx", "--key-file", "db.keyx"],
+            None,
+        );
+        assert!(export.key_file.is_none());
+        assert!(export.args["keyFile"]
+            .as_str()
+            .unwrap()
+            .ends_with("db.keyx"));
+        assert!(parsed(&["init", "--key-file", "my.key"]).is_err());
+
+        for line in [
+            &["unlock", "--emergency-code"][..],
+            &["init", "--backup-file", "b.bramble", "--emergency-code"],
+            &["import", "b.bramble", "--emergency-code"],
+        ] {
+            assert_eq!(sent(line, None).args["emergencyCode"], json!(true));
+            let command = parsed(line).unwrap().command.unwrap();
+            assert!(reads_stdin(&command));
+            let (_, args, _) = request(with_piped(command, "AB-CD".into())).unwrap();
+            assert_eq!(args["emergencyCode"], json!("AB-CD"));
+        }
+        assert!(sent(&["unlock"], None).args.get("emergencyCode").is_none());
+        assert!(!reads_stdin(&parsed(&["unlock"]).unwrap().command.unwrap()));
+        assert!(parsed(&["unlock", "--emergency-code", "ABCDE"])
+            .map(|c| matches!(c.command, Some(Command::Unlock { vault: Some(_), .. })))
+            .unwrap());
+        assert!(parsed(&["unlock", "--emergency-code", "--key-file", "k"]).is_err());
+        let nothing_to_open = parsed(&["init", "--emergency-code"]).unwrap();
+        assert!(request(nothing_to_open.command.unwrap()).is_err());
     }
 
     #[test]

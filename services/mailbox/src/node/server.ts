@@ -9,6 +9,7 @@ import { type Http2Bindings, type HttpBindings, serve } from "@hono/node-server"
 import { type AppDeps, createApp } from "../core/app.ts";
 import { HttpError } from "../core/auth.ts";
 import { selfHostedEntitlement } from "../core/entitlement.ts";
+import { arrivingBytes } from "../core/quota.ts";
 import { sweep } from "../core/sweep.ts";
 import { accountKey, accountStatus, addressHash, resolveAccount } from "../hosted/accounts.ts";
 import { accountEntitlement } from "../hosted/entitlement.ts";
@@ -25,6 +26,8 @@ const SWEEP_EVERY_MS = 3_600_000;
 const MAILBOX_PER_MINUTE = 600;
 const ACCOUNT_PER_MINUTE = 60;
 const ADDRESS_PER_MINUTE = 1200;
+/** This server's own: a sync round reads the inbox a few times, and collects with other requests. */
+const INBOX_PER_MINUTE = 240;
 
 type Fetch = (request: Request, env: HttpBindings | Http2Bindings) => Response | Promise<Response>;
 
@@ -37,13 +40,14 @@ function listen(fetch: Fetch, port: number, hostname?: string) {
 	});
 }
 
-/** A request that didn't come through the proxy names no address: it's limited as its socket's
- * peer, not under one key every such request would share. */
-function withAddress(header: string, fetch: Fetch): Fetch {
+/** Only the proxy may name the requester's address. A request that didn't come through it, or names
+ * none, is limited as its socket's peer, not under one key every such request would share. */
+function withAddress(header: string, trusts: (address: string) => boolean, fetch: Fetch): Fetch {
 	return (request, env) => {
-		if (request.headers.get(header)?.trim()) return fetch(request, env);
+		const peer = env.incoming.socket.remoteAddress ?? "unknown";
+		if (trusts(peer) && request.headers.get(header)?.trim()) return fetch(request, env);
 		const headers = new Headers(request.headers);
-		headers.set(header, env.incoming.socket.remoteAddress ?? "unknown");
+		headers.set(header, peer);
 		return fetch(new Request(request, { headers }), env);
 	};
 }
@@ -87,9 +91,11 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 	const bodies = diskBodies(join(config.dataDir, "bodies"));
 	const { hosted } = config;
 	const key = hosted ? () => accountKey(hosted.accountKey) : null;
+	const arriving = arrivingBytes();
 	const deps: AppDeps = {
 		db,
 		bodies,
+		arriving,
 		// A self-hosted mailbox has no billing: posting is never gated.
 		entitlement: selfHostedEntitlement(db, config.quotaBytes),
 		now: Date.now,
@@ -109,17 +115,20 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 				key,
 				{ quotaBytes: hosted.quotaBytes, maxMailboxes: hosted.maxMailboxes, limit: perAccount },
 				Date.now,
+				arriving,
 			),
 			accounts: {
 				async status(number: string) {
 					const accountId = await resolveAccount(db, await key(), number);
 					if (!accountId) return null;
 					// Keyed by the id: the number is a secret and goes nowhere it isn't needed.
-					if (!(await perAccount(accountId))) throw new HttpError(429, "rate_limited");
+					// Apart from admission's, so asking can't use up what a new device needs.
+					if (!(await perAccount(`status:${accountId}`))) throw new HttpError(429, "rate_limited");
 					return accountStatus(db, accountId, hosted.quotaBytes);
 				},
 			},
 			limit: perMailbox,
+			limitInbox: windowLimiter(INBOX_PER_MINUTE, 60_000),
 			limitAddress: async (address: string) =>
 				perAccount(`address:${await addressHash(await key(), address)}`),
 			limitRequests: async (address: string) => perAddress(await addressHash(await key(), address)),
@@ -137,7 +146,10 @@ export async function startServer(env: Record<string, string | undefined>): Prom
 
 	const app = createApp(deps);
 	const { server, port } = await listen(
-		withVersion(env, hosted ? withAddress(hosted.addressHeader, app.fetch) : app.fetch),
+		withVersion(
+			env,
+			hosted ? withAddress(hosted.addressHeader, hosted.trustsProxy, app.fetch) : app.fetch,
+		),
 		config.port,
 	);
 	const url = `http://localhost:${port}`;

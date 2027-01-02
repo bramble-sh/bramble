@@ -81,6 +81,9 @@ async function raiseSaveCard(page: Page): Promise<void> {
 	await page.locator("#pass").fill("Al1ce-Keys-Pw");
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page.locator(PROMPT)).toBeAttached({ timeout: 10_000 });
+	// The card can be up before the page has dropped its form, whose password box would take what
+	// the page inserts below.
+	await expect(page.locator("#login")).toHaveCount(0);
 	await page.evaluate(() => {
 		(window as unknown as { __heard: string[] }).__heard.length = 0;
 	});

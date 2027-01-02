@@ -151,7 +151,7 @@ describe("rate limits", () => {
 		const { app } = hosted({ ...env, ACCOUNT_LIMIT: limiter(blocked, asked) });
 		const mine = await account();
 		const other = await account();
-		blocked.add(mine.accountId);
+		blocked.add(`status:${mine.accountId}`);
 		const status = (number: string) =>
 			app.fetch(new Request("https://mailbox.test/v1/accounts/status", withAccount(number)));
 		expect((await status(mine.number)).status).toBe(429);

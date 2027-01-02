@@ -374,6 +374,7 @@ test("click-to-unlock re-surfaces the matches in place, without refocusing (issu
 
 	// Click the locked row: it opens the unlock pop-out AND tears the dropdown down (the key
 	// condition for this bug — there's no active host left to refresh).
+	await waitOutPickerClickGuard(page);
 	const box = await host.boundingBox();
 	expect(box).not.toBeNull();
 	await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);

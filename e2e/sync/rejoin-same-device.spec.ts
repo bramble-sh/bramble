@@ -1,5 +1,7 @@
 import { type Browser, chromium, type Page } from "@playwright/test";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	deviceRows,
 	enterCode,
@@ -30,11 +32,11 @@ async function openApp(browser: Browser): Promise<Page> {
 }
 
 async function join(inviter: Page, joiner: Page, code: string): Promise<void> {
-	await joiner.getByRole("button", { name: /Create your vault/i }).click();
+	await joiner.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await joiner.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(joiner, code);
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 	await expect(joiner.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 		timeout: 90_000,
 	});
@@ -60,7 +62,7 @@ async function deleteVault(page: Page): Promise<void> {
 		.getByRole("button", { name: /Delete this vault/i })
 		.last()
 		.click();
-	await expect(page.getByRole("button", { name: /Create your vault/i })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Add a vault", exact: true })).toBeVisible();
 }
 
 test("a phone that deletes its vault and joins again is listed once, by its name", async () => {
@@ -69,7 +71,6 @@ test("a phone that deletes its vault and joins again is listed once, by its name
 	try {
 		const inviter = await openApp(browser);
 		await withoutWebRTC(inviter);
-		await inviter.getByRole("button", { name: /Create your vault/i }).click();
 		await createVault(inviter);
 		await gotoSync(inviter);
 		await useLocalRelay(inviter);

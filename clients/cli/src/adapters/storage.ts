@@ -24,6 +24,8 @@ export const cliStorage: StorageAdapter = {
 
 	readVaultBlob: (vaultId) => invoke<Uint8Array>("storage_read_vault", { vaultId }),
 
+	readVaultSeal: (vaultId) => invoke<string | null>("storage_read_vault_seal", { vaultId }),
+
 	writeVaultBlob: async (blob, vaultId) => {
 		await invoke<null>("storage_write_vault", { vaultId }, blob);
 		if (vaultId) for (const cb of vaultWritten) cb(vaultId);

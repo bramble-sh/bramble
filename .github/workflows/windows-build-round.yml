@@ -3,8 +3,9 @@ name: Windows build round
 # (clients/desktop/docker/windows-build.Dockerfile, docs/reproducible-builds.md). The files inside
 # the installer are Authenticode-signed on a Windows runner between rounds, so a round can swap in
 # the signed copies an earlier one collected (`sign-from`) and collect what still needs signing
-# (`collect`). No signing identity reaches this job: it runs every crate's build script and every
-# npm install hook.
+# (`collect`). The first round compiles and hands on what it compiled (`compiled`); the others only
+# pack it (`compiled-from`). No signing identity reaches this job: it runs every crate's build script
+# and every npm install hook.
 
 on:
   workflow_call:
@@ -12,6 +13,16 @@ on:
       version:
         description: The version the checkout must be
         required: true
+        type: string
+      compiled:
+        description: Name of the artifact for the app and proxy as compiled, or empty for none
+        required: false
+        default: ""
+        type: string
+      compiled-from:
+        description: Artifact of an earlier round's compiled files to pack, or empty to compile
+        required: false
+        default: ""
         type: string
       sign-from:
         description: Artifacts of signed files to swap in, as a download-artifact pattern
@@ -46,12 +57,12 @@ jobs:
     outputs:
       installer-artifact-id: ${{ steps.installer.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # For the build script and the version check. Everything that builds runs in the container,
       # with no cache from anywhere: the bytes come from this checkout and the pinned image alone.
       - name: Setup Node
-        uses: actions/setup-node@v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -60,17 +71,26 @@ jobs:
       # release commit would silently build the PREVIOUS version and sign it.
       - name: Assert the checkout is the version being released
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           conf="$(node -p "require('./clients/desktop/src-tauri/tauri.conf.json').version")"
-          if [ "$conf" != "${{ inputs.version }}" ]; then
-            echo "::error::checked out $conf but this run is for ${{ inputs.version }}; the release commit is probably not pushed yet"
+          if [ "$conf" != "$VERSION" ]; then
+            echo "::error::checked out $conf but this run is for $VERSION; the release commit is probably not pushed yet"
             exit 1
           fi
 
+      - name: Download the compiled files
+        if: ${{ inputs.compiled-from != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.compiled-from }}
+          path: compiled
+
       - name: Download the signed files
         if: ${{ inputs.sign-from != '' }}
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ${{ inputs.sign-from }}
           path: signed
@@ -81,18 +101,28 @@ jobs:
       - name: Build the installer
         shell: bash
         env:
+          COMPILED_FROM: ${{ inputs.compiled-from }}
           SIGN_FROM: ${{ inputs.sign-from }}
           COLLECT: ${{ inputs.collect }}
         run: |
           set -euo pipefail
           args=(--container)
+          if [ -n "$COMPILED_FROM" ]; then args+=(--compiled compiled); fi
           if [ -n "$SIGN_FROM" ]; then args+=(--sign-from signed); fi
           if [ -n "$COLLECT" ]; then args+=(--sign-collect); fi
           node scripts/build-windows.ts "${args[@]}"
 
+      - name: Upload the compiled files
+        if: ${{ inputs.compiled != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.compiled }}
+          path: clients/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/compiled/
+          if-no-files-found: error
+
       - name: Upload the files to sign
         if: ${{ inputs.collect != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.collect }}
           path: clients/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/to-sign/
@@ -111,7 +141,7 @@ jobs:
       - name: Upload the installer
         id: installer
         if: ${{ inputs.installer != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.installer }}
           path: unsigned/

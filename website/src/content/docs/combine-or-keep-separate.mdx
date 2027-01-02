@@ -19,7 +19,7 @@ keywords:
   - duplicates after linking
   - old vault after linking
   - where did my old vault go
-updatedDate: 2026-12-03
+updatedDate: 2026-12-29
 ---
 
 When you [link the extension to the desktop app](/docs/link-desktop-app) and both already have entries, the extension shows **You have two vaults**.
@@ -27,6 +27,8 @@ When you [link the extension to the desktop app](/docs/link-desktop-app) and bot
 ## Combine into one
 
 The browser's entries and files move into the desktop app's vault. Exact duplicates are skipped, and entries that look almost the same are held back so you can decide. Afterwards, the browser unlocks with the desktop app's master password.
+
+If the desktop app's vault has no email alias provider or cloud backups of its own, the browser vault's move over too. The alias provider then syncs to all of that vault's devices, and the backups keep running from this browser.
 
 Pick this when both vaults hold your own passwords and you want one list everywhere.
 
@@ -44,4 +46,4 @@ The old vault leaves the vault list. Bramble doesn't delete it: it stays on this
 
 Entries that look like ones the desktop app's vault already has aren't copied, and Bramble lists them. To bring them over, choose **Copy them anyway**.
 
-If something didn't copy, like a file or an entry Bramble couldn't open, the old vault stays in the list so nothing is lost.
+If something didn't copy, like a file or an entry Bramble couldn't open, the old vault stays in the list so nothing is lost.<Since commit="e391d533" on="chromium firefox"> It also stays if it has a mailbox the desktop app's vault doesn't.</Since>

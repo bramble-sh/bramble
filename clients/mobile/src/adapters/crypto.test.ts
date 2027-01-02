@@ -7,7 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // written among the staged exports, which a lock leaves alone (see export-folder.ts).
 
 const h = vi.hoisted(() => ({
-	saves: [] as { entriesJson: string; password: string; filesJson: string; outPath: string }[],
+	saves: [] as {
+		entriesJson: string;
+		password: string;
+		filesJson: string;
+		outPath: string;
+		vaultId: string;
+	}[],
 	fail: false,
 	released: 0,
 }));
@@ -39,13 +45,13 @@ vi.mock("../native-crypto", () => ({
 }));
 vi.mock("../wasm-loader", () => ({ loadWasm: async () => ({}) }));
 vi.mock("./vault-session", () => ({
-	markLocked: () => {},
-	markUnlocked: () => {},
+	closed: () => {},
+	opened: () => {},
 	onExternalChange: () => () => {},
 	onExternalLock: () => () => {},
 }));
 
-const { mobileCrypto } = await import("./crypto");
+const { cryptoFor, mobileCrypto } = await import("./crypto");
 
 const VAULT = "11111111-2222-4333-8444-555555555555";
 const record = fileRecord({ hash: "a".repeat(64) });
@@ -64,11 +70,17 @@ beforeEach(() => {
 });
 
 describe("mobile KeePass export", () => {
+	it("is there on a vault's own adapter too, which is the one the app uses", () => {
+		expect(cryptoFor(VAULT).saveKdbx).toBe(mobileCrypto.saveKdbx);
+		expect(cryptoFor(VAULT).closeVault).toBeDefined();
+	});
+
 	it("writes the database natively from blob paths, and hands back its path", async () => {
 		const saved = await mobileCrypto.saveKdbx?.(input);
 
 		expect(h.saves).toHaveLength(1);
 		expect(h.saves[0]?.outPath).toBe("/cache/exports/1/bramble-vault-2026-10-02.kdbx");
+		expect(h.saves[0]?.vaultId).toBe(VAULT);
 		expect(JSON.parse(h.saves[0]?.entriesJson ?? "")).toEqual([{ strings: [] }]);
 		expect(JSON.parse(h.saves[0]?.filesJson ?? "")).toEqual([
 			{

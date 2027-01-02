@@ -24,6 +24,16 @@ export function diskBodies(root: string): BodyStore {
 		return join(root, ...segments.map((s) => Buffer.from(s, "utf8").toString("hex")));
 	}
 
+	async function files(): Promise<Dirent[]> {
+		try {
+			const entries = await readdir(root, { recursive: true, withFileTypes: true });
+			return entries.filter((entry) => entry.isFile());
+		} catch (err) {
+			if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+			throw err;
+		}
+	}
+
 	return {
 		async put(key, body, opts) {
 			const path = pathOf(key);
@@ -68,17 +78,10 @@ export function diskBodies(root: string): BodyStore {
 		},
 
 		async *keys(startAfter) {
-			let entries: Dirent[];
-			try {
-				entries = await readdir(root, { recursive: true, withFileTypes: true });
-			} catch (err) {
-				if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
-				throw err;
-			}
 			// In key order, as the sweep's resume point needs: a directory lists in its own order.
 			const found: { key: string; full: string }[] = [];
-			for (const entry of entries) {
-				if (!entry.isFile() || entry.name.includes(TEMP)) continue;
+			for (const entry of await files()) {
+				if (entry.name.includes(TEMP)) continue;
 				const full = join(entry.parentPath, entry.name);
 				const key = relative(root, full)
 					.split(sep)
@@ -91,6 +94,20 @@ export function diskBodies(root: string): BodyStore {
 				const { mtimeMs } = await stat(full);
 				yield { key, modifiedAt: mtimeMs };
 			}
+		},
+
+		async dropPartial(before) {
+			let dropped = 0;
+			for (const entry of await files()) {
+				if (!entry.name.includes(TEMP)) continue;
+				const full = join(entry.parentPath, entry.name);
+				// Gone: a write still under way when it was listed, finished since.
+				const found = await stat(full).catch(() => null);
+				if (!found || found.mtimeMs > before) continue;
+				await rm(full, { force: true });
+				dropped++;
+			}
+			return dropped;
 		},
 	};
 }

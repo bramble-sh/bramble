@@ -8,7 +8,7 @@ import { desk, expect, test } from "./fixtures";
 // writes, once the window is told one is waiting, as the shell tells it. See
 // docs/totp-uri-handler.md.
 
-test.use({ ownApp: true });
+test.use({ ownApp: "totp-handoff" });
 
 const LINK_FILE = path.join(tmpdir(), `bramble-e2e-otpauth-${process.pid}`);
 process.env.BRAMBLE_E2E_OTPAUTH_FILE = LINK_FILE;
@@ -40,7 +40,7 @@ test("a setup screen backed out of stays closed after the app remounts", async (
 	await openLink();
 	await expectSetupScreen();
 	// Two panes: leaving it is picking something else in the list.
-	await desk('await front(); await click(/^GitHub/, "[data-row-open]");');
+	await desk('await front(); await click(/GitHub/, "[data-row-open]");');
 	await expectNoSetupScreen();
 
 	// Import shows in place of the app, which mounts afresh when it closes.

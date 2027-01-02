@@ -87,8 +87,8 @@ public class BiometricVaultPlugin extends Plugin {
         }
         try {
             // Read before anything is deleted or prompted for: a locked vault then keeps the gate it
-            // has, and a lock or a vault switch under the prompt can't change which key is stored.
-            final byte[] vek = Vault_cryptoKt.exportVek().getBytes(StandardCharsets.UTF_8);
+            // has.
+            final byte[] vek = Vault_cryptoKt.exportVek(vaultId).getBytes(StandardCharsets.UTF_8);
             // Drop the stored ciphertext BEFORE the key it belongs to. The prompt below can be
             // cancelled or fail, and it is the only thing that writes the replacement: leaving the
             // old ciphertext next to a key that no longer exists reads as "enabled" to hasSecret
@@ -158,7 +158,7 @@ public class BiometricVaultPlugin extends Plugin {
                         call.reject("Biometric cache could not be opened; it has been cleared", "invalidated");
                         return;
                     }
-                    Vault_cryptoKt.unlockWithVek(new String(pt, StandardCharsets.UTF_8));
+                    Vault_cryptoKt.unlockWithVek(new String(pt, StandardCharsets.UTF_8), vaultId);
                     call.resolve();
                 }
             });

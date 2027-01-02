@@ -1,9 +1,48 @@
-import type { IndexEntry, LoginIndexEntry, SubdomainMatchMode } from "@core/adapters/autofill";
+import type {
+	IndexEntry,
+	LoginIndexEntry,
+	LoginIndexUri,
+	SubdomainMatchMode,
+} from "@core/adapters/autofill";
+import { withScheme } from "@core/util/url";
+import {
+	matchesLegacyUri,
+	matchesUri,
+	type UriMatchOptions,
+	type UriMatchType,
+} from "@core/vault/uri-match";
 import { etld1 } from "./etld1";
 
 /** eTLD+1 of a hostname; falls back to the raw input for IPs / unknown TLDs. */
 export function registrableDomain(hostname: string): string {
 	return etld1(hostname) ?? hostname;
+}
+
+const MATCH_OPTIONS: UriMatchOptions = { registrableDomain };
+
+const FULL_URL_ONLY_MATCHES: ReadonlySet<UriMatchType> = new Set([
+	"never",
+	"exact",
+	"startsWith",
+	"regex",
+]);
+
+function savedUrlPort(url: string): string {
+	try {
+		return new URL(withScheme(url)).port;
+	} catch {
+		return "";
+	}
+}
+
+function syntheticPageUrl(pageHostname: string, pagePort?: string): string {
+	const host =
+		pageHostname.includes(":") && !pageHostname.startsWith("[")
+			? `[${pageHostname}]`
+			: pageHostname;
+	if (!pagePort || pagePort === "443") return `https://${host}/`;
+	if (pagePort === "80") return `http://${host}/`;
+	return `https://${host}:${pagePort}/`;
 }
 
 const DEFAULT_PORTS: Readonly<Record<string, string>> = { "http:": "80", "https:": "443" };
@@ -17,19 +56,64 @@ export function effectivePort(url: URL): string {
 export interface HostnameMatchable {
 	hostnames: string[];
 	ports?: string[];
+	uris?: LoginIndexUri[];
 	subdomainMatch?: SubdomainMatchMode;
 }
 
 /**
- * Whether a login entry matches a page host under its subdomainMatch policy (default eTLD+1).
- * Under "exact", a saved URL that names a port matches only a page served on that port (see
- * effectivePort); an unknown `pagePort` matches none of those.
+ * Whether a login entry matches a page under its per-URI match rules (when `uris` and `pageUrl`
+ * are present) or its legacy hostname/subdomainMatch policy (default eTLD+1).
  */
+function pageEffectivePort(pagePort?: string, pageUrl?: string): string {
+	if (pageUrl) {
+		try {
+			return effectivePort(new URL(pageUrl));
+		} catch {}
+	}
+	return pagePort ?? "";
+}
+
+function uriHostMatches(uriUrl: string, pageHost: string, port: string): boolean {
+	try {
+		const saved = new URL(withScheme(uriUrl));
+		if (saved.hostname.toLowerCase() !== pageHost) return false;
+		return saved.port === "" || saved.port === port;
+	} catch {
+		return false;
+	}
+}
+
 export function hostnameMatches(
 	entry: HostnameMatchable,
 	pageHostname: string,
 	pagePort?: string,
+	pageUrl?: string,
 ): boolean {
+	if (entry.uris && entry.uris.length > 0) {
+		const target = pageUrl || syntheticPageUrl(pageHostname, pagePort);
+		const pageHost = pageHostname.toLowerCase();
+		const port = pageEffectivePort(pagePort, pageUrl);
+		for (const uri of entry.uris) {
+			if (uri.match !== "never") continue;
+			if (uriHostMatches(uri.url, pageHost, port)) return false;
+		}
+		for (const uri of entry.uris) {
+			if (uri.match !== undefined) {
+				if (!pageUrl && FULL_URL_ONLY_MATCHES.has(uri.match)) continue;
+				if (matchesUri(uri.url, uri.match, target, MATCH_OPTIONS)) return true;
+			} else if (entry.subdomainMatch === undefined) {
+				if (matchesUri(uri.url, "baseDomain", target, MATCH_OPTIONS)) return true;
+			} else {
+				if (!pageUrl && !pagePort && entry.subdomainMatch === "exact" && savedUrlPort(uri.url)) {
+					continue;
+				}
+				if (matchesLegacyUri(uri.url, entry.subdomainMatch, target, MATCH_OPTIONS)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 	const pageHost = pageHostname.toLowerCase();
 	const policy = entry.subdomainMatch ?? "etld1";
 	// Compute the page side once for this entry's hostnames. Unknown stored policies
@@ -92,6 +176,42 @@ export type DedupeOutcome =
 	| { kind: "save"; others?: LoginIndexEntry[] }
 	| { kind: "update"; candidates: LoginIndexEntry[] };
 
+function hasMatchingUriHost(
+	entry: LoginIndexEntry,
+	pageHostname: string,
+	match: UriMatchType,
+	pagePort?: string,
+	pageUrl?: string,
+): boolean {
+	if (!entry.uris) return false;
+	const pageHost = pageHostname.toLowerCase();
+	const port = pageEffectivePort(pagePort, pageUrl);
+	for (const uri of entry.uris) {
+		if (uri.match !== match) continue;
+		if (uriHostMatches(uri.url, pageHost, port)) return true;
+	}
+	return false;
+}
+
+function hasNeverHost(
+	entry: LoginIndexEntry,
+	pageHostname: string,
+	pagePort?: string,
+	pageUrl?: string,
+): boolean {
+	return hasMatchingUriHost(entry, pageHostname, "never", pagePort, pageUrl);
+}
+
+function isHereForUpdate(entry: LoginIndexEntry, hostname: string, pageUrl?: string): boolean {
+	if (hostSpecificity(entry.hostnames, hostname) === 0) return true;
+	if (!pageUrl || !entry.uris) return false;
+	return entry.uris.some(
+		(uri) =>
+			(uri.match === "exact" || uri.match === "startsWith" || uri.match === "regex") &&
+			matchesUri(uri.url, uri.match, pageUrl, MATCH_OPTIONS),
+	);
+}
+
 /** Classify a captured credential vs the vault index. Null index (locked) degrades to save. */
 export function dedupeCapture(
 	index: Map<string, IndexEntry> | null,
@@ -99,13 +219,22 @@ export function dedupeCapture(
 	username: string,
 	password: string,
 	port?: string,
+	pageUrl?: string,
 ): DedupeOutcome {
 	if (!index) return { kind: "save" };
 	const candidates: LoginIndexEntry[] = [];
 	for (const entry of index.values()) {
 		if (entry.type !== "login") continue;
-		if (!hostnameMatches(entry, hostname, port)) continue;
-		if (sameUsername(entry.username, username) && entry.password === password) {
+		const identical = sameUsername(entry.username, username) && entry.password === password;
+		if (
+			identical &&
+			(hasNeverHost(entry, hostname, port, pageUrl) ||
+				hasMatchingUriHost(entry, hostname, "exact", port, pageUrl))
+		) {
+			return { kind: "exact" };
+		}
+		if (!hostnameMatches(entry, hostname, port, pageUrl)) continue;
+		if (identical) {
 			return { kind: "exact" };
 		}
 		candidates.push(entry);
@@ -121,7 +250,7 @@ export function dedupeCapture(
 	// Only a login saved for this very host is offered as an update. Any host under the site can
 	// capture a login, and its card follows the tab to the site's other hosts, so one saved for
 	// another host is left to the save card's menu, where picking it is a deliberate choice.
-	const here = candidates.filter((c) => hostSpecificity(c.hostnames, hostname) === 0);
+	const here = candidates.filter((c) => isHereForUpdate(c, hostname, pageUrl));
 	// A password-change page names no account, so every login is a candidate. A username does:
 	// its own logins are updates (#334).
 	if (!username.trim()) {

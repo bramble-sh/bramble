@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EntryData } from "../hooks/useVault";
+import { decodeVaultBlob, findPasswordSlot } from "../vault-format";
 import type { PortableVaultBlob } from "../wasm";
-import { readPortableVaultFile, sealPortableVaultFile } from "./portable-vault";
+import { portableVaultFile, sealPortableVaultFile } from "./portable-vault";
 
 // The crypto is pinned natively (core-rust portable_vault_tests). What these cover is the
 // TS half: that the sealed pieces survive a trip through the real VLT1 encoder and come
@@ -38,7 +39,8 @@ describe("sealPortableVaultFile", () => {
 	it("frames the sealed pieces so the reader gets them back unchanged", async () => {
 		const crypto = fakeCrypto();
 		const bytes = await sealPortableVaultFile(crypto, [login("a")], "file-pw");
-		expect(readPortableVaultFile(bytes)).toEqual(sealed);
+		const blob = decodeVaultBlob(bytes);
+		expect(portableVaultFile(blob, findPasswordSlot(blob))).toEqual(sealed);
 	});
 
 	it("hands the core the entries as JSON, with the file password", async () => {
@@ -99,12 +101,6 @@ describe("sealPortableVaultFile", () => {
 
 	it("refuses where the platform has no sealing call", async () => {
 		await expect(sealPortableVaultFile({}, [login("a")], "pw")).rejects.toThrow(/isn't available/);
-	});
-});
-
-describe("readPortableVaultFile", () => {
-	it("returns null for bytes that aren't a vault blob", () => {
-		expect(readPortableVaultFile(new Uint8Array([1, 2, 3, 4]))).toBeNull();
 	});
 });
 

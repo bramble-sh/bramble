@@ -20,7 +20,7 @@ const vendors = [
 			gateStatus,
 		),
 		limits:
-			"It sees your network address, as any host does. No analytics, no tracking scripts, no cookies of our own. The mailbox and relays carry only end-to-end encrypted data. We keep no request logs. To ration TURN, the relay counts requests per address in memory, a minute at a time, never written down.",
+			"It sees your network address, as any host does. No analytics, no tracking scripts, no cookies of our own. The mailbox and relays carry only end-to-end encrypted data. We keep no request logs. To ration TURN, the relay counts requests per address in memory, a minute at a time, never written down. Volunteers check this server against this page. They see how it's set up, never your data, and its logs only as counts.",
 		policy: NETCUP,
 	},
 	{
@@ -118,7 +118,7 @@ const description = resolveGates(
 	gateStatus,
 );
 // The policy changes when a release switches text that waits for it, so the date moves then.
-const POSTED = new Date("2026-12-24T00:00:00Z");
+const POSTED = new Date("2026-12-29T00:00:00Z");
 const switched = changedOn(source, gateStatus, "privacy.astro");
 const effective = switched && switched > POSTED ? switched : POSTED;
 ---
@@ -323,6 +323,15 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		which password you checked. Bramble also asks the service to pad its response so the amount of
 		data returned reveals nothing about your query.
 	</p>
+	<Since commit="3807d0a1">
+		<p>
+			Someone watching your network can see that Bramble contacts this service, but not which
+			passwords it checks. The weekly checks are spread out at random while your vault is open, so
+			they don't show the moment you opened it. Turning the feature on checks all your logins at
+			once. Opening a login that's due for a check, or saving a password, checks that login right
+			away.
+		</p>
+	</Since>
 	<p>
 		Have I Been Pwned is operated by a third party under its own privacy policy:{" "}
 		<a href="https://haveibeenpwned.com/Privacy">haveibeenpwned.com/Privacy</a>.
@@ -398,9 +407,9 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 		</li>
 		<li>
 			<strong>Your devices, by key only.</strong> The mailbox knows each of your devices by the
-			public key it signs its requests with, and keeps the day each one last checked in. For each
-			change waiting for delivery it keeps which device sent it, its size, and when. It has no device
-			names and cannot tell which vault the changes belong to.
+			public key it signs its requests with, and keeps when each one was added and the day it last
+			checked in. For each change waiting for delivery it keeps which device sent it, its size, and
+			when. It has no device names and cannot tell which vault the changes belong to.
 		</li>
 		<li>
 			<strong>Delivered means deleted.</strong> A change is deleted as soon as every device it was
@@ -428,6 +437,10 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			itself, together with when the account was opened, its paid time, whether it is paused over
 			a disputed payment, and each time that was added to it (when, and how many days). It keeps
 			these until you delete the account.
+		</li>
+		<li>
+			<strong>Agreeing to the terms.</strong> When you agree to the mailbox's terms, billing keeps the
+			date and which version with the account, until you delete the account.
 		</li>
 		<li>
 			<strong>Where the number is kept.</strong> In the apps, it is kept in your vault's settings,
@@ -459,7 +472,8 @@ const effective = switched && switched > POSTED ? switched : POSTED;
 			for. For 120 days after you enter the code, our records can link your email, the transaction
 			ID and your account; after that, billing keeps only a scrambled transaction ID, so it can't
 			pay twice. Your email stays in our support inbox, so a throwaway address is
-			fine. Monero payments can't be refunded.
+			fine. To refund one within 14 days, we send Monero to an address you
+			give us by email.
 		</li>
 		<li>
 			<strong>What Bramble keeps about a payment.</strong> To handle refunds and disputes, a record

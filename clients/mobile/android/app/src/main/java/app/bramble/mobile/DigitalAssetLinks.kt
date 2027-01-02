@@ -2,9 +2,11 @@ package app.bramble.mobile
 
 import android.content.Context
 import android.util.Log
+import java.io.IOException
 import java.net.InetAddress
 import java.net.URL
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONArray
@@ -34,6 +36,11 @@ object DigitalAssetLinks {
     private val ACCEPTED_RELATIONS =
         setOf("delegate_permission/common.get_login_creds", "delegate_permission/common.handle_all_urls")
 
+    // A check that got no answer (offline, a server error) says nothing about the app, so it isn't
+    // cached: it is asked again, no sooner than this.
+    private val RETRY_MS = TimeUnit.MINUTES.toMillis(5)
+    private val retryAt = ConcurrentHashMap<String, Long>()
+
     // Packages with a refresh in flight, so concurrent fill requests don't fetch in parallel.
     private val refreshing = Collections.synchronizedSet(HashSet<String>())
 
@@ -50,10 +57,48 @@ object DigitalAssetLinks {
      * (possibly empty). */
     fun verifiedDomainsFor(context: Context, packageName: String?): List<String> {
         val pkg = packageName ?: return emptyList()
-        val cached = readCache(context, pkg)
-        if (cached == null || cached.expiresAt <= nowMillis()) refreshAsync(context, pkg)
+        val fingerprints = TrustedBrowsers.signingFingerprints(context.packageManager, pkg)
+        val cached = readCache(context, pkg, fingerprints)
+        if (cached == null || cached.expiresAt <= nowMillis()) refreshAsync(context, pkg, fingerprints)
         return cached?.domains ?: emptyList()
     }
+
+    /**
+     * The website to save beside an app's own link on a new login, so the site and its other apps
+     * are offered it too (#393). It stays on the login, so unlike a fill it needs a check that is
+     * still current. NON-BLOCKING: the fill request before the save started the check.
+     * `pageHosts` are the web pages in the form: a login for another site, typed in the app's
+     * in-app browser, isn't the app's own. A hybrid app's own screens are pages on localhost.
+     */
+    fun websiteToSaveFor(context: Context, packageName: String?, pageHosts: List<String>): String? {
+        val pkg = packageName ?: return null
+        val fingerprints = TrustedBrowsers.signingFingerprints(context.packageManager, pkg)
+        val cached = readCache(context, pkg, fingerprints) ?: return null
+        return websiteOf(cached.domains, cached.expiresAt, nowMillis(), pageHosts)
+    }
+
+    internal fun websiteOf(domains: List<String>, expiresAt: Long, now: Long, pageHosts: List<String>): String? {
+        if (expiresAt <= now) return null
+        val domain = domains.firstOrNull() ?: return null
+        return if (pageHosts.all { isOwnPage(it, domain) }) "https://$domain" else null
+    }
+
+    /**
+     * Whether a field at `origin` is on one of the app's own screens, and not on another site's page
+     * in the app's in-app browser. `domains` are the app's verified ones.
+     */
+    internal fun isOwnScreen(domains: List<String>, origin: WebOrigin?): Boolean {
+        // Only the app itself can show a page from its files.
+        if (origin == null || origin.scheme == "file") return true
+        val host = origin.site?.lowercase() ?: return false
+        return host == LOCALHOST || domains.any { isOwnPage(host, it) }
+    }
+
+    // A hybrid app's own screens are pages on localhost.
+    private const val LOCALHOST = "localhost"
+
+    private fun isOwnPage(host: String, domain: String): Boolean =
+        host == LOCALHOST || host == domain || host.endsWith(".$domain")
 
     /**
      * Whether `rpId`'s assetlinks.json grants this app (package + one of `fingerprints`) its
@@ -65,9 +110,10 @@ object DigitalAssetLinks {
         if (fingerprints.isEmpty()) return false
         val domain = rpId.lowercase()
         val prefs = context.getSharedPreferences(RP_PREFS, Context.MODE_PRIVATE)
-        val key = "$pkg|$domain|${fingerprints.map { normalizeFingerprint(it) }.sorted().joinToString(",")}"
+        val key = "$pkg|$domain|${certKey(fingerprints)}"
         if (prefs.getLong(key, 0L) > nowMillis()) return true
-        if (!verifyAssociation(domain, pkg, fingerprints)) return false
+        val granted = try { verifyAssociation(domain, pkg, fingerprints) } catch (e: Exception) { false }
+        if (!granted) return false
         prefs.edit().putLong(key, nowMillis() + TTL_MS).apply()
         return true
     }
@@ -103,20 +149,21 @@ object DigitalAssetLinks {
 
     // ---- background refresh (I/O) ----
 
-    private fun refreshAsync(context: Context, pkg: String) {
+    private fun refreshAsync(context: Context, pkg: String, fingerprints: Set<String>) {
+        if ((retryAt[pkg] ?: 0L) > nowMillis()) return
         if (!refreshing.add(pkg)) return
         val appContext = context.applicationContext
         Thread {
             try {
-                val fingerprints = TrustedBrowsers.signingFingerprints(appContext.packageManager, pkg)
                 val verified =
                     if (fingerprints.isEmpty()) {
                         emptyList()
                     } else {
                         candidateDomains(pkg).filter { domain -> verifyAssociation(domain, pkg, fingerprints) }
                     }
-                writeCache(appContext, pkg, verified, nowMillis() + TTL_MS)
+                writeCache(appContext, pkg, fingerprints, verified, nowMillis() + TTL_MS)
             } catch (e: Exception) {
+                retryAt[pkg] = nowMillis() + RETRY_MS
                 Log.w(BrambleAutofill.LOG_TAG, "DAL refresh failed for $pkg", e)
             } finally {
                 refreshing.remove(pkg)
@@ -126,6 +173,7 @@ object DigitalAssetLinks {
             .start()
     }
 
+    /** Throws when the site gave no answer; false is the site not vouching for the app. */
     private fun verifyAssociation(domain: String, pkg: String, appFingerprints: Set<String>): Boolean {
         val body = fetch("https://$domain/.well-known/assetlinks.json") ?: return false
         return grants(parseStatements(body), pkg, appFingerprints)
@@ -157,6 +205,7 @@ object DigitalAssetLinks {
         return (0 until length()).map { optString(it) }
     }
 
+    /** The body, or null when the site has none to give. Throws when it couldn't be asked. */
     private fun fetch(urlStr: String): String? {
         var conn: HttpsURLConnection? = null
         return try {
@@ -177,7 +226,9 @@ object DigitalAssetLinks {
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                 }
-            if (conn.responseCode != 200) return null
+            val status = conn.responseCode
+            if (noAnswer(status)) throw IOException("HTTP $status")
+            if (status != 200) return null
             conn.inputStream.use { input ->
                 val buf = ByteArray(MAX_BODY_BYTES)
                 var total = 0
@@ -188,25 +239,23 @@ object DigitalAssetLinks {
                 }
                 String(buf, 0, total, Charsets.UTF_8)
             }
-        } catch (e: Exception) {
-            null
         } finally {
             conn?.disconnect()
         }
     }
 
+    /** A server that is failing or busy, rather than one with no such file. */
+    internal fun noAnswer(status: Int): Boolean = status >= 500 || status == 408 || status == 429
+
     /** A host we will fetch assetlinks.json from: a dotted domain name (not an IP literal, not a bare
-     * hostname) whose DNS resolves entirely to global (public) addresses. Does the DNS lookup, so it
+     * hostname) whose DNS resolves entirely to global (public) addresses. Throws when it doesn't
+     * resolve. Does the DNS lookup, so it
      * is called on the background refresh thread. Exposed for tests. */
     internal fun isPublicHost(host: String): Boolean {
         if (host.isEmpty() || !host.contains('.')) return false // require a registrable domain
         if (isIpLiteral(host)) return false
-        return try {
-            val addrs = InetAddress.getAllByName(host)
-            addrs.isNotEmpty() && addrs.all { isGlobalAddress(it) }
-        } catch (e: Exception) {
-            false // unresolvable -> not fetchable
-        }
+        val addrs = InetAddress.getAllByName(host)
+        return addrs.isNotEmpty() && addrs.all { isGlobalAddress(it) }
     }
 
     /** True for an IPv4/IPv6 address literal; we only fetch named domains, never a raw IP. Test-exposed. */
@@ -241,23 +290,33 @@ object DigitalAssetLinks {
 
     // ---- cache (SharedPreferences: survives the short-lived :autofill process) ----
 
-    private data class CacheEntry(val domains: List<String>, val expiresAt: Long)
+    internal data class CacheEntry(val domains: List<String>, val expiresAt: Long)
 
     // Value format: "<expiresAtMillis>|<domain1>,<domain2>" (domains may be empty).
-    private fun readCache(context: Context, pkg: String): CacheEntry? {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(pkg, null) ?: return null
-        val bar = raw.indexOf('|')
-        if (bar < 0) return null
-        val expiresAt = raw.substring(0, bar).toLongOrNull() ?: return null
-        val domains = raw.substring(bar + 1).split(',').filter { it.isNotEmpty() }
-        return CacheEntry(domains, expiresAt)
+    // "expiry|domains|certs". The certs keep a re-signed package from using the real app's answer; a
+    // row an older build wrote has none, and is asked again.
+    private fun readCache(context: Context, pkg: String, fingerprints: Set<String>): CacheEntry? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(pkg, null)
+            ?.let { parseCache(it, fingerprints) }
+
+    internal fun parseCache(raw: String, fingerprints: Set<String>): CacheEntry? {
+        val parts = raw.split('|')
+        if (parts.size != 3 || fingerprints.isEmpty() || parts[2] != certKey(fingerprints)) return null
+        val expiresAt = parts[0].toLongOrNull() ?: return null
+        return CacheEntry(parts[1].split(',').filter { it.isNotEmpty() }, expiresAt)
     }
 
-    private fun writeCache(context: Context, pkg: String, domains: List<String>, expiresAt: Long) {
+    internal fun formatCache(fingerprints: Set<String>, domains: List<String>, expiresAt: Long): String =
+        "$expiresAt|${domains.joinToString(",")}|${certKey(fingerprints)}"
+
+    private fun certKey(fingerprints: Set<String>): String =
+        fingerprints.map { normalizeFingerprint(it) }.sorted().joinToString(",")
+
+    private fun writeCache(context: Context, pkg: String, fingerprints: Set<String>, domains: List<String>, expiresAt: Long) {
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putString(pkg, "$expiresAt|${domains.joinToString(",")}")
+            .putString(pkg, formatCache(fingerprints, domains, expiresAt))
             .apply()
     }
 

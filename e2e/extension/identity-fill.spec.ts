@@ -223,3 +223,141 @@ test("fills a sign-up's name and email and leaves its password boxes alone", asy
 	await expect(page.locator("#e")).toHaveValue("jane@example.com", { timeout: 10_000 });
 	expect(await values(page, ["f", "l", "p", "p2"])).toEqual(["Jane", "Doe", "", ""]);
 });
+
+/** A box for the detail `token` asks for, with the token as its id. */
+const box = (token: string, attrs = "") =>
+	`<label for="${token}">${token}</label><input id="${token}" autocomplete="${token}" ${attrs}>`;
+
+test("fills the boxes people see, and leaves the ones the page keeps out of sight", async ({
+	context,
+	extensionId,
+}) => {
+	await setUp(context, extensionId, [JANE]);
+	const page = await context.newPage();
+	await serve(
+		page,
+		doc(`<style>
+			.out { position: absolute; left: 6000px; top: 40px; }
+			.under { position: relative; width: 300px; height: 30px; }
+			.sheet { position: absolute; inset: 0; background: #fff; }
+			.open .out { position: static; }
+			.open .shut { height: auto !important; }
+			.open .cut { clip-path: none !important; }
+			.open .sheet { display: none; }
+		</style>
+		<form>
+			${box("given-name")} ${box("family-name")}
+			<div class="out">${box("address-line1")}</div>
+			<div class="under">${box("address-level1")}<div class="sheet"></div></div>
+			<div class="cut" style="clip-path: inset(100%)">${box("address-level2")}</div>
+			<div style="height: 1500px"></div>
+			<div class="shut" style="height: 0; overflow: hidden">${box("postal-code")}</div>
+			${box("email", 'type="email"')}
+		</form>`),
+	);
+	await page.goto("https://example.com/contact");
+	const seen = ["given-name", "family-name", "email"];
+	const hidden = ["address-line1", "address-level1", "address-level2", "postal-code"];
+
+	await clickRow(page, await openMenuOn(page, "#given-name"), 0);
+	// The last box in the form, so the fill has been past every one before it.
+	await expect(page.locator("#email")).toHaveValue("jane@example.com", { timeout: 10_000 });
+	// A click ends the pass that looks at the form again.
+	await page.mouse.click(600, 300);
+	expect(await values(page, [...seen, ...hidden])).toEqual([
+		"Jane",
+		"Doe",
+		"jane@example.com",
+		"",
+		"",
+		"",
+		"",
+	]);
+
+	await page.evaluate(() => document.body.classList.add("open"));
+	await clickRow(page, await openMenuOn(page, "#given-name"), 0);
+	await expect(page.locator("#postal-code")).toHaveValue("M5V 2T6", { timeout: 10_000 });
+	expect(await values(page, hidden)).toEqual(["1 Main St", "Ontario", "Toronto", "M5V 2T6"]);
+});
+
+test("fills the boxes people scroll to, and one under a bar that stays put", async ({
+	context,
+	extensionId,
+}) => {
+	await setUp(context, extensionId, [JANE]);
+	const page = await context.newPage();
+	await serve(
+		page,
+		doc(`<style>
+			body { margin: 0; }
+			.notice { position: fixed; left: 0; right: 0; bottom: 0; height: 200px; background: #eee; }
+			.panel { height: 260px; overflow-y: auto; }
+			.float { position: relative; }
+			.float label { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+		</style>
+		<script>
+			customElements.define("scroll-box", class extends HTMLElement {
+				constructor() {
+					super();
+					this.attachShadow({ mode: "open" }).innerHTML =
+						'<div style="height: 60px; overflow-y: auto"><div style="height: 300px"></div><slot></slot></div>';
+				}
+			});
+		</script>
+		<form>
+			<div class="panel">
+				${box("given-name")} ${box("family-name")}
+				<div style="height: 600px"></div>
+				${box("address-line1")}
+			</div>
+			<scroll-box style="display: block">${box("address-level1")}</scroll-box>
+			<div class="float" style="width: 200px">${box("address-level2")}</div>
+			<div style="position: absolute; top: calc(100vh - 100px)">${box("postal-code")}</div>
+			<div style="height: 2000px"></div>
+			${box("email", 'type="email"')}
+		</form>
+		<div class="notice">We use cookies</div>`),
+	);
+	await page.goto("https://example.com/contact");
+	await clickRow(page, await openMenuOn(page, "#given-name"), 0);
+	await expect(page.locator("#email")).toHaveValue("jane@example.com", { timeout: 10_000 });
+	expect(
+		await values(page, [
+			"given-name",
+			"family-name",
+			"address-line1",
+			"address-level1",
+			"address-level2",
+			"postal-code",
+		]),
+	).toEqual(["Jane", "Doe", "1 Main St", "Ontario", "Toronto", "M5V 2T6"]);
+});
+
+test("sends what the open menu named, whatever the form asks for since", async ({
+	context,
+	extensionId,
+}) => {
+	await setUp(context, extensionId, [JANE]);
+	const page = await context.newPage();
+	await serve(
+		page,
+		doc(`<form>${box("given-name")} ${box("family-name")} ${box("organization")}
+			${box("email", 'type="email"')}</form>`),
+	);
+	await page.goto("https://example.com/contact");
+	const menu = await openMenuOn(page, "#given-name");
+	await page
+		.locator("#organization")
+		.evaluate((el) => el.setAttribute("autocomplete", "postal-code"));
+	await clickRow(page, menu, 0);
+	await expect(page.locator("#email")).toHaveValue("jane@example.com", { timeout: 10_000 });
+	await page.mouse.click(600, 300);
+	expect(await values(page, ["given-name", "family-name", "organization"])).toEqual([
+		"Jane",
+		"Doe",
+		"",
+	]);
+
+	await clickRow(page, await openMenuOn(page, "#given-name"), 0);
+	await expect(page.locator("#organization")).toHaveValue("M5V 2T6", { timeout: 10_000 });
+});

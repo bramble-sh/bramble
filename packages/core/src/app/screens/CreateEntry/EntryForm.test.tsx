@@ -5,10 +5,12 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../context/PlatformContext";
+import canvasIcons from "../../../entry-icons/canvas-icons.fixture.json";
 import type { EntryData } from "../../../hooks/useVault";
 import { EntryForm } from "./EntryForm";
 
-vi.mock("../../../hooks/useVault", () => ({ useVaultState: () => ({ entries: [] }) }));
+const vault = vi.hoisted(() => ({ entries: [] as unknown[] }));
+vi.mock("../../../hooks/useVault", () => ({ useVaultState: () => vault }));
 vi.mock("../../hooks/usePopOut", () => ({
 	usePopOut: () => ({ canPopOut: false, popOut: () => {} }),
 }));
@@ -25,6 +27,7 @@ beforeAll(() => {
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
+	vault.entries = [];
 });
 
 function renderForm(onSave: () => Promise<void>, pendingNativeCalls?: () => string[]) {
@@ -65,6 +68,15 @@ describe("EntryForm: a save that doesn't finish", () => {
 		await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
 		await act(() => vi.advanceTimersByTimeAsync(20_000));
 		expect(screen.queryByText(/taking longer than it should/)).toBeNull();
+	});
+});
+
+describe("EntryForm: a save that fails", () => {
+	// The desktop's shell rejects with a plain string.
+	it.each([new Error("disk full"), "disk full"])("says why", async (cause) => {
+		renderForm(() => Promise.reject(cause));
+		fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+		expect(await screen.findByText("disk full")).toBeTruthy();
 	});
 });
 
@@ -295,6 +307,77 @@ describe("EntryForm: the entry's icon", () => {
 				screen.getByText("No built-in icon matches.", { selector: "[role=status]" }),
 			).toBeTruthy();
 			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+		});
+	});
+
+	describe("already in the vault", () => {
+		const png = { type: "image/png", data: canvasIcons["chromium-png-opaque-32"].data };
+		const webp = { type: "image/webp", data: canvasIcons["firefox-webp-opaque"].data };
+		const inVault = (...icons: [name: string, icon: unknown][]) => {
+			vault.entries = icons.map(([name, icon], i) => ({ id: `${i}`, type: "note", name, icon }));
+		};
+		const openTab = () => {
+			openPicker();
+			fireEvent.click(screen.getByRole("button", { name: "In this vault" }));
+		};
+		const isPicked = (radio: HTMLElement) => radio.getAttribute("aria-checked") === "true";
+		const cancel = () =>
+			fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+		it("is copied to this entry as the user's own, a fetched one too", async () => {
+			inVault(["Panel", { source: "fetched", ...png }], ["Router", { source: "user", ...webp }]);
+			const saved = await save(note(), () => {
+				openTab();
+				fireEvent.click(screen.getByRole("radio", { name: "Panel" }));
+				expect(isPicked(screen.getByRole("radio", { name: "Panel" }))).toBe(true);
+				expect(within(screen.getByRole("dialog")).getByText("Your image")).toBeTruthy();
+				set();
+			});
+			expect(saved.icon).toEqual({ source: "user", ...png });
+		});
+
+		it("shows once however many entries use it, and is found by any of their names", async () => {
+			const icon = { source: "user", ...png };
+			inVault(["Alpha", icon], ["Beta", icon], ["Gamma", icon], ["Delta", icon]);
+			await save(note(), () => {
+				openTab();
+				expect(screen.getByRole("radio").getAttribute("aria-label")).toBe("Alpha, Beta, 2 more");
+				const search = screen.getByLabelText("Search by entry name");
+				fireEvent.change(search, { target: { value: "gam" } });
+				expect(screen.getByRole("radio").getAttribute("aria-label")).toBe("Gamma, Alpha, 2 more");
+				fireEvent.change(search, { target: { value: "router" } });
+				expect(screen.queryByRole("radio")).toBeNull();
+				expect(
+					screen.getByText("No icon in this vault matches.", { selector: "[role=status]" }),
+				).toBeTruthy();
+				cancel();
+			});
+		});
+
+		it("marks the image the entry has, not one it only fetched", async () => {
+			inVault(["Panel", { source: "fetched", ...png }], ["Router", { source: "user", ...webp }]);
+			await save(note({ source: "user", ...webp }), () => {
+				openTab();
+				const picked = screen.getAllByRole("radio").filter(isPicked);
+				expect(picked).toEqual([screen.getByRole("radio", { name: "Router" })]);
+				cancel();
+			});
+			cleanup();
+			await save(note({ source: "fetched", ...png }), () => {
+				openTab();
+				expect(screen.getAllByRole("radio").some(isPicked)).toBe(false);
+				cancel();
+			});
+		});
+
+		it("says so when the vault has none", async () => {
+			inVault(["GitHub", { source: "builtin", key: "github.com" }]);
+			await save(note(), () => {
+				openTab();
+				expect(screen.getByText("No images in this vault yet.")).toBeTruthy();
+				expect(screen.queryByLabelText("Search by entry name")).toBeNull();
+				cancel();
+			});
 		});
 	});
 });

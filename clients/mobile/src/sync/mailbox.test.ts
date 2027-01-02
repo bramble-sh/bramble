@@ -31,7 +31,10 @@ vi.mock("../adapters/http", () => ({ mobileHttp: {} }));
 vi.mock("../adapters/files", () => ({ mobileFiles: { forVault: () => ({ blobs: "store" }) } }));
 vi.mock("../adapters/crypto", () => ({ mobileCrypto: {} }));
 vi.mock("../adapters/storage", () => ({ mobileStorage: {}, onVaultWritten: () => () => {} }));
-vi.mock("../adapters/vault-session", () => ({ onVaultStateChange: () => () => {} }));
+vi.mock("../adapters/vault-session", () => ({
+	onVaultStateChange: () => () => {},
+	onVaultClosed: () => () => {},
+}));
 
 const { mailboxBlobs } = await import("./mailbox");
 

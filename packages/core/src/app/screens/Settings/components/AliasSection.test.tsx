@@ -22,6 +22,7 @@ vi.mock("../../../../hooks/useVaultRegistry", () => ({
 vi.mock("../../../../hooks/useVault", () => ({ useVaultState: () => ({ entries: [] }) }));
 
 const platform = {
+	crypto: {},
 	storage: {
 		getMeta: async () => undefined,
 		setMeta: async () => {},
@@ -178,6 +179,30 @@ describe("AliasSection persistence", () => {
 		vi.unstubAllGlobals();
 	});
 
+	// Nothing on this screen shows a server for Fastmail, so one in the synced config isn't used.
+	it("checks a Fastmail token at Fastmail, whatever server the synced config names", async () => {
+		const asked: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string | URL) => {
+				asked.push(new URL(url).host);
+				return new Response("{}", { status: 401 });
+			}),
+		);
+		mount(
+			stored({
+				provider: "fastmail",
+				options: {},
+				apiKey: "fmu1-stored",
+				baseUrl: "https://alias.example.com",
+			}),
+		);
+		await waitFor(() => expect(providerSelect().value).toBe("fastmail"));
+		fireEvent.click(screen.getByRole("button", { name: /check key/i }));
+		await waitFor(() => expect(asked).toEqual(["api.fastmail.com"]));
+		vi.unstubAllGlobals();
+	});
+
 	// A key belongs to the provider it was typed for. Carrying it across a switch meant the next
 	// "Check key" sent one provider's secret in an Authorization header to another provider's
 	// server, and the next blur saved it as that provider's key. Found testing DuckDuckGo: a
@@ -208,5 +233,51 @@ describe("AliasSection persistence", () => {
 		// And the stored key belongs to SimpleLogin too, so it must not be borrowed either.
 		expect(seen.filter((r) => r.includes("sl-stored"))).toEqual([]);
 		vi.unstubAllGlobals();
+	});
+
+	// The key goes out in every request, and this field saves as it is typed.
+	it("warns while the server's address is plain http, unless it is this device", async () => {
+		mount(
+			stored({ provider: "addy", options: {}, apiKey: "k", baseUrl: "http://nas.example.com" }),
+		);
+		const warning = () => screen.queryByText(/isn't encrypted/);
+		await waitFor(() => expect(warning()).toBeTruthy());
+
+		fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+		const server = screen.getByLabelText("Server URL");
+		for (const [address, warned] of [
+			["https://nas.example.com", false],
+			["HTTP://192.168.1.4:8000/", true],
+			["http://localhost:8000", false],
+			["", false],
+		] as const) {
+			fireEvent.change(server, { target: { value: address } });
+			expect(warning() !== null, address).toBe(warned);
+		}
+	});
+
+	it("drops the server address when the provider changes, so a key can't go to another's", async () => {
+		const own = "https://alias.example.com";
+		const h = mount(stored({ provider: "simplelogin", options: {}, apiKey: "sl", baseUrl: own }));
+		await waitFor(() => expect(providerSelect().value).toBe("simplelogin"));
+
+		const keyField = () => document.querySelector('input[type="password"]') as HTMLInputElement;
+		fireEvent.change(providerSelect(), { target: { value: "duckduckgo" } });
+		fireEvent.change(keyField(), { target: { value: "ddg-key" } });
+		fireEvent.blur(keyField());
+		await waitFor(() => expect(h.set).toHaveBeenCalled());
+		expect(written(h.set)).toMatchObject({ provider: "duckduckgo", apiKey: "ddg-key" });
+		expect(written(h.set)?.baseUrl).toBeUndefined();
+	});
+
+	it("shows the saved provider's server address again when it is chosen back", async () => {
+		const own = "https://alias.example.com";
+		mount(stored({ provider: "simplelogin", options: {}, apiKey: "sl", baseUrl: own }));
+		await waitFor(() => expect(providerSelect().value).toBe("simplelogin"));
+		fireEvent.change(providerSelect(), { target: { value: "addy" } });
+		fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+		expect((screen.getByLabelText("Server URL") as HTMLInputElement).value).toBe("");
+		fireEvent.change(providerSelect(), { target: { value: "simplelogin" } });
+		expect((screen.getByLabelText("Server URL") as HTMLInputElement).value).toBe(own);
 	});
 });

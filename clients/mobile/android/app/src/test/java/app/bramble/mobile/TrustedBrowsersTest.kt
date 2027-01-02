@@ -15,10 +15,11 @@ class TrustedBrowsersTest {
 
     // usernameIds/passwordIds/otpIds infer to List<AutofillId>; emptyList() never instantiates
     // the framework type, so this constructs cleanly on the host JVM.
-    private fun parsed(pkg: String?, webDomains: List<String>) =
+    private fun parsed(pkg: String?, webDomains: List<String>, origin: WebOrigin? = webDomains.firstOrNull()?.let { WebOrigin("https", it) }) =
         ParsedStructure(
             packageName = pkg,
             webDomains = webDomains,
+            origin = origin,
             usernameIds = emptyList(),
             passwordIds = emptyList(),
             otpIds = emptyList(),
@@ -107,6 +108,58 @@ class TrustedBrowsersTest {
             TrustedBrowsers.BROWSERS["org.mozilla.firefox"],
             TrustedBrowsers.BROWSERS["org.mozilla.firefox_beta"],
         )
+    }
+
+    @Test
+    fun firefoxNightlyIsPinnedToItsOwnKey() {
+        // #433: Nightly isn't signed with Firefox's release key. GPM's key, read from 164.0a1's APK too.
+        assertEquals(
+            setOf("50:04:77:90:88:E7:F9:88:D5:BC:5C:C5:F8:79:8F:EB:F4:F8:CD:08:4A:1B:2A:46:EF:D4:C8:EE:4A:EA:F2:11"),
+            TrustedBrowsers.BROWSERS["org.mozilla.fenix"],
+        )
+    }
+
+    @Test
+    fun titaniumIsPinnedToItsKey() {
+        // #430: passkeys listed nothing in it. GPM's key, read from the 159.0.8154.112 APK too.
+        assertEquals(
+            setOf("09:55:40:49:4D:53:F4:8C:A0:51:BC:86:C3:92:C4:6E:DB:29:72:5D:A5:59:2B:D8:AF:3C:3D:02:7B:31:66:BB"),
+            TrustedBrowsers.BROWSERS["io.github.jqssun.helium"],
+        )
+    }
+
+    @Test
+    fun previewChannelsShareTheirStableKey() {
+        for ((channel, stable) in listOf(
+            "com.brave.browser_beta" to "com.brave.browser",
+            "com.brave.browser_nightly" to "com.brave.browser",
+            "com.opera.browser.beta" to "com.opera.browser",
+            "com.opera.mini.native.beta" to "com.opera.mini.native",
+            "org.mozilla.focus.beta" to "org.mozilla.focus",
+            "org.mozilla.focus.nightly" to "org.mozilla.focus",
+            "org.mozilla.klar" to "org.mozilla.focus",
+        )) {
+            assertTrue("$stable missing", TrustedBrowsers.BROWSERS.containsKey(stable))
+            assertEquals(channel, TrustedBrowsers.BROWSERS[stable], TrustedBrowsers.BROWSERS[channel])
+        }
+    }
+
+    @Test
+    fun gpmEntriesThatAreNoBrowserOrADebugBuildStayOut() {
+        // GPM trusts these for passkey origins. Here BROWSERS also decides whose webDomain autofill
+        // believes, and com.android.browser names no vendor.
+        for (pkg in listOf(
+            "com.android.browser", "com.citrix.Receiver", "com.microsoft.rdc.androidx", "com.oplus.credential",
+            "com.fido.fido2client", "com.google.android.apps.chrome", "org.chromium.chrome", "org.mozilla.fenix.debug",
+            "com.duckduckgo.mobile.android.debug", "com.microsoft.emmx.local", "io.island.IslandDev",
+        )) {
+            assertFalse("$pkg must not be trusted", TrustedBrowsers.BROWSERS.containsKey(pkg))
+        }
+        // Keys GPM marks userdebug: Edge's, Silk's, Comet's, Quetta's, Island's and Firefox's test builds.
+        val debugKeys = listOf("32:A2:FC:74", "7C:AC:39:19", "68:75:3A:54", "F1:38:00:4F", "6C:65:BD:B0", "BD:AE:82:02")
+        for ((pkg, fingerprints) in TrustedBrowsers.BROWSERS) {
+            for (key in debugKeys) assertTrue("$pkg trusts a debug key", fingerprints.none { it.startsWith(key) })
+        }
     }
 
     @Test

@@ -22,7 +22,7 @@ import { showTint } from "./tint";
 
 // Lazy: the import pipeline + parsers (kdbx/csv) are heavy, so load them on demand. RestoreShell,
 // by contrast, only decodes a .bramble blob with deps already in this bundle, so it's imported
-// directly - it's the primary "Restore from backup" setup tab and a lazy fetch would lag the click.
+// directly - it's a setup screen of its own and a lazy fetch would lag the click.
 const ImportShell = lazy(() =>
 	import("./screens/Import/ImportShell").then((m) => ({ default: m.ImportShell })),
 );
@@ -30,16 +30,7 @@ const ImportShell = lazy(() =>
 // `onComplete` lets a single-window host (mobile) return to its main UI instead of
 // the "close this tab" terminal screen. When omitted (the extension's options tab),
 // the terminal done screen is shown as before.
-function SetupShell({
-	onComplete,
-	mobile,
-	initialMode,
-}: {
-	onComplete?: () => void;
-	mobile?: boolean;
-	/** The tab to open on: "join" or "restore" from the welcome screen's links. */
-	initialMode?: VaultSetupMode;
-}) {
+function SetupShell({ onComplete, mobile }: { onComplete?: () => void; mobile?: boolean }) {
 	const { shell } = usePlatform();
 	const { createVault, startJoin, joining, joinError } = useVault();
 	const { vaults } = useVaultRegistry();
@@ -48,9 +39,7 @@ function SetupShell({
 	const [importing, setImporting] = useState<{ adding: boolean } | null>(null);
 	const [imported, setImported] = useState<NewVaultImported | null>(null);
 	const adding = importing ? importing.adding : vaults.length > 0;
-	const [mode, setMode] = useState<VaultSetupMode>(
-		() => initialMode ?? initialSetupMode(location.search),
-	);
+	const [mode, setMode] = useState<VaultSetupMode>(() => initialSetupMode(location.search));
 	// Setting up the first vault in the colour picked for it on the welcome screen.
 	useEffect(() => {
 		const color = adding ? undefined : pendingFirstColor();
@@ -135,7 +124,8 @@ function SetupShell({
 						<p className="text-sm text-muted-foreground">
 							{done === "added" ? (
 								<Trans>
-									Open it from the {shell.appName} popup and unlock it with its master password.
+									Open it from the {shell.appName} popup and unlock it the way you opened the
+									backup.
 								</Trans>
 							) : (
 								<Trans>You can close this tab and use the {shell.appName} popup.</Trans>
@@ -176,9 +166,8 @@ function SetupShell({
 			adding={adding}
 			vaultCount={vaults.length}
 			newColor={newColor}
-			// Back to the main app, but only when there's one to return to (adding a vault on a
-			// single-window host). First run has no back target; the extension closes the tab instead.
-			onBack={adding && onComplete && !importing ? onComplete : undefined}
+			// Back to the main app, on a single-window host. The extension closes the tab instead.
+			onBack={importing ? undefined : onComplete}
 			onCreate={async (password, label, color) => {
 				setRecoveryCode((await createVault(password, label, color)).recoveryCode);
 			}}
@@ -296,11 +285,7 @@ export default function OptionsApp({
 										<ImportShell onClose={onComplete} backupOnly={active === "import-backup"} />
 									</Suspense>
 								) : (
-									<SetupShell
-										onComplete={onComplete}
-										mobile={mobile}
-										initialMode={active === "join" || active === "restore" ? active : undefined}
-									/>
+									<SetupShell onComplete={onComplete} mobile={mobile} />
 								)}
 							</VaultProvider>
 						</VaultRegistryProvider>

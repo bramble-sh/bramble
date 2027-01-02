@@ -76,6 +76,30 @@ describe("securityFiles", () => {
 		);
 	});
 
+	it("counts the code that unlocks, pairs, imports and picks a vault in every app", () => {
+		const files = [
+			"packages/core/src/hooks/useVault.tsx",
+			"packages/core/src/hooks/useSyncEnrollment.ts",
+			"packages/core/src/import/bitwarden.ts",
+			"packages/core/src/util/totp.ts",
+			"packages/core/src/app/app-update.ts",
+			"packages/core/src/app/screens/VaultPicker/VaultPicker.tsx",
+		];
+		for (const target of Object.keys(PLATFORM_PATHS))
+			assert.deepEqual(securityFiles(files, target), files, target);
+	});
+
+	it("counts what installing the desktop app runs and trusts", () => {
+		const files = [
+			"clients/desktop/apt/postinst",
+			"clients/desktop/apt/postrm",
+			"clients/desktop/apt/bramble-keyring.asc",
+			"clients/desktop/rpm/bramble.repo",
+			"clients/desktop/src-tauri/windows/hooks.nsh",
+		];
+		assert.deepEqual(securityFiles(files, "desktop"), files);
+	});
+
 	it("does not take a sibling that only shares a name prefix", () => {
 		assert.deepEqual(securityFiles(["packages/core/src/vault-format.test-data.ts"], "ios"), []);
 		assert.deepEqual(securityFiles(["packages/core/src/vaults/x.ts"], "ios"), []);
@@ -106,6 +130,21 @@ describe("securityCommits", () => {
 				sha: "aaa",
 				subject: "fix(autofill): the update card no longer picks a login for you",
 				files: ["clients/extension/src/content/corner-prompt.ts"],
+			},
+		]);
+	});
+
+	it("keeps a release commit that changes more than version numbers", () => {
+		const more =
+			"\0eee\tchore(release): chromium 1.44.0\n\npackages/manifests/chromium/manifest.json\nclients/extension/src/background/index.ts\n";
+		assert.deepEqual(securityCommits(more, "chromium"), [
+			{
+				sha: "eee",
+				subject: "chore(release): chromium 1.44.0",
+				files: [
+					"packages/manifests/chromium/manifest.json",
+					"clients/extension/src/background/index.ts",
+				],
 			},
 		]);
 	});
@@ -200,6 +239,14 @@ describe("waitForCi", () => {
 	it("refuses a failed run and links it", async () => {
 		const { deps } = fake([[run({ conclusion: "failure" })]]);
 		await assert.rejects(waitForCi("o/r", "abc123def", deps), /CI ended failure.*runs\/7/s);
+	});
+
+	it("says to run CI by hand on a commit it skipped as a version bump", async () => {
+		const { deps } = fake([[run({ conclusion: "skipped" })]]);
+		await assert.rejects(
+			waitForCi("o/r", "abc123def", deps),
+			/CI skipped abc123de.*gh workflow run ci\.yml/s,
+		);
 	});
 
 	it("judges the newest run, so a re-run that passed counts", async () => {

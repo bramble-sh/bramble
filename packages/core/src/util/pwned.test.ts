@@ -45,6 +45,39 @@ describe("checkPasswordBreach", () => {
 		);
 		await expect(checkPasswordBreach("password")).resolves.toBeUndefined();
 	});
+
+	describe("an answer that says yes but isn't a list of hashes", () => {
+		const answer = (body: string) =>
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => new Response(body)),
+			);
+		const OTHER = "0018A45C4D1DEF81644B54AB7F969B88D65:10";
+
+		it.each([
+			["nothing", ""],
+			["blank lines", "\r\n\r\n"],
+			["a sign-in page", "<!doctype html><title>Sign in to Wi-Fi</title>"],
+			["an error in JSON", '{"statusCode":500,"message":"try later"}'],
+			["a list with something else in it", `${OTHER}\r\n<html>`],
+			["a line cut short", `${OTHER}\r\n1E4C9B93F3F0682250B6CF83`],
+		])("counts %s as not checked", async (_what, body) => {
+			answer(body);
+			await expect(checkPasswordBreach("password")).resolves.toBeUndefined();
+		});
+
+		it("believes a list, with or without a line break at its end", async () => {
+			answer(OTHER);
+			await expect(checkPasswordBreach("password")).resolves.toMatchObject({ leaked: false });
+			answer(`${OTHER}\r\n`);
+			await expect(checkPasswordBreach("password")).resolves.toMatchObject({ leaked: false });
+		});
+
+		it("doesn't take a padding line, which counts zero, for a breach", async () => {
+			answer(`${OTHER}\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD8:0`);
+			await expect(checkPasswordBreach("password")).resolves.toMatchObject({ leaked: false });
+		});
+	});
 });
 
 describe("isBreachCheckDue", () => {

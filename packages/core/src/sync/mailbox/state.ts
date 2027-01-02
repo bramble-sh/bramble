@@ -31,6 +31,8 @@ export const MailboxStateSchema = z.object({
 		}),
 	),
 	active: z.boolean(),
+	/** The server this device was last active on: what it was sent and asked for is with that one. */
+	server: z.string().nullable().default(null),
 	/** Ask everyone for a snapshot on the next sync. */
 	catchUp: z.boolean(),
 	/** By sender sigKey. */
@@ -72,6 +74,9 @@ export const MailboxStateSchema = z.object({
 	/** Senders whose messages were refused because the roster didn't hold them, newest last. Once
 	 * it does, each is asked for a snapshot: what it sent was quarantined, not merged. */
 	refused: z.array(SigKeySchema).max(MAX_MEMBERS).default([]),
+	/** No other device is known to use this mailbox: set on joining it, and when the server says
+	 * nobody else does; cleared by anything another one sends. */
+	alone: z.boolean().default(false),
 });
 export type MailboxState = z.infer<typeof MailboxStateSchema>;
 export type SnapshotParts = MailboxState["snapshots"][string];
@@ -118,6 +123,7 @@ export function freshState(random: (n: number) => Uint8Array): MailboxState {
 		posted: {},
 		log: [],
 		active: false,
+		server: null,
 		catchUp: false,
 		senders: {},
 		snapshots: {},
@@ -134,6 +140,7 @@ export function freshState(random: (n: number) => Uint8Array): MailboxState {
 		account: null,
 		addressed: null,
 		refused: [],
+		alone: false,
 	};
 }
 

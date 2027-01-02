@@ -95,13 +95,16 @@ export async function connectApp() {
 			input.dispatchEvent(new Event("input", { bubbles: true }));
 			return true;
 		},
-		readonly() {
-			const input = [...document.querySelectorAll("textarea[readonly]")].find((i) => i.offsetParent);
-			if (input) return input.value;
-			const show = [...document.querySelectorAll("button[aria-expanded=false]")].find(
-				(b) => b.offsetParent && /^Show full code/.test(b.textContent.trim()),
-			);
-			show?.click();
+		// What Copy full code copies, under Need help? on an open invite: null until it is there.
+		fullCode() {
+			if (window.__copied) return window.__copied;
+			if (!this.find("^Copy full code$")) {
+				const help = this.find("^Need help\\\\?$");
+				if (help?.getAttribute("aria-expanded") === "false") help.click();
+				return null;
+			}
+			navigator.clipboard.writeText = async (text) => { window.__copied = text; };
+			this.click("^Copy full code$");
 			return null;
 		},
 		shortCode() {
@@ -144,16 +147,32 @@ export async function launchExtension(extension) {
 
 /** The short code on an extension page's open invite. */
 export async function shortCode(page) {
+	await page.getByRole("button", { name: "Computer", exact: true }).click();
 	const field = page.getByRole("textbox", { name: "Short code" });
 	await field.waitFor();
 	return field.textContent();
 }
 
-/** The full pairing code on an extension page's open invite, opening "Show full code" first. */
+/** The full pairing code on an extension page's open invite: what Copy full code copies, under Need
+ * help? on the Computer tab. */
 export async function fullCode(page) {
-	const field = page.locator("textarea[readonly]");
-	const show = page.getByRole("button", { name: /Show full code/i });
-	await field.or(show).first().waitFor();
-	if ((await show.isVisible()) && (await show.getAttribute("aria-expanded")) !== "true") await show.click();
-	return field.inputValue();
+	await page.getByRole("button", { name: "Computer", exact: true }).click();
+	await page.getByRole("button", { name: "Need help?" }).click();
+	await page.evaluate(() => {
+		navigator.clipboard.writeText = async (text) => {
+			window.__copied = text;
+		};
+	});
+	await page.getByRole("button", { name: "Copy full code" }).click();
+	return (await page.waitForFunction(() => window.__copied)).jsonValue();
+}
+
+/** A vault on an extension page at its setup screen. */
+export async function createVault(page, password) {
+	await page.getByRole("button", { name: /^Create a new vault/ }).click();
+	const pw = page.locator('input[type="password"]');
+	await pw.nth(0).fill(password);
+	await pw.nth(1).fill(password);
+	await page.getByRole("button", { name: "Create vault" }).click();
+	await page.getByRole("button", { name: /I've saved it/i }).click();
 }

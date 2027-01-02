@@ -1,12 +1,17 @@
 ---
-version: 0.30.0
+version: 0.31.0
 ---
 
-Cloud backups can now run on their own after you save something.
+Adding a device is simpler, and one security key works on all of them.
 
-- Turn on Back up after each save for a cloud backup, and changes go up at most every 15 minutes.
-- Import from NordPass, and import files of up to 200 MB.
-- Copies of attachments you opened are deleted when Bramble quits, not only when it locks.
-- Fastmail can name each masked email after its login.
-- The vault's sync line opens the sync log.
+- Adding a device is simpler: choose Phone or Computer, then follow three steps.
+- A security key you add on one device now unlocks your vault on all your synced devices.
+- Choose where Bramble offers a login, for each of its websites.
+- When you remove a device someone else used, Bramble now helps you change the vault's key and master password.
+- Backups no longer stop after you change a vault's key with Rotate secret or Pair again. If yours did, Settings → Backups now asks for the backup's credentials again.
+- Press Ctrl+S (Cmd+S on a Mac) to save an item, and Ctrl+L (Cmd+L on a Mac) to lock the vault.
+- On Windows, Brave now links to the Bramble desktop app even if Chrome isn't installed.
+- Brave Origin now links to the Bramble desktop app on Linux and Windows.
+- On Ubuntu, what you copy in Bramble now pastes into Chrome and Brave again.
+- On Mac and Linux, you can leave the PIN empty for a security key with a fingerprint reader.
 - Various fixes and UI improvements.

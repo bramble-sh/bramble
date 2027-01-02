@@ -4,11 +4,11 @@
 // cannot decrypt anything without the vault's key.
 //
 // Almost everything here is pinning of one kind or another, and all of it descends from issue
-// #27: one process-global VEK plus several vaults means a merge that reads one vault and writes
-// another produces a file whose slots wrap a key that cannot open it. Neither the master password
-// nor the recovery code recovers from that. So a session is bound to a single vault id for its
-// whole life, merges are serialised, and a merge that outlives its session is dropped rather than
-// written.
+// #27: a merge that reads one vault and writes another, or seals under another's key, produces a
+// file whose slots wrap a key that cannot open it. Neither the master password nor the recovery code
+// recovers from that. So a session is bound to a single vault id for its whole life, and to that
+// vault's key where the app keeps one per vault, merges are serialised, and a merge that outlives its
+// session is dropped rather than written.
 
 import type { CryptoAdapter } from "../../adapters/crypto";
 import type { SlotMarkAdapter } from "../../adapters/slot-marks";
@@ -77,10 +77,12 @@ export interface RosterHostDeps {
 	activeVaultId?(): Promise<string | undefined>;
 	/** The lock state sync follows: the vault's own, or a sync gate's (sync-gate.ts). */
 	onVaultStateChange(cb: (locked: boolean) => void): () => void;
+	/** One vault closed while others stay open, for an app that keeps several open. */
+	onVaultClosed?(cb: (vaultId: string) => void): () => void;
 	/** The lock state sync follows now; the vault's own when left out. */
 	isLocked?(): Promise<boolean>;
-	/** Refresh the open vault's list after a merge changed it. */
-	notifyExternalChange(): void;
+	/** Refresh the vault's list, where it's on screen, after a merge changed it. */
+	notifyExternalChange(vaultId: string): void;
 	bus: Pick<SyncBus, "report" | "emit">;
 	/** On every unlock, before sync starts. */
 	onUnlocked?(): void;
@@ -99,9 +101,14 @@ export interface RosterHostDeps {
 export type RosterHost = ReturnType<typeof createRosterHost>;
 
 export function createRosterHost(deps: RosterHostDeps) {
-	const { storage, crypto, slotMarks, bus } = deps;
+	const { storage, slotMarks, bus } = deps;
+	/** The vault's own crypto: another may be the one on screen. */
+	const cryptoFor = (vaultId: string) => deps.crypto.withVault?.(vaultId) ?? deps.crypto;
 	/** Locked for sync: the vault, or the gate it follows (the other app syncs). */
-	const isLocked = async () => (await crypto.isLocked()) || ((await deps.isLocked?.()) ?? false);
+	const isLocked = async (vaultId: string | undefined) =>
+		vaultId === undefined ||
+		(await cryptoFor(vaultId).isLocked()) ||
+		((await deps.isLocked?.()) ?? false);
 	const { report, emit } = bus;
 
 	/**
@@ -182,7 +189,7 @@ export function createRosterHost(deps: RosterHostDeps) {
 			writeVaultBlob: async (blob) => storage.writeVaultBlob(blob, vaultId),
 		};
 		return createEntriesBlobStore({
-			crypto,
+			crypto: cryptoFor(vaultId),
 			storage: pinned,
 			// A merge never seals new entries into a file whose unlock methods were put back.
 			readDecodedBlob: async () => {
@@ -190,9 +197,6 @@ export function createRosterHost(deps: RosterHostDeps) {
 				await checkSlotMark(slotMarks, vaultId, blob);
 				return { blob };
 			},
-			// The backstop behind the pinning above: merges are the one writer that can be holding a
-			// key belonging to a different vault, because the VEK is process-global.
-			verifyVekBeforeWrite: true,
 		});
 	}
 
@@ -203,7 +207,7 @@ export function createRosterHost(deps: RosterHostDeps) {
 	let rosterSessions: MeshSession[] = [];
 	/** Attachment bytes, beside entry sync, bound to the same vault as the sessions. */
 	let blobSession: BlobSyncSession | null = null;
-	/** The vault the live sessions sync. Null when nothing is running. */
+	/** The vault the live sessions sync, or a start last looked at. Null once stopped. */
 	let sessionVaultId: string | null = null;
 
 	// The attachment rows ask why a file hasn't arrived; only this vault's session can say.
@@ -223,10 +227,15 @@ export function createRosterHost(deps: RosterHostDeps) {
 	const lastSyncStampAt = new Map<string, number>();
 
 	async function startRoster(): Promise<void> {
-		// Behind a sync gate, a start that comes another way (a join just finished) waits for it.
-		if (deps.isLocked && (await deps.isLocked())) return;
 		const vaultId = await activeVaultId();
 		if (!vaultId) return;
+		// Named before the check, so a close that comes after it moves the generation on.
+		sessionVaultId = vaultId;
+		const gen = sessionGen;
+		// Where several can be open, another may be the one that opened. Behind a sync gate, a start that
+		// comes another way (a join just finished) waits for it.
+		if (await deps.crypto.withVault?.(vaultId).isLocked()) return;
+		if (await deps.isLocked?.()) return;
 		const groupMetaKey = syncKeyFor(GROUP_KEY, vaultId);
 		const group = await storage.getMeta<GroupConfig>(groupMetaKey);
 		if (!group?.groupKey) return; // not enrolled in a group yet
@@ -236,6 +245,8 @@ export function createRosterHost(deps: RosterHostDeps) {
 		const relay = relayOrDefault(await storage.getMeta<string>(RELAY_KEY));
 		const iceUrl = (await storage.getMeta<string>(ICE_KEY)) ?? "";
 		const syncCrypto = await deps.syncCrypto();
+		// The vault closed, or the app moved to another, since this began.
+		if (gen !== sessionGen) return;
 
 		for (const session of rosterSessions) session.stop();
 		rosterSessions = [];
@@ -244,9 +255,7 @@ export function createRosterHost(deps: RosterHostDeps) {
 		// Everything below is pinned to THIS vaultId for the life of the session. A retarget stops
 		// the session and bumps the gen rather than letting a running one follow the active vault.
 		const blobStore = makeBlobStore(vaultId);
-		const gen = sessionGen;
 		const rejected = refusedFor(vaultId);
-		sessionVaultId = vaultId;
 
 		const common = {
 			relayUrl: relay,
@@ -279,29 +288,30 @@ export function createRosterHost(deps: RosterHostDeps) {
 			isDeclined: (publicKey) => admission.isDeclined(publicKey),
 			hearingLog: admission.hearingLog,
 			fetchLocalPayload: async () => encodeEntriesPayload(await blobStore.readEntriesPayload()),
+			// None while locked: a session that outlived the lock still fails, on opening the vault.
+			fetchLocalSeal: async () =>
+				(await isLocked(vaultId)) ? null : ((await storage.readVaultSeal?.(vaultId)) ?? null),
 			pushRemotePayload: async (json) => {
 				// Queue behind any merge already running: applyRemotePayload is a read-modify-write
 				// of the whole blob, so two in parallel would race and the loser's edits vanish.
 				await queueApply(async () => {
 					// This merge's session was torn down or retargeted while it waited. Its blobStore
-					// still points at the old vault and the global VEK may now be another vault's, so
-					// writing here is precisely the corruption described at the top of this file.
-					// Drop it: the peer rebroadcasts, and the new session merges it against the right
-					// vault.
+					// still points at the old vault, and with one key for the process that may now be
+					// another vault's. Drop it: the peer rebroadcasts, and the next session merges it.
 					if (gen !== sessionGen) {
 						report("sync: dropped a merge for a vault we've since left");
 						return;
 					}
 					const port = createVaultSyncPort({
 						store: blobStore,
-						crypto,
+						crypto: cryptoFor(vaultId),
 						witnessRemote: async (stamps) => {
 							const clock = await getClock(vaultId);
 							for (const hlc of stamps) clock.witness(hlc);
 						},
 						// Refresh the open list with the peer's edits, rather than leaving the window
 						// showing entries the file no longer matches.
-						onChanged: deps.notifyExternalChange,
+						onChanged: () => deps.notifyExternalChange(vaultId),
 						onSaves: () => noteSave(storage, vaultId),
 					});
 					await applyRemotePayload(port, decodeEntriesPayload(json), { rejected });
@@ -391,7 +401,7 @@ export function createRosterHost(deps: RosterHostDeps) {
 	 * kept.
 	 */
 	async function restartRosterSync(): Promise<void> {
-		if (await isLocked()) throw new Error("the vault is locked");
+		if (await isLocked(await activeVaultId())) throw new Error("the vault is locked");
 		await starting;
 		stopRosterSync();
 		await maybeStartRosterSync();
@@ -448,12 +458,12 @@ export function createRosterHost(deps: RosterHostDeps) {
 		return {
 			sync: createVaultSyncPort({
 				store,
-				crypto,
+				crypto: cryptoFor(vaultId),
 				witnessRemote: async (stamps) => {
 					const clock = await getClock(vaultId);
 					for (const hlc of stamps) clock.witness(hlc);
 				},
-				onChanged: deps.notifyExternalChange,
+				onChanged: () => deps.notifyExternalChange(vaultId),
 				onSaves: () => noteSave(storage, vaultId),
 			}),
 			readEntries: () => store.readEntriesPayload(),
@@ -503,28 +513,35 @@ export function createRosterHost(deps: RosterHostDeps) {
 	}
 
 	/**
-	 * Tie ongoing sync to the lock state: run while unlocked and enrolled, stop on lock. Call once
-	 * at boot; returns an unsubscribe.
+	 * Tie ongoing sync to the lock state: run while the active vault is unlocked and enrolled, stop
+	 * when it closes. Call once at boot; returns an unsubscribe.
 	 */
 	function initRosterSync(): () => void {
 		const unlocked = () => {
 			deps.onUnlocked?.();
 			void maybeStartRosterSync();
 		};
-		const off = deps.onVaultStateChange((locked) => {
-			if (locked) stopRosterSync();
-			else unlocked();
-		});
+		const offs = [
+			deps.onVaultStateChange((locked) => {
+				if (locked) stopRosterSync();
+				else unlocked();
+			}),
+			deps.onVaultClosed?.((vaultId) => {
+				if (vaultId === sessionVaultId) stopRosterSync();
+			}),
+		];
 		// A host that starts onto a vault already unlocked sees no unlock event: on the desktop the
 		// key lives in the Rust process, which outlives the window, and on Wayland every reopen is
 		// this case, because closing destroys the window.
 		void Promise.resolve()
-			.then(() => isLocked())
+			.then(async () => isLocked(await activeVaultId()))
 			.then((locked) => {
 				if (!locked) unlocked();
 			})
 			.catch(() => {});
-		return off;
+		return () => {
+			for (const off of offs) off?.();
+		};
 	}
 
 	/**

@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
-import { attachmentRow, optionsUrl, popupUrl, unlock } from "../extension/helpers";
+import { attachmentRow, optionsUrl, popupUrl, savedToList, unlock } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -62,6 +64,7 @@ async function addTheFile(ext: Peer & { extensionId: string }): Promise<void> {
 		.first()
 		.fill("hunter2-c0rrect-h0rse");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await popup.getByText("Passport").click();
 	const sources = mkdtempSync(path.join(tmpdir(), "bramble-attach-sync-"));
 	const source = path.join(sources, FILE.name);
@@ -73,8 +76,8 @@ async function addTheFile(ext: Peer & { extensionId: string }): Promise<void> {
 /** Join with the code and approve on the inviter, as a user does with both screens in front. */
 async function join(inviter: Page, joiner: Page, code: string): Promise<void> {
 	await enterCode(joiner, code);
-	await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await inviter.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await inviter.getByRole("button", { name: APPROVE }).click();
 }
 
 test("a file attached in one browser opens in another, and never crosses the relay", async ({
@@ -86,7 +89,6 @@ test("a file attached in one browser opens in another, and never crosses the rel
 	const code = await inviteWithAFile(ext);
 
 	// --- joiner: a second browser with no vault of its own ---
-	// The extension's setup tab opens on the create form; the join flow is a sibling tab.
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
 	await join(ext.page, ext2.page, code);
 
@@ -121,7 +123,7 @@ test("a device without WebRTC gets the entry and not the file, which waits", asy
 	const before = await relayedBytes();
 
 	const code = await inviteWithAFile(ext);
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await join(ext.page, mobile.page, code);
 

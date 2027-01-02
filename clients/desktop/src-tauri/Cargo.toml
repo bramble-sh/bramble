@@ -39,7 +39,7 @@ log = "0.4"
 # uniffi, unlike the extension and mobile. `native` leaves both binding layers off and
 # carries snow/k256 for the sync modules. This is what keeps the VEK in this process
 # rather than in the webview. See docs/desktop-port.md.
-vault-crypto = { path = "../../../packages/core-rust", default-features = false, features = ["native", "scrub"] }
+vault-crypto = { path = "../../../packages/core-rust", default-features = false, features = ["native", "scrub", "totp", "host-match", "vault-rows"] }
 vault-store = { path = "../../../packages/vault-store", features = ["credentials"] }
 # The spotlight window's backdrop blur. CSS backdrop-filter cannot do this: it blurs what is
 # behind an element within the same page, and the desktop behind a transparent window is not
@@ -50,9 +50,6 @@ window-vibrancy = "0.8.0"
 # another app later will (Accessibility), but that is auto-type's problem, not this one.
 tauri-plugin-global-shortcut = "2.3.2"
 sha2 = "0.11.3"
-# 2FA codes for the quick-access panel's copy (src/totp.rs). Both already in the tree.
-hmac = "0.13.0"
-sha1 = "0.11.0"
 getrandom = "0.4.3"
 base64 = "0.23.1"
 # Backup uploads run here, not in the webview: no S3 endpoint or WebDAV server grants CORS to
@@ -141,6 +138,12 @@ open = "5"
 [target.'cfg(unix)'.dev-dependencies]
 plist = "1.10"
 
+# tests/linux_clipboard.rs: the clipboard the plugin writes, and a second X client to paste from it.
+# Both already in the tree via that plugin.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+arboard = { version = "3.6", features = ["wayland-data-control"] }
+x11rb = "0.13"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 # Writing and reading the launch agent's plist. Already in the tree via tauri.
 plist = "1.10"
@@ -156,7 +159,7 @@ security-framework = { version = "3.7", features = ["OSX_10_15"] }
 core-foundation = "0.10"
 objc2 = { version = "0.6.4", features = ["exception"] }
 block2 = "0.6.2"
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSDate", "NSDateFormatter", "NSFormatter", "NSString"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # The browser link's transport. Windows has no unix sockets, so it is a named pipe, and a pipe
@@ -176,6 +179,9 @@ winreg = "0.55"
 # this crate's stop at WebAuthn API 7.
 # System_Registry: waiting on the taskbar's light or dark setting, for the tray (src/lifetime.rs).
 windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "UI_ViewManagement", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_WindowsAndMessaging"] }
+# Clearing the form values WebView2 saved (src/webview_data.rs). Already in the tree via tauri, whose
+# version it has to match.
+webview2-com = "0.39"
 # Building the pipe's DACL. `SecurityDescriptor::deserialize` takes the SDDL string form, and
 # widestring is how interprocess spells the UTF-16 it wants; the version tracks its own.
 widestring = "1"
@@ -198,6 +204,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_RemoteDesktop",
     "Win32_System_SystemInformation",
     "Win32_System_WindowsProgramming",
+    # The end of a screenshot pause, in the user's time format (src/capture_menu.rs).
+    "Win32_Globalization",
+    "Win32_System_Time",
     "Win32_UI_Input_KeyboardAndMouse",
     # ipc::shutdown flushes a pipe before disconnecting it.
     "Win32_Storage_FileSystem",
@@ -247,6 +256,8 @@ update-log-test = []
 # note at the top of that copy's Cargo.toml.
 [patch.crates-io]
 authenticator = { path = "../vendor/authenticator" }
+# Copies paste into Chromium on GNOME; see the note at the top of that copy's Cargo.toml.
+arboard = { path = "../vendor/arboard" }
 
 # Dependencies are optimised even in dev builds. Argon2 is the reason: opening a default
 # KeePassXC database (64 MiB, 106 rounds) costs ~51s unoptimised against ~3s optimised, which

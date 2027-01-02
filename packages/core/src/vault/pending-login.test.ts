@@ -53,6 +53,55 @@ describe("planPendingLogins", () => {
 		expect(out.add[0]!.data.name).toBe("Spotify");
 	});
 
+	it("keeps the website that vouches for the app beside the app", () => {
+		const out = planPendingLogins(
+			[],
+			[
+				pending("a", {
+					name: "Collie",
+					url: "androidapp://im.collie.app",
+					website: "https://collie.im",
+				}),
+			],
+		);
+		expect(out.add[0]!.data.urls).toEqual(["https://collie.im", "androidapp://im.collie.app"]);
+	});
+
+	it("still adds an app's login when only its website has the same one", () => {
+		const entries: Entry[] = [
+			login("e1", { urls: ["https://collie.im/login"], password: "generated-a" }),
+		];
+		const app = { url: "androidapp://im.collie.app", website: "https://collie.im" };
+		expect(planPendingLogins(entries, [pending("a", app)]).add).toHaveLength(1);
+	});
+
+	it.each([
+		["android://AAbb==@im.collie.app", "androidapp://im.collie.app"],
+		["androidapp://im.collie.app", "android://AAbb==@im.collie.app/"],
+	])("adds nothing when the app's login is saved, however the app is written", (url, saved) => {
+		const entries: Entry[] = [login("e1", { urls: [saved], password: "generated-a" })];
+		expect(planPendingLogins(entries, [pending("a", { url })])).toEqual({
+			add: [],
+			update: [],
+			done: ["a"],
+		});
+		const other = pending("a", { url: "android://AAbb==@im.collie.other" });
+		expect(planPendingLogins(entries, [other]).add).toHaveLength(1);
+	});
+
+	it("never drops a record's website for a later one without it", () => {
+		const url = "androidapp://im.collie.app";
+		const out = planPendingLogins(
+			[],
+			[
+				pending("a", { url, website: "https://collie.im" }),
+				pending("b", { url, password: "generated-a" }),
+			],
+		);
+		expect(out.add.map((a) => a.data.urls)).toEqual([["https://collie.im", url]]);
+		expect(out.done).toEqual(["b"]);
+	});
+
 	it("saves a login with no site, named after its username", () => {
 		const out = planPendingLogins([], [pending("a", { name: "  ", url: "" })]);
 		expect(out.add[0]!.data.urls).toEqual([]);

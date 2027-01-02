@@ -69,6 +69,27 @@ describe("parseManifest", () => {
 		).toThrow();
 	});
 
+	it("refuses an address that only starts like one of our releases", () => {
+		const releases = "https://github.com/bramble-sh/bramble/releases/download/";
+		for (const url of [
+			`${releases}../../../../other/app/releases/download/1/b.apk`,
+			`${releases}%2e%2e/%2E%2E/../../other/app/releases/download/1/b.apk`,
+			`${releases}..\\..\\..\\..\\other\\app\\releases\\download\\1\\b.apk`,
+			`${releases}..%2f..%2f..%2f..%2fother/b.apk`,
+			`${releases}1/2/b.apk`,
+			`${releases}b.apk`,
+			`${releases}0.30.0-android/page.html?b.apk`,
+			`${releases}0.30.0-android/page.html#b.apk`,
+			`${APK}?next=c.apk`,
+			"https://github.com@evil.example/bramble-sh/bramble/releases/download/1/b.apk",
+			"https://github.com:444/bramble-sh/bramble/releases/download/1/b.apk",
+			"http://github.com/bramble-sh/bramble/releases/download/1/b.apk",
+			"not an address.apk",
+			undefined,
+		])
+			expect(() => parseManifest("android", { version: "0.30.0", url }), String(url)).toThrow();
+	});
+
 	it("refuses a malformed version", () => {
 		expect(() => parseManifest("ios", { version: "1.2.3.4" })).toThrow();
 		expect(() => parseManifest("ios", null)).toThrow();
@@ -118,5 +139,14 @@ describe("normalizeAppUpdateState", () => {
 		expect(
 			normalizeAppUpdateState({ checkedAt: "x", latest: { version: 1 }, dismissed: "0.30.0" }),
 		).toEqual({ checkedAt: undefined, latest: undefined, dismissed: "0.30.0" });
+	});
+
+	it("keeps a found update only if its address is one the check would take", () => {
+		const kept = (url: string) =>
+			normalizeAppUpdateState({ checkedAt: 1, latest: { version: "0.30.0", url } }).latest?.url;
+		expect(kept(APK)).toBe(APK);
+		expect(kept(APP_STORE_URL)).toBe(APP_STORE_URL);
+		expect(kept("https://evil.example/b.apk")).toBeUndefined();
+		expect(kept(APK.replace("/0.30.0", "/../../../../other/app/0.30.0"))).toBeUndefined();
 	});
 });

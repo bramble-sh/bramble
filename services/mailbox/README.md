@@ -151,9 +151,10 @@ accounts as on the Worker (`src/hosted`), and billing reaches the accounts on a 
 | `ACCOUNT_KEY` (or `_FILE`) | 32 random bytes, base64: keys the hash an account number is stored as. |
 | `ACCOUNTS_TOKEN` (or `_FILE`) | At least 32 of A-Z a-z 0-9 _ -: billing's bearer token for the accounts API. |
 | `ACCOUNTS_PORT` | The accounts API, default 7402, not `PORT`. Reachable from billing's network only; never publish it. |
-| `ACCOUNTS_HOST` | The address the accounts API listens on, default every interface: set it to the address on billing's network. |
+| `ACCOUNTS_HOST` | The address the accounts API listens on, default `127.0.0.1`, this machine alone. For billing on another machine or container, set it to the address on billing's network. |
 | `ACCOUNT_QUOTA_BYTES`, `ACCOUNT_MAX_MAILBOXES` | Per account, default 1 GB and 20. |
 | `ADDRESS_HEADER` | Where the reverse proxy names the requester (its last entry), default `x-forwarded-for`. A request without it is limited by its connection's address. |
+| `TRUST_PROXY` | Who may name it: the reverse proxy's address or network, comma-separated (`172.30.0.2, fd30::/64`). Anyone else is limited by their connection's address. Default: this machine and private networks. If others on those can reach `PORT` without going through the proxy, name the proxy alone. |
 
 `MAILBOX_TOKEN` isn't taken in hosted mode: accounts decide who may open a mailbox.
 

@@ -1,10 +1,15 @@
 ---
-version: 0.43.0
+version: 0.44.0
 ---
 
-I backup su cloud ora possono partire da soli dopo un salvataggio, e le esportazioni si salvano direttamente sul telefono.
+Aggiungere un dispositivo è più semplice e una chiave di sicurezza funziona su tutti.
 
-- Attivi «Eseguire il backup dopo ogni salvataggio» per un backup su cloud, e le modifiche vengono caricate al massimo ogni 15 minuti.
-- Le esportazioni, i backup e il codice di emergenza aprono la finestra di salvataggio di Android, così può scegliere qualsiasi cartella.
-- Salvare un file sopra uno più lungo ora lo sostituisce completamente.
+- Aggiungere un dispositivo è più semplice: scelga Telefono o Computer, quindi segua tre passaggi.
+- Una chiave di sicurezza che aggiunge su un dispositivo ora sblocca la sua cassaforte su tutti i dispositivi sincronizzati.
+- Scelga dove Bramble propone un accesso, per ciascuno dei suoi siti web.
+- Quando rimuove un dispositivo usato da un'altra persona, Bramble ora la aiuta a cambiare la chiave della cassaforte e la password principale.
+- I backup non si interrompono più dopo aver cambiato la chiave di una cassaforte con «Ruotare segreto» o «Abbinare di nuovo». Se il suo si è interrotto, Impostazioni → Backup ora chiede di nuovo le credenziali del backup.
+- Le app collegate hanno una sezione dedicata in un accesso, con l'icona e il nome di ogni app. Tocchi una per aprirla.
+- Gli accessi e le chiavi di accesso funzionano ora in Firefox Nightly, Titanium e in molti altri browser.
+- Con «Fino alla chiusura dell'app», ora il riempimento automatico si blocca insieme all'app. Anche il riavvio del telefono lo blocca, qualsiasi sia il timeout.
 - Diverse correzioni e miglioramenti dell'interfaccia.

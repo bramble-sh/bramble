@@ -6,9 +6,11 @@
 //   pnpm run build:windows --arm64      the other architecture, cross-compiled
 //   pnpm run build:windows --ci-start   dispatch the GitHub build + signing, do not wait
 //   pnpm run build:windows --ci-collect wait for it, download the signed installer, sign it here
+//   node scripts/build-windows.ts --ci-wait     only wait for the run in WINDOWS_RUN (desktop-release.yml)
 //   node scripts/build-windows.ts --container   the release build, unsigned, in Docker (sign-windows.yml)
+//     --compiled <dir>   pack what an earlier one compiled (it leaves compiled/), not compile again
 //     --sign-collect     also put every file inside the installer that needs signing in to-sign/
-//     --sign-from <dir>  swap in signed copies from <dir>: files, or a published installer
+//     --sign-from <dir>  swap in the signed copies in <dir>
 //     --sign-lenient     keep a file <dir> has no signed copy of, instead of failing
 //
 // Two routes because the release build and the iteration build want opposite things.
@@ -29,19 +31,13 @@
 // describes a file that no longer exists and every Windows update fails.
 
 import { execFileSync } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compileEnv, copyBuildTree } from "./build-tree.ts";
 import { signingKey } from "./desktop-signing-key.ts";
+import { waitForRun } from "./release-watch.ts";
+import { throwawayUpdaterKey } from "./throwaway-updater-key.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CONF = "clients/desktop/src-tauri/tauri.conf.json";
@@ -56,14 +52,23 @@ const argv = process.argv.slice(2);
 const unsigned = argv.includes("--unsigned");
 const ciStart = argv.includes("--ci-start");
 const ciCollect = argv.includes("--ci-collect");
+const ciWait = argv.includes("--ci-wait");
 const container = argv.includes("--container");
 const triple = argv.includes("--arm64") ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
-const signFromAt = argv.indexOf("--sign-from");
-const signFrom = signFromAt === -1 ? undefined : argv[signFromAt + 1];
-if (signFromAt !== -1 && (!signFrom || signFrom.startsWith("--")))
-	fail("build-windows: --sign-from needs a directory");
 const signCollect = argv.includes("--sign-collect");
 const signLenient = argv.includes("--sign-lenient");
+const values = new Set<number>();
+const directory = (flag: string): string | undefined => {
+	const at = argv.indexOf(flag);
+	if (at === -1) return undefined;
+	const dir = argv[at + 1];
+	if (!dir || dir.startsWith("--")) return fail(`build-windows: ${flag} needs a directory`);
+	if (!existsSync(dir)) return fail(`build-windows: ${dir} does not exist`);
+	values.add(at + 1);
+	return resolve(dir);
+};
+const signFrom = directory("--sign-from");
+const compiled = directory("--compiled");
 const forwarded = argv.filter(
 	(a, i) =>
 		![
@@ -71,11 +76,13 @@ const forwarded = argv.filter(
 			"--arm64",
 			"--ci-start",
 			"--ci-collect",
+			"--ci-wait",
 			"--container",
+			"--compiled",
 			"--sign-collect",
 			"--sign-from",
 			"--sign-lenient",
-		].includes(a) && i !== signFromAt + 1,
+		].includes(a) && !values.has(i),
 );
 
 /** Where both routes put the installer, so everything downstream reads one path. */
@@ -139,7 +146,11 @@ function ciStartBuild(): void {
 	// Recorded before dispatching. A run created before this instant is somebody else's.
 	const since = new Date(Date.now() - 5_000).toISOString();
 	console.log(`build-windows: dispatching ${WORKFLOW} for ${v} on ${branch}…`);
-	execFileSync("gh", ["workflow", "run", WORKFLOW, "-f", `version=${v}`, "--ref", branch], {
+	// The run's title names the desktop release it belongs to, so an approval can tell.
+	const desktopRun = process.env.GITHUB_WORKFLOW === "Desktop release" && process.env.GITHUB_RUN_ID;
+	const inputs = [`version=${v}`, ...(desktopRun ? [`desktop_run=${desktopRun}`] : [])];
+	const fields = inputs.flatMap((input) => ["-f", input]);
+	execFileSync("gh", ["workflow", "run", WORKFLOW, ...fields, "--ref", branch], {
 		cwd: ROOT,
 		stdio: "inherit",
 	});
@@ -179,6 +190,29 @@ function ciStartBuild(): void {
 	);
 }
 
+/** Wait for the run to build and sign, however long its approvals take. */
+function waitForWindows(runId: string): void {
+	const url = `https://github.com/bramble-sh/bramble/actions/runs/${runId}`;
+	console.log(
+		`build-windows: waiting on ${url} to build and sign…\n` +
+			"  Approve each signing round there. With SignPath, approve its newest signing request too.",
+	);
+	// Once a minute: a workflow token gets 1,000 requests an hour.
+	const conclusion = waitForRun(
+		{ repo: "bramble-sh/bramble", runId },
+		{
+			gh: (args) => execFileSync("gh", args, { cwd: ROOT, encoding: "utf8" }),
+			sleep: (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+			log: (line) => console.log(line),
+		},
+	);
+	if (conclusion !== "success")
+		fail(
+			`build-windows: run ${runId} ended ${conclusion}; nothing was published.\n  ${url}\n` +
+				"  Re-run its failed jobs, then this one.",
+		);
+}
+
 /** Wait for the dispatched run, bring the signed installer back, and sign it for the updater. */
 function ciCollectBuild(): void {
 	if (!has("gh")) fail("build-windows: the GitHub CLI is required for --ci-collect");
@@ -186,23 +220,7 @@ function ciCollectBuild(): void {
 		fail("build-windows: no dispatched run recorded; run --ci-start first");
 	const runId = readFileSync(RUN_ID_FILE, "utf8").trim();
 
-	const runUrl = `https://github.com/bramble-sh/bramble/actions/runs/${runId}`;
-	console.log(
-		`build-windows: waiting on ${runUrl} to build and sign…\n` +
-			"  With SignPath as the signer, approve the newest signing request there once it is built.",
-	);
-	try {
-		// Once a minute: a workflow token gets 1,000 requests an hour.
-		execFileSync("gh", ["run", "watch", runId, "--exit-status", "--interval", "60"], {
-			cwd: ROOT,
-			stdio: "inherit",
-		});
-	} catch {
-		fail(
-			`build-windows: run ${runId} did not succeed.\n` +
-				`  https://github.com/bramble-sh/bramble/actions/runs/${runId}`,
-		);
-	}
+	waitForWindows(runId);
 
 	// Into the same directory the cross-compiled build writes, so release.ts and
 	// release-desktop.mjs read one path whichever route produced the installer.
@@ -291,33 +309,6 @@ function checkToolchain(): void {
 		fail(`build-windows: missing cross toolchain. Run:\n  ${missing.join("\n  ")}`);
 }
 
-/** A key for this build only, so iterating does not wait on a YubiKey touch. */
-function throwawayKey(): string {
-	const tmp = mkdtempSync(join(tmpdir(), "bramble-windows-key-"));
-	try {
-		const path = join(tmp, "throwaway.key");
-		execFileSync(
-			"pnpm",
-			[
-				"--filter",
-				"@vault/platform-desktop",
-				"exec",
-				"tauri",
-				"signer",
-				"generate",
-				"-w",
-				path,
-				"-p",
-				"",
-			],
-			{ cwd: ROOT, stdio: "ignore" },
-		);
-		return readFileSync(path, "utf8");
-	} finally {
-		rmSync(tmp, { recursive: true, force: true });
-	}
-}
-
 function crossBuild(): void {
 	// Before the toolchain check, so someone who meant to cut a release is told that rather than
 	// being sent to install a compiler they do not need.
@@ -349,11 +340,11 @@ function crossBuild(): void {
 			cwd: ROOT,
 			stdio: "inherit",
 			env: {
-				...process.env,
+				...compileEnv(ROOT, process.env),
 				// Read by stage-proxy, which runs as Tauri's beforeBuildCommand and is given no
 				// arguments of its own. Without it the host's proxy ships as a Mach-O named .exe.
 				BRAMBLE_TARGET: triple,
-				TAURI_SIGNING_PRIVATE_KEY: throwawayKey(),
+				TAURI_SIGNING_PRIVATE_KEY: throwawayUpdaterKey(ROOT),
 				TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "",
 			},
 		},
@@ -369,13 +360,11 @@ function crossBuild(): void {
  * The release build: cross-compiled in clients/desktop/docker/windows-build.Dockerfile, so anyone
  * with Docker gets the same installer from the same commit (docs/reproducible-builds.md). Its own
  * signature comes after: sign-windows.yml signs it on a Windows runner, and the files inside it in
- * rounds before that, which --sign-collect and --sign-from hand across. linux/arm64 whatever the
- * host, as the image says.
+ * rounds before that, which --sign-collect and --sign-from hand across. Only the first round
+ * compiles; --compiled hands that on. linux/arm64 whatever the host, as the image says.
  */
 function containerBuild(): void {
 	if (triple !== "x86_64-pc-windows-msvc") fail("build-windows: --container builds x64 only");
-	const signed = signFrom ? resolve(signFrom) : undefined;
-	if (signed && !existsSync(signed)) fail(`build-windows: ${signFrom} does not exist`);
 	const image = "bramble-windows-build";
 	const platform = ["--platform", "linux/arm64"];
 	const docker = "clients/desktop/docker";
@@ -389,6 +378,9 @@ function containerBuild(): void {
 	);
 	const out = join(ROOT, BUNDLE);
 	mkdirSync(out, { recursive: true });
+	const source = join(ROOT, "clients/desktop/src-tauri/target/.windows-source");
+	copyBuildTree(ROOT, source);
+	process.once("exit", () => rmSync(source, { recursive: true, force: true }));
 	// The commit's time, or the caller's (a check of a release, which builds a tree with no .git).
 	const epoch = process.env.SOURCE_DATE_EPOCH ?? capture("git", ["log", "-1", "--format=%ct"]);
 	execFileSync(
@@ -403,9 +395,10 @@ function containerBuild(): void {
 			`SOURCE_DATE_EPOCH=${epoch}`,
 			...(signCollect ? ["-e", "BRAMBLE_SIGN_COLLECT=1"] : []),
 			...(signLenient ? ["-e", "BRAMBLE_SIGN_LENIENT=1"] : []),
-			...(signed ? ["-v", `${signed}:/signed:ro`] : []),
+			...(signFrom ? ["-v", `${signFrom}:/signed:ro`] : []),
+			...(compiled ? ["-v", `${compiled}:/compiled:ro`] : []),
 			"-v",
-			`${ROOT}:/src:ro`,
+			`${source}:/src:ro`,
 			"-v",
 			`${process.env.BRAMBLE_WINDOWS_WORK ?? "bramble-windows-workspace"}:/work`,
 			"-v",
@@ -423,4 +416,5 @@ function containerBuild(): void {
 if (container) containerBuild();
 else if (ciStart) ciStartBuild();
 else if (ciCollect) ciCollectBuild();
+else if (ciWait) waitForWindows(process.env.WINDOWS_RUN || fail("build-windows: no WINDOWS_RUN"));
 else crossBuild();

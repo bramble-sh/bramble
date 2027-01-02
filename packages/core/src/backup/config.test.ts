@@ -13,6 +13,7 @@ import {
 	isBackupTargetsKey,
 	migrateBackupTargetsToVaults,
 	normalizeS3,
+	sendsInTheClear,
 	targetPrefixFor,
 	toProviderConfig,
 } from "./config";
@@ -252,6 +253,43 @@ describe("normalizeS3", () => {
 	});
 });
 
+describe("sendsInTheClear", () => {
+	const dav = (serverUrl: string) => sendsInTheClear({ provider: "webdav", serverUrl });
+
+	it.each([
+		"http://nas.local:5005/dav",
+		"HTTP://192.168.1.4/",
+		"http:nas.local/dav",
+		"http:\\\\nas.local\\dav",
+		"http://127.0.0.1.example.com/",
+		"http://localhost.example.com/",
+		"http://127.0.0.1@nas.local/",
+	])("is true for %s", (address) => {
+		expect(dav(address)).toBe(true);
+	});
+
+	it.each([
+		"https://nas.local/dav",
+		"http://localhost:8080/dav",
+		"http://LOCALHOST/",
+		"http://127.0.0.1:1900/",
+		"http://127.9.8.7/",
+		"http://[::1]:8080/",
+	])("is false for %s, which is encrypted or stays on this device", (address) => {
+		expect(dav(address)).toBe(false);
+	});
+
+	it("is false for an address nothing can be sent to", () => {
+		expect(dav("nas.local/dav")).toBe(false);
+		expect(dav("")).toBe(false);
+	});
+
+	it("reads an S3 target's endpoint, and never Dropbox or Google Drive", () => {
+		expect(sendsInTheClear({ provider: "s3", endpoint: "http://nas.local:9000" })).toBe(true);
+		expect(sendsInTheClear({ provider: "dropbox" })).toBe(false);
+	});
+});
+
 describe("applyBackupOutcomes and the failure counter", () => {
 	const NOW = 1_700_000_000_000;
 	const base = { ...TARGET, id: "t1" } as BackupTargetConfig;
@@ -297,6 +335,19 @@ describe("applyBackupOutcomes and the failure counter", () => {
 	// nothing is wrong with it, and backing it off would delay the run it is waiting for.
 	it("a skip is not a failure", () => {
 		expect(applyBackupOutcomes([base], new Map(), NOW)[0]?.failures).toBeUndefined();
+	});
+});
+
+describe("applySignIn", () => {
+	it("ends the wait after failures, so a reconnected account backs up now", () => {
+		const failed = { lastError: "backup/foreign-creds", failures: 9, failedAt: 5 };
+		const dead: BackupTargetConfig = { ...TARGET, provider: "dropbox", ...failed };
+		const creds = { iv: "n", ciphertext: "n" };
+		const [t] = applySignIn([dead], "t1", { provider: "dropbox", account: "me", creds });
+		expect(t).toMatchObject({ creds, account: "me" });
+		for (const key of ["lastError", "failures", "failedAt"] as const) {
+			expect(t?.[key]).toBeUndefined();
+		}
 	});
 });
 

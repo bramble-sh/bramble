@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { IdCard } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useFormContext } from "react-hook-form";
 import type { IdentityEntryData } from "../../hooks/useVault";
 import { formatAddress } from "../../identity/address-format";
@@ -101,11 +101,17 @@ function regionChoices(
 	return stored.trim() && !own ? [{ value: stored, label: stored }, ...choices] : choices;
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
+
 /** Blank means absent; anything else is kept, trimmed. */
 const opt = (value: string | undefined) => value?.trim() || undefined;
 
 function IdentityFields() {
-	const { register, watch } = useFormContext<IdentityFormValues>();
+	const {
+		register,
+		watch,
+		formState: { errors },
+	} = useFormContext<IdentityFormValues>();
 	const { t, i18n: lingui } = useLingui();
 	const country = watch("country") ?? "";
 	const region = watch("region") ?? "";
@@ -117,6 +123,11 @@ function IdentityFields() {
 			),
 		[lingui.locale],
 	);
+	const birthdayBox = useRef<HTMLInputElement>(null);
+	const birthday = register("birthday", {
+		// Half a date reads as empty, and would save as none.
+		validate: () => !birthdayBox.current?.validity?.badInput || t`Enter the day, month and year`,
+	});
 	// A country an import couldn't resolve stays selectable as written, so a save keeps it.
 	const unresolved = country && !countryByCode(country) ? country : "";
 
@@ -133,7 +144,16 @@ function IdentityFields() {
 				<TextField label={t`Middle name`} type="text" autoComplete="off" {...register("middle")} />
 				<TextField label={t`Last name`} type="text" autoComplete="off" {...register("last")} />
 			</div>
-			<TextField label={t`Email`} type="email" autoComplete="off" {...register("email")} />
+			<TextField
+				label={t`Email`}
+				type="email"
+				autoComplete="off"
+				error={errors.email?.message}
+				{...register("email", {
+					validate: (v) =>
+						!v?.trim() || EMAIL.test(v.trim()) || t`Enter an email, like name@example.com`,
+				})}
+			/>
 			<TextField label={t`Phone`} type="tel" autoComplete="off" {...register("phone")} />
 			<TextField label={t`Company`} type="text" autoComplete="off" {...register("company")} />
 			<SelectField label={t`Country or region`} {...register("country")}>
@@ -172,7 +192,17 @@ function IdentityFields() {
 					{...register("postalCode")}
 				/>
 			</div>
-			<TextField label={t`Birthday`} type="date" autoComplete="off" {...register("birthday")} />
+			<TextField
+				label={t`Birthday`}
+				type="date"
+				autoComplete="off"
+				error={errors.birthday?.message}
+				{...birthday}
+				ref={(el) => {
+					birthday.ref(el);
+					birthdayBox.current = el;
+				}}
+			/>
 			<NotesField label={t`Notes (optional)`} rows={2} autoGrow {...register("notes")} />
 		</>
 	);

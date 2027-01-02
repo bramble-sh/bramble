@@ -19,7 +19,7 @@ test.skip(
 	process.platform !== "darwin",
 	"macOS only: the desktop app's keychain is isolated with macOS tools",
 );
-test.use({ ownApp: true });
+test.use({ ownApp: "rotate-secret" });
 
 /** Settings > Security > Rotate secret in the desktop window. */
 async function desktopRotate(): Promise<void> {

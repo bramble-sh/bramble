@@ -18,3 +18,9 @@ FEATURES
 
 PRIVACY
 Bramble is free and open source (GPLv3) and has no telemetry. You don't need an account, all encryption happens on your device, and only your devices can read your vault. The one request Bramble makes on its own is a daily check for updates, which you can turn off in Settings.
+
+SUBSCRIPTION
+The mailbox is an optional subscription, for 6 months or 1 year, that renews automatically until you cancel. Everything else in the app is free.
+
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://bramble.sh/privacy

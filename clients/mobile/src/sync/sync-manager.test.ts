@@ -147,7 +147,8 @@ vi.mock("../adapters/crypto", () => ({
 }));
 
 vi.mock("../adapters/vault-session", () => ({
-	notifyExternalChange: () => {},
+	changed: () => {},
+	onVaultClosed: () => () => {},
 	onVaultStateChange: (cb: (locked: boolean) => void) => {
 		h.stateListener = cb;
 		return () => {};

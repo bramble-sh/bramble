@@ -17,11 +17,13 @@ export function connectViewPort(): void {
 	try {
 		port = api.runtime.connect({ name: VIEW_PORT });
 		if (finished) port.postMessage(VIEW_FINISHED);
+		const connectedAt = Date.now();
 		port.onDisconnect.addListener(() => {
 			// Fires when the SW recycles while this view is still open (a real page close
-			// destroys this context first, so it never runs then). Reconnect after a beat
-			// so a momentarily-unavailable runtime doesn't spin in a tight loop.
-			setTimeout(connectViewPort, 500);
+			// destroys this context first, so it never runs then). Reconnect at once, since the
+			// background can't hear this view close until then; but after a beat if the port didn't
+			// last, so a momentarily-unavailable runtime doesn't spin in a tight loop.
+			setTimeout(connectViewPort, Date.now() - connectedAt < 1_000 ? 500 : 0);
 		});
 	} catch {
 		// No runtime (e.g. a non-extension context): nothing to hold open.

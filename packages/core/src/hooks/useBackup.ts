@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TRANSFER_INTERRUPTED } from "../adapters/http";
-import { createTarget, runBackup, signingTransport } from "../backup";
+import { type BackupTarget, createTarget, runBackup, signingTransport } from "../backup";
 import { planBackup } from "../backup/archive";
 import {
 	applyBackupOutcomes,
@@ -28,8 +28,14 @@ import {
 } from "../backup/config";
 import type { OAuthProviderId } from "../backup/oauth";
 import { noteSave } from "../backup/on-save";
-import type { SnapshotRecord } from "../backup/orchestrator";
+import { removeSnapshots, type SnapshotRecord } from "../backup/orchestrator";
+import { changeTargets } from "../backup/target-list";
+import { backupProtection } from "../backup/two-factor";
 import { usePlatform } from "../context/PlatformContext";
+import { errorMessage } from "../util/error-message";
+import { withVaultWriteLock } from "../vault/write-lock";
+import { useSaveWait } from "./useSaveWait";
+import { useVaultCrypto } from "./useVaultCrypto";
 import { useVaultRegistry } from "./useVaultRegistry";
 
 export interface SaveTargetInput {
@@ -54,6 +60,14 @@ const nameOf = (input: SaveTargetInput) => input.name?.trim() || undefined;
 // authenticates, so nothing reads these. toProviderConfig still needs the shape.
 const EMPTY_SECRETS = { username: "", password: "" } as const;
 
+/** The target wouldn't delete `left` backups, as with a key that isn't allowed to. */
+export class BackupsNotDeletedError extends Error {
+	constructor(readonly left: number) {
+		super(`${left} backups weren't deleted`);
+		this.name = "BackupsNotDeletedError";
+	}
+}
+
 /**
  * Manual cloud backup across the active vault's device-local targets, each with credentials
  * VEK-wrapped. Targets belong to one vault (`backup.targets:<vaultId>`), so configuring a
@@ -62,7 +76,10 @@ const EMPTY_SECRETS = { username: "", password: "" } as const;
  * reaches any provider via host permissions. See docs/cloud-storage-backups.md.
  */
 export function useBackup() {
-	const { storage, crypto, shell, backupCreds, http, backupActivity, files } = usePlatform();
+	const { storage, shell, backupCreds, backupSlotKeys, http, backupActivity, files } =
+		usePlatform();
+	const crypto = useVaultCrypto();
+	const saveWait = useSaveWait();
 	// Targets, credentials and snapshots all belong to the vault the user is currently in.
 	const { activeId, vaults, defaultVaultId, ready } = useVaultRegistry();
 	const vaultId = activeId ?? vaults[0]?.id;
@@ -118,11 +135,10 @@ export function useBackup() {
 		void reload();
 	}, [reload]);
 
-	const persist = useCallback(
-		async (next: BackupTargetConfig[]) => {
-			if (!vaultId) return;
-			await storage.setMeta(backupTargetsKeyFor(vaultId), next);
-			setTargets(next);
+	/** Change the list as it is stored, which can be newer than the one shown. */
+	const change = useCallback(
+		async (to: (latest: BackupTargetConfig[]) => BackupTargetConfig[]) => {
+			if (vaultId) setTargets(await changeTargets(storage, vaultId, to));
 		},
 		[storage, vaultId],
 	);
@@ -157,22 +173,26 @@ export function useBackup() {
 						);
 						if (legacy) continue;
 						await backupCreds.save(vaultId, t.id, secrets, origin);
-						moved.set(t.id, { wrap: "os" });
+						moved.set(t.id, t.creds);
 					} catch {
 						// A credential that will not unwrap (wrapped under another vault's key, from
 						// the device-global era), or not for this address, stays where it is.
 					}
 				}
 				if (moved.size > 0) {
-					await persist(
-						targets.map((t) => (moved.has(t.id) ? { ...t, creds: moved.get(t.id)! } : t)),
+					await change((latest) =>
+						latest.map((t) =>
+							JSON.stringify(moved.get(t.id)) === JSON.stringify(t.creds)
+								? { ...t, creds: { wrap: "os" } }
+								: t,
+						),
 					);
 				}
 			} finally {
 				upgrading.current = false;
 			}
 		})();
-	}, [unattended, backupCreds, vaultId, targets, crypto, persist]);
+	}, [unattended, backupCreds, vaultId, targets, crypto, change]);
 
 	// Live-refresh when a background scheduled backup rewrites the targets (status/lastError),
 	// so an open Settings page reflects it without a reopen. No-op where unsupported (mobile).
@@ -207,11 +227,19 @@ export function useBackup() {
 		[crypto, backupCreds, vaultId],
 	);
 
+	/** Seal credentials and save them in one turn with the vault's other writers: a change of its key
+	 * between the two, or already under way, would leave them under the old one. */
+	const sealing = useCallback(
+		(save: () => Promise<void>) => withVaultWriteLock(save, saveWait),
+		[saveWait],
+	);
+
 	const addTarget = useCallback(
 		async (input: SaveTargetInput) => {
-			if (!input.secrets) throw new Error("Enter your credentials.");
+			const { secrets } = input;
+			if (!secrets) throw new Error("Enter your credentials.");
 			const id = newId();
-			const target: BackupTargetConfig = {
+			const target: Omit<BackupTargetConfig, "creds"> = {
 				id,
 				providerId: input.providerId,
 				provider: input.provider,
@@ -224,70 +252,79 @@ export function useBackup() {
 				path: input.path,
 				frequency: "daily",
 				keep: input.keep ?? 30,
-				creds: await sealFor(id, input.secrets, input),
 			};
-			await persist([...(targets ?? []), target]);
+			await sealing(async () => {
+				const creds = await sealFor(id, secrets, input);
+				await change((latest) => [...latest, { ...target, creds }]);
+			});
 		},
-		[sealFor, persist, targets],
+		[sealing, sealFor, change],
 	);
 
 	const updateTarget = useCallback(
 		async (id: string, input: SaveTargetInput) => {
-			const list = targets ?? [];
-			const cur = list.find((t) => t.id === id);
-			if (!cur) return;
-			// A new credential pair re-seals; omitting them keeps the saved ones.
-			const creds = input.secrets ? await sealFor(id, input.secrets, input) : cur.creds;
-			// clearBackoff first: an edit is usually the fix for whatever was failing, and a
-			// corrected credential that sits out the accumulated backoff looks like it did not work.
-			const updated: BackupTargetConfig = {
-				...clearBackoff(cur),
-				providerId: input.providerId,
-				provider: input.provider,
-				name: nameOf(input),
-				endpoint: input.endpoint,
-				region: input.region,
-				bucket: input.bucket,
-				prefix: input.prefix,
-				serverUrl: input.serverUrl,
-				path: input.path,
-				keep: input.keep ?? cur.keep,
-				creds,
+			if (!targets?.some((t) => t.id === id)) return;
+			const edited = (cur: BackupTargetConfig, creds: TargetCreds) => {
+				// clearBackoff first: an edit is usually the fix for whatever was failing, and a
+				// corrected credential that sits out the accumulated backoff looks like it did not work.
+				const updated: BackupTargetConfig = {
+					...clearBackoff(cur),
+					providerId: input.providerId,
+					provider: input.provider,
+					name: nameOf(input),
+					endpoint: input.endpoint,
+					region: input.region,
+					bucket: input.bucket,
+					prefix: input.prefix,
+					serverUrl: input.serverUrl,
+					path: input.path,
+					keep: input.keep ?? cur.keep,
+					creds,
+				};
+				// Picking a folder makes this vault's choice explicit, so the target stops deriving one
+				// from the old shared layout. Any other edit leaves it alone: silently dropping the
+				// suffix would move a non-default vault's snapshots on top of the default vault's.
+				if (cur.sharedFolder && backupPrefix(updated) !== backupPrefix(cur)) {
+					updated.sharedFolder = undefined;
+				}
+				// Another folder starts a new record, so the snapshots already in it are taken as older.
+				if (targetFolder(updated) !== targetFolder(cur)) {
+					updated.snapshots = undefined;
+					updated.olderSnapshots = undefined;
+					updated.passwordOnly = undefined;
+				}
+				return updated;
 			};
-			// Picking a folder makes this vault's choice explicit, so the target stops deriving one
-			// from the old shared layout. Any other edit leaves it alone: silently dropping the
-			// suffix would move a non-default vault's snapshots on top of the default vault's.
-			if (cur.sharedFolder && backupPrefix(updated) !== backupPrefix(cur)) {
-				updated.sharedFolder = undefined;
-			}
-			// Another folder starts a new record, so the snapshots already in it are taken as older.
-			if (targetFolder(updated) !== targetFolder(cur)) {
-				updated.snapshots = undefined;
-				updated.olderSnapshots = undefined;
-			}
-			await persist(list.map((t) => (t.id === id ? updated : t)));
+			// A new credential pair re-seals; omitting them keeps the saved ones.
+			const save = (creds?: TargetCreds) =>
+				change((latest) => latest.map((t) => (t.id === id ? edited(t, creds ?? t.creds) : t)));
+			const { secrets } = input;
+			if (!secrets) return save();
+			await sealing(async () => save(await sealFor(id, secrets, input)));
 		},
-		[sealFor, persist, targets],
+		[sealing, sealFor, change, targets],
 	);
 
 	const setFrequency = useCallback(
 		async (id: string, frequency: BackupFrequency) => {
 			// Also clears the backoff: reaching for the frequency of a failing target is the other
 			// way a user says "try this again", and off -> daily should not wait one out.
-			await persist(
-				(targets ?? []).map((t) => (t.id === id ? { ...clearBackoff(t), frequency } : t)),
+			await change((latest) =>
+				latest.map((t) => (t.id === id ? { ...clearBackoff(t), frequency } : t)),
 			);
 		},
-		[persist, targets],
+		[change],
 	);
 
 	const setOnSave = useCallback(
 		async (id: string, onSave: boolean) => {
-			await persist((targets ?? []).map((t) => (t.id === id ? { ...clearBackoff(t), onSave } : t)));
+			await change((latest) =>
+				latest.map((t) => (t.id === id ? { ...clearBackoff(t), onSave } : t)),
+			);
 			// Counts as a save, so changes made while it was off go up now.
 			if (onSave) await noteSave(storage, vaultId);
 		},
-		[persist, targets, storage, vaultId],
+		[change, storage, vaultId],
 	);
 
 	// A one-click sign-in waiting for the user to approve the account it names. The extension
@@ -331,9 +368,60 @@ export function useBackup() {
 		async (id: string) => {
 			// Erase the OS-held credential too, or it outlives the target that named it.
 			if (vaultId) await backupCreds?.remove(vaultId, id).catch(() => {});
-			await persist((targets ?? []).filter((t) => t.id !== id));
+			await change((latest) => latest.filter((t) => t.id !== id));
 		},
-		[persist, targets, backupCreds, vaultId],
+		[change, backupCreds, vaultId],
+	);
+
+	/** A target ready to be written to, its credentials opened, or a throw that says why not. */
+	const openTarget = useCallback(
+		async (t: BackupTargetConfig): Promise<BackupTarget> => {
+			// OS-held credentials never come back here: the platform's transport
+			// authenticates in its own process (desktop). Otherwise unwrap with the VEK.
+			const creds = t.creds;
+			// A failure here is one specific thing often enough to be worth naming: the
+			// credential belongs to another vault (the device-global list put one target
+			// in every vault, sealed under whichever entered it). The scheduled runner
+			// works around that by trying the other unlocked vaults' keys, which this
+			// path cannot reach, so it reports the situation instead of surfacing
+			// `aes decrypt: aead::Error` to somebody who can do nothing with it.
+			let secrets: BackupSecrets;
+			if (credsAreOsHeld(creds)) {
+				secrets = EMPTY_SECRETS;
+			} else {
+				let plaintext: string;
+				try {
+					plaintext = await crypto.decryptWithVek(creds.iv, creds.ciphertext);
+				} catch {
+					// Locked meanwhile (the app was left, and auto-lock took the key): the run was
+					// cut off rather than refused, so it is interrupted and goes again next time.
+					const locked = await crypto.isLocked?.().catch(() => false);
+					throw new Error(locked ? TRANSFER_INTERRUPTED : FOREIGN_CREDS_ERROR);
+				}
+				// Refused when sealed for another address than the target names now. Sealed
+				// before addresses went in, they were sealed again with it when the vault
+				// opened (bindOldFormCreds), unless they're a copy put back after that.
+				const open = openSealedSecrets(plaintext, t);
+				if (open.legacy) throw new Error(MOVED_CREDS_ERROR);
+				secrets = open.secrets;
+			}
+			// Which transport, if any, and it turns on two separate questions: can this
+			// platform reach a provider from this process, and where do the credentials
+			// live. The desktop answers no and "in the OS store", so BOTH of its cases
+			// route through Rust: the stored-credential one and the one where we just
+			// unwrapped the secret ourselves. Mobile answers no and "in the vault", so
+			// it signs here with the secret in hand and only the sending goes native.
+			// The extension answers yes, gets undefined, and simply fetches.
+			const providerCfg = toProviderConfig(t, secrets);
+			const shellTransport =
+				credsAreOsHeld(creds) && vaultId
+					? backupCreds?.transport(vaultId, t)
+					: backupCreds?.transportWithSecrets(t, secrets);
+			return shellTransport
+				? createTarget(forAuthenticatingTransport(providerCfg), shellTransport)
+				: createTarget(providerCfg, http ? signingTransport(providerCfg, http) : undefined);
+		},
+		[crypto, vaultId, backupCreds, http],
 	);
 
 	// Back up to one target (id given) or all of them. Reads the vault blob once and
@@ -355,15 +443,15 @@ export function useBackup() {
 				vault: blob,
 				blobs: files && vaultId ? files.forVault(vaultId).blobs : null,
 				decryptWithVek: (iv, ct) => crypto.decryptWithVek(iv, ct),
+				protection: vaultId
+					? backupProtection({ meta: storage, crypto, keys: backupSlotKeys }, vaultId)
+					: null,
 			});
 			// A vault that cannot be backed up whole is not backed up at all: each target says what
 			// it is waiting for, and nothing partial goes up in its place.
 			if (plan.blocked) {
 				const waiting = new Map(toRun.map((t) => [t.id, { blocked: plan.blocked }]));
-				const latest = vaultId
-					? ((await storage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? list)
-					: list;
-				await persist(applyBackupOutcomes(latest, waiting, startedAt));
+				await change((latest) => applyBackupOutcomes(latest, waiting, startedAt));
 				return;
 			}
 			const body = await plan.body();
@@ -373,50 +461,7 @@ export function useBackup() {
 			const results = await Promise.all(
 				toRun.map(async (t) => {
 					try {
-						// OS-held credentials never come back here: the platform's transport
-						// authenticates in its own process (desktop). Otherwise unwrap with the VEK.
-						const creds = t.creds;
-						// A failure here is one specific thing often enough to be worth naming: the
-						// credential belongs to another vault (the device-global list put one target
-						// in every vault, sealed under whichever entered it). The scheduled runner
-						// works around that by trying the other unlocked vaults' keys, which this
-						// path cannot reach, so it reports the situation instead of surfacing
-						// `aes decrypt: aead::Error` to somebody who can do nothing with it.
-						let secrets: BackupSecrets;
-						if (credsAreOsHeld(creds)) {
-							secrets = EMPTY_SECRETS;
-						} else {
-							let plaintext: string;
-							try {
-								plaintext = await crypto.decryptWithVek(creds.iv, creds.ciphertext);
-							} catch {
-								// Locked meanwhile (the app was left, and auto-lock took the key): the run was
-								// cut off rather than refused, so it is interrupted and goes again next time.
-								const locked = await crypto.isLocked?.().catch(() => false);
-								throw new Error(locked ? TRANSFER_INTERRUPTED : FOREIGN_CREDS_ERROR);
-							}
-							// Refused when sealed for another address than the target names now. Sealed
-							// before addresses went in, they were sealed again with it when the vault
-							// opened (bindOldFormCreds), unless they're a copy put back after that.
-							const open = openSealedSecrets(plaintext, t);
-							if (open.legacy) throw new Error(MOVED_CREDS_ERROR);
-							secrets = open.secrets;
-						}
-						// Which transport, if any, and it turns on two separate questions: can this
-						// platform reach a provider from this process, and where do the credentials
-						// live. The desktop answers no and "in the OS store", so BOTH of its cases
-						// route through Rust: the stored-credential one and the one where we just
-						// unwrapped the secret ourselves. Mobile answers no and "in the vault", so
-						// it signs here with the secret in hand and only the sending goes native.
-						// The extension answers yes, gets undefined, and simply fetches.
-						const providerCfg = toProviderConfig(t, secrets);
-						const shellTransport =
-							credsAreOsHeld(creds) && vaultId
-								? backupCreds?.transport(vaultId, t)
-								: backupCreds?.transportWithSecrets(t, secrets);
-						const bt = shellTransport
-							? createTarget(forAuthenticatingTransport(providerCfg), shellTransport)
-							: createTarget(providerCfg, http ? signingTransport(providerCfg, http) : undefined);
+						const bt = await openTarget(t);
 						const prefix = targetPrefixFor(t, vaultId ?? "", isDefault);
 						const done = await runBackup(bt, body, {
 							fingerprint: plan.fingerprint,
@@ -424,6 +469,7 @@ export function useBackup() {
 							keep: t.keep,
 							vaultId: keyVaultIdFor(t, vaultId ?? ""),
 							record: t,
+							twoFactor: plan.twoFactor,
 						});
 						return {
 							id: t.id,
@@ -432,22 +478,62 @@ export function useBackup() {
 							record: done.record as SnapshotRecord | undefined,
 						};
 					} catch (e) {
-						return { id: t.id, hash: blobHash, error: (e as Error).message, record: undefined };
+						return { id: t.id, hash: blobHash, error: errorMessage(e), record: undefined };
 					}
 				}),
 			);
-			// Re-read before folding, as the scheduled runner does: an upload takes a while, and
-			// the list can have changed under it (a target removed here, or run state stamped by
-			// the scheduler). Folding into the pre-run copy would put the stale one back, and
-			// would resurrect a target whose credentials have already been erased.
+			// Into the latest list, as the scheduled runner does: an upload takes a while, and it can
+			// have changed under it (a target removed here, or run state stamped by the scheduler).
+			// Folding into the pre-run copy would put the stale one back, and would resurrect a target
+			// whose credentials have already been erased.
 			const byId = new Map(results.map((r) => [r.id, r]));
-			const latest = vaultId
-				? ((await storage.getMeta<BackupTargetConfig[]>(backupTargetsKeyFor(vaultId))) ?? list)
-				: list;
-			await persist(applyBackupOutcomes(latest, byId, startedAt));
+			await change((latest) => applyBackupOutcomes(latest, byId, startedAt));
 			setRunningIds(new Set());
 		},
-		[targets, storage, crypto, persist, vaultId, isDefault, backupCreds, http, files],
+		[targets, storage, crypto, change, vaultId, isDefault, backupSlotKeys, files, openTarget],
+	);
+
+	/** Fold what became of a target's password-only backups into the list as it is by then. */
+	const forgetPasswordOnly = useCallback(
+		async (id: string, gone: string[], keep: (key: string) => boolean) => {
+			const without = (keys: string[] | undefined) => keys?.filter((k) => !gone.includes(k));
+			await change((latest) =>
+				latest.map((t) =>
+					t.id === id
+						? {
+								...t,
+								snapshots: without(t.snapshots),
+								olderSnapshots: without(t.olderSnapshots),
+								passwordOnly: t.passwordOnly?.filter(keep),
+							}
+						: t,
+				),
+			);
+		},
+		[change],
+	);
+
+	/** Delete a target's backups that still open with the master password alone. Throws when some
+	 * wouldn't go; those stay on offer. */
+	const deletePasswordOnly = useCallback(
+		async (id: string) => {
+			const t = targets?.find((x) => x.id === id);
+			const keys = t?.passwordOnly ?? [];
+			if (!t || !vaultId || keys.length === 0) return;
+			const gone = await removeSnapshots(await openTarget(t), keys, {
+				prefix: targetPrefixFor(t, vaultId, isDefault),
+				vaultId: keyVaultIdFor(t, vaultId),
+			});
+			await forgetPasswordOnly(id, gone, (k) => !gone.includes(k));
+			if (gone.length < keys.length) throw new BackupsNotDeletedError(keys.length - gone.length);
+		},
+		[targets, vaultId, isDefault, openTarget, forgetPasswordOnly],
+	);
+
+	/** Keep them, and don't offer again. */
+	const keepPasswordOnly = useCallback(
+		(id: string) => forgetPasswordOnly(id, [], () => false),
+		[forgetPasswordOnly],
 	);
 
 	// The folder this vault's snapshots actually land in for a target, so the UI can show a
@@ -466,6 +552,8 @@ export function useBackup() {
 		setOnSave,
 		removeTarget,
 		backupNow,
+		deletePasswordOnly,
+		keepPasswordOnly,
 		connectOAuth,
 		pendingSignIn,
 		settleSignIn,

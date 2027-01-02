@@ -196,6 +196,50 @@ test("offers and fills a code in a modal whose boxes each have their own wrapper
 	expect(boxes.every((v) => v.length === 1)).toBe(true);
 });
 
+// The boxes are verbatim from a UniFi OS console's own sign-in, and say nothing about being a code.
+// The script stands in for the widget's: several digits at once are the whole code, and one digit
+// goes after the ones it has.
+const UNIFI_CONSOLE = `<!doctype html><html><head><title>UniFi OS</title></head><body>
+	<div class="confirmationCodeWrapper__B5wkDxHA"><div>${'<input class="confirmationCodeItem__B5wkDxHA confirmationCodeItem-light__B5wkDxHA" pattern="\\d*" inputmode="numeric" value="">'.repeat(6)}</div><span></span></div>
+	<script>
+		const boxes = [...document.querySelectorAll("input")];
+		let code = "";
+		const show = () => boxes.forEach((box, i) => { box.value = code[i] ?? ""; });
+		for (const box of boxes) box.addEventListener("input", (e) => {
+			if (/^[0-9]{2,}$/.test(e.data ?? "")) code = e.data.slice(0, 6);
+			else if (/^[0-9]$/.test(box.value)) code = code.slice(0, 5) + box.value;
+			show();
+		});
+	</script>
+</body></html>`;
+
+test("offers and fills a code on a UniFi console, whose boxes say only that they take digits", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedTotpLogin(popup, "UniFi", SEED);
+
+	const page = await context.newPage();
+	await serve(page, UNIFI_CONSOLE);
+	await page.goto("https://example.com/login");
+
+	const frame = await openPicker(page, "input >> nth=0");
+	const row = frame.locator("[data-entry-id]");
+	await expect(row).toBeVisible({ timeout: 10_000 });
+	await waitOutPickerClickGuard(page);
+	await row.click();
+
+	await expect
+		.poll(async () => (await boxValues(page, "input")).join(""), { timeout: 10_000 })
+		.toHaveLength(6);
+	const boxes = await boxValues(page, "input");
+	expect(acceptable()).toContain(boxes.join(""));
+	expect(boxes.every((v) => v.length === 1)).toBe(true);
+});
+
 // Six boxes about as narrow as they are tall. The mark nearly covers the first, and there is no
 // text beside it for a hit test to land on.
 const TALL_BOXES = `<!doctype html><html><head><title>Two-factor</title><style>

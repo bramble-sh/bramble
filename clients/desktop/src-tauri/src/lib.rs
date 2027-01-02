@@ -10,9 +10,12 @@ mod autofill_session;
 mod autostart;
 mod backup;
 mod biometric;
+mod browsers;
+mod capture_menu;
 mod crypto;
 mod display;
 mod files;
+mod held_key;
 mod host_open;
 mod i18n;
 mod index_store;
@@ -22,6 +25,7 @@ mod index_store;
 #[allow(dead_code)]
 mod ipc;
 mod lifetime;
+mod log_text;
 mod manifest;
 mod menu;
 mod navigation;
@@ -30,6 +34,7 @@ mod navigation;
 mod native_webrtc;
 mod net;
 mod oauth;
+mod open_vaults;
 mod os_session;
 #[cfg(target_os = "macos")]
 mod otpauth;
@@ -48,11 +53,12 @@ mod ssh_agent;
 mod storage;
 mod stream;
 mod sync_crypto;
-mod totp;
 #[cfg(desktop)]
 mod update_log;
 #[cfg(desktop)]
 mod updates;
+#[cfg(windows)]
+mod webview_data;
 mod window_bounds;
 // RuntimeAuthority takes the unresolved ACL only in debug builds.
 #[cfg(all(test, debug_assertions))]
@@ -60,7 +66,8 @@ mod window_permissions;
 
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
-use tauri_plugin_log::{Target, TargetKind};
+use tauri_plugin_log::TargetKind;
+use vault_crypto::totp;
 
 /// Whether this install can replace itself, which is not the same question as "is there an
 /// updater compiled in".
@@ -79,6 +86,17 @@ pub(crate) fn can_self_update() -> bool {
         return false;
     }
     !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some()
+}
+
+/// What a debug build's windows may call beyond capabilities/, which a release keeps to: the
+/// devtools shortcut Tauri adds to one, and whether the vault window is on screen, which
+/// e2e/desktop-link asks.
+#[cfg(debug_assertions)]
+fn debug_capability() -> tauri::ipc::CapabilityBuilder {
+    tauri::ipc::CapabilityBuilder::new("debug")
+        .windows([lifetime::MAIN, spotlight::LABEL])
+        .permission("core:webview:allow-internal-toggle-devtools")
+        .permission("core:window:allow-is-visible")
 }
 
 #[tauri::command]
@@ -174,6 +192,8 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            #[cfg(debug_assertions)]
+            app.add_capability(debug_capability())?;
             // The window is visible from creation and a login launch hides it again, rather than
             // the other way round. Creating it hidden and showing it later is tidier and cost a
             // working close button: on Wayland, GTK draws the decorations itself, and a surface
@@ -199,13 +219,20 @@ pub fn run() {
                     // authenticator-rs logs PIN-token bytes at Debug; never let them reach a log.
                     .level_for("authenticator", log::LevelFilter::Info)
                     .targets([
-                        Target::new(TargetKind::Stdout),
-                        Target::new(TargetKind::LogDir {
+                        log_text::target(TargetKind::Stdout),
+                        log_text::target(TargetKind::LogDir {
                             file_name: Some("bramble".into()),
                         }),
                     ])
                     .build(),
             )?;
+
+            files::start(app.handle());
+
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window(lifetime::MAIN) {
+                webview_data::clear_saved_forms(&window);
+            }
 
             // The handler serves whichever shortcut Settings chose; `spotlight::apply` registers
             // it once the tray, which shows it, exists.
@@ -371,9 +398,11 @@ pub fn run() {
             autofill_provider::autofill_restore_pending_passkeys,
             crypto::crypto_is_locked,
             crypto::crypto_lock,
+            crypto::crypto_close_vault,
+            crypto::crypto_open_vaults,
             crypto::crypto_generate_vek,
             crypto::crypto_unlock_with_vek,
-            crypto::crypto_export_vek,
+            crypto::crypto_hold_vek,
             crypto::crypto_rotate_vek,
             crypto::crypto_generate_salt,
             crypto::crypto_generate_slot_id,
@@ -388,6 +417,11 @@ pub fn run() {
             security_key::security_key_get,
             security_key::security_key_cancel,
             crypto::crypto_verify_webauthn_slot,
+            crypto::crypto_unwrap_vek_two_factor,
+            crypto::crypto_verify_two_factor_password,
+            crypto::crypto_rewrap_two_factor_slots,
+            crypto::crypto_make_two_factor_slots,
+            crypto::crypto_read_key_file,
             crypto::crypto_encrypt_entry,
             crypto::crypto_encrypt_entries,
             crypto::crypto_decrypt_entry,
@@ -404,6 +438,7 @@ pub fn run() {
             crypto::crypto_open_kdbx,
             storage::storage_has_vault,
             storage::storage_read_vault,
+            storage::storage_read_vault_seal,
             storage::storage_write_vault,
             storage::storage_read_vault_backup,
             storage::storage_read_quarantine,
@@ -449,7 +484,9 @@ pub fn run() {
             ssh_agent::commands::ssh_agent_forget_vault,
             ssh_agent::commands::ssh_agent_answer,
             ssh_agent::commands::ssh_agent_pending,
+            ssh_agent::commands::ssh_agent_shown,
             autolock::autolock_touch,
+            autolock::autolock_vault_on_screen,
             socket::link_sync_send,
             socket::link_sync_peers,
             socket::link_blob_send,
@@ -558,7 +595,7 @@ pub fn run() {
                 if let Some(window) = app.get_webview_window(lifetime::MAIN) {
                     window_bounds::save(&window);
                 }
-                files::sweep_opened_on_quit(app);
+                files::sweep(None);
             }
             _ => {
                 let _ = app;

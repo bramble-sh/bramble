@@ -1,0 +1,98 @@
+# CodeQL over the iOS app's Swift. Apart from codeql.yml because it takes half an hour on macOS and
+# little of what lands on main is Swift: it runs when a push changes some, and weekly, for new
+# queries and new versions of the packages the app uses.
+#
+# The iOS app is a Capacitor + Rust-FFI project whose autobuild fails on a clean checkout (it
+# references two gitignored generated artifacts - the VaultCrypto.xcframework and the synced web
+# assets under App/App/public), so it gets a real build (build-mode: manual): web bundle -> cap sync
+# -> Rust FFI xcframework -> xcodebuild.
+name: CodeQL (Swift)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "clients/mobile/ios/**/*.swift"
+      - ".github/workflows/codeql-swift.yml"
+  schedule:
+    - cron: "27 3 * * 1" # weekly, Monday 03:27 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-swift-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-swift:
+    name: Analyze (swift)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Reads packages/core-rust/rust-toolchain.toml. The FFI build adds the iOS
+      # targets itself (rustup target add), so none are declared here.
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+
+      # Caches the webrtc-rs dependency compile so repeat runs skip the slow part
+      # of the release iOS cross-build.
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/core-rust
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      # Populates clients/mobile/dist (Capacitor webDir).
+      - name: Build web bundle
+        run: pnpm --filter @vault/platform-mobile run build
+
+      # Copies dist -> ios/App/App/public and resolves the CapApp-SPM plugin graph.
+      - name: Sync Capacitor iOS
+        run: pnpm --filter @vault/platform-mobile exec cap sync ios
+
+      # Builds VaultCrypto.xcframework + uniffi Swift glue into ios/App/VaultCryptoFFI.
+      - name: Build Rust FFI xcframework
+        run: pnpm run ffi:build:ios
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+
+      # Unsigned simulator build - just enough for CodeQL to observe the Swift
+      # compilation. The App scheme pulls in its embedded AutoFillProbe extension.
+      - name: Build iOS app for extraction
+        run: |
+          xcodebuild build \
+            -project clients/mobile/ios/App/App.xcodeproj \
+            -scheme App \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:swift"

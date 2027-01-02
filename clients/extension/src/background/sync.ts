@@ -77,10 +77,10 @@ import { sendToOffscreen, setInProcessSyncBridge, useOffscreenDoc } from "./offs
 import { extensionOnly, type MessageEnvelope, on } from "./router";
 import { witnessStamps } from "./sync-clock";
 import {
-	base64ToBytes,
 	broadcastVaultChanged,
 	bytesToBase64,
 	readAndDecodeVault,
+	sealOver,
 	writeVault,
 } from "./vault-io";
 import * as vekStore from "./vek-store";
@@ -431,6 +431,7 @@ export async function stopSync({
 	const stopEpoch = ++syncEpoch;
 	syncRunning = false;
 	syncVaultId = null;
+	refusedByVault.clear();
 	closeBlobLink();
 	// The pipe must not outlive sync: it exists to carry sync, and holding it open would keep a
 	// native host process alive for nothing.
@@ -555,25 +556,12 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 					current.payload,
 					await keepOpenable(merged, current.payload, openable),
 				);
-				const enc = await sendToOffscreen({
-					type: "CRYPTO_ENCRYPT_OUTER",
-					vaultId: ctx.vaultId,
-					payload: {
-						plaintext: encodeEntriesPayload(next),
-					},
-				});
-				if (!enc.ok || !enc.data) throw new Error(enc.error ?? "outer encrypt failed");
-				const { iv, ciphertext } = enc.data as { iv: string; ciphertext: string };
-				const newBlob = encodeVaultBlob({
-					slots,
-					entriesIv: base64ToBytes(iv),
-					entriesCiphertext: base64ToBytes(ciphertext),
-				});
-				await writeVault(newBlob, ctx.vaultId);
+				const sealed = await sealOver(current.blob, next, ctx.vaultId);
+				await writeVault(encodeVaultBlob({ slots, ...sealed }), ctx.vaultId);
 				return bringsSaves(current.payload, next);
 			});
 			if (saves) await noteSave(extensionStorage, ctx.vaultId);
-			await broadcastVaultChanged();
+			await broadcastVaultChanged(ctx.vaultId);
 		},
 		openable,
 		combineSiblings: (payload, ids) =>
@@ -581,7 +569,7 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 	};
 }
 
-// The four storage round-trips the roster-sync host needs. Defined as plain
+// The storage round-trips the roster-sync host needs. Defined as plain
 // functions so they can be both registered on the router (Chrome: the offscreen
 // document messages the background) and handed to the in-process bridge (Firefox:
 // the host runs in this event page). See offscreen-core SyncBridge.
@@ -602,11 +590,19 @@ async function syncLocalPayload(vaultId: string): Promise<string> {
 	return encodeEntriesPayload(payload);
 }
 
+/** The pinned vault's seal. None while it's locked: a session that outlived the lock still fails, on
+ * opening the vault. */
+async function syncLocalSeal(vaultId: string): Promise<string | null> {
+	if (!vekStore.hasVek(vaultId) || !(await pinnedCtx(vaultId))) return null;
+	return (await extensionStorage.readVaultSeal?.(vaultId)) ?? null;
+}
+
 let lastSyncStampAt = 0;
 
 /** One merge at a time per vault: the relay and desktop-link sessions both feed this. */
 const applyChains = new Map<string, Promise<unknown>>();
-/** Entry versions a vault refused at merge, so a peer's rebroadcast isn't re-checked every tick. */
+/** Entry versions a vault refused at merge, so a peer's rebroadcast isn't re-checked every tick.
+ * Cleared whenever sync stops: one refused while the vault's key was changing may open after. */
 const refusedByVault = new Map<string, Set<string>>();
 
 /** The vault's refused versions, shared by P2P and the mailbox so neither re-checks the other's. */
@@ -632,7 +628,13 @@ export function queueApply<T>(vaultId: string, apply: () => Promise<T>): Promise
 
 /** A peer's payload arrived: merge into the pinned vault. Returns whether it changed. */
 export async function syncApplyRemote(vaultId: string, payloadJson: string): Promise<boolean> {
-	return queueApply(vaultId, () => applyRemoteNow(vaultId, payloadJson));
+	const arrived = syncEpoch;
+	return queueApply(vaultId, () => {
+		// The vault's key may have changed while this waited, and it came under the old one. A session
+		// still running asks for it again.
+		if (arrived !== syncEpoch) throw new Error("sync stopped before this merge had its turn");
+		return applyRemoteNow(vaultId, payloadJson);
+	});
 }
 
 async function applyRemoteNow(vaultId: string, payloadJson: string): Promise<boolean> {
@@ -726,6 +728,13 @@ on(
 	})),
 );
 on(
+	"SYNC_LOCAL_SEAL",
+	extensionOnly(async (message) => ({
+		ok: true,
+		data: await syncLocalSeal(SyncVaultMsgSchema.parse(message.payload).vaultId),
+	})),
+);
+on(
 	"SYNC_APPLY_REMOTE",
 	extensionOnly(async (message) => {
 		const { vaultId, payloadJson } = ApplyRemoteMsgSchema.parse(message.payload);
@@ -795,6 +804,7 @@ setEnrollFrameSink((frame) => {
 // and calls these directly instead of round-tripping through runtime messaging.
 setInProcessSyncBridge({
 	fetchLocalPayload: syncLocalPayload,
+	fetchLocalSeal: syncLocalSeal,
 	pushRemotePayload: (vaultId, payloadJson) => syncApplyRemote(vaultId, payloadJson).then(() => {}),
 	fetchLocalRoster: syncLocalRoster,
 	pushRemoteRoster: syncApplyRoster,

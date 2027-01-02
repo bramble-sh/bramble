@@ -1,0 +1,15 @@
+# Starts the app again, on its lock screen, and unlocks it with PASSWORD. The lock screen focuses its
+# password field and the keyboard then pushes the page up, so a tap aimed at the field before that
+# lands on another button: wait for the keyboard and type.
+appId: app.bramble.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Locked"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "space"
+    timeout: 15000
+- waitForAnimationToEnd
+- inputText: ${PASSWORD}
+- pressKey: Enter

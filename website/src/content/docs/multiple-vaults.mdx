@@ -19,6 +19,7 @@ keywords:
   - remove vault
   - Create another vault
   - Create new vault
+  - Create a new vault
   - Add a vault
   - Vault name
   - Choose a vault to unlock
@@ -36,23 +37,23 @@ keywords:
   - Move to vault
   - This device only
   - Created on
-updatedDate: 2026-12-15
+updatedDate: 2026-12-27
 ---
 
 One device can hold several vaults, for example one for work and one for personal use. Each vault has its own master password, emergency code, entries, synced devices and backups. You can [move or copy entries](/docs/move-entries-between-vaults) between them.
 
 ## Create another vault
 
-1. Lock your vault with the lock button at the top of Bramble.
-2. On the unlock screen, choose **Create another vault**. If you already have several vaults, choose **Choose a different vault**, then **Create new vault** at the end of the list.
-3. On **Add a vault**, give it a **Vault name** if you like, then set its master password.
+1. <Since commit="b9251372">Choose the open vault's name at the top of Bramble, then **Add a vault**.</Since><Until commit="b9251372">Lock your vault with the lock button at the top of Bramble.</Until>
+2. <Since commit="b9251372">Choose **Create a new vault**.</Since><Until commit="b9251372">On the unlock screen, choose **Create another vault**. If you already have several vaults, choose **Choose a different vault**, then **Create new vault** at the end of the list.</Until>
+3. <Since commit="b9251372">Give</Since><Until commit="b9251372">On **Add a vault**, give</Until> it a **Vault name** if you like<Since commit="b9251372"> and pick its color</Since>, then set its master password.
 4. Choose **Create vault** and save the new vault's emergency code.
 
-With a vault open, you can also choose its name at the top of Bramble, then **Add a vault**.
+<Since commit="b9251372">**Add a vault** is on the unlock screen and at the end of the list of vaults too.</Since><Until commit="b9251372">With a vault open, you can also choose its name at the top of Bramble, then **Add a vault**.</Until>
 
-The other tabs work here too:
+The other <Since commit="b9251372">choices</Since><Until commit="b9251372">tabs</Until> work here too:
 
-- <Since commit="ba7ed892">**Restore or import** adds a Bramble backup as a new, locked vault. It never replaces a vault you already have. Unlock it with the backup's master password. Another app's export becomes a new vault too, under the master password you set there.</Since><Until commit="ba7ed892">**Restore from backup** adds the backup as a new, locked vault. It never replaces a vault you already have. Unlock it with the backup's master password.</Until><Since commit="04a4e86d"> An export with several vaults, like 1Password's, becomes one Bramble vault for each one you keep.</Since>
+- **Restore or import** adds a Bramble backup as a new, locked vault. It never replaces a vault you already have. Unlock it with the backup's master password. Another app's export becomes a new vault too, under the master password you set there. An export with several vaults, like 1Password's, becomes one Bramble vault for each one you keep.
 - **Join a device** adds a vault from another device. If this device already has that vault, Bramble opens it instead of adding a copy.
 
 ## Switch vaults
@@ -87,5 +88,5 @@ Deleting can't be undone on this device. If no other device has the vault, [back
 Each vault syncs on its own, with its own devices. Adding a device to one vault doesn't add it to the others.
 
 - To add a device to a vault, open that vault, then go to **Settings → Sync → Devices**. See [Add a device](/docs/add-a-device).
-- A vault syncs only while it's unlocked. A vault you haven't opened for a while catches up the next time you unlock it.
-- Face ID, Touch ID, fingerprint and security keys are set up for each vault separately, in **Settings → Security**.
+- A vault syncs only while it's unlocked and the one you're in. A vault you haven't opened for a while catches up the next time you unlock it.
+- Face ID, Touch ID, fingerprint and security keys are set up for each vault separately, in **Settings → Security**.<Since commit="d5bb4607"> So are breach checks, keyboard or AutoFill suggestions, copying 2FA codes and confirming passkeys once per unlock, in **Settings → General**. A new vault starts with them off.</Since>

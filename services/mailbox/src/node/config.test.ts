@@ -135,10 +135,11 @@ describe("hosted mode", () => {
 			accountKey: KEY,
 			accountsToken: TOKEN,
 			accountsPort: 7402,
-			accountsHost: undefined,
+			accountsHost: "127.0.0.1",
 			quotaBytes: 1_000_000_000,
 			maxMailboxes: 20,
 			addressHeader: "x-forwarded-for",
+			trustsProxy: expect.any(Function),
 		});
 	});
 
@@ -153,6 +154,39 @@ describe("hosted mode", () => {
 			parseConfig({ ACCOUNT_KEY: KEY, ACCOUNTS_TOKEN: TOKEN, ACCOUNTS_HOST: "172.31.0.10" }).hosted
 				?.accountsHost,
 		).toBe("172.31.0.10");
+	});
+
+	it("trusts the proxy's address header from this machine and private networks, unless told whose", () => {
+		const trusts = (list?: string) => {
+			const { hosted } = parseConfig({
+				ACCOUNT_KEY: KEY,
+				ACCOUNTS_TOKEN: TOKEN,
+				...(list === undefined ? {} : { TRUST_PROXY: list }),
+			});
+			return (ip: string) => hosted?.trustsProxy(ip);
+		};
+		const byDefault = trusts();
+		for (const ip of [
+			"127.0.0.1",
+			"::1",
+			"::ffff:172.30.0.2",
+			"10.1.2.3",
+			"192.168.1.9",
+			"fd30::2",
+		])
+			expect([ip, byDefault(ip)]).toEqual([ip, true]);
+		for (const ip of ["203.0.113.9", "::ffff:203.0.113.9", "172.32.0.1", "2001:db8::1", "", "x"])
+			expect([ip, byDefault(ip)]).toEqual([ip, false]);
+		const one = trusts("172.30.0.2, fd30::/64");
+		expect([one("172.30.0.2"), one("fd30::9"), one("172.30.0.3"), one("127.0.0.1")]).toEqual([
+			true,
+			true,
+			false,
+			false,
+		]);
+		expect(trusts("")("127.0.0.1")).toBe(true);
+		for (const bad of ["caddy", "10.0.0.0/33", "10.0.0.0/", "10.0.0.0/8/8", ","])
+			expect(() => trusts(bad), bad).toThrow(/TRUST_PROXY/);
 	});
 
 	it("needs both, and names what's missing", () => {

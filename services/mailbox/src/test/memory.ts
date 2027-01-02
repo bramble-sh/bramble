@@ -10,6 +10,7 @@ import { type AppDeps, createApp, type Db, type Entitlement } from "../core/app.
 import { HttpError } from "../core/auth.ts";
 import { type BodyStore, HashMismatchError } from "../core/bodies.ts";
 import { selfHostedEntitlement } from "../core/entitlement.ts";
+import { arrivingBytes } from "../core/quota.ts";
 import { accounts as accountRows } from "../core/schema.ts";
 import { openDb } from "../node/db.ts";
 
@@ -63,6 +64,7 @@ export interface ServerOpts {
 	entitlement?: Partial<Entitlement>;
 	limit?: (key: string) => Promise<boolean>;
 	limitAddress?: (address: string) => Promise<boolean>;
+	limitInbox?: (mailboxId: string) => Promise<boolean>;
 	/** Hosted, as the Worker is: these accounts by their 25 digits, each `acct_<digits>`. */
 	accounts?: Record<string, AccountStatusResponse>;
 }
@@ -106,6 +108,7 @@ export function makeServer(opts: ServerOpts = {}) {
 	const hosted = opts.accounts ? fakeAccounts(db, opts.accounts) : null;
 	const deps: AppDeps = {
 		db,
+		arriving: arrivingBytes(),
 		bodies: (opts.wrapBodies ?? ((b) => b))(memoryBodies(() => clock.now)),
 		entitlement: {
 			...selfHosted,
@@ -121,6 +124,7 @@ export function makeServer(opts: ServerOpts = {}) {
 		},
 		...(opts.limit ? { limit: opts.limit } : {}),
 		...(opts.limitAddress ? { limitAddress: opts.limitAddress } : {}),
+		...(opts.limitInbox ? { limitInbox: opts.limitInbox } : {}),
 		...(hosted ? { accounts: { status: hosted.status } } : {}),
 	};
 	return { app: createApp(deps), deps, clock };

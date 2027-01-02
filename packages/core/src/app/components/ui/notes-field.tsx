@@ -97,10 +97,10 @@ export const NotesField = forwardRef<HTMLTextAreaElement, TextAreaProps>(functio
 	const footer = (
 		<>
 			{preview !== null && (
-				<Markdown
-					source={preview}
-					className="max-h-[60vh] min-h-16 overflow-y-auto px-3 pt-3 pb-2"
-				/>
+				// The label's room is outside what scrolls, so the text can't run through it.
+				<div className="pt-[1.4rem]">
+					<Markdown source={preview} className="max-h-[60vh] min-h-16 overflow-y-auto px-3 pb-2" />
+				</div>
 			)}
 			{/* Buttons keep focus (and the mobile keyboard) in the text. */}
 			<div

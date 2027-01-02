@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type BackupTargetConfig, keyVaultIdFor, targetPrefixFor } from "../backup/config";
+import {
+	type BackupTargetConfig,
+	keyVaultIdFor,
+	sealedSecrets,
+	targetPrefixFor,
+} from "../backup/config";
 import type { Entry, EntryData } from "../hooks/useVault";
 import type { FileRecord } from "../sync/entries-payload";
 import {
@@ -240,14 +245,20 @@ describe("carrying backup targets", () => {
 		encryptWithVek: async (plaintext: string) => ({ iv: name, ciphertext: plaintext }),
 	});
 
+	/** Credentials as a target at that address keeps them. */
+	const LOGIN = sealedSecrets(
+		{ username: "me", password: "s3" },
+		{ provider: "webdav", serverUrl: "https://dav.example/" },
+	);
+
 	it("opens each target with the old key and seals it with the new one", async () => {
 		const { targets: carried } = await readCarriedTargets(
-			[target("t1", { iv: "old", ciphertext: '{"password":"s3"}' })],
+			[target("t1", { iv: "old", ciphertext: LOGIN })],
 			keyed("old"),
 		);
 		const sealed = await sealCarriedTargets(carried, keyed("new"));
 		expect(sealed).toHaveLength(1);
-		expect(sealed[0]?.creds).toEqual({ iv: "new", ciphertext: '{"password":"s3"}' });
+		expect(sealed[0]?.creds).toEqual({ iv: "new", ciphertext: LOGIN });
 		expect(sealed[0]?.serverUrl).toBe("https://dav.example/");
 		expect(sealed[0]?.keep).toBe(7);
 	});
@@ -257,7 +268,7 @@ describe("carrying backup targets", () => {
 			[
 				target(
 					"t1",
-					{ iv: "old", ciphertext: "{}" },
+					{ iv: "old", ciphertext: LOGIN },
 					{
 						lastBackupAt: 5,
 						lastVaultHash: "abc",
@@ -291,7 +302,7 @@ describe("carrying backup targets", () => {
 
 	it("stamps its snapshots with the new vault, so pruning can't reach the old vault's", async () => {
 		const { targets: carried } = await readCarriedTargets(
-			[target("t1", { iv: "old", ciphertext: "{}" }, { sharedFolder: true })],
+			[target("t1", { iv: "old", ciphertext: LOGIN }, { sharedFolder: true })],
 			keyed("old"),
 		);
 		const [sealed] = await sealCarriedTargets(carried, keyed("new"));
@@ -302,13 +313,25 @@ describe("carrying backup targets", () => {
 	it("counts a target whose credentials won't open, rather than dropping it quietly", async () => {
 		const read = await readCarriedTargets(
 			[
-				target("dead", { iv: "another-vault", ciphertext: "{}" }),
-				target("live", { iv: "old", ciphertext: "{}" }),
+				target("dead", { iv: "another-vault", ciphertext: LOGIN }),
+				target("live", { iv: "old", ciphertext: LOGIN }),
 			],
 			keyed("old"),
 		);
 		expect(read.targets.map((c) => c.target.id)).toEqual(["live"]);
 		expect(read.unreadable).toBe(1);
+	});
+
+	// Sealed under the next key as they are, they'd be taken for good ones there.
+	it("counts a target whose credentials this vault would refuse", async () => {
+		const read = await readCarriedTargets(
+			[
+				target("old form", { iv: "old", ciphertext: '{"username":"me","password":"s3"}' }),
+				target("moved", { iv: "old", ciphertext: LOGIN }, { serverUrl: "https://evil.example/" }),
+			],
+			keyed("old"),
+		);
+		expect(read).toEqual({ targets: [], unreadable: 2 });
 	});
 
 	it("counts a target the operating system holds the credentials for", async () => {

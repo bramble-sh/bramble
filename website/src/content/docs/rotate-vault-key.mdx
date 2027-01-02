@@ -35,24 +35,24 @@ If a device with your vault is lost or stolen, first [remove it](/docs/manage-de
 Take a backup first, under **Settings → Backups** with **Export a backup**. It still opens with your current master password and emergency code.
 
 1. On a device you still have, open **Settings → Security**.
-2. Under **Rotate secret**, choose **Rotate this vault's secret**.
-3. Read what changes, enter your **Master password**, and choose **Rotate secret**.
+2. Under **Rotate secret**, choose **Rotate this vault's secret**.<Since commit="e69c9783"> If you just removed the device, **Rotate secret** in the question that follows brings you here too.</Since>
+3. Read what changes, enter your **Master password**, and choose **Rotate secret**. <Since commit="b10c0a79">If you removed a device from sync, you can also choose a new master password here. Do that if its owner may know yours, or leave it empty to keep it.</Since>
 4. Save the new emergency code, then choose **I've saved it**.
 
 ## What changes
 
 - This device leaves sync. Your other devices stop syncing with it until you pair each one again. The lost device never can.
 - Your old emergency code stops working. The new one is shown once.
-- Security keys and biometric unlock are turned off on this device. Set them up again in **Settings → Security**. Your master password keeps working.
-- Attachments keep opening.
+- Security keys and biometric unlock are turned off on this device. Set them up again in **Settings → Security**. Your master password keeps working<Since commit="b10c0a79">, unless you chose a new one</Since>.<Since commit="31703ab6"> A security key you add again reaches each of your other devices once you pair it again.</Since>
+- Attachments keep opening<Since commit="c878097e">, and cloud backups keep running</Since>.
 
 ## Bring your other devices back
 
-On the device where you changed the key, or one you've already paired again, open **Settings → Sync → Devices** and choose **Add a device**. Then on each of your other devices:
+On the device where you changed the key, or one you've already paired again, open **Settings → Sync → Devices** and choose **Add a device**. Then on each of your other devices<Since commit="b10c0a79"> (if you chose a new master password, change it to the same one there first, under **Settings → Security**)</Since>:
 
 1. Open **Settings → Sync → Devices**, expand **Advanced**, and choose **Pair again**.
 2. Scan or paste the code, enter your **Master password**, and choose **Pair again**.
-3. Check that both devices show the same symbols, then choose **They match, approve** on the first one.
+3. Check that both devices show the same symbols, then choose <Since commit="b9251372">**Yes, approve**</Since><Until commit="b9251372">**They match, approve**</Until> on the first one.
 
 The device keeps its vault, and anything you changed on it that hadn't synced comes along. It takes the new key and the new emergency code, and its security keys and biometric unlock are turned off, as on the first device.
 
@@ -69,4 +69,4 @@ The lost device still has the vault as it was before you changed the key. Anyone
 ## "That code is for…"
 
 - **That code is for a different vault**: the code came from a device with another vault. Pair again only takes a code from a device that has this vault's new key.
-- **That code is for (a vault), whose key was changed on another device**: you used **Join a device** from the vault list. Open that vault instead and choose **Pair again** under **Settings → Sync → Devices → Advanced**, so what you changed on this device comes along.
+- **That code is for (a vault), whose key was changed on another device**: you used **Join a device** <Since commit="b9251372">under **Add a vault**</Since><Until commit="b9251372">from the vault list</Until>. Open that vault instead and choose **Pair again** under **Settings → Sync → Devices → Advanced**, so what you changed on this device comes along.

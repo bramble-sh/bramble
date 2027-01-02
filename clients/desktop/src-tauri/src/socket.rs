@@ -30,7 +30,10 @@ use tauri::{AppHandle, Emitter};
 
 use vault_crypto::handshake;
 
-use crate::{index_store, ipc, pairing, pairing::NOT_LINKED};
+use crate::{
+    autolock, index_store, ipc, open_vaults, pairing,
+    pairing::{Reach, NOT_LINKED},
+};
 
 /// Chrome caps a native-messaging frame at 1 MB. Nothing this protocol carries comes near it,
 /// so a larger frame is a bug or an attempt to exhaust memory, not a big credential.
@@ -169,13 +172,25 @@ enum Request {
 /// What a browser whose pairing is still pending hears when it asks for a credential.
 const PAIRING_PENDING: &str = "pairing not complete";
 
-/// Whether this connected browser's pairing is complete (`pairing::listed`).
-fn listed_peer(peer_id: &str) -> bool {
+/// Whether this connected browser may be sent a login picked in the panel (`pairing::takes_fills`).
+fn takes_fills(peer_id: &str) -> bool {
     outboxes()
         .lock()
         .ok()
-        .and_then(|b| b.get(peer_id).map(|o| pairing::listed(&o.root, peer_id)))
+        .and_then(|b| {
+            b.get(peer_id)
+                .map(|o| pairing::takes_fills(&o.root, peer_id))
+        })
         .unwrap_or(false)
+}
+
+/// Whether this connected browser is linked to `vault_id`, which need not be the one on screen.
+fn linked_with(peer_id: &str, vault_id: &str) -> bool {
+    let root = outboxes()
+        .lock()
+        .ok()
+        .and_then(|b| b.get(peer_id).map(|o| o.root.clone()));
+    root.is_some_and(|root| pairing::listed_in(&root, vault_id, peer_id))
 }
 
 /// The capability that carries attachment bytes over the link.
@@ -281,7 +296,7 @@ fn reports_newest_first() -> Vec<(String, String, u64)> {
 fn fill_target() -> Option<(String, String, u64)> {
     reports_newest_first()
         .into_iter()
-        .find(|(peer, _, _)| listed_peer(peer))
+        .find(|(peer, _, _)| takes_fills(peer))
 }
 
 /// Where a fill from the panel would land, as the browser last reported it. Empty when no
@@ -303,24 +318,23 @@ pub fn spotlight_active_tab() -> Option<String> {
 /// compromised one could lie about it, which is why it is a second line and not the only one: the
 /// panel names the page before the user commits.
 #[tauri::command]
-pub fn spotlight_request_fill(id: String) -> Result<(), String> {
-    if vault_crypto::is_locked() {
+pub fn spotlight_request_fill(vault_id: String, id: String) -> Result<(), String> {
+    if !open_vaults::is_open(&vault_id) {
         return Err("locked".into());
     }
-    let entry = index_store::secret_for(&id).ok_or("unknown entry")?;
+    let entry = index_store::secret_for(&vault_id, &id).ok_or("unknown entry")?;
     // The browser that last reported a page is the one being filled; with none, nothing is sent.
     let (peer_id, page, link) = fill_target().ok_or("no browser page")?;
-    if !listed_peer(&peer_id) {
+    if !takes_fills(&peer_id) {
         return Err(PAIRING_PENDING.into());
+    }
+    // A link is with one vault: another open one's passwords don't go over it.
+    if !linked_with(&peer_id, &vault_id) {
+        return Err("that browser is not linked to the entry's vault".into());
     }
     // Only where the entry belongs. A login with no hostnames at all is not pinned to anywhere,
     // so it is left to the user's choice rather than refused.
-    if !entry.hostnames.is_empty()
-        && !entry
-            .hostnames
-            .iter()
-            .any(|h| h.eq_ignore_ascii_case(&page) || page.ends_with(&format!(".{h}")))
-    {
+    if !index_store::entry_allows_host(&entry, &page) {
         return Err(format!("that entry is not for {page}"));
     }
     // The code as of now, never the authenticator key: a code is good for one sign-in.
@@ -336,14 +350,15 @@ pub fn spotlight_request_fill(id: String) -> Result<(), String> {
     let frame = serde_json::json!({
         "fill": {
             "username": entry.username,
-            "password": entry.password,
+            "password": *entry.password,
             "code": code,
         }
     });
     // Only over the connection that reported the page. Another connection under the same key
     // (a copy of the browser's key, connecting after it) never reported anything.
-    queue_on(&peer_id, link, frame)?;
-    log::info!("panel fill: asked the browser on {page}");
+    queue_fill(&peer_id, link, &vault_id, frame)?;
+    autolock::touch(&vault_id);
+    log::info!("panel fill: asked the browser");
     Ok(())
 }
 
@@ -384,14 +399,15 @@ fn armed() -> &'static Mutex<Option<ArmedInvite>> {
     ARMED_INVITE.get_or_init(|| Mutex::new(None))
 }
 
-/// Arm the invite a browser can claim, for `ttl_ms`. Replaces any previous one: a new invite
-/// supersedes, so an abandoned one cannot be claimed later.
+/// Arm the invite a browser can claim, for `ttl_ms` and no longer than a Connect dialog stays
+/// open. Replaces any previous one: a new invite supersedes, so an abandoned one cannot be claimed
+/// later.
 #[tauri::command]
 pub fn link_arm_sync_invite(payload: String, ttl_ms: u64) -> Result<(), String> {
     let mut slot = armed().lock().map_err(|_| "invite lock poisoned")?;
     *slot = Some(ArmedInvite {
         payload,
-        expires_at: Instant::now() + Duration::from_millis(ttl_ms),
+        expires_at: Instant::now() + Duration::from_millis(ttl_ms.min(pairing::LINK_WINDOW_MS)),
         bound: None,
     });
     Ok(())
@@ -455,17 +471,9 @@ pub fn bind_invite(peer_id: &str) -> bool {
 /// Disarm, for a dialog the user closed. Dismissing is a refusal, and abandons a link still
 /// pending: its connection goes too.
 #[tauri::command]
-pub fn link_clear_sync_invite(app: AppHandle) {
-    clear_sync_invite(crate::storage::data_dir(&app).ok().as_deref());
-}
-
-/// `link_clear_sync_invite`, for callers without an app handle. With no `root`, the pending
-/// link's connection is left to fail its next frame.
-pub fn clear_sync_invite(root: Option<&Path>) {
+pub fn link_clear_sync_invite() {
     pairing::drop_pending();
-    if let Some(root) = root {
-        vault_opened(root);
-    }
+    recheck_browsers();
     if let Ok(mut slot) = armed().lock() {
         *slot = None;
     }
@@ -507,10 +515,18 @@ struct Outbox {
     /// The browser said it speaks files (`Caps`). Until then no file frame is sent to it: an
     /// extension that predates them would take one for the answer to its pending request.
     files: bool,
-    /// The data folder, for asking whether this browser is still admitted (pairing::admitted).
+    /// What it may have, as the webview was last told (see `recheck_browsers`).
+    reach: Reach,
+    /// The data folder, for asking what this browser may have now (pairing::reach).
     root: PathBuf,
-    /// The connection, to close when another vault opens (see `vault_opened`).
+    /// The connection, to close when it may have nothing any more.
     closer: ipc::Stream,
+}
+
+impl Outbox {
+    fn on_screen(&self) -> bool {
+        self.reach == Reach::OnScreen
+    }
 }
 
 fn outboxes() -> &'static Mutex<HashMap<String, Outbox>> {
@@ -551,15 +567,21 @@ pub fn link_sync_send(peer_id: String, frame: String, room: Option<String>) -> R
     queue(&peer_id, body, false)
 }
 
-/// Send a fill, only while `link` is still the browser's connection and its pairing complete.
-/// Checked again here under the outbox lock, since either can change after the target was picked.
-fn queue_on(peer_id: &str, link: u64, body: serde_json::Value) -> Result<(), String> {
+/// Send a fill, only while `link` is still the browser's connection and its pairing with the
+/// login's vault complete. Checked again here under the outbox lock, since either can change after
+/// the target was picked.
+fn queue_fill(
+    peer_id: &str,
+    link: u64,
+    vault_id: &str,
+    body: serde_json::Value,
+) -> Result<(), String> {
     let boxes = outboxes().lock().map_err(|_| "outbox lock poisoned")?;
     let outbox = boxes.get(peer_id).ok_or("no such peer")?;
     if outbox.link != link {
         return Err("the browser that reported the page has gone".into());
     }
-    if !pairing::listed(&outbox.root, peer_id) {
+    if !pairing::listed_in(&outbox.root, vault_id, peer_id) {
         return Err(PAIRING_PENDING.into());
     }
     outbox
@@ -585,17 +607,54 @@ fn queue(peer_id: &str, body: serde_json::Value, files: bool) -> Result<(), Stri
         .map_err(|_| "link closed".to_string())
 }
 
-/// Close the connections of browsers not linked to the vault that is open now. Called when the
-/// webview records another vault as open; each one's next frame would be refused anyway, but a
-/// browser that just sits there should not stay connected (or be the one a panel fill picks).
-pub fn vault_opened(root: &Path) {
-    if let Ok(boxes) = outboxes().lock() {
-        for (peer_id, outbox) in boxes.iter() {
-            if !pairing::admitted(root, peer_id) {
+/// Give each connected browser what it may have now: another vault is on screen, one closed, or a
+/// browser was removed. One with nothing left is cut off; its next frame would be refused anyway,
+/// but a browser that just sits there should not stay connected. The webview syncs with those of
+/// the vault on screen, and hears here which they are, as if the others had gone.
+pub fn recheck_browsers() {
+    let mut told = Vec::new();
+    if let Ok(mut boxes) = outboxes().lock() {
+        for (peer_id, outbox) in boxes.iter_mut() {
+            let Some(reach) = pairing::reach(&outbox.root, peer_id) else {
                 ipc::shutdown(&outbox.closer);
+                continue;
+            };
+            if reach != outbox.reach {
+                outbox.reach = reach;
+                told.push((
+                    peer_id.clone(),
+                    outbox.link,
+                    outbox.on_screen(),
+                    outbox.files,
+                ));
             }
         }
     }
+    for (peer_id, link, on_screen, files) in told {
+        tell_connected(&peer_id, link, on_screen);
+        if on_screen && files {
+            tell_speaks_files(&peer_id, link);
+        }
+    }
+}
+
+fn tell_connected(peer_id: &str, link: u64, connected: bool) {
+    let event = if connected {
+        "link-peer-connected"
+    } else {
+        "link-peer-disconnected"
+    };
+    emit(
+        event,
+        serde_json::json!({ "peerId": peer_id, "link": link }),
+    );
+}
+
+fn tell_speaks_files(peer_id: &str, link: u64) {
+    emit(
+        "link-blob-capable",
+        serde_json::json!({ "peerId": peer_id, "link": link }),
+    );
 }
 
 /// One connected browser, as reported to a webview catching up.
@@ -608,11 +667,11 @@ pub struct ConnectedPeer {
     pub link: u64,
 }
 
-/// The browsers connected right now, so a webview that opened after they did can pick them up
+/// The browsers of the vault on screen connected right now, so a webview that opened after they did can pick them up
 /// rather than waiting for a reconnect that may not come until the browser restarts.
 #[tauri::command]
 pub fn link_sync_peers() -> Vec<ConnectedPeer> {
-    connected(|_| true)
+    connected(Outbox::on_screen)
 }
 
 fn connected(keep: impl Fn(&Outbox) -> bool) -> Vec<ConnectedPeer> {
@@ -647,10 +706,10 @@ pub fn link_blob_poke(peer_id: String) -> Result<(), String> {
     queue(&peer_id, serde_json::json!({ "blobPoke": true }), true)
 }
 
-/// The connected browsers that speak files.
+/// Those of them that speak files.
 #[tauri::command]
 pub fn link_blob_peers() -> Vec<ConnectedPeer> {
-    connected(|outbox| outbox.files)
+    connected(|outbox| outbox.on_screen() && outbox.files)
 }
 
 /// Record what one connection speaks, and answer with what this app does. The webview is told
@@ -686,7 +745,12 @@ fn serve_session(session_id: u32, root: &Path, stream: &mut ipc::Stream) -> Resu
 
     let (tx, rx) = mpsc::channel::<String>();
     let link = NEXT_LINK.fetch_add(1, Ordering::Relaxed);
-    if let Ok(mut boxes) = outboxes().lock() {
+    let reach;
+    {
+        let mut boxes = outboxes().lock().map_err(|_| "outbox lock poisoned")?;
+        // Read under the lock `recheck_browsers` takes, so a change since the handshake is either
+        // in this answer or told to this entry.
+        reach = pairing::reach(root, &peer_id).ok_or(NOT_LINKED)?;
         // A reconnect supersedes: the old stream is already dead or dying, and leaving its queue
         // in place would send this browser's frames into a socket nobody reads.
         boxes.insert(
@@ -695,6 +759,7 @@ fn serve_session(session_id: u32, root: &Path, stream: &mut ipc::Stream) -> Resu
                 link,
                 tx: tx.clone(),
                 files: false,
+                reach,
                 root: root.to_path_buf(),
                 closer,
             },
@@ -721,10 +786,9 @@ fn serve_session(session_id: u32, root: &Path, stream: &mut ipc::Stream) -> Resu
     // the old one notices it is dead, so "connected(new)" can reach the webview before
     // "disconnected(old)"; without a generation to compare, that stale disconnect would tear down
     // the live peer and sync would stop until the next reconnect.
-    emit(
-        "link-peer-connected",
-        serde_json::json!({ "peerId": peer_id, "link": link }),
-    );
+    if reach == Reach::OnScreen {
+        tell_connected(&peer_id, link, true);
+    }
     let result = read_loop(session_id, root, &peer_id, link, stream, &tx);
 
     // Deregister before dropping our sender, so nothing queues onto a link that is closing.
@@ -747,10 +811,7 @@ fn serve_session(session_id: u32, root: &Path, stream: &mut ipc::Stream) -> Resu
     }
     drop(tx);
     let _ = pump.join();
-    emit(
-        "link-peer-disconnected",
-        serde_json::json!({ "peerId": peer_id, "link": link }),
-    );
+    tell_connected(&peer_id, link, false);
     result
 }
 
@@ -772,14 +833,15 @@ fn read_loop(
         let plaintext = handshake::handshake_decrypt(session_id, sealed.sealed)
             .map_err(|e| format!("decrypt: {e:?}"))?;
 
-        // Admitted when it connected, which says nothing about now: the app may have opened
-        // another vault since. One refusal, then the connection goes.
-        if !pairing::admitted(root, peer_id) {
+        // What it could have when it connected says nothing about now: the app may show another
+        // vault since, or have closed this browser's. One refusal, then the connection goes.
+        let Some(reach) = pairing::reach(root, peer_id) else {
             let body = serde_json::to_string(&Answer::error(pairing::refusal(root, peer_id)))
                 .map_err(|e| format!("encode answer: {e}"))?;
             let _ = out.send(body);
             return Err(NOT_LINKED.into());
-        }
+        };
+        let on_screen = reach == Reach::OnScreen;
 
         // Sync frames are relayed, not answered: the webview replies in its own time, or not at
         // all. Everything else is request/response and gets exactly one answer.
@@ -789,6 +851,10 @@ fn read_loop(
             continue;
         }
         if let Ok(Request::Sync { frame, room }) = serde_json::from_str::<Request>(&plaintext) {
+            // The webview would take it for the vault on screen, which isn't this browser's.
+            if !on_screen {
+                continue;
+            }
             emit(
                 "link-sync-frame",
                 serde_json::json!({ "peerId": peer_id, "link": link, "frame": frame, "room": room }),
@@ -796,6 +862,9 @@ fn read_loop(
             continue;
         }
         if let Ok(Request::Blob { stream, frame }) = serde_json::from_str::<Request>(&plaintext) {
+            if !on_screen {
+                continue;
+            }
             emit(
                 "link-blob-frame",
                 serde_json::json!({ "peerId": peer_id, "link": link, "stream": stream, "frame": frame }),
@@ -809,9 +878,9 @@ fn read_loop(
             // Before the lock gate in answer_for: what a connection speaks says nothing about
             // any vault, and a browser reconnecting to a locked app still needs to learn it.
             Ok(Request::Caps { caps }) => answer_caps(peer_id, link, &caps),
-            Ok(Request::Query { .. }) if !pairing::listed(root, peer_id) => {
-                Answer::error(PAIRING_PENDING)
-            }
+            // As a locked app answers, which is what this one is to it.
+            Ok(Request::SyncRestart) if !on_screen => Answer::ok(),
+            Ok(_) if !on_screen => Answer::error("locked"),
             // Says nothing about any vault either; the webview's sync ignores it while locked.
             Ok(Request::SyncRestart) => {
                 emit(
@@ -826,7 +895,7 @@ fn read_loop(
                 Ok(false) => Answer::error("no link to complete"),
                 Err(e) => Answer::error(&e),
             },
-            Ok(request) => answer_for(request, peer_id),
+            Ok(request) => answer_for(request, peer_id, root),
             Err(e) => Answer::error(&format!("bad request: {e}")),
         };
         let body = serde_json::to_string(&answer).map_err(|e| format!("encode answer: {e}"))?;
@@ -834,21 +903,23 @@ fn read_loop(
         out.send(body).map_err(|_| "link closed".to_string())?;
         // After the answer is queued, so nothing the webview sends in response (a poke) can
         // reach the browser ahead of the answer that tells it the app speaks files.
-        if speaks_files {
-            emit(
-                "link-blob-capable",
-                serde_json::json!({ "peerId": peer_id, "link": link }),
-            );
+        if speaks_files && on_screen {
+            tell_speaks_files(peer_id, link);
         }
     }
 }
 
-fn answer_for(request: Request, peer_id: &str) -> Answer {
+fn answer_for(request: Request, peer_id: &str, root: &Path) -> Answer {
     // Locked means locked, for metadata as much as for secrets: which sites you hold accounts
-    // for is worth protecting on its own, and so is which sync group this app is in.
-    if vault_crypto::is_locked() {
+    // for is worth protecting on its own, and so is which sync group this app is in. It answers from
+    // the vault on screen, which may have changed since read_loop checked: so this browser's place
+    // in that one is asked here, and to any other browser it is locked.
+    let active = pairing::open_vault_id(root).ok().flatten();
+    let Some(vault) = active
+        .filter(|vault| open_vaults::is_open(vault) && pairing::admitted_in(root, vault, peer_id))
+    else {
         return Answer::error("locked");
-    }
+    };
     match request {
         Request::SyncIdentity => match sync_identity().lock().ok().and_then(|s| s.clone()) {
             Some(public_key) => Answer {
@@ -873,8 +944,11 @@ fn answer_for(request: Request, peer_id: &str) -> Answer {
             // all three mean the same thing to a caller, which is "ask the user again".
             None => Answer::error("no invite"),
         },
+        Request::Query { .. } if !pairing::listed_in(root, &vault, peer_id) => {
+            Answer::error(PAIRING_PENDING)
+        }
         Request::Query { hostname } => Answer {
-            matches: Some(index_store::query(&hostname)),
+            matches: Some(index_store::query(&vault, &hostname)),
             ..Answer::ok()
         },
         // Both handled before this, in read_loop: relayed or recorded, not answered.
@@ -975,11 +1049,11 @@ fn drive(
         // A link that stops before its emoji are shown frees the window for the real browser:
         // nothing reached the user's screen, and a stray probe must not close their dialog.
         let abandon = || {
-            if handshake.link_label().is_some() {
-                pairing::end_link_attempt();
+            if let Some(link) = handshake.link() {
+                pairing::end_link_attempt(link.window);
             }
         };
-        let frame = if handshake.link_label().is_some() {
+        let frame = if handshake.link().is_some() {
             read_frame_within(stream, Duration::from_millis(LINK_STEP_MS), || false)
         } else {
             read_frame(stream).map_err(|e| format!("read: {e}"))?
@@ -1013,8 +1087,8 @@ fn drive(
                 ipc::shutdown(stream);
                 return Err(NOT_LINKED.into());
             }
-            if let Some(label) = handshake.link_label() {
-                return confirm_link(root, handshake.session_id, stream, label);
+            if let Some(link) = handshake.link() {
+                return confirm_link(root, handshake.session_id, stream, link);
             }
             // Authenticated from here, so the same connection carries application traffic,
             // sealed under the session the handshake just established.
@@ -1104,19 +1178,22 @@ pub struct PendingLinkView {
 /// off the main thread, so a browser installed since launch can reach the app (#218).
 #[tauri::command(async)]
 pub fn link_window_begin() {
+    pairing::cancel_link_window();
+    drop_prompt();
     pairing::begin_link_window();
     crate::manifest::refresh();
 }
 
 /// The dialog closed: refuse any link in progress and drop the invite it armed.
 #[tauri::command]
-pub fn link_window_cancel(app: AppHandle) {
-    window_cancel(crate::storage::data_dir(&app).ok().as_deref());
+pub fn link_window_cancel() {
+    pairing::cancel_link_window();
+    drop_prompt();
+    link_clear_sync_invite();
 }
 
-/// `link_window_cancel`, for callers without an app handle.
-pub fn window_cancel(root: Option<&Path>) {
-    pairing::cancel_link_window();
+/// Refuse the link on screen, once its window is closed: none can take its place then.
+fn drop_prompt() {
     let (lock, cvar) = pending_link();
     if let Ok(mut slot) = lock.lock() {
         if let Some(pending) = slot.as_mut() {
@@ -1125,15 +1202,15 @@ pub fn window_cancel(root: Option<&Path>) {
             cvar.notify_all();
         }
     }
-    clear_sync_invite(root);
 }
 
-/// The desktop user's answer to the emoji comparison.
+/// The desktop user's answer to the emoji comparison, named by the hash their emoji derive from.
+/// It counts for no other link.
 #[tauri::command]
-pub fn link_pair_answer(approved: bool) {
+pub fn link_pair_answer(approved: bool, sas_hash_b64: String) {
     let (lock, cvar) = pending_link();
     if let Ok(mut slot) = lock.lock() {
-        if let Some(pending) = slot.as_mut() {
+        if let Some(pending) = slot.as_mut().filter(|p| p.sas_hash_b64 == sas_hash_b64) {
             pending.answer.get_or_insert(approved);
             cvar.notify_all();
         }
@@ -1150,19 +1227,24 @@ pub fn link_pair_pending() -> Option<PendingLinkView> {
     })
 }
 
-/// Wait for the desktop user's answer. No answer within the window is a refusal.
-fn await_desktop_answer() -> bool {
+/// Wait for the desktop user's answer to this link. No answer within the window is a refusal, and so
+/// is another link in its place.
+fn await_desktop_answer(generation: u64) -> bool {
     let (lock, cvar) = pending_link();
     let Ok(slot) = lock.lock() else {
         return false;
     };
     let wait = Duration::from_millis(pairing::LINK_WINDOW_MS);
     let Ok((slot, _)) = cvar.wait_timeout_while(slot, wait, |s| {
-        s.as_ref().is_some_and(|p| p.answer.is_none())
+        s.as_ref()
+            .is_some_and(|p| p.generation == generation && p.answer.is_none())
     }) else {
         return false;
     };
-    slot.as_ref().and_then(|p| p.answer).unwrap_or(false)
+    slot.as_ref()
+        .filter(|p| p.generation == generation)
+        .and_then(|p| p.answer)
+        .unwrap_or(false)
 }
 
 /// What the link emoji derive from: the handshake hash and both nonces. Must match
@@ -1188,11 +1270,13 @@ fn read_sealed_op(session_id: u32, stream: &ipc::Stream, op: &str) -> Option<ser
 
 /// The browser commits to a nonce, learns ours, then reveals its own. Neither side can pick its
 /// nonce after seeing the other's, so a relay in the middle cannot make both screens' emoji
-/// agree. Returns what the emoji derive from, or None when the browser broke the exchange.
-fn exchange_nonces(session_id: u32, stream: &mut ipc::Stream) -> Option<String> {
+/// agree. Returns what the emoji derive from, or None when the browser broke the exchange or its
+/// dialog closed meanwhile, which is said before the browser shows any.
+fn exchange_nonces(session_id: u32, stream: &mut ipc::Stream, window: u64) -> Option<String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use sha2::{Digest, Sha256};
-    let commit = read_sealed_op(session_id, stream, "linkCommit")?["commit"]
+    let open = |_: &serde_json::Value| pairing::link_window_open(window);
+    let commit = read_sealed_op(session_id, stream, "linkCommit").filter(open)?["commit"]
         .as_str()
         .and_then(|c| STANDARD.decode(c).ok())?;
     let mut ours = [0u8; 32];
@@ -1203,7 +1287,7 @@ fn exchange_nonces(session_id: u32, stream: &mut ipc::Stream) -> Option<String> 
         serde_json::json!({ "ok": true, "nonce": STANDARD.encode(ours) }),
     )
     .ok()?;
-    let theirs = read_sealed_op(session_id, stream, "linkReveal")?["nonce"]
+    let theirs = read_sealed_op(session_id, stream, "linkReveal").filter(open)?["nonce"]
         .as_str()
         .and_then(|n| STANDARD.decode(n).ok())?;
     if Sha256::digest(&theirs).as_slice() != commit.as_slice() {
@@ -1257,32 +1341,41 @@ fn confirm_link(
     root: &Path,
     session_id: u32,
     stream: &mut ipc::Stream,
-    label: &str,
+    link: &pairing::LinkAttempt,
 ) -> Result<(), String> {
+    let label = &link.label;
     let peer = handshake::handshake_remote_static(session_id)
         .map_err(|e| format!("remote static: {e:?}"))?;
-    let Some(hash) = exchange_nonces(session_id, stream) else {
-        pairing::cancel_link_window();
+    let refuse = |stream: &mut ipc::Stream| {
         let _ = write_sealed(
             session_id,
             stream,
             serde_json::json!({ "ok": false, "error": "refused" }),
         );
         ipc::shutdown(stream);
-        return Ok(());
+        Ok(())
+    };
+    let Some(hash) = exchange_nonces(session_id, stream, link.window) else {
+        pairing::close_link_window(link.window);
+        return refuse(stream);
     };
     let generation = NEXT_PENDING.fetch_add(1, Ordering::Relaxed);
-    {
-        let (lock, _) = pending_link();
-        if let Ok(mut slot) = lock.lock() {
+    let shown = pending_link().0.lock().is_ok_and(|mut slot| {
+        // Asked with the slot held: a dialog closes its window first, then drops the link here.
+        let open = pairing::link_window_open(link.window);
+        if open {
             *slot = Some(PendingLink {
                 generation,
                 sas_hash_b64: hash.clone(),
-                label: label.to_string(),
+                label: label.clone(),
                 answer: None,
                 cancelled: false,
             });
         }
+        open
+    });
+    if !shown {
+        return refuse(stream);
     }
     emit(
         "link-pair-pending",
@@ -1290,36 +1383,29 @@ fn confirm_link(
     );
     bring_forward();
 
-    let confirmed = await_desktop_answer()
-        && browser_confirms(session_id, stream, generation)
-        && link_still_wanted(generation);
+    let confirmed =
+        await_desktop_answer(generation) && browser_confirms(session_id, stream, generation);
     // Still the dialog's own link? A cancelled one, or one a newer link replaced, must not close
-    // the window or clear the prompt that now belongs to someone else.
+    // the window or clear the prompt that now belongs to someone else. Finished with the slot held,
+    // so a dialog closing now either stops this or finds the link to drop.
     let mut current = false;
     if let Ok(mut slot) = pending_link().0.lock() {
-        if let Some(p) = slot.as_ref().filter(|p| p.generation == generation) {
+        if let Some(p) = slot.take_if(|p| p.generation == generation) {
             current = !p.cancelled;
-            *slot = None;
+        }
+        if current {
+            pairing::close_link_window(link.window);
+            if confirmed {
+                pairing::finish_link(root, &peer, label)?;
+            }
         }
     }
-    if !confirmed {
+    if !confirmed || !current {
         if current {
-            pairing::cancel_link_window();
             emit("link-pair-done", serde_json::json!({ "paired": false }));
         }
-        let _ = write_sealed(
-            session_id,
-            stream,
-            serde_json::json!({ "ok": false, "error": "refused" }),
-        );
-        ipc::shutdown(stream);
-        return Ok(());
+        return refuse(stream);
     }
-    if !current {
-        ipc::shutdown(stream);
-        return Ok(());
-    }
-    pairing::finish_link(root, &peer, label)?;
     // Rust alone decides which browser the invite is for; the webview follows the event.
     if bind_invite(&peer) {
         emit("link-paired", serde_json::json!({ "peerId": peer }));
@@ -1402,13 +1488,19 @@ mod tests {
         /// interprocess would hand the pipe to a background flush that one unread frame stalls,
         /// keeping every pipe queued behind it open.
         fn send(&mut self, value: serde_json::Value) {
+            self.try_send(value).unwrap();
+        }
+
+        /// `send`, for a connection the app may already have closed.
+        fn try_send(&mut self, value: serde_json::Value) -> std::io::Result<()> {
             let body = serde_json::to_vec(&value).unwrap();
-            self.stream
+            let sent = self
+                .stream
                 .write_all(&(body.len() as u32).to_le_bytes())
-                .unwrap();
-            self.stream.write_all(&body).unwrap();
+                .and_then(|_| self.stream.write_all(&body));
             #[cfg(windows)]
             self.stream.assume_flushed();
+            sent
         }
 
         fn recv(&mut self) -> serde_json::Value {
@@ -1566,6 +1658,20 @@ mod tests {
             }
             panic!("peer registered={} never happened", want);
         }
+
+        fn connected(&self) -> bool {
+            outboxes().lock().unwrap().contains_key(&self.public_key)
+        }
+
+        fn await_connected(&self, want: bool) {
+            for _ in 0..200 {
+                if self.connected() == want {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            panic!("connected={} never happened", want);
+        }
     }
 
     fn invite_armed() -> bool {
@@ -1575,8 +1681,11 @@ mod tests {
     /// State the lock state this test needs. The vault is process-global, so a test that leaves
     /// it unlocked would otherwise decide whether the next one passes.
     fn unlocked() {
-        vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
+        open_vaults::testing::open(ACTIVE);
     }
+
+    /// The active vault of an app with no registry yet, as most of these are.
+    const ACTIVE: &str = crate::storage::ops::DEFAULT_VAULT_ID;
 
     #[test]
     fn a_locked_vault_hands_out_no_invite_even_when_one_is_armed() {
@@ -1587,7 +1696,7 @@ mod tests {
         unlocked();
         link_arm_sync_invite("the-invite".into(), 60_000).unwrap();
         let mut link = Linked::open(&dir);
-        vault_crypto::lock();
+        open_vaults::close_all();
 
         link.send(serde_json::json!({ "op": "syncInvite" }));
         assert_eq!(link.recv()["ok"], false);
@@ -1609,7 +1718,7 @@ mod tests {
         let _g = pairing::test_lock();
         let dir = started();
         unlocked();
-        clear_sync_invite(None);
+        link_clear_sync_invite();
         let mut link = Linked::open(&dir);
 
         link.send(serde_json::json!({ "op": "syncInvite" }));
@@ -1682,7 +1791,7 @@ mod tests {
         let dir = started();
         unlocked();
         link_arm_sync_invite("the-invite".into(), 60_000).unwrap();
-        clear_sync_invite(None);
+        link_clear_sync_invite();
         let mut link = Linked::open(&dir);
 
         link.send(serde_json::json!({ "op": "syncInvite" }));
@@ -1717,8 +1826,8 @@ mod tests {
             ] }),
         )
         .unwrap();
-        crate::storage::ops::set_meta(dir.path(), "active-vault".into(), serde_json::json!(open))
-            .unwrap();
+        // Without the recheck that comes with it in the app, so a test can ask in between.
+        pairing::show_vault(Some(open));
     }
 
     #[test]
@@ -1739,8 +1848,66 @@ mod tests {
         assert_eq!(answer["ok"], false, "{answer}");
         assert!(!answer.to_string().contains("octocat"), "{answer}");
         link.await_registered(false);
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
+        handshake::handshake_close(link.session_id);
+    }
+
+    #[test]
+    fn a_browser_is_answered_from_the_vault_on_screen_and_no_other_open_one() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        vaults(&dir, "vault-a");
+        let mut link = Linked::open(&dir);
+        link.await_registered(true);
+        link_set_sync_identity("device-pub".into());
+
+        // The one it is linked with is locked, and another is open behind it.
+        github_in("vault-b");
+        for op in [
+            serde_json::json!({ "op": "query", "hostname": "github.com" }),
+            serde_json::json!({ "op": "syncIdentity" }),
+        ] {
+            link.send(op);
+            assert_eq!(link.recv()["error"], "locked");
+        }
+
+        open_vaults::testing::open("vault-a");
+        link.send(serde_json::json!({ "op": "query", "hostname": "github.com" }));
+        assert_eq!(link.recv()["matches"], serde_json::json!([]));
+        open_vaults::close_all();
+        handshake::handshake_close(link.session_id);
+    }
+
+    #[test]
+    fn a_panel_fill_from_a_vault_the_browser_is_not_linked_with_is_refused() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        vaults(&dir, "vault-a");
+        let mut link = Linked::open(&dir);
+        link.await_registered(true);
+        link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&link.public_key, "github.com")));
+        github_in("vault-a");
+        github_in("vault-b");
+        let fill = |vault: &str| spotlight_request_fill(vault.into(), "gh".into());
+
+        assert_eq!(
+            fill("vault-b"),
+            Err("that browser is not linked to the entry's vault".to_string())
+        );
+        assert_eq!(next_after_marker(&mut link, "marker")["sync"], "marker");
+
+        // Linked with both, it takes either's: the app still shows A.
+        vaults(&dir, "vault-b");
+        pairing::finish_link(dir.path(), &link.public_key, "Chrome on Mac").unwrap();
+        assert!(pairing::complete_link(dir.path(), &link.public_key).unwrap());
+        vaults(&dir, "vault-a");
+        fill("vault-b").expect("fill");
+        assert_eq!(link.recv()["fill"]["password"], "hunter2");
+
+        open_vaults::close(Some("vault-b"), false);
+        assert_eq!(fill("vault-b"), Err("locked".to_string()));
+        open_vaults::close_all();
         handshake::handshake_close(link.session_id);
     }
 
@@ -1766,9 +1933,89 @@ mod tests {
         link.await_registered(true);
 
         vaults(&dir, "vault-b");
-        vault_opened(dir.path());
+        recheck_browsers();
 
+        link.await_connected(false);
+        handshake::handshake_close(link.session_id);
+    }
+
+    #[test]
+    fn a_browser_of_a_vault_open_behind_takes_a_panel_fill_and_nothing_else() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        vaults(&dir, "vault-a");
+        github_in("vault-a");
+        github_in("vault-b");
+        link_set_sync_identity("device-pub".into());
+        let mut link = Linked::open(&dir);
+        link.await_registered(true);
+        link.send(serde_json::json!({ "op": "caps", "caps": ["files"] }));
+        assert_eq!(link.recv()["ok"], true);
+
+        // Another vault is shown. The connection stays, but sync and files no longer see it.
+        vaults(&dir, "vault-b");
+        recheck_browsers();
         link.await_registered(false);
+        assert!(link.connected());
+        assert!(!link_blob_peers()
+            .iter()
+            .any(|p| p.peer_id == link.public_key));
+        assert!(link_sync_send(link.public_key.clone(), "frame".into(), None).is_err());
+        assert!(link_blob_send(link.public_key.clone(), 1, "frame".into()).is_err());
+
+        // It can ask for nothing of either vault's.
+        for op in [
+            serde_json::json!({ "op": "query", "hostname": "github.com" }),
+            serde_json::json!({ "op": "syncIdentity" }),
+            serde_json::json!({ "op": "vaultSummary" }),
+            serde_json::json!({ "op": "syncInvite" }),
+            serde_json::json!({ "op": "linkComplete" }),
+        ] {
+            link.send(op.clone());
+            let answer = link.recv();
+            assert_eq!(answer["error"], "locked", "{op}: {answer}");
+        }
+        link.send(serde_json::json!({ "op": "syncRestart" }));
+        assert_eq!(link.recv()["ok"], true);
+
+        // What it says about its page is heard, and a login of its own vault goes to it.
+        link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&link.public_key, "github.com")));
+        assert_eq!(spotlight_active_tab().as_deref(), Some("github.com"));
+        assert!(spotlight_request_fill("vault-b".into(), "gh".into()).is_err());
+        spotlight_request_fill("vault-a".into(), "gh".into()).expect("fill");
+        assert_eq!(link.recv()["fill"]["password"], "hunter2");
+
+        // Shown again, it is a sync and file peer on the same connection.
+        vaults(&dir, "vault-a");
+        recheck_browsers();
+        link.await_registered(true);
+        assert!(link_blob_peers()
+            .iter()
+            .any(|p| p.peer_id == link.public_key));
+        open_vaults::close_all();
+        handshake::handshake_close(link.session_id);
+    }
+
+    #[test]
+    fn a_browser_connects_to_a_vault_open_behind_and_goes_when_that_vault_closes() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        vaults(&dir, "vault-a");
+        let keys = linked_client(&dir);
+        vaults(&dir, "vault-b");
+        open_vaults::testing::open("vault-a");
+        open_vaults::testing::open("vault-b");
+
+        // Connected first: until then it isn't a sync peer either way.
+        let link = Linked::connect(&dir, keys);
+        link.await_connected(true);
+        link.await_registered(false);
+
+        // By its own timer, or with every vault: either way its browser has nothing left here.
+        open_vaults::close(Some("vault-a"), true);
+        link.await_connected(false);
+        open_vaults::close_all();
         handshake::handshake_close(link.session_id);
     }
 
@@ -1807,7 +2054,7 @@ mod tests {
         // capability this app has records nothing, so no file frame follows.
         let _g = pairing::test_lock();
         let dir = started();
-        vault_crypto::lock();
+        open_vaults::close_all();
         let mut link = Linked::open(&dir);
         link.await_registered(true);
 
@@ -1825,7 +2072,7 @@ mod tests {
         // reconnecting, which a browser that cannot open its own pipe yet has no way to do.
         let _g = pairing::test_lock();
         let dir = started();
-        vault_crypto::lock();
+        open_vaults::close_all();
         let mut link = Linked::open(&dir);
         link.await_registered(true);
 
@@ -1843,7 +2090,7 @@ mod tests {
         let dir = started();
         let mut link = Linked::connect(&dir, pending_client(&dir));
         link.await_registered(true);
-        vault_crypto::lock();
+        open_vaults::close_all();
         assert!(pairing::paired_peers(dir.path()).unwrap().is_empty());
 
         link.send(serde_json::json!({ "op": "linkComplete" }));
@@ -1879,7 +2126,7 @@ mod tests {
         link.await_registered(true);
 
         assert!(pairing::forget_peer(dir.path(), &client_pub).unwrap());
-        vault_opened(dir.path());
+        recheck_browsers();
         link.await_registered(false);
         handshake::handshake_close(link.session_id);
 
@@ -1934,8 +2181,8 @@ mod tests {
         // frame on the wire that the browser would mis-read as the response to its next request.
         let _g = pairing::test_lock();
         let dir = started();
-        vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
-        index_store::set(vec![]);
+        unlocked();
+        index_store::set(ACTIVE, vec![]);
         let mut link = Linked::open(&dir);
         link.await_registered(true);
 
@@ -1985,18 +2232,21 @@ mod tests {
     fn a_query_over_the_link_returns_metadata_and_no_secret() {
         let _g = pairing::test_lock();
         let dir = started();
-        vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
-        index_store::set(vec![index_store::IndexEntry {
-            id: "a".into(),
-            kind: "login".into(),
-            name: "GitHub".into(),
-            hostnames: vec!["github.com".into()],
-            username: "octocat".into(),
-            password: "hunter2".into(),
-            totp: None,
-            subdomain_match: None,
-            ..Default::default()
-        }]);
+        unlocked();
+        index_store::set(
+            ACTIVE,
+            vec![index_store::IndexEntry {
+                id: "a".into(),
+                kind: "login".into(),
+                name: "GitHub".into(),
+                hostnames: vec!["github.com".into()],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                totp: None,
+                subdomain_match: None,
+                ..Default::default()
+            }],
+        );
 
         let answer = ask(
             &dir,
@@ -2010,56 +2260,122 @@ mod tests {
             !answer.to_string().contains("hunter2"),
             "a query put a password on the wire: {answer}"
         );
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
     }
 
     #[test]
     fn a_query_over_the_link_is_not_activity() {
         let _g = pairing::test_lock();
-        vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
-        index_store::set(vec![index_store::IndexEntry {
-            id: "a".into(),
-            kind: "login".into(),
-            name: "GitHub".into(),
-            hostnames: vec!["github.com".into()],
-            username: "octocat".into(),
-            password: "hunter2".into(),
-            totp: None,
-            subdomain_match: None,
-            ..Default::default()
-        }]);
+        let dir = tempfile::tempdir().unwrap();
+        let (_, browser) = linked_client(&dir);
+        unlocked();
+        autolock::opened(Some(ACTIVE));
+        index_store::set(
+            ACTIVE,
+            vec![index_store::IndexEntry {
+                id: "a".into(),
+                kind: "login".into(),
+                name: "GitHub".into(),
+                hostnames: vec!["github.com".into()],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                totp: None,
+                subdomain_match: None,
+                ..Default::default()
+            }],
+        );
 
         std::thread::sleep(std::time::Duration::from_millis(2));
         let before = crate::autolock::now_ms();
-        answer_for(
+        let answer = answer_for(
             Request::Query {
                 hostname: "github.com".into(),
             },
-            "peer",
+            &browser,
+            dir.path(),
         );
+        assert!(answer.matches.is_some());
         // A page can ask on its own, so a query is not the user doing anything.
-        assert!(crate::autolock::last_activity_ms() < before);
-        index_store::clear();
-        vault_crypto::lock();
+        assert!(autolock::last_used(ACTIVE).unwrap() < before);
+        open_vaults::close_all();
+    }
+
+    #[test]
+    fn an_answer_comes_from_a_vault_the_browser_is_linked_to_whatever_was_checked_before() {
+        // The app can put another open vault on screen between read_loop's check and the answer.
+        let _g = pairing::test_lock();
+        let dir = tempfile::tempdir().unwrap();
+        open_vaults::close_all();
+        vaults(&dir, "vault-a");
+        let (_, browser) = linked_client(&dir);
+        for vault in ["vault-a", "vault-b"] {
+            open_vaults::testing::open(vault);
+            index_store::set(
+                vault,
+                vec![index_store::IndexEntry {
+                    id: "a".into(),
+                    kind: "login".into(),
+                    hostnames: vec!["github.com".into()],
+                    username: vault.into(),
+                    ..Default::default()
+                }],
+            );
+        }
+        let requests = || {
+            [
+                serde_json::json!({ "op": "query", "hostname": "github.com" }),
+                serde_json::json!({ "op": "syncIdentity" }),
+                serde_json::json!({ "op": "vaultSummary" }),
+                serde_json::json!({ "op": "syncInvite" }),
+            ]
+            .map(|r| serde_json::from_value::<Request>(r).unwrap())
+        };
+
+        let [query, ..] = requests();
+        let own = serde_json::to_string(&answer_for(query, &browser, dir.path())).unwrap();
+        assert!(own.contains("\"vault-a\""), "{own}");
+
+        vaults(&dir, "vault-b");
+        for request in requests() {
+            let answer = answer_for(request, &browser, dir.path());
+            assert_eq!(answer.error.as_deref(), Some("locked"));
+            assert!(answer.matches.is_none());
+        }
+        // Being linked to one, with its pairing not complete, is for that one's sync alone.
+        let (_, joining) = pending_client(&dir);
+        let [query, ..] = requests();
+        let answer = answer_for(query, &joining, dir.path());
+        assert_eq!(answer.error.as_deref(), Some(PAIRING_PENDING));
+        vaults(&dir, "vault-a");
+        let [query, ..] = requests();
+        let answer = answer_for(query, &joining, dir.path());
+        assert_eq!(answer.error.as_deref(), Some("locked"));
+
+        pairing::drop_pending();
+        open_vaults::close_all();
     }
 
     #[test]
     fn a_locked_vault_answers_nothing_at_all() {
         let _g = pairing::test_lock();
         let dir = started();
+        unlocked();
+        index_store::set(
+            ACTIVE,
+            vec![index_store::IndexEntry {
+                id: "a".into(),
+                kind: "login".into(),
+                name: "GitHub".into(),
+                hostnames: vec!["github.com".into()],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                totp: None,
+                subdomain_match: None,
+                ..Default::default()
+            }],
+        );
+        // Only the key, so the answer rests on the lock and not on an index that is gone too.
         vault_crypto::lock();
-        index_store::set(vec![index_store::IndexEntry {
-            id: "a".into(),
-            kind: "login".into(),
-            name: "GitHub".into(),
-            hostnames: vec!["github.com".into()],
-            username: "octocat".into(),
-            password: "hunter2".into(),
-            totp: None,
-            subdomain_match: None,
-            ..Default::default()
-        }]);
 
         let answer = ask(
             &dir,
@@ -2070,7 +2386,7 @@ mod tests {
         // this gate is the biggest single bound on what a stolen pairing key is worth.
         assert_eq!(answer["ok"], false);
         assert_eq!(answer["error"], "locked");
-        index_store::clear();
+        open_vaults::close_all();
     }
 
     #[test]
@@ -2078,15 +2394,15 @@ mod tests {
         let _g = pairing::test_lock();
         let dir = started();
         link_set_sync_identity("device-pub".into());
-        vault_crypto::lock();
+        open_vaults::close_all();
         let locked = ask(&dir, serde_json::json!({ "op": "syncIdentity" }));
         assert_eq!(locked["error"], "locked", "{locked}");
         assert!(!locked.to_string().contains("device-pub"), "{locked}");
 
-        vault_crypto::unlock_with_vek(vault_crypto::generate_vek().unwrap()).unwrap();
+        unlocked();
         let unlocked = ask(&dir, serde_json::json!({ "op": "syncIdentity" }));
         assert_eq!(unlocked["identity"], "device-pub", "{unlocked}");
-        vault_crypto::lock();
+        open_vaults::close_all();
     }
 
     #[test]
@@ -2257,18 +2573,25 @@ mod tests {
     }
 
     fn github_indexed() {
-        unlocked();
-        index_store::set(vec![index_store::IndexEntry {
-            id: "gh".into(),
-            kind: "login".into(),
-            name: "GitHub".into(),
-            hostnames: vec!["github.com".into()],
-            username: "octocat".into(),
-            password: "hunter2".into(),
-            totp: None,
-            subdomain_match: None,
-            ..Default::default()
-        }]);
+        github_in(ACTIVE);
+    }
+
+    fn github_in(vault: &str) {
+        open_vaults::testing::open(vault);
+        index_store::set(
+            vault,
+            vec![index_store::IndexEntry {
+                id: "gh".into(),
+                kind: "login".into(),
+                name: "GitHub".into(),
+                hostnames: vec!["github.com".into()],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                totp: None,
+                subdomain_match: None,
+                ..Default::default()
+            }],
+        );
     }
 
     /// The next frame this browser gets, proving nothing was queued for it before `marker`.
@@ -2295,8 +2618,7 @@ mod tests {
         link.send(serde_json::json!({ "op": "query", "hostname": "github.com" }));
         let answered = link.recv();
         assert_eq!(answered["matches"][0]["id"], "gh", "{answered}");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(link.session_id);
     }
 
@@ -2311,15 +2633,15 @@ mod tests {
         link.send(serde_json::json!({ "op": "linkComplete" }));
         assert_eq!(link.recv()["ok"], true);
 
+        autolock::opened(Some(ACTIVE));
         std::thread::sleep(std::time::Duration::from_millis(2));
         let before = crate::autolock::now_ms();
         link.send(serde_json::json!({ "op": "fetch", "id": "gh" }));
         let answer = link.recv();
         assert_eq!(answer["ok"], false, "{answer}");
         assert!(!answer.to_string().contains("hunter2"), "{answer}");
-        assert!(crate::autolock::last_activity_ms() < before);
-        index_store::clear();
-        vault_crypto::lock();
+        assert!(autolock::last_used(ACTIVE).unwrap() < before);
+        open_vaults::close_all();
         handshake::handshake_close(link.session_id);
     }
 
@@ -2333,10 +2655,9 @@ mod tests {
         link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&link.public_key, "github.com")));
 
-        assert!(spotlight_request_fill("gh".into()).is_err());
+        assert!(spotlight_request_fill(ACTIVE.into(), "gh".into()).is_err());
         assert_eq!(next_after_marker(&mut link, "marker")["sync"], "marker");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(link.session_id);
     }
 
@@ -2355,12 +2676,11 @@ mod tests {
         await_reported(Some((&pending.public_key, "github.com")));
 
         assert_eq!(spotlight_active_tab().as_deref(), Some("github.com"));
-        spotlight_request_fill("gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
 
         assert_eq!(linked.recv()["fill"]["password"], "hunter2");
         assert_eq!(next_after_marker(&mut pending, "marker")["sync"], "marker");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(linked.session_id);
         handshake::handshake_close(pending.session_id);
     }
@@ -2376,12 +2696,11 @@ mod tests {
         a.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&a.public_key, "github.com")));
 
-        spotlight_request_fill("gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
 
         assert_eq!(a.recv()["fill"]["password"], "hunter2");
         assert_eq!(next_after_marker(&mut b, "marker")["sync"], "marker");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
     }
@@ -2415,7 +2734,7 @@ mod tests {
         }
 
         assert_eq!(
-            spotlight_request_fill("gh".into()),
+            spotlight_request_fill(ACTIVE.into(), "gh".into()),
             Err("the browser that reported the page has gone".to_string())
         );
         assert_eq!(next_after_marker(&mut copy, "marker")["sync"], "marker");
@@ -2423,14 +2742,13 @@ mod tests {
         // What it reports itself is what the panel names, and where a fill then goes.
         copy.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         for _ in 0..200 {
-            if spotlight_request_fill("gh".into()).is_ok() {
+            if spotlight_request_fill(ACTIVE.into(), "gh".into()).is_ok() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert_eq!(copy.recv()["fill"]["password"], "hunter2");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(real.session_id);
         handshake::handshake_close(copy.session_id);
     }
@@ -2441,22 +2759,25 @@ mod tests {
         let _g = pairing::test_lock();
         let dir = started();
         unlocked();
-        index_store::set(vec![index_store::IndexEntry {
-            id: "gh".into(),
-            kind: "login".into(),
-            name: "GitHub".into(),
-            hostnames: vec!["github.com".into()],
-            username: "octocat".into(),
-            password: "hunter2".into(),
-            totp: Some("otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP".into()),
-            subdomain_match: None,
-            ..Default::default()
-        }]);
+        index_store::set(
+            ACTIVE,
+            vec![index_store::IndexEntry {
+                id: "gh".into(),
+                kind: "login".into(),
+                name: "GitHub".into(),
+                hostnames: vec!["github.com".into()],
+                username: "octocat".into(),
+                password: "hunter2".into(),
+                totp: Some("otpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP".into()),
+                subdomain_match: None,
+                ..Default::default()
+            }],
+        );
         let mut link = Linked::open(&dir);
         link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
         await_reported(Some((&link.public_key, "github.com")));
 
-        spotlight_request_fill("gh".into()).expect("fill");
+        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
 
         let frame = link.recv();
         let code = frame["fill"]["code"].as_str().expect("a code");
@@ -2466,8 +2787,44 @@ mod tests {
         );
         assert!(frame["fill"].get("totp").is_none(), "{frame}");
         assert!(!frame.to_string().contains("JBSWY3DPEHPK3PXP"), "{frame}");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
+        handshake::handshake_close(link.session_id);
+    }
+
+    thread_local! {
+        /// What this test's thread has logged.
+        static LOGGED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    struct ThreadLog;
+
+    impl log::Log for ThreadLog {
+        fn enabled(&self, _: &log::Metadata) -> bool {
+            true
+        }
+        fn log(&self, record: &log::Record) {
+            let _ = LOGGED.try_with(|lines| lines.borrow_mut().push(record.args().to_string()));
+        }
+        fn flush(&self) {}
+    }
+
+    #[test]
+    fn the_log_says_a_fill_was_asked_for_but_not_where() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        github_indexed();
+        let mut link = Linked::open(&dir);
+        link.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&link.public_key, "github.com")));
+        let _ = log::set_logger(&ThreadLog);
+        log::set_max_level(log::LevelFilter::Info);
+
+        spotlight_request_fill(ACTIVE.into(), "gh".into()).expect("fill");
+
+        let logged = LOGGED.with(|lines| lines.borrow().join("\n"));
+        assert!(logged.contains("panel fill"), "{logged:?}");
+        assert!(!logged.contains("github"), "{logged:?}");
+        open_vaults::close_all();
         handshake::handshake_close(link.session_id);
     }
 
@@ -2482,12 +2839,11 @@ mod tests {
         b.await_registered(true);
         await_reported(None);
 
-        assert!(spotlight_request_fill("gh".into()).is_err());
+        assert!(spotlight_request_fill(ACTIVE.into(), "gh".into()).is_err());
 
         assert_eq!(next_after_marker(&mut a, "ma")["sync"], "ma");
         assert_eq!(next_after_marker(&mut b, "mb")["sync"], "mb");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
     }
@@ -2502,12 +2858,102 @@ mod tests {
         await_reported(Some((&a.public_key, "evil.com")));
 
         assert_eq!(
-            spotlight_request_fill("gh".into()),
+            spotlight_request_fill(ACTIVE.into(), "gh".into()),
             Err("that entry is not for evil.com".to_string())
         );
         assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
-        index_store::clear();
-        vault_crypto::lock();
+        open_vaults::close_all();
+        handshake::handshake_close(a.session_id);
+    }
+
+    #[test]
+    fn a_login_with_non_host_uris_fails_closed_for_panel_fill() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        unlocked();
+        let entries: Vec<index_store::IndexEntry> = serde_json::from_str(
+            r#"[
+                {"id":"restricted","type":"login","name":"GitHub","hostnames":["github.com"],
+                 "hostRules":["extensionOnly"],
+                 "username":"octocat","password":"hunter2"},
+                {"id":"vetoed","type":"login","name":"Admin","hostnames":["example.com","admin.example.com"],
+                 "hostRules":[null,"never"],
+                 "username":"octocat","password":"hunter2"},
+                {"id":"app-only","type":"login","name":"App Only","hostnames":[],
+                 "hostRules":[],"username":"octocat","password":"hunter2"}
+            ]"#,
+        )
+        .expect("parse index entries");
+        index_store::set(ACTIVE, entries);
+
+        let mut a = Linked::open(&dir);
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "github.com" }));
+        await_reported(Some((&a.public_key, "github.com")));
+
+        assert_eq!(
+            spotlight_request_fill(ACTIVE.into(), "restricted".into()),
+            Err("that entry is not for github.com".to_string())
+        );
+        assert_eq!(next_after_marker(&mut a, "m")["sync"], "m");
+        let found = index_store::search(&[ACTIVE.into()], "github.com", 10).matches;
+        assert!(found.iter().any(|m| m.summary.id == "restricted"));
+
+        spotlight_request_fill(ACTIVE.into(), "app-only".into())
+            .expect("app-only login stays unpinned");
+        assert_eq!(a.recv()["fill"]["password"], "hunter2");
+
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "admin.example.com" }));
+        await_reported(Some((&a.public_key, "admin.example.com")));
+        assert_eq!(
+            spotlight_request_fill(ACTIVE.into(), "vetoed".into()),
+            Err("that entry is not for admin.example.com".to_string())
+        );
+
+        open_vaults::close_all();
+        handshake::handshake_close(a.session_id);
+    }
+
+    #[test]
+    fn panel_fill_allows_default_login_on_subdomain_and_blocks_host_rule() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        unlocked();
+        index_store::set(
+            ACTIVE,
+            vec![
+                index_store::IndexEntry {
+                    id: "gh-default".into(),
+                    kind: "login".into(),
+                    name: "GitHub Default".into(),
+                    hostnames: vec!["github.com".into()],
+                    username: "octocat".into(),
+                    password: "hunter2".into(),
+                    ..Default::default()
+                },
+                index_store::IndexEntry {
+                    id: "gh-host".into(),
+                    kind: "login".into(),
+                    name: "GitHub Host".into(),
+                    hostnames: vec!["github.com".into()],
+                    host_rules: vec![Some("host".into())],
+                    username: "octocat".into(),
+                    password: "hunter2".into(),
+                    ..Default::default()
+                },
+            ],
+        );
+        let mut a = Linked::open(&dir);
+        a.send(serde_json::json!({ "op": "activeTab", "hostname": "gist.github.com" }));
+        await_reported(Some((&a.public_key, "gist.github.com")));
+
+        spotlight_request_fill(ACTIVE.into(), "gh-default".into()).expect("default subdomain fill");
+        assert_eq!(a.recv()["fill"]["password"], "hunter2");
+        assert_eq!(
+            spotlight_request_fill(ACTIVE.into(), "gh-host".into()),
+            Err("that entry is not for gist.github.com".to_string())
+        );
+
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
     }
 
@@ -2543,8 +2989,8 @@ mod tests {
         link_arm_sync_invite("the-invite".into(), 60_000).unwrap();
         a.send(serde_json::json!({ "op": "syncInvite" }));
         assert_eq!(a.recv()["error"], "no invite");
-        clear_sync_invite(None);
-        vault_crypto::lock();
+        link_clear_sync_invite();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
     }
 
@@ -2563,7 +3009,7 @@ mod tests {
         assert_eq!(a.recv()["invite"], "the-invite");
         a.send(serde_json::json!({ "op": "syncInvite" }));
         assert_eq!(a.recv()["error"], "no invite");
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
     }
@@ -2587,8 +3033,18 @@ mod tests {
         Sha256::digest(bytes).to_vec()
     }
 
+    /// The browser's half of what the emoji derive from.
+    const NONCE: [u8; 32] = [7; 32];
+
     impl LinkClient {
         fn start(dir: &TempDir) -> Result<Self, serde_json::Value> {
+            let mut this = Self::shake_hands(dir)?;
+            this.show_emoji()?;
+            Ok(this)
+        }
+
+        /// Up to the end of the handshake: nothing is on the desktop's screen yet.
+        fn shake_hands(dir: &TempDir) -> Result<Self, serde_json::Value> {
             let kp = handshake::handshake_generate_keypair().unwrap();
             let start = handshake::handshake_link_initiator(kp.private_key.clone()).unwrap();
             let mut client = Client::connect(dir.path());
@@ -2605,33 +3061,53 @@ mod tests {
                 .expect("msg3");
             client.send(serde_json::json!({ "message": msg3 }));
             assert_eq!(client.recv()["done"], true);
-            let mut this = Self {
+            Ok(Self {
                 client,
                 session_id: start.session_id,
                 public_key: kp.public_key,
                 material: String::new(),
-            };
-            // Commit to a nonce, learn the app's, then reveal ours.
-            let nb = [7u8; 32];
-            this.send(serde_json::json!({ "op": "linkCommit", "commit": b64(&sha(&nb)) }));
-            let answer = this.recv();
-            let nd = answer["nonce"].as_str().ok_or(answer.clone())?.to_string();
-            this.send(serde_json::json!({ "op": "linkReveal", "nonce": b64(&nb) }));
-            let ack = this.recv();
+            })
+        }
+
+        fn show_emoji(&mut self) -> Result<(), serde_json::Value> {
+            let nd = self.commit()?;
+            self.reveal(nd)
+        }
+
+        /// Commit to a nonce and learn the app's.
+        fn commit(&mut self) -> Result<String, serde_json::Value> {
+            self.send(serde_json::json!({ "op": "linkCommit", "commit": b64(&sha(&NONCE)) }));
+            let answer = self.recv();
+            Ok(answer["nonce"].as_str().ok_or(answer.clone())?.to_string())
+        }
+
+        /// Reveal ours: the emoji derive from both.
+        fn reveal(&mut self, nd: String) -> Result<(), serde_json::Value> {
+            self.send(serde_json::json!({ "op": "linkReveal", "nonce": b64(&NONCE) }));
+            let ack = self.recv();
             if ack["ok"] != true {
                 return Err(ack);
             }
             use base64::{engine::general_purpose::STANDARD, Engine};
             let h = STANDARD
-                .decode(handshake::handshake_hash(this.session_id).unwrap())
+                .decode(handshake::handshake_hash(self.session_id).unwrap())
                 .unwrap();
-            this.material = b64(&sas_material(&h, &STANDARD.decode(nd).unwrap(), &nb));
-            Ok(this)
+            self.material = b64(&sas_material(&h, &STANDARD.decode(nd).unwrap(), &NONCE));
+            Ok(())
         }
 
         fn send(&mut self, body: serde_json::Value) {
             let sealed = handshake::handshake_encrypt(self.session_id, body.to_string()).unwrap();
             self.client.send(serde_json::json!({ "sealed": sealed }));
+        }
+
+        /// The browser's "They match" after the dialog closed: the app may have hung up already.
+        fn confirm_late(&mut self) {
+            let body = serde_json::json!({ "op": "linkConfirm" }).to_string();
+            let sealed = handshake::handshake_encrypt(self.session_id, body).unwrap();
+            let _ = self
+                .client
+                .try_send(serde_json::json!({ "sealed": sealed }));
         }
 
         fn recv(&mut self) -> serde_json::Value {
@@ -2655,11 +3131,116 @@ mod tests {
         panic!("pending link never became {want}");
     }
 
+    /// The desktop user's answer to the emoji on their screen.
+    fn answer_shown(approved: bool) {
+        let shown = link_pair_pending()
+            .expect("a prompt on screen")
+            .sas_hash_b64;
+        link_pair_answer(approved, shown);
+    }
+
+    #[test]
+    fn a_link_from_a_closed_dialog_never_reaches_the_next_ones_screen() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        link_window_begin();
+        let mut old = LinkClient::shake_hands(&dir).expect("handshake");
+        link_window_cancel();
+        link_window_begin();
+
+        assert_eq!(old.show_emoji().err().expect("refused")["ok"], false);
+        assert!(link_pair_pending().is_none());
+
+        // The new dialog is untouched, and takes its own browser.
+        let new = LinkClient::start(&dir).expect("the next link");
+        await_pending(true);
+        assert_eq!(link_pair_pending().unwrap().sas_hash_b64, new.material);
+        link_window_cancel();
+        handshake::handshake_close(old.session_id);
+        handshake::handshake_close(new.session_id);
+    }
+
+    #[test]
+    fn a_link_whose_dialog_closes_as_it_agrees_on_emoji_is_not_shown() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        link_window_begin();
+        let mut old = LinkClient::shake_hands(&dir).expect("handshake");
+        let nonce = old.commit().expect("the app's nonce");
+        link_window_cancel();
+        link_window_begin();
+
+        assert_eq!(old.reveal(nonce).err().expect("refused")["ok"], false);
+        assert!(link_pair_pending().is_none());
+        link_window_cancel();
+        handshake::handshake_close(old.session_id);
+    }
+
+    #[test]
+    fn a_link_that_stalls_after_its_dialog_closed_does_not_free_the_next_ones_place() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        link_window_begin();
+        let mut stalled = Client::connect(dir.path());
+        stalled.send(serde_json::json!({ "kind": "link", "v": 1, "label": "slow" }));
+        std::thread::sleep(std::time::Duration::from_millis(LINK_STEP_MS / 3));
+        link_window_cancel();
+        link_window_begin();
+        let shown = LinkClient::start(&dir).expect("link");
+        await_pending(true);
+
+        // The stalled one is given up on, which it sees as its connection closing.
+        let mut byte = [0u8; 1];
+        let _ = stalled.stream.read(&mut byte);
+
+        assert!(LinkClient::start(&dir).is_err(), "one at a time");
+        assert_eq!(link_pair_pending().unwrap().sas_hash_b64, shown.material);
+        link_window_cancel();
+        handshake::handshake_close(shown.session_id);
+    }
+
+    #[test]
+    fn opening_the_dialog_again_drops_the_prompt_of_the_one_before() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        link_window_begin();
+        let mut old = LinkClient::start(&dir).expect("link");
+        await_pending(true);
+
+        link_window_begin();
+
+        assert_eq!(old.recv()["ok"], false);
+        await_pending(false);
+        let new = LinkClient::start(&dir).expect("the next link");
+        await_pending(true);
+        link_window_cancel();
+        handshake::handshake_close(old.session_id);
+        handshake::handshake_close(new.session_id);
+    }
+
+    #[test]
+    fn an_answer_counts_only_for_the_emoji_it_was_given_to() {
+        let _g = pairing::test_lock();
+        let dir = started();
+        link_window_begin();
+        let mut a = LinkClient::start(&dir).expect("link");
+        await_pending(true);
+
+        link_pair_answer(true, "another link's emoji".into());
+        a.send(serde_json::json!({ "op": "linkConfirm" }));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(link_pair_pending().is_some(), "still waiting for an answer");
+
+        answer_shown(true);
+        assert_eq!(a.recv()["paired"], true);
+        handshake::handshake_close(a.session_id);
+    }
+
     #[test]
     fn a_link_hello_with_no_window_open_is_refused() {
         let _g = pairing::test_lock();
         let dir = started();
-        window_cancel(None);
+        link_window_cancel();
         let refused = LinkClient::start(&dir).err().expect("refused");
         assert_eq!(refused["ok"], false);
     }
@@ -2675,7 +3256,7 @@ mod tests {
             LinkClient::start(&dir).err().expect("second refused")["ok"],
             false
         );
-        window_cancel(None);
+        link_window_cancel();
         handshake::handshake_close(first.session_id);
     }
 
@@ -2688,7 +3269,7 @@ mod tests {
         link_window_begin();
         let a = LinkClient::start(&dir).expect("link");
         await_pending(true);
-        link_pair_answer(true);
+        answer_shown(true);
         let a_key = a.public_key.clone();
         drop(a);
         await_pending(false);
@@ -2702,7 +3283,7 @@ mod tests {
         let mut b = LinkClient::start(&dir).expect("link");
         await_pending(true);
         b.send(serde_json::json!({ "op": "linkConfirm" }));
-        link_pair_answer(false);
+        answer_shown(false);
         assert_eq!(b.recv()["ok"], false);
         assert!(!pairing::paired_peers(dir.path())
             .unwrap()
@@ -2721,7 +3302,7 @@ mod tests {
         await_pending(true);
         a.send(serde_json::json!({ "op": "linkConfirm" }));
 
-        window_cancel(None);
+        link_window_cancel();
 
         assert_eq!(a.recv()["ok"], false);
         assert!(!pairing::paired_peers(dir.path())
@@ -2742,7 +3323,7 @@ mod tests {
         let mut a = LinkClient::start(&dir).expect("link");
         await_pending(true);
         a.send(serde_json::json!({ "op": "linkConfirm" }));
-        link_pair_answer(true);
+        answer_shown(true);
 
         let done = a.recv();
         assert_eq!(done["ok"], true, "{done}");
@@ -2761,7 +3342,7 @@ mod tests {
         a.send(serde_json::json!({ "op": "linkComplete" }));
         assert_eq!(a.recv()["ok"], true);
         assert!(listed(&dir, &a.public_key));
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
     }
 
@@ -2777,7 +3358,7 @@ mod tests {
         let mut a = LinkClient::start(&dir).expect("link");
         await_pending(true);
         a.send(serde_json::json!({ "op": "linkConfirm" }));
-        link_pair_answer(true);
+        answer_shown(true);
         assert_eq!(a.recv()["paired"], true);
         let (key, session) = (a.public_key.clone(), a.session_id);
         assert!(pairing::admitted(dir.path(), &key));
@@ -2791,7 +3372,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(!pairing::admitted(dir.path(), &key));
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(session);
     }
 
@@ -2805,7 +3386,7 @@ mod tests {
         let pending = link_pair_pending().unwrap();
         assert_eq!(pending.sas_hash_b64, a.material);
         assert_eq!(pending.label, "Chrome on Mac");
-        window_cancel(None);
+        link_window_cancel();
         handshake::handshake_close(a.session_id);
     }
 
@@ -2871,9 +3452,9 @@ mod tests {
         b.send(serde_json::json!({ "op": "vaultSummary" }));
         assert_eq!(b.recv()["ok"], false);
 
-        clear_sync_invite(None);
+        link_clear_sync_invite();
         link_set_vault_summary(None);
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
     }
@@ -2885,11 +3466,11 @@ mod tests {
         link_set_vault_summary(Some(summary()));
         link_arm_sync_invite("the-invite".into(), 60_000).unwrap();
         let mut a = Linked::open(&dir);
-        vault_crypto::lock();
+        open_vaults::close_all();
 
         a.send(serde_json::json!({ "op": "vaultSummary" }));
         assert_eq!(a.recv()["ok"], false);
-        clear_sync_invite(None);
+        link_clear_sync_invite();
         link_set_vault_summary(None);
         handshake::handshake_close(a.session_id);
     }
@@ -2901,10 +3482,10 @@ mod tests {
         link_window_begin();
         let mut a = LinkClient::start(&dir).expect("link");
         await_pending(true);
-        link_pair_answer(true);
-        window_cancel(None);
+        answer_shown(true);
+        link_window_cancel();
 
-        a.send(serde_json::json!({ "op": "linkConfirm" }));
+        a.confirm_late();
         assert_eq!(a.recv()["ok"], false);
         assert!(!pairing::paired_peers(dir.path())
             .unwrap()
@@ -2921,8 +3502,8 @@ mod tests {
         link_window_begin();
         let mut a = LinkClient::start(&dir).expect("link");
         await_pending(true);
-        link_pair_answer(true);
-        window_cancel(None);
+        answer_shown(true);
+        link_window_cancel();
 
         // B: a new dialog and a new link, waiting on its own answers.
         link_window_begin();
@@ -2930,20 +3511,7 @@ mod tests {
         await_pending(true);
 
         // A's browser says "They match" late. It must not clear B's prompt or be allowlisted.
-        // The app may already have closed A's connection, so the send itself may fail.
-        let sealed = handshake::handshake_encrypt(
-            a.session_id,
-            serde_json::json!({ "op": "linkConfirm" }).to_string(),
-        )
-        .unwrap();
-        let body = serde_json::to_vec(&serde_json::json!({ "sealed": sealed })).unwrap();
-        let _ = a
-            .client
-            .stream
-            .write_all(&(body.len() as u32).to_le_bytes())
-            .and_then(|_| a.client.stream.write_all(&body));
-        #[cfg(windows)]
-        a.client.stream.assume_flushed();
+        a.confirm_late();
         std::thread::sleep(std::time::Duration::from_millis(200));
         let pending = link_pair_pending().expect("B still pending");
         assert_eq!(pending.sas_hash_b64, b.material);
@@ -2951,7 +3519,7 @@ mod tests {
             .unwrap()
             .iter()
             .any(|p| p.public_key == a.public_key));
-        window_cancel(None);
+        link_window_cancel();
         handshake::handshake_close(a.session_id);
         handshake::handshake_close(b.session_id);
     }
@@ -2966,9 +3534,9 @@ mod tests {
         link_window_begin();
         let mut deaf = LinkClient::start(&dir).expect("link");
         await_pending(true);
-        link_pair_answer(true);
+        answer_shown(true);
         pause();
-        window_cancel(None);
+        link_window_cancel();
         pause();
         // The app has answered "refused", unread, and was still listening for this.
         deaf.send(serde_json::json!({ "op": "linkConfirm" }));
@@ -3002,7 +3570,7 @@ mod tests {
         assert!(started_at.elapsed() < std::time::Duration::from_secs(5));
         // Either a refusal frame or a closed socket; never a hang.
         let _ = read;
-        window_cancel(None);
+        link_window_cancel();
     }
 
     #[test]
@@ -3058,7 +3626,7 @@ mod tests {
 
         // Nothing reached the user's screen, so the dialog still accepts the real browser.
         let real = LinkClient::start(&dir).expect("window still open");
-        window_cancel(None);
+        link_window_cancel();
         handshake::handshake_close(real.session_id);
     }
 
@@ -3068,8 +3636,22 @@ mod tests {
         link_arm_sync_invite("the-invite".into(), 60_000).unwrap();
         assert!(bind_invite("first"));
         assert!(!bind_invite("second"));
-        clear_sync_invite(None);
+        link_clear_sync_invite();
         assert!(!bind_invite("third"));
+    }
+
+    #[test]
+    fn an_invite_outlives_no_connect_dialog() {
+        let _g = pairing::test_lock();
+        let armed_for = |ttl_ms: u64| {
+            link_arm_sync_invite("the-invite".into(), ttl_ms).unwrap();
+            let left = armed().lock().unwrap().take().unwrap().expires_at - Instant::now();
+            left.as_millis() as u64
+        };
+        assert!(armed_for(60_000) <= 60_000);
+        assert!(armed_for(pairing::LINK_WINDOW_MS) > 60_000);
+        assert!(armed_for(pairing::LINK_WINDOW_MS * 2) <= pairing::LINK_WINDOW_MS);
+        assert!(armed_for(u64::MAX) <= pairing::LINK_WINDOW_MS);
     }
 
     #[test]
@@ -3085,9 +3667,9 @@ mod tests {
 
         a.send(serde_json::json!({ "op": "vaultSummary" }));
         assert_eq!(a.recv()["ok"], false);
-        clear_sync_invite(None);
+        link_clear_sync_invite();
         link_set_vault_summary(None);
-        vault_crypto::lock();
+        open_vaults::close_all();
         handshake::handshake_close(a.session_id);
     }
 }

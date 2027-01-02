@@ -12,6 +12,9 @@ const h = vi.hoisted(() => ({
 	highlight: undefined as string | undefined,
 	highlights: [] as (string | undefined)[],
 	generated: 0,
+	hasPasswordSlot: true,
+	/** What making a code rejects with, when it should. */
+	fails: undefined as unknown,
 }));
 
 vi.mock("../../../hooks/useWebauthnHandoff", () => ({
@@ -19,11 +22,12 @@ vi.mock("../../../hooks/useWebauthnHandoff", () => ({
 }));
 vi.mock("../../../../hooks/useVault", () => ({
 	useVault: () => ({
-		hasPasswordSlot: true,
+		hasPasswordSlot: h.hasPasswordSlot,
 		hasRecoveryCode: true,
 		verifyMasterPassword: async (p: string) => p === "new-password",
-		verifyWithWebauthnKey: async () => false,
+		verifyWithWebauthnKey: async () => true,
 		generateRecoveryCode: async () => {
+			if (h.fails) throw h.fails;
 			h.generated++;
 			return "NEWCO-DENEW-CODEN-EWCOD-ENEWC-ODENE";
 		},
@@ -51,6 +55,8 @@ beforeEach(() => {
 	h.highlight = undefined;
 	h.highlights = [];
 	h.generated = 0;
+	h.hasPasswordSlot = true;
+	h.fails = undefined;
 });
 
 afterEach(cleanup);
@@ -76,5 +82,29 @@ describe("RecoveryCodeSection rotation suggestion", () => {
 
 		await waitFor(() => expect(h.generated).toBe(1));
 		expect(h.highlights).toEqual([undefined]);
+	});
+});
+
+// The desktop's shell rejects with a plain string, not an Error.
+describe("RecoveryCodeSection when the reset fails", () => {
+	beforeEach(() => {
+		h.fails = "No space left on device (os error 28)";
+	});
+
+	it("says why under the master password", async () => {
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+		fireEvent.change(screen.getByLabelText("Master password"), {
+			target: { value: "new-password" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		expect(await screen.findByText("No space left on device (os error 28)")).toBeTruthy();
+	});
+
+	it("says why after a security key confirmed it", async () => {
+		h.hasPasswordSlot = false;
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+		expect(await screen.findByText("No space left on device (os error 28)")).toBeTruthy();
 	});
 });

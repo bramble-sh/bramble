@@ -12,7 +12,7 @@ import { COMBINE_CONCURRENT_EDITS, combinePayload } from "./combine";
 import { type EntriesPayload, sanitizeRemoteEntriesPayload } from "./entries-payload";
 import { entryVersionKey } from "./entry-version";
 import { compareHlc, type Hlc } from "./hlc";
-import { heldVersions, mergeEntriesPayload } from "./vault-merge";
+import { heldVersions, mergeEntriesPayload, withSealsOf } from "./vault-merge";
 
 /** Host hooks for reading and writing the local entries payload. */
 export interface VaultSyncPort {
@@ -227,25 +227,42 @@ export async function applyRemotePayload(
 }
 
 /**
- * `merged` without the versions `current` lacks that don't open under the key loaded now. A merge
- * read before the vault's key changed (Rotate secret, Pair again) can write after it, and what it
- * brings under the old key would be unreadable here. Call it under the vault write lock.
+ * `merged` as it can be written over `current` under the key loaded now. A merge read before the
+ * vault's key changed (Rotate secret, Pair again) can write after it: what it brings under the old
+ * key would be unreadable here, so that is left out, and what `current` holds too keeps `current`'s
+ * seals. Call it under the vault write lock.
  */
 export async function keepOpenable(
 	merged: EntriesPayload,
 	current: EntriesPayload,
 	openable: VaultSyncPort["openable"],
 ): Promise<EntriesPayload> {
-	const held = new Set([...current.entries, ...(current.conflicts ?? [])].map(entryVersionKey));
-	const fresh = [...merged.entries, ...(merged.conflicts ?? [])].filter(
-		(e) => !held.has(entryVersionKey(e)),
+	const held = new Map(
+		[...current.entries, ...(current.conflicts ?? [])].map((e) => [entryVersionKey(e), e]),
 	);
-	if (fresh.length === 0) return merged;
-	const verdicts = await openable(fresh);
+	const versions = [...merged.entries, ...(merged.conflicts ?? [])];
+	const fresh = versions.filter((e) => !held.has(entryVersionKey(e)));
+	// One sealed again since the merge read it, by a save or by a key change: it opens only if it
+	// was a save.
+	const resealed = versions.find((e) => {
+		const now = held.get(entryVersionKey(e));
+		return now !== undefined && now.ciphertext !== e.ciphertext;
+	});
+	const tried = resealed ? [...fresh, resealed] : fresh;
+	if (tried.length === 0) return merged;
+	const verdicts = await openable(tried);
+	if (tried.every((_, i) => verdicts[i])) return merged;
 	const refused = new Set(fresh.filter((_, i) => !verdicts[i]).map(entryVersionKey));
-	if (refused.size === 0) return merged;
-	console.warn(`[sync] dropped ${refused.size} versions this vault's key doesn't open`);
-	return withoutRejected(merged, refused);
+	if (refused.size > 0) {
+		console.warn(`[sync] dropped ${refused.size} versions this vault's key doesn't open`);
+	}
+	const kept = withoutRejected(withSealsOf(current, merged), refused);
+	if (!kept.files) return kept;
+	// An attachment's own key isn't tried. One `current` lacks came under the key of the versions the
+	// merge read, which is gone if none of them opens.
+	if (verdicts.some(Boolean) || (await openable(versions)).some(Boolean)) return kept;
+	const heldFiles = new Set((current.files ?? []).map((f) => f.id));
+	return { ...kept, files: kept.files.filter((f) => heldFiles.has(f.id)) };
 }
 
 /**

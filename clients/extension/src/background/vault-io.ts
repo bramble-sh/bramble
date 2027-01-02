@@ -8,6 +8,7 @@ import {
 	encodeEntriesPayload,
 } from "@core/sync";
 import { base64ToBytes, bytesToBase64 } from "@core/util/bytes";
+import { loadedKeyFits } from "@core/vault/entries-blob";
 import { withVaultWriteLock } from "@core/vault/write-lock";
 import {
 	decodeVaultBlob,
@@ -17,6 +18,7 @@ import {
 } from "@core/vault-format";
 import { api } from "../platform-api";
 import { extensionStorage } from "../storage";
+import { keepAwake } from "./event-page-keepalive";
 import { sendToOffscreen } from "./offscreen-client";
 import { witnessStamp } from "./sync-clock";
 
@@ -42,19 +44,63 @@ export async function changeVaultEntries(
 	vaultId: string,
 	mutate: (entries: EncryptedEntry[], payload: EntriesPayload) => Promise<EncryptedEntry[]>,
 ): Promise<void> {
-	await withVaultWriteLock(async () => {
-		const blob = await readAndDecodeVault(vaultId);
-		const outer = await reencryptOuterWithEntryChange(blob, mutate, vaultId);
-		await writeVault(
-			encodeVaultBlob({
-				slots: blob.slots,
-				entriesIv: outer.entriesIv,
-				entriesCiphertext: outer.entriesCiphertext,
-			}),
-			vaultId,
-		);
-	});
+	// Waits its turn for as long as that takes: what it saves is held nowhere else.
+	const stop = keepAwake();
+	try {
+		await withVaultWriteLock(async () => {
+			const blob = await readAndDecodeVault(vaultId);
+			const outer = await reencryptOuterWithEntryChange(blob, mutate, vaultId);
+			await writeVault(
+				encodeVaultBlob({
+					slots: blob.slots,
+					entriesIv: outer.entriesIv,
+					entriesCiphertext: outer.entriesCiphertext,
+				}),
+				vaultId,
+			);
+		});
+	} finally {
+		stop();
+	}
 	await noteSave(extensionStorage, vaultId);
+}
+
+/**
+ * Seal a vault's entries via offscreen, to go in over `current`. Rejects when the loaded key
+ * doesn't open `current` or what was just sealed, as writeEntriesBlob does
+ * (core/vault/entries-blob.ts).
+ */
+export async function sealOver(
+	current: VaultBlob,
+	payload: EntriesPayload,
+	vaultId?: string,
+): Promise<{ entriesIv: Uint8Array; entriesCiphertext: Uint8Array }> {
+	const encrypted = await sendToOffscreen({
+		type: "CRYPTO_ENCRYPT_OUTER",
+		vaultId,
+		payload: { plaintext: encodeEntriesPayload(payload) },
+	});
+	if (!encrypted.ok || !encrypted.data || typeof encrypted.data !== "object") {
+		throw new Error(`outer encrypt failed: ${encrypted.error ?? "no data"}`);
+	}
+	const decryptWithVek = async (iv: string, ciphertext: string) => {
+		const res = await sendToOffscreen({
+			type: "CRYPTO_DECRYPT_OUTER",
+			vaultId,
+			payload: { iv, ciphertext },
+		});
+		if (!res.ok) throw new Error(res.error);
+		return res.data as string;
+	};
+	const { iv, ciphertext } = encrypted.data as { iv: string; ciphertext: string };
+	const entries = { entriesIv: base64ToBytes(iv), entriesCiphertext: base64ToBytes(ciphertext) };
+	if (
+		!(await loadedKeyFits({ decryptWithVek }, current)) ||
+		!(await loadedKeyFits({ decryptWithVek }, entries))
+	) {
+		throw new Error("Refusing to write: another key was loaded for this vault meanwhile.");
+	}
+	return entries;
 }
 
 /** Decrypt, mutate, re-encrypt the outer entry list via offscreen so plaintext never leaves it.
@@ -93,26 +139,13 @@ export async function reencryptOuterWithEntryChange(
 	// replace entries, so everything else has to survive verbatim. Naming them dropped
 	// `settings` on every background write, so a corner-prompt save or a passkey create erased
 	// the vault's synced settings, and the next field added here would have gone the same way.
-	const json = encodeEntriesPayload({ ...payload, entries: mutated });
-	const encrypted = await sendToOffscreen({
-		type: "CRYPTO_ENCRYPT_OUTER",
-		vaultId,
-		payload: { plaintext: json },
-	});
-	if (!encrypted.ok || !encrypted.data || typeof encrypted.data !== "object") {
-		throw new Error(`outer encrypt failed: ${encrypted.error ?? "no data"}`);
-	}
-	const { iv, ciphertext } = encrypted.data as { iv: string; ciphertext: string };
-	return {
-		entriesIv: base64ToBytes(iv),
-		entriesCiphertext: base64ToBytes(ciphertext),
-		entryCount: mutated.length,
-	};
+	const sealed = await sealOver(currentBlob, { ...payload, entries: mutated }, vaultId);
+	return { ...sealed, entryCount: mutated.length };
 }
 
-/** Notify any open popup that the vault changed so it can re-decrypt. */
-export async function broadcastVaultChanged(): Promise<void> {
+/** Tell the open windows on this vault that it changed, so they re-decrypt. */
+export async function broadcastVaultChanged(vaultId: string): Promise<void> {
 	try {
-		await api.runtime.sendMessage({ type: "VAULT_CHANGED_EXTERNAL" });
+		await api.runtime.sendMessage({ type: "VAULT_CHANGED_EXTERNAL", vaultId });
 	} catch {}
 }

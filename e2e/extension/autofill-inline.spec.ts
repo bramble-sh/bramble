@@ -3,16 +3,18 @@ import { markMetrics } from "../../clients/extension/src/content/mark";
 import { expect, test } from "./fixtures";
 import {
 	countBackgroundMessages,
+	coverPage,
 	createVault,
 	drawnMarks,
-	entryRow,
 	extensionSees,
 	markCenter,
+	markHas,
 	markOn,
 	openPopup,
 	pickerStillUp,
 	seedExampleCard,
 	seedExampleLogin,
+	seedLogin,
 	shadowMenuHas,
 	waitOutPickerClickGuard,
 } from "./helpers";
@@ -264,22 +266,13 @@ async function setTrigger(popup: Page, trigger: "icon" | "focus" | "shortcut"): 
 	);
 }
 
-async function seedLogin(
-	popup: Page,
-	name: string,
-	username: string,
-	password: string,
-	url = "https://example.com",
-) {
-	await popup.getByRole("button", { name: /Add New/i }).click();
-	await popup.getByRole("button", { name: /Add a new login/i }).click();
-	await popup.getByLabel("Name", { exact: true }).fill(name);
-	await popup.getByRole("button", { name: /Add URL/i }).click();
-	await popup.getByLabel("Website URL", { exact: true }).fill(url);
-	await popup.getByLabel("Username or email", { exact: true }).fill(username);
-	await popup.getByLabel("Password", { exact: true }).fill(password);
-	await popup.getByRole("button", { name: /Save Login/i }).click();
-	await expect(entryRow(popup, name)).toBeVisible();
+/** Whether the one-time introduction to the mark counts as seen, so no page draws it again. */
+function hintSeen(popup: Page): Promise<unknown> {
+	return popup.evaluate(() =>
+		chrome.storage.local
+			.get("pref.autofillIconHintSeen")
+			.then((r) => r["pref.autofillIconHintSeen"]),
+	);
 }
 
 async function fillShortcut(context: import("@playwright/test").BrowserContext) {
@@ -338,17 +331,9 @@ test("quiet mode: Tab keeps its native focus move, and the menu keeps Bramble's 
 	await expect(drawnMarks(page)).toHaveCount(2);
 	await page.locator("#user").click();
 
-	// The one-time introduction was shown when the user came into the field and reported back, so
-	// it will not follow the user to every site.
-	await expect
-		.poll(() =>
-			popup.evaluate(() =>
-				chrome.storage.local
-					.get("pref.autofillIconHintSeen")
-					.then((r) => r["pref.autofillIconHintSeen"]),
-			),
-		)
-		.toBe(true);
+	// The one-time introduction stayed up when the user came into the field, long enough to read,
+	// and reported back, so it will not follow the user to every site.
+	await expect.poll(() => hintSeen(popup)).toBe(true);
 	// The mark is parked exactly over the field.
 	const fieldBox = await page.locator("#user").boundingBox();
 	const markBox = await (await markOn(page.locator("#user"))).boundingBox();
@@ -394,6 +379,66 @@ test("quiet mode: Tab keeps its native focus move, and the menu keeps Bramble's 
 	await frame.locator("[data-entry-id]").click();
 	await expect(page.locator("#user")).toHaveValue("alice@example.com");
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
+});
+
+test("the one-time hint stays due until a user could have read it", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	// A page that fades the marks away, hint and all.
+	const page = await context.newPage();
+	await serve(
+		page,
+		SQUARE_LOGIN.replace("</style>", 'div[id^="bmk-"] { opacity: 0 !important; }</style>'),
+	);
+	await page.goto("https://example.com/");
+	await expect(drawnMarks(page)).toHaveCount(2);
+	const user = page.locator("#user");
+	const shown = () => markHas(page, user, ".hint.show");
+	// The page's own pointer events are not the user coming to the field.
+	await user.dispatchEvent("pointerover");
+	expect(await shown()).toBe(false);
+	await user.hover();
+	await expect.poll(shown).toBe(true);
+	await expect.poll(shown).toBe(false);
+	expect(await hintSeen(popup)).toBeUndefined();
+
+	// The next page that lets it be read is the one that counts.
+	await context.unrouteAll();
+	await serve(page, SQUARE_LOGIN);
+	await page.goto("https://example.com/");
+	await expect(drawnMarks(page)).toHaveCount(2);
+	await user.hover();
+	await expect.poll(() => hintSeen(popup)).toBe(true);
+});
+
+test("a click on a mark is introduction enough, on a page that filters its colours", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(
+		page,
+		SQUARE_LOGIN.replace("</style>", "html { filter: invert(1); background: #fff; }</style>"),
+	);
+	await page.goto("https://example.com/");
+	const user = page.locator("#user");
+	await markOn(user);
+	const mark = await markCenter(user);
+	await page.mouse.click(mark.x, mark.y);
+	await expect.poll(() => hintSeen(popup)).toBe(true);
 });
 
 test("a fully typed username keeps Enter as the form's submit", async ({
@@ -825,6 +870,42 @@ test("a row's open action opens the entry details without filling", async ({
 	});
 	// Opening the entry is a navigation, not a pick: the page field must be untouched.
 	await expect(page.locator("#user")).toHaveValue("");
+});
+
+test("a code box has a mark when the site's login has no code, and its row opens the login", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(
+		page,
+		`<!doctype html><html><body style="margin: 40px"><form>
+			<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" />
+		</form></body></html>`,
+	);
+	await page.goto("https://example.com/");
+	const code = page.locator("#code");
+	await markOn(code);
+	const mark = await markCenter(code);
+	await page.mouse.click(mark.x, mark.y);
+	await expect.poll(() => pickerFrame(page)).toBeDefined();
+	const row = pickerFrame(page)!.locator("[data-entry-id]");
+	await expect(row).toHaveCount(1);
+	await expect(row.locator(".tp-name")).toHaveText("Example Login");
+	await expect(row.locator(".tp-user")).toHaveText("No 2FA code · alice@example.com");
+
+	await waitOutPickerClickGuard(page);
+	const opened = context.waitForEvent("page");
+	await row.click();
+	const details = await opened;
+	await expect(details.getByRole("heading", { level: 2, name: "Example Login" })).toBeVisible();
+	await expect(code).toHaveValue("");
 });
 
 test("a field near the bottom opens the menu above it, fully inside the viewport", async ({
@@ -1399,7 +1480,7 @@ test("COEP fallback: a hidden shadow menu cannot be picked with the keyboard", a
 	expect(await picks()).toBe(1);
 });
 
-test("COEP fallback: a click through a decoy over the menu does not fill; the keyboard does", async ({
+test("COEP fallback: neither a click nor Enter fills from a menu the page keeps covered", async ({
 	context,
 	extensionId,
 }) => {
@@ -1431,25 +1512,24 @@ test("COEP fallback: a click through a decoy over the menu does not fill; the ke
 	const menu = await host.boundingBox();
 	expect(menu).not.toBeNull();
 	const picks = await countBackgroundMessages(context, "AUTOFILL_SELECT");
-	// Up long enough that only the decoy can refuse the click.
+	// Up long enough that only the sheet can refuse the pick.
 	await waitOutPickerClickGuard(page, host);
 	// Painted over the menu, so the user aims at it, and clicks pass straight through it to the
 	// row. No hit test sees it; Chromium's IntersectionObserver v2 does.
-	await page.evaluate(() => {
-		const decoy = document.createElement("div");
-		decoy.style.cssText =
-			"position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:rgba(255,255,255,0.6)";
-		document.body.appendChild(decoy);
-	});
+	const uncover = await coverPage(page);
 	await extensionSees(host, false);
-	// The first row sits at the top of the menu. Refused as covered, the click leaves the menu up
-	// and says to use the keyboard.
+	// The first row sits at the top of the menu. Refused as covered, each leaves the menu up and
+	// says so.
 	await page.mouse.click(menu!.x + menu!.width / 2, menu!.y + 30);
 	expect(await pickerStillUp(host)).toBe(true);
 	expect(await shadowMenuHas(page, ".tp-hint")).toBe(true);
+	await page.keyboard.press("ArrowDown");
+	await page.keyboard.press("Enter");
+	expect(await pickerStillUp(host)).toBe(true);
 	await expect(page.locator("#user")).toHaveValue("");
 
-	await page.keyboard.press("ArrowDown");
+	await uncover();
+	await waitOutPickerClickGuard(page, host);
 	await page.keyboard.press("Enter");
 	await expect(page.locator("#user")).toHaveValue("alice@example.com");
 	expect(await picks()).toBe(1);
@@ -1737,6 +1817,69 @@ const OFFSET_BODY_LOGIN = `<!doctype html><html><head><title>Sign in</title><sty
 		<input id="pass" name="password" type="password" autocomplete="current-password" />
 	</form>
 </body></html>`;
+
+// Yelp's pop-up login, with what focus-trap does at its defaults: any press outside the dialog is
+// cancelled at the document, and focus is pulled back in.
+const TRAPPED_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 0; }
+	#dialog { position: fixed; top: 40px; left: 40px; width: 340px; padding: 20px; background: #fff; }
+	input { display: block; width: 100%; height: 38px; box-sizing: border-box; margin-top: 12px; }
+</style></head><body>
+	<div id="dialog" role="dialog" aria-modal="true"><form>
+		<input id="user" name="email" type="email" />
+		<input id="pass" name="password" type="password" />
+		<button type="submit">Log in</button>
+	</form></div>
+	<script>
+		const dialog = document.querySelector("#dialog");
+		const outside = (e) => !dialog.contains(e.target);
+		const hold = (e) => outside(e) && e.preventDefault();
+		document.addEventListener("mousedown", hold, true);
+		document.addEventListener("touchstart", hold, { capture: true, passive: false });
+		document.addEventListener("click", (e) => {
+			if (!outside(e)) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+		}, true);
+		document.addEventListener("focusin", (e) => {
+			if (!outside(e)) return;
+			e.stopImmediatePropagation();
+			document.querySelector("#user").focus();
+		}, true);
+	</script>
+</body></html>`;
+
+test("a mark opens the menu in a dialog that cancels clicks outside it", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, TRAPPED_LOGIN);
+	await page.goto("https://example.com/");
+	await expect(drawnMarks(page)).toHaveCount(2, { timeout: 10_000 });
+
+	await clickMarkAt(page, "#pass");
+	await expect(page.locator("#pass")).toBeFocused();
+	const menu = page.locator('div[id^="tp-"]');
+	await expect(menu).toBeVisible();
+	await expect(pickerFrame(page)!.locator(".tp-item-compact")).toHaveCount(1);
+
+	// The same mark closes it.
+	await clickMarkAt(page, "#pass");
+	await expect(menu).toBeHidden();
+
+	// Only a person's click counts: the page can click the host itself.
+	const mark = await markOn(page.locator("#pass"));
+	await mark.evaluate((host: HTMLElement) => host.click());
+	await page.waitForTimeout(500);
+	await expect(menu).toBeHidden();
+});
 
 test("the mark and menu align on a page that positions the body", async ({
 	context,

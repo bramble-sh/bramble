@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, expectUnlocked, popupUrl } from "./helpers";
+import { createVault, expectUnlocked, popupUrl, savedToList } from "./helpers";
 
 // Two open views of one vault, each saving from its own copy: neither may undo the other
 // (docs/mailbox-service.md).
@@ -20,6 +20,7 @@ async function addLogin(view: Page, name: string) {
 	await view.getByLabel("Username or email", { exact: true }).fill("alice@example.com");
 	await view.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await view.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(view);
 	await expect(view.getByText(name)).toBeVisible();
 }
 

@@ -35,8 +35,8 @@ GC-copied, and cannot be wiped. The crossings that mint one:
 
 | Crossing | Where | How often |
 | --- | --- | --- |
-| Enrollment, inviter | `sync-manager.ts` (mobile) and `sync/transport.ts` (desktop) call `exportVek()` explicitly and pass `vekB64` to `sendBundle`, which puts it in the bundle JSON | Every pairing |
-| Enrollment, joiner | `receiveBundle` keeps `bundle.vek` for the whole vault rebuild: `loadThen` re-injects it before every wrap because the single global slot can be clobbered by a concurrent op | Every pairing |
+| Enrollment, inviter | `sync-manager.ts` (mobile) calls `exportVek()` explicitly and passes `vekB64` to `sendBundle`, which puts it in the bundle JSON. Desktop passes a stand-in (see [Pairing on desktop](#pairing-on-desktop)) | Every pairing |
+| Enrollment, joiner | `receiveBundle` keeps `bundle.vek` for the whole vault rebuild: `loadThen` re-injects it before every wrap because the single global slot can be clobbered by a concurrent op. On desktop `bundle.vek` is a stand-in | Every pairing |
 | Extension session | `vek-store.ts` holds a `Map<vaultId, base64>` mirrored to `chrome.storage.session`; every VEK-scoped op ships the key to the offscreen scratch slot over `chrome.runtime` messaging | Every crypto op |
 
 Facts checked:
@@ -183,30 +183,38 @@ app can wipe its own array, but the generated converters and Rust's own `Vec<u8>
 can't reach. A `String` argument does become Rust's own buffer without another copy, so
 `unlock_with_vek` wipes that one.
 
-### 5. Enrollment without a JS copy (separate decision)
+### 5. Enrollment without a JS copy
 
-The bundle is JSON with the key as one of its fields, encrypted in Rust. No protocol change is
-needed to keep that field out of JS: Rust adds it just before encrypting and takes it out just after
-decrypting, and the bytes on the wire stay the same. So old and new devices keep pairing, and each
-app can move on its own. (Corrected 2026-12-10: this used to call for a frame of its own and a
-coordinated release.)
+The bundle is JSON with the key as its first field, encrypted in Rust. No protocol change is
+needed to keep that field out of JS: Rust puts it in just before encrypting and takes it out just
+after decrypting, and the bytes on the wire stay the same. So old and new devices keep pairing, and
+each app can move on its own.
 
-On the inviter, the key has to be captured in Rust when the invite starts, because another vault can
-be loaded by the time the bundle goes out. The larger cost is the **joiner**. `receiveBundle` holds `bundle.vek` in JS for the entire vault rebuild and
-re-injects it through `loadThen` before every wrap, because the single global slot can be
-clobbered between ops. Removing that copy needs:
+#### Pairing on desktop
 
-- a session-scoped Rust object that holds the group VEK privately and exposes
-  `wrap_vek_password` / `encrypt_with_vek` on itself, replacing `wasmSlotCrypto`;
-- an encrypt that takes the bundle without the key and adds it, and a decrypt that moves the key
-  into the holder and returns the bundle without it;
-- that surface on every binding: wasm-bindgen, uniffi + Swift + Kotlin + `native-crypto.ts`, and
-  the Tauri commands + `sync-crypto.ts`;
-- `enroll-host.ts` on both sides, and pairing tests across iOS, Android, Chrome, Firefox and
-  desktop, against released builds too.
+Built 2026-12-29 (`src-tauri/src/held_key.rs`). `crypto_export_vek` is gone, and no command returns
+the key.
 
-It buys little: while two devices pair, JS on both sides also holds the master password and every
-entry. Until it is built, this is the known remaining crossing.
+- **Inviter.** `crypto_hold_vek` copies the key when the invite starts, because the bundle must carry
+  the key its recovery slots wrap, and returns a random stand-in. The webview builds the bundle around
+  the stand-in, and `sync_handshake_encrypt` swaps the key in. A stand-in is good for one bundle, and
+  goes when its vault closes or a newer invite takes its place. One that stands for nothing any more
+  is refused, so no device is ever sent a stand-in as its key.
+- **Joiner.** `sync_handshake_decrypt` keeps the key and shows the webview a stand-in, which
+  `crypto_unlock_with_vek` takes in the key's place while the vault's file is built. It goes when the
+  session closes.
+- **Core is unchanged.** `vekB64` and `bundle.vek` are opaque strings to `enroll-host.ts`. It only has
+  to keep the key first in the bundle, which `enrollment.test.ts` checks.
+
+What this doesn't do: stop code running in the app's window. That code could pair a device of its own,
+or call `crypto_wrap_vek_password` with a password it knows and open the slot elsewhere, and it can
+read the entries anyway. It takes away the call that simply returned the key, and the copies pairing
+left in the webview's memory.
+
+#### Mobile and the extension
+
+Not built. Mobile can do the same in its native plugins. It buys little there: while two devices pair,
+JS on both sides also holds the master password and every entry.
 
 ## Not scheduled (considered, with the reason)
 

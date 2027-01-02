@@ -13,8 +13,6 @@
 
 import {
 	applySignIn,
-	type BackupTargetConfig,
-	backupTargetsKeyFor,
 	type PendingSignIn,
 	sealedSecrets,
 	type WrappedCreds,
@@ -26,9 +24,12 @@ import {
 	OAUTH_PROVIDERS,
 	type OAuthProviderId,
 } from "@core/backup/oauth";
+import { changeTargets } from "@core/backup/target-list";
+import { withVaultWriteLock } from "@core/vault/write-lock";
 import { api } from "../platform-api";
 import { extensionStorage } from "../storage";
-import { sealCreds } from "./backup";
+import { openCreds, sealCreds } from "./backup";
+import { keepAwake } from "./event-page-keepalive";
 import {
 	captureRedirectFromTab,
 	isGeckoRedirect,
@@ -46,12 +47,10 @@ let latestSignIn: string | undefined;
 const REPLACED = "Sign-in was replaced by a newer one.";
 /** Settling a sign-in that is no longer the pending one, e.g. a newer one has replaced it. */
 const GONE = "That sign-in is gone. Connect again.";
-
-// Reset the SW idle timer while an interactive auth is pending (under the 30s cutoff).
-function keepAlive(): () => void {
-	const id = setInterval(() => void api.runtime.getPlatformInfo().catch(() => {}), 20_000);
-	return () => clearInterval(id);
-}
+const LOCKED = "Unlock Bramble first.";
+const BUSY = "Bramble is still writing another change to this vault. Try again in a moment.";
+/** As long as a save waits for its turn (the shell's saveWaitMs). */
+const SETTLE_WAIT_MS = 10_000;
 
 async function connectOAuth(message: {
 	payload?: { providerId?: string; targetId?: string };
@@ -86,7 +85,7 @@ async function connectOAuth(message: {
 	p.set("state", state);
 	for (const [k, v] of Object.entries(meta.authParams ?? {})) p.set(k, v);
 
-	const stop = keepAlive();
+	const stop = keepAwake();
 	let redirect: string | undefined;
 	try {
 		redirect = inTab
@@ -175,20 +174,34 @@ on(
 		const payload = (message as { payload?: { id?: string; use?: boolean; vaultId?: string } })
 			.payload;
 		const vaultId = vaultOf(payload);
-		if (!vaultId || vaultLocked()) return { ok: false, error: "Unlock Bramble first." };
-		const stored = await storedSignIn(vaultId);
-		// Only the sign-in the user was shown: a newer one that took its place waits for its own say.
-		if (!stored || stored.id !== payload?.id) {
-			return payload?.use === true ? { ok: false, error: GONE } : { ok: true };
-		}
-		await api.storage.session.remove(pendingKey(vaultId));
-		if (payload.use !== true) return { ok: true };
-		const targetsKey = backupTargetsKeyFor(vaultId);
-		const list = (await extensionStorage.getMeta<BackupTargetConfig[]>(targetsKey)) ?? [];
-		await extensionStorage.setMeta(
-			targetsKey,
-			applySignIn(list, stored.targetId ?? crypto.randomUUID(), stored),
+		if (!vaultId || vaultLocked()) return { ok: false, error: LOCKED };
+		const settle = async (): Promise<MessageEnvelope> => {
+			const stored = await storedSignIn(vaultId);
+			// Only the sign-in the user was shown: a newer one that took its place waits for its own say.
+			if (!stored || stored.id !== payload?.id) {
+				return payload?.use === true ? { ok: false, error: GONE } : { ok: true };
+			}
+			const drop = () => api.storage.session.remove(pendingKey(vaultId));
+			if (payload.use !== true) {
+				await drop();
+				return { ok: true };
+			}
+			try {
+				if (!(await openCreds(vaultId, stored.creds))) return { ok: false, error: LOCKED };
+			} catch {
+				// Sealed before the vault's key changed: it would take the place of ones that open.
+				await drop();
+				return { ok: false, error: GONE };
+			}
+			await drop();
+			await changeTargets(extensionStorage, vaultId, (list) =>
+				applySignIn(list, stored.targetId ?? crypto.randomUUID(), stored),
+			);
+			return { ok: true };
+		};
+		// In turn with a change of the vault's key, for the credentials to be under the one it has after.
+		return withVaultWriteLock(settle, { ms: SETTLE_WAIT_MS, refused: () => new Error(BUSY) }).catch(
+			(e: Error) => ({ ok: false, error: e.message }),
 		);
-		return { ok: true };
 	}),
 );

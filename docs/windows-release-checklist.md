@@ -18,8 +18,7 @@ real machine, and is listed here as the baseline rather than something to redo e
 - the app launches, renders, hides to the tray on close, and the process survives the closed
   window;
 - it writes the native-messaging manifest into `%APPDATA%\app.bramble.desktop` and the matching
-  HKCU `NativeMessagingHosts` keys, one per Chromium browser actually present, and none for a
-  browser that is not installed;
+  HKCU `NativeMessagingHosts` keys, only for browsers actually present (most share Chrome's key);
 - `bramble-desktop.exe --purge-secrets` purges real credentials from the Credential Manager;
 - a silent uninstall removes the program directory and every registry key the app wrote, and
   leaves the user's data in place (the silent default of the removal prompt is No, on purpose).
@@ -46,6 +45,11 @@ None of this can be automated honestly: it needs a real desktop, a real browser,
 
 - [ ] Create a vault, unlock it, restart the app: it is still there and still unlocks.
 - [ ] A wrong master password is refused without a hint beyond "wrong password".
+- [ ] Save an identity, then start another one and type the same first letters: Windows offers no
+      list of earlier values under the field (`generalAutofillEnabled` is off in tauri.conf.json).
+- [ ] Fill in some forms in 0.30.0 or older, update, start Bramble once and quit it: the `autofill`
+      table of `%LOCALAPPDATA%\app.bramble.desktop\EBWebView\Default\Web Data` (SQLite) is empty,
+      and the theme and text size are still the ones chosen before.
 - [ ] Create/rename/delete an entry, then check the files under
       `%APPDATA%\app.bramble.desktop\vaults`: only the header should be readable strings,
       everything else ciphertext. No vault key material anywhere in the Credential Manager
@@ -72,8 +76,8 @@ None of this can be automated honestly: it needs a real desktop, a real browser,
 - [ ] Restart the browser: the link opens by itself with no re-pairing.
 - [ ] Enter in the quick-access panel fills the real page the browser is on; filling is refused
       for a different tab than the panel names.
-- [ ] Vivaldi specifically: it reads Chrome's `NativeMessagingHosts` key, so pairing must work
-      even though `HKCU\Software\Vivaldi\NativeMessagingHosts` has nothing in it.
+- [ ] Brave or Vivaldi, on a machine without Chrome: both read Chrome's `NativeMessagingHosts` key,
+      so pairing must work with only `HKCU\Software\Google\Chrome\NativeMessagingHosts` written.
 
 ### Updater
 

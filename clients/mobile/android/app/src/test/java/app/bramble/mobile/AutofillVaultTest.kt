@@ -24,6 +24,14 @@ class AutofillVaultTest {
     }
 
     @Test
+    fun ordersTheOpenVaultsByLastUse() {
+        val live = listOf(LiveVault("v1", "k1", 10), LiveVault("v2", "k2", 30), LiveVault("v3", "k3", 20))
+        assertEquals(listOf("v2", "v3", "v1"), AutofillVault.inOrder(live, null).map { it.id })
+        assertEquals("the one unlocked last leads", listOf("v1", "v2", "v3"), AutofillVault.inOrder(live, "v1").map { it.id })
+        assertEquals("unless it is closed", listOf("v2", "v3", "v1"), AutofillVault.inOrder(live, "v4").map { it.id })
+    }
+
+    @Test
     fun listsWhatThePickerLists() {
         val vaults = listOf(
             RegistryVault("a", "", 1, null, hidden = false),

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import { ListChecks, type LucideIcon, X } from "lucide-react";
+import { Archive, ListChecks, type LucideIcon, SearchX, ShieldCheck, X } from "lucide-react";
 import {
 	type ReactNode,
 	useCallback,
@@ -14,6 +14,7 @@ import type { Entry, EntryType, LoginRisk } from "../../../hooks/useVault";
 import type { VaultSyncSummary } from "../../../vault/sync-summary";
 import { AddDropdown } from "../../components/AddDropdown";
 import { EntryRow } from "../../components/EntryRow";
+import { StateScreen } from "../../components/StateScreen";
 import { Button } from "../../components/ui/button";
 import type { CopyItem } from "../../entry-modes/types";
 import { useTextLarge, useTextScale } from "../../hooks/useDisplay";
@@ -359,10 +360,10 @@ export function VaultHome({
 			className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto text-large:overflow-y-auto"
 		>
 			{/* Stays in view while the screen scrolls as one (large text), with the selection
-			    actions in it. */}
+			    actions in it. Above the status bar, which its menus can reach (#439). */}
 			<div
 				ref={headerRef}
-				className="shrink-0 px-4 pt-1.5 text-large:sticky text-large:top-0 text-large:z-20 text-large:bg-background"
+				className="shrink-0 px-4 pt-1.5 text-large:sticky text-large:top-0 text-large:z-30 text-large:bg-background"
 			>
 				<VaultSearchBar
 					search={search}
@@ -412,7 +413,7 @@ export function VaultHome({
 			<div
 				ref={scrollRef}
 				data-scroll-restoration-id={large ? undefined : VAULT_LIST_SCROLL_ID}
-				className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-large:flex-none text-large:overflow-visible"
+				className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-large:flex-[1_0_auto] text-large:overflow-visible"
 			>
 				{filtered.length > 0 ? (
 					<div
@@ -428,10 +429,10 @@ export function VaultHome({
 									key={row.key}
 									data-index={row.index}
 									ref={rowVirtualizer.measureElement}
-									// has-[[data-menu-open]]:z-10 lifts the row whose dropdown is open above the
-									// rows below it. Each row is transform-positioned (its own stacking
-									// context), so a z-index inside the row can't clear its neighbours.
-									className="list-row absolute top-0 inset-s-0 w-full has-[[data-menu-open]]:z-10"
+									// has-[[data-menu-open]]:z-25 lifts the row whose dropdown is open above the
+									// rows below it and the pinned status bar. Each row is transform-positioned
+									// (its own stacking context), so a z-index inside the row can't clear them.
+									className="list-row absolute top-0 inset-s-0 w-full has-[[data-menu-open]]:z-25"
 									style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
 								>
 									<EntryRow
@@ -471,21 +472,35 @@ export function VaultHome({
 				) : items.length === 0 && !search.archived && emptyVault ? (
 					emptyVault
 				) : (
-					<p className="px-4 py-12 text-center text-muted-foreground text-sm">
-						{search.archived ? (
-							archivedCount === 0 ? (
-								<Trans>Nothing is archived.</Trans>
+					<StateScreen
+						quiet
+						className="min-h-full"
+						// None on an empty vault: its own screen beside the list has the mark.
+						icon={
+							search.archived && archivedCount === 0
+								? Archive
+								: items.length === 0
+									? undefined
+									: !search.archived && health === "atRisk"
+										? ShieldCheck
+										: SearchX
+						}
+						text={
+							search.archived ? (
+								archivedCount === 0 ? (
+									<Trans>Nothing is archived.</Trans>
+								) : (
+									<Trans>No archived items found matching your search.</Trans>
+								)
+							) : items.length === 0 ? (
+								<Trans>Nothing here yet.</Trans>
+							) : health === "atRisk" ? (
+								<Trans>No logins at risk.</Trans>
 							) : (
-								<Trans>No archived items found matching your search.</Trans>
+								<Trans>No items found matching your search.</Trans>
 							)
-						) : items.length === 0 ? (
-							<Trans>Nothing here yet.</Trans>
-						) : health === "atRisk" ? (
-							<Trans>No logins at risk.</Trans>
-						) : (
-							<Trans>No items found matching your search.</Trans>
-						)}
-					</p>
+						}
+					/>
 				)}
 			</div>
 

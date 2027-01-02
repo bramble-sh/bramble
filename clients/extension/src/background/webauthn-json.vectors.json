@@ -1,0 +1,362 @@
+{
+	"clientData": [
+		{
+			"name": "sign in on a site",
+			"type": "webauthn.get",
+			"challenge": "yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0",
+			"origin": "https://login.example.com",
+			"crossOrigin": false,
+			"json": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}"
+		},
+		{
+			"name": "create on a site with a port",
+			"type": "webauthn.create",
+			"challenge": "yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0",
+			"origin": "https://example.com:8443",
+			"crossOrigin": false,
+			"json": "{\"type\":\"webauthn.create\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://example.com:8443\",\"crossOrigin\":false}"
+		},
+		{
+			"name": "sign in from an Android app",
+			"type": "webauthn.get",
+			"challenge": "yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0",
+			"origin": "android:apk-key-hash:pNiP5iKyQ8JwgGOaKA1zGPUPJIS-0H1xKCQcfIoGLck",
+			"crossOrigin": false,
+			"json": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"android:apk-key-hash:pNiP5iKyQ8JwgGOaKA1zGPUPJIS-0H1xKCQcfIoGLck\",\"crossOrigin\":false}"
+		},
+		{
+			"name": "inside another site's frame",
+			"type": "webauthn.get",
+			"challenge": "yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0",
+			"origin": "https://pay.example.net",
+			"crossOrigin": true,
+			"json": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://pay.example.net\",\"crossOrigin\":true}",
+			"except": {
+				"android": null
+			}
+		}
+	],
+	"registrations": [
+		{
+			"name": "plain",
+			"input": {
+				"credentialId": "////+wA=",
+				"attestationObject": "+wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxY=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"publicKey": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI9SFNeaXR/ipWgq7bBzNfi7fgDDg==",
+				"clientDataJson": "{\"type\":\"webauthn.create\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://example.com:8443\",\"crossOrigin\":false}"
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5jb206ODQ0MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+					"attestationObject": "-wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxY",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"transports": ["internal", "hybrid"],
+					"publicKeyAlgorithm": -7,
+					"publicKey": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI9SFNeaXR_ipWgq7bBzNfi7fgDDg"
+				},
+				"clientExtensionResults": {}
+			}
+		},
+		{
+			"name": "credProps asked for",
+			"input": {
+				"credentialId": "////+wA=",
+				"attestationObject": "+wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxY=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"publicKey": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI9SFNeaXR/ipWgq7bBzNfi7fgDDg==",
+				"clientDataJson": "{\"type\":\"webauthn.create\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://example.com:8443\",\"crossOrigin\":false}",
+				"credProps": true
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5jb206ODQ0MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+					"attestationObject": "-wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxY",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"transports": ["internal", "hybrid"],
+					"publicKeyAlgorithm": -7,
+					"publicKey": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI9SFNeaXR_ipWgq7bBzNfi7fgDDg"
+				},
+				"clientExtensionResults": {
+					"credProps": {
+						"rk": true
+					}
+				}
+			}
+		},
+		{
+			"name": "PRF asked for, not evaluated",
+			"input": {
+				"credentialId": "////+wA=",
+				"attestationObject": "+wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxY=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"publicKey": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI9SFNeaXR/ipWgq7bBzNfi7fgDDg==",
+				"clientDataJson": "{\"type\":\"webauthn.create\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://example.com:8443\",\"crossOrigin\":false}",
+				"prf": {}
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5jb206ODQ0MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+					"attestationObject": "-wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxY",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"transports": ["internal", "hybrid"],
+					"publicKeyAlgorithm": -7,
+					"publicKey": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI9SFNeaXR_ipWgq7bBzNfi7fgDDg"
+				},
+				"clientExtensionResults": {
+					"prf": {
+						"enabled": true
+					}
+				}
+			}
+		},
+		{
+			"name": "PRF, one output",
+			"input": {
+				"credentialId": "////+wA=",
+				"attestationObject": "+wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxY=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"publicKey": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI9SFNeaXR/ipWgq7bBzNfi7fgDDg==",
+				"clientDataJson": "{\"type\":\"webauthn.create\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://example.com:8443\",\"crossOrigin\":false}",
+				"prf": {
+					"first": "+gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8="
+				}
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5jb206ODQ0MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+					"attestationObject": "-wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxY",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"transports": ["internal", "hybrid"],
+					"publicKeyAlgorithm": -7,
+					"publicKey": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI9SFNeaXR_ipWgq7bBzNfi7fgDDg"
+				},
+				"clientExtensionResults": {
+					"prf": {
+						"enabled": true,
+						"results": {
+							"first": "-gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "PRF, two outputs, and credProps",
+			"input": {
+				"credentialId": "////+wA=",
+				"attestationObject": "+wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxY=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"publicKey": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI9SFNeaXR/ipWgq7bBzNfi7fgDDg==",
+				"clientDataJson": "{\"type\":\"webauthn.create\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://example.com:8443\",\"crossOrigin\":false}",
+				"prf": {
+					"first": "+gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8=",
+					"second": "eIOOmaSvusXQ2+bx/AcSHSgzPklUX2p1gIuWoay3ws0="
+				},
+				"credProps": true
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5jb206ODQ0MyIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+					"attestationObject": "-wYRHCcyPUhTXml0f4qVoKu2wczX4u34Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxY",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"transports": ["internal", "hybrid"],
+					"publicKeyAlgorithm": -7,
+					"publicKey": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI9SFNeaXR_ipWgq7bBzNfi7fgDDg"
+				},
+				"clientExtensionResults": {
+					"prf": {
+						"enabled": true,
+						"results": {
+							"first": "-gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8",
+							"second": "eIOOmaSvusXQ2-bx_AcSHSgzPklUX2p1gIuWoay3ws0"
+						}
+					},
+					"credProps": {
+						"rk": true
+					}
+				}
+			}
+		}
+	],
+	"authentications": [
+		{
+			"name": "plain",
+			"input": {
+				"credentialId": "////+wA=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"signature": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI=",
+				"userHandle": "//4+Pw==",
+				"clientDataJson": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}"
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9naW4uZXhhbXBsZS5jb20iLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"signature": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI",
+					"userHandle": "__4-Pw"
+				},
+				"clientExtensionResults": {}
+			}
+		},
+		{
+			"name": "no user handle",
+			"input": {
+				"credentialId": "////+wA=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"signature": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI=",
+				"userHandle": null,
+				"clientDataJson": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}"
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9naW4uZXhhbXBsZS5jb20iLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"signature": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI",
+					"userHandle": null
+				},
+				"clientExtensionResults": {}
+			}
+		},
+		{
+			"name": "empty user handle",
+			"input": {
+				"credentialId": "////+wA=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"signature": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI=",
+				"userHandle": "",
+				"clientDataJson": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}"
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9naW4uZXhhbXBsZS5jb20iLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"signature": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI",
+					"userHandle": null
+				},
+				"clientExtensionResults": {}
+			}
+		},
+		{
+			"name": "credential id stored as base64url",
+			"input": {
+				"credentialId": "____-wA",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"signature": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI=",
+				"userHandle": "//4+Pw==",
+				"clientDataJson": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}"
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9naW4uZXhhbXBsZS5jb20iLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"signature": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI",
+					"userHandle": "__4-Pw"
+				},
+				"clientExtensionResults": {}
+			}
+		},
+		{
+			"name": "PRF, one output",
+			"input": {
+				"credentialId": "////+wA=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"signature": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI=",
+				"userHandle": "//4+Pw==",
+				"clientDataJson": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}",
+				"prf": {
+					"first": "+gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8="
+				}
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9naW4uZXhhbXBsZS5jb20iLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"signature": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI",
+					"userHandle": "__4-Pw"
+				},
+				"clientExtensionResults": {
+					"prf": {
+						"results": {
+							"first": "-gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "PRF, two outputs",
+			"input": {
+				"credentialId": "////+wA=",
+				"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO+ydTf6vUACxYhLDdCTVhjbnmEjw==",
+				"signature": "MDtGUVxncn2Ik56ptL/K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz/gkUHyo1QEtWYWx3go2Yo665xM/a5fD7BhEcJzI=",
+				"userHandle": "//4+Pw==",
+				"clientDataJson": "{\"type\":\"webauthn.get\",\"challenge\":\"yNPe6fT_ChUgKzZBTFdibXiDjpmkr7rF0Nvm8fwHEh0\",\"origin\":\"https://login.example.com\",\"crossOrigin\":false}",
+				"prf": {
+					"first": "+gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8=",
+					"second": "eIOOmaSvusXQ2+bx/AcSHSgzPklUX2p1gIuWoay3ws0="
+				}
+			},
+			"response": {
+				"id": "____-wA",
+				"rawId": "____-wA",
+				"type": "public-key",
+				"authenticatorAttachment": "platform",
+				"response": {
+					"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoieU5QZTZmVF9DaFVnS3paQlRGZGliWGlEanBta3I3ckYwTnZtOGZ3SEVoMCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9naW4uZXhhbXBsZS5jb20iLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+					"authenticatorData": "Aw4ZJC86RVBbZnF8h5KdqLO-ydTf6vUACxYhLDdCTVhjbnmEjw",
+					"signature": "MDtGUVxncn2Ik56ptL_K1eDr9gEMFyItOENOWWRveoWQm6axvMfS3ejz_gkUHyo1QEtWYWx3go2Yo665xM_a5fD7BhEcJzI",
+					"userHandle": "__4-Pw"
+				},
+				"clientExtensionResults": {
+					"prf": {
+						"results": {
+							"first": "-gUQGyYxPEdSXWhzfomUn6q1wMvW4ez3Ag0YIy45RE8",
+							"second": "eIOOmaSvusXQ2-bx_AcSHSgzPklUX2p1gIuWoay3ws0"
+						}
+					}
+				}
+			}
+		}
+	]
+}

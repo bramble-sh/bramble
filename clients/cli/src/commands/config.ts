@@ -12,7 +12,8 @@ import type { Context, Result } from "./context";
 type Value = number | string;
 
 interface Setting {
-	/** Its key in meta.json; the Rust half reads each of these too (src-rust/src/agent, i18n.rs). */
+	/** Its key in meta.json; the Rust half reads each of these too (src-rust/src/agent, client/prompt.rs,
+	 * i18n.rs). */
 	key: string;
 	about: MessageDescriptor;
 	fallback: Value;
@@ -38,6 +39,16 @@ const isMinutes = (stored: unknown): stored is number =>
 
 const minutes = (i18n: I18n, value: Value) =>
 	i18n._(msg`${plural(value as number, { one: "# minute", other: "# minutes" })}`);
+
+/** What a password prompt may show for each character: short, so a line has room for a long password,
+ * and nothing that would move the cursor. The Rust half holds a stored one to the same (prompt.rs). */
+const ECHO = { min: 1, max: 8 };
+
+const isEcho = (stored: unknown): stored is string =>
+	typeof stored === "string" &&
+	[...stored].length <= ECHO.max &&
+	columns(stored) > 0 &&
+	!/\p{Cc}/u.test(stored);
 
 /** Typed as it is in every language, so messages take it as a value and never translate it. */
 const OFF = "off";
@@ -103,6 +114,30 @@ export const SETTINGS: Record<string, Setting> = {
 		},
 		afterNextUnlock: ({ maxUnlock }, value) =>
 			maxUnlock !== undefined && (value === OFF || Number(value) * 60 > maxUnlock),
+	},
+	"password-echo": {
+		key: "cli.passwordEcho",
+		about: msg({
+			message: "What shows for each character of a password as you type it",
+			comment: "Describes a setting in a list; a label, not a question",
+		}),
+		fallback: "*",
+		takes: isEcho,
+		parse(typed) {
+			if (typed.trim().toLowerCase() === OFF) return OFF;
+			if (!this.takes(typed)) {
+				const { min, max } = ECHO;
+				const off = OFF;
+				throw new CliError(msg`password-echo takes ${min} to ${max} characters, or ${off}.`);
+			}
+			return typed;
+		},
+		shown: (_, value) => String(value),
+		range: (i18n) => {
+			const { min, max } = ECHO;
+			const off = OFF;
+			return i18n._(msg`${min} to ${max} characters, or ${off}`);
+		},
 	},
 	language: {
 		key: "cli.language",

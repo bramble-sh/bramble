@@ -2,14 +2,14 @@
 // logins and passkeys to encrypt under the VEK, and the metadata-only identities the OS lists.
 // One builder so both apps mirror the same thing. See docs/macos-credential-provider.md.
 
-import type { CustomFieldData, IndexEntry } from "../adapters/autofill";
+import type { CustomFieldData, HostMatchRule, IndexEntry } from "../adapters/autofill";
 import type { PasskeyPrfSecrets } from "../adapters/crypto";
 import type { PasskeyCredential } from "../hooks/useVault";
 import { fullName } from "../identity/names";
 import { streetLines } from "../identity/street";
 import { bytesToBase64 } from "../util/bytes";
 import { findPasswordSlot, type VaultBlob, verifierPrefix } from "../vault-format";
-import { isReservedRpId } from "./reserved-rp";
+import { isReservedRpId, UNLOCK_RP_ID } from "./reserved-rp";
 
 export interface ProviderCredential {
 	recordId: string;
@@ -17,6 +17,7 @@ export interface ProviderCredential {
 	username: string;
 	password: string;
 	services: string[];
+	hostRules?: (HostMatchRule | null)[];
 	subdomainMatch?: string;
 	totp?: string;
 	/** Its custom fields, for iOS Insert. */
@@ -162,10 +163,12 @@ export function buildProviderMirror(
 		alg: p.alg,
 		prf: p.prf,
 	});
+	// A 32-bit integer. The extensions read the list whole, so one number they can't loses it all.
+	const readable = (p: PasskeyCredential) => (p.alg | 0) === p.alg;
 	for (const e of entries) {
 		// Only the macOS AutoFill extension serves the browser extension's own Touch ID key.
 		if (e.type === "unlock-key") {
-			if (opts.includeUnlockKeys) passkeys.push(stored(e.passkey));
+			if (opts.includeUnlockKeys && readable(e.passkey)) passkeys.push(stored(e.passkey));
 			continue;
 		}
 		const item = itemOf(e);
@@ -174,7 +177,8 @@ export function buildProviderMirror(
 			continue;
 		}
 		if (e.type !== "login") continue;
-		if (e.lastUsedAt) lastUsed.set(e.id, Math.floor(e.lastUsedAt / 1000));
+		const rank = Math.floor((e.lastUsedAt ?? 0) / 1000);
+		if (rank && Number.isSafeInteger(rank)) lastUsed.set(e.id, rank);
 		if (e.password) {
 			credentials.push({
 				recordId: e.id,
@@ -182,6 +186,7 @@ export function buildProviderMirror(
 				username: e.username,
 				password: e.password,
 				services: e.hostnames,
+				...(e.hostRules ? { hostRules: e.hostRules } : {}),
 				subdomainMatch: e.subdomainMatch,
 				totp: e.totp,
 				...(e.customFields?.length ? { fields: present(custom(e.customFields)) } : {}),
@@ -189,12 +194,21 @@ export function buildProviderMirror(
 		}
 		// A login can hold passkeys with no password (a passkey-only account).
 		for (const p of e.passkeys ?? []) {
-			if (isReservedRpId(p.rpId)) continue;
+			// Bramble Desktop from before this rpID saved a browser's unlock key as a login's passkey. That
+			// browser may have no other way in, so the Mac goes on answering it.
+			const unlockKey = opts.includeUnlockKeys && p.rpId === UNLOCK_RP_ID;
+			if ((isReservedRpId(p.rpId) && !unlockKey) || !readable(p)) continue;
 			passkeys.push(stored(p));
 		}
 	}
 	const hosts = (c: ProviderCredential) =>
-		c.services.map(normalizeHost).filter((s) => s.length > 0);
+		c.services
+			.filter((_, i) => {
+				const rule = c.hostRules?.[i];
+				return rule !== "never" && rule !== "extensionOnly";
+			})
+			.map(normalizeHost)
+			.filter((s) => s.length > 0);
 	const ranked = (recordId: string) => {
 		const rank = lastUsed.get(recordId);
 		return rank === undefined ? {} : { rank };

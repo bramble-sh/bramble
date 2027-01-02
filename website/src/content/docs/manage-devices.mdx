@@ -42,13 +42,13 @@ Choose **⋯** next to a device, then **Rename**, and type a new **Device name**
 
 ## Remove a device
 
-Choose **⋯** next to the device and **Remove**, then **Remove** again to confirm. The device stops syncing with the rest of the group.
+Choose **⋯** next to the device and **Remove**, then **Remove** again to confirm. The device stops syncing with the rest of the group. <Since commit="dc359a61">If the device's owner runs your vault's mailbox or email alias server, tick that server before you confirm, and all your devices stop using it.</Since>
 
-Removing a device doesn't erase the copy already on it. That copy stays encrypted, and opens only with your master password or a quick unlock set up on that device. To keep it from opening anything you save from now on, [change your vault's key](/docs/rotate-vault-key).
+Removing a device doesn't erase the copy already on it. That copy stays encrypted, and opens only with your master password or a quick unlock set up on that device. To keep it from opening anything you save from now on, [change your vault's key](/docs/rotate-vault-key).<Since commit="e69c9783"> Bramble asks right after you remove it: if someone else used the vault, choose **Rotate secret** and pick a new master password in the same step. If it was only you, choose **Not now**.</Since>
 
 ## Stop syncing this device
 
-Choose **Stop syncing this device**, then **Stop syncing**. Your entries stay on this device, and your other devices aren't affected.
+Choose **Stop syncing this device**, <Since commit="f34c6d52">enter your master password, </Since>then <Since commit="f34c6d52">choose </Since>**Stop syncing**. <Since commit="f34c6d52">If your vault has no master password, confirm with your security key or emergency code. </Since>Your entries stay on this device, and your other devices aren't affected.
 
 To sync again later, [join the group again](/docs/add-a-device) with a new code from another device.
 

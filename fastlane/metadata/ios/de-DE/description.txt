@@ -13,8 +13,14 @@ FUNKTIONEN
 - Notfallcode: ein ausdruckbares Backup mit hoher Entropie, das Ihren Tresor unabhängig von Ihrem Master-Passwort entsperrt.
 - Optionale Prüfung auf Datenlecks mittels k-Anonymität: Es wird nur ein kurzes Präfix des Passwort-Hashes gesendet, niemals das Passwort.
 - Nach Inaktivität automatisch sperren.
-- Synchronisierung zwischen Ihren eigenen Geräten, Ende-zu-Ende-verschlüsselt: direkt Peer-to-Peer oder über einen optionalen Mailbox-Server, der ausschließlich versiegelte Daten speichert.
+- Synchronisierung zwischen Ihren eigenen Geräten, Ende-zu-Ende-verschlüsselt: direkt Peer-to-Peer oder über einen optionalen Postfach-Server, der ausschließlich versiegelte Daten speichert.
 - Optionale verschlüsselte Backups in einen Speicher Ihrer Wahl, etwa einen S3-kompatiblen Bucket oder einen WebDAV-Server.
 
 DATENSCHUTZ
 Bramble ist kostenlos und Open Source (GPLv3) und enthält keine Telemetrie. Sie benötigen kein Konto, die gesamte Verschlüsselung findet auf Ihrem Gerät statt, und nur Ihre Geräte können Ihren Tresor lesen. Die einzige Anfrage, die Bramble von sich aus stellt, ist eine tägliche Update-Prüfung, die Sie in den Einstellungen deaktivieren können.
+
+ABONNEMENT
+Das Postfach ist ein optionales Abonnement für 6 Monate oder 1 Jahr, das sich automatisch verlängert, bis Sie kündigen. Alles andere in der App ist kostenlos.
+
+Nutzungsbedingungen (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Datenschutzerklärung: https://bramble.sh/privacy

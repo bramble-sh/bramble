@@ -18,7 +18,7 @@ const BADGES: Record<DownloadPlatform, Logo> = {
 
 export const onRequest = async (context: PagesContext): Promise<Response> => {
 	const platform = String(context.params.platform ?? "").toLowerCase() as DownloadPlatform;
-	if (!(platform in BADGES)) return json({ error: "unknown platform" }, 404, "no-store");
+	if (!Object.hasOwn(BADGES, platform)) return json({ error: "unknown platform" }, 404, "no-store");
 
 	const releases = await snapshot(context);
 	if (!releases) {

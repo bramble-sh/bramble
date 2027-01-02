@@ -39,6 +39,10 @@
 		"message": "Senha",
 		"description": "Field label in the save-login card."
 	},
+	"fieldVault": {
+		"message": "Cofre",
+		"description": "Label beside the name of the vault a new login goes in."
+	},
 	"fieldAccount": {
 		"message": "Conta",
 		"description": "Field label showing the account name in the update / passkey card."
@@ -163,9 +167,9 @@
 		"message": "Use Tab e Enter nesta página",
 		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
 	},
-	"pickerUseKeyboard": {
-		"message": "Use ↓ e Enter para preencher nesta página",
-		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	"pickerCovered": {
+		"message": "A página cobriu este menu. Tente novamente.",
+		"description": "Shown in the autofill dropdown when a click or Enter was refused because the browser could not confirm the list was fully visible (something on the page covered it). Trying again a moment later works once nothing covers it."
 	},
 	"aliasUse": {
 		"message": "Usar um novo alias de e-mail",
@@ -230,6 +234,10 @@
 	"hintOtp": {
 		"message": "Códigos de uso único salvos",
 		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"otpNoCode": {
+		"message": "Sem código 2FA",
+		"description": "Shown beside a login's username in the list under a one-time-code field, when that login has no 2FA code saved."
 	},
 	"hintGeneratedPassword": {
 		"message": "Uma senha forte está pronta",

@@ -12,12 +12,14 @@ import {
 	effectivePartStamps,
 	fieldsOfPart,
 	ITEM_LISTS,
-	type ItemList,
-	type ItemStamps,
+	type ItemAdds,
 	itemsOf,
+	joinAdds,
 	type PartStamps,
 	partsEqual,
 	partsOf,
+	storeAdds,
+	URL_ORDER,
 } from "../vault/parts";
 import { withSupersededPasswords } from "../vault/password-changelog";
 import type { EncryptedEntry } from "../vault-format";
@@ -38,8 +40,10 @@ export const COMBINE_CONCURRENT_EDITS = true;
 /** The combine rules' version; a newer one's result descends from an older one's. 2: an icon
  *  changed on both sides never conflicts (chooseIcon). 3: custom fields that differ only in which
  *  recovery codes are marked used combine (combineUsedMarks). 4: accepted risks changed on both
- *  sides never conflict (chooseLater). 5: a remembered strength score is not a part. */
-export const COMBINE_RULES_VERSION = 5;
+ *  sides never conflict (chooseLater). 5: a remembered strength score is not a part. 6: a login's
+ *  websites keep the order they were last put in (urlOrder), and an item devices added apart keeps
+ *  every add (standingAdds). */
+export const COMBINE_RULES_VERSION = 6;
 
 /** One version of an entry, sealed and decrypted. */
 export interface Sibling {
@@ -76,7 +80,9 @@ interface Side {
 	version: Versioned;
 	stale: boolean;
 	parts: PartStamps;
-	items: Record<ItemList, Record<string, Hlc>>;
+	/** When a login's websites were last put in order. */
+	order: Hlc | undefined;
+	items: ItemAdds;
 }
 
 function sideOf(s: Sibling): Side {
@@ -86,6 +92,7 @@ function sideOf(s: Sibling): Side {
 		version: s.envelope,
 		stale: eff.stale,
 		parts: eff.parts,
+		order: eff.order,
 		items: eff.items,
 	};
 }
@@ -135,11 +142,34 @@ function chooseLater(a: Side, b: Side, part: string): "a" | "b" {
 	return !sb || (sa && compareHlc(sa, sb) >= 0) ? "a" : "b";
 }
 
-/** The stamp an item on both sides keeps: a stale side's claim yields to an add it has seen. */
-function itemStamp(a: Side, sa: Hlc, b: Side, sb: Hlc): Hlc {
-	if (a.stale && seen(sb, b, a)) return sb;
-	if (b.stale && seen(sa, a, b)) return sa;
-	return later(sa, sb);
+/** Whose order a login's websites take: a reorder the other side never saw wins, the later of two.
+ *  Never a conflict. With neither, the higher stamp's. */
+function urlOrder(a: Side, b: Side): { from: Side; stamp: Hlc | undefined } {
+	const sa = a.order;
+	const sb = b.order;
+	const bIsNews = sb && !seen(sb, b, a);
+	const aIsNews = sa && !seen(sa, a, b);
+	const from = bIsNews && (!aIsNews || compareHlc(sb, sa) > 0) ? b : a;
+	return { from, stamp: sa && sb ? later(sa, sb) : (sa ?? sb) };
+}
+
+/**
+ * The adds of an item that still stand: those both sides have, and those the other never saw. A
+ * side that saw an add and lacks it removed it. None left means the item goes.
+ */
+function standingAdds(a: Side, b: Side, sa: readonly Hlc[], sb: readonly Hlc[]): Hlc[] {
+	const has = (adds: readonly Hlc[], s: Hlc) => adds.some((o) => compareHlc(o, s) === 0);
+	// A stale side has only its own claim, which yields to the adds it has seen.
+	const real = (side: Side, own: readonly Hlc[], other: Side, theirs: readonly Hlc[]) => {
+		const known = side.stale && own.length > 0 ? theirs.filter((s) => seen(s, other, side)) : [];
+		return known.length > 0 ? known : own;
+	};
+	const ra = real(a, sa, b, sb);
+	const rb = real(b, sb, a, sa);
+	return joinAdds(
+		ra.filter((s) => has(rb, s) || !seen(s, a, b)),
+		rb.filter((s) => has(ra, s) || !seen(s, b, a)),
+	);
 }
 
 /** Whether every item of every list has its own key; two under one key can't combine safely. */
@@ -200,30 +230,27 @@ function combinePair(a: Side, b: Side): Side | null {
 		const stamp = partStamp(from, name);
 		if (stamp) parts[name] = stamp;
 	}
-	const items = {} as Record<ItemList, Record<string, Hlc>>;
+	const order = urlOrder(a, b);
+	const items = {} as ItemAdds;
 	for (const list of ITEM_LISTS) {
 		const aItems = itemsOf(a.data as unknown as EntryData, list);
 		const bItems = itemsOf(b.data as unknown as EntryData, list);
-		const kept: [string, unknown, Hlc][] = [];
-		for (const [key, item] of aItems) {
-			const sa = a.items[list][key] as Hlc;
-			const sb = b.items[list][key];
-			// On both: kept once, as the higher stamp has it, except that an older build's claim on an
-			// add it saw happen isn't passed on as the add. On one: kept unless the other saw it go,
-			// and an older build's can't be told from one the other removed, so that conflicts.
-			if (sb) kept.push([key, item, itemStamp(a, sa, b, sb)]);
-			else if (!seen(sa, a, b)) {
-				if (a.stale) return null;
-				kept.push([key, item, sa]);
-			}
+		const kept: [string, unknown, readonly Hlc[]][] = [];
+		for (const [key, item] of new Map([...bItems, ...aItems])) {
+			const sa = a.items[list].get(key) ?? [];
+			const sb = b.items[list].get(key) ?? [];
+			const adds = standingAdds(a, b, sa, sb);
+			const both = sa.length > 0 && sb.length > 0;
+			if (adds.length === 0 && !both) continue;
+			// Only on an older build's side: can't be told from one the other side removed.
+			if (!both && (sa.length > 0 ? a : b).stale) return null;
+			// On both: kept once, as the higher stamp has it.
+			kept.push([key, item, adds.length > 0 ? adds : joinAdds(sa, sb)]);
 		}
-		for (const [key, item] of bItems) {
-			const sb = b.items[list][key] as Hlc;
-			if (aItems.has(key) || seen(sb, b, a)) continue;
-			if (b.stale) return null;
-			kept.push([key, item, sb]);
-		}
-		items[list] = Object.fromEntries(kept.map(([key, , stamp]) => [key, stamp]));
+		const [lead, rest] = list === "urls" && order.from === b ? [bItems, aItems] : [aItems, bItems];
+		const place = new Map([...new Set([...lead.keys(), ...rest.keys()])].map((key, i) => [key, i]));
+		kept.sort(([x], [y]) => (place.get(x) as number) - (place.get(y) as number));
+		items[list] = new Map(kept.map(([key, , adds]) => [key, adds]));
 		if (kept.length > 0) out[list] = kept.map(([, item]) => item);
 		// A login's URL list is required, so it stays when empty.
 		else if (list === "urls" && type === "login") out[list] = [];
@@ -247,6 +274,7 @@ function combinePair(a: Side, b: Side): Side | null {
 		version: { hlc: later(a.version.hlc, b.version.hlc), ...join },
 		stale: false,
 		parts,
+		order: order.stamp,
 		items,
 	};
 }
@@ -296,11 +324,12 @@ export async function combineSiblings(
 		vv: { ...join.vv, [hlc.node]: hlc },
 		...(join.floor ? { floor: join.floor } : {}),
 	};
+	const { also, itemStamps } = storeAdds(acc.items);
 	const { id: _id, ...data } = withSupersededPasswords(
 		{
 			...acc.data,
-			partStamps: acc.parts,
-			itemStamps: pruneEmpty(acc.items),
+			partStamps: { ...acc.parts, ...(acc.order ? { [URL_ORDER]: acc.order } : {}), ...also },
+			itemStamps,
 			partStampsAt: hlc,
 		} as unknown as Entry,
 		folded.map((s) => s.data),
@@ -308,12 +337,6 @@ export async function combineSiblings(
 		(acc.parts.credential ?? hlc).wall,
 	);
 	return { data: data as EntryData, hlc, causal, replaces: folded.map((s) => s.envelope) };
-}
-
-function pruneEmpty(items: Record<ItemList, Record<string, Hlc>>): ItemStamps {
-	const out: ItemStamps = {};
-	for (const list of ITEM_LISTS) if (Object.keys(items[list]).length > 0) out[list] = items[list];
-	return out;
 }
 
 /** What combining needs from the crypto host: open sealed entries, seal a new one. */

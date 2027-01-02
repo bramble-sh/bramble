@@ -1,6 +1,7 @@
 /// <reference types="chrome" />
 
 import { api } from "./content-api";
+import { vaultField, vaultMenu } from "./html/card-vault";
 import { cornerStyles } from "./html/corner-styles";
 import { saveLoginBody } from "./html/save-login-body";
 import { savePasskeyBody } from "./html/save-passkey-body";
@@ -8,11 +9,13 @@ import { updateLoginBody } from "./html/update-login-body";
 import { t, uiDir } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { isExtensionAlive, markExtensionDead, onTeardown, safeSendMessage } from "./lifecycle";
+import { askPageSettings } from "./page-settings";
 import { styleShadow } from "./shadow-style";
 import { html, nest } from "./template";
 import { applyTextScale, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
-import type { CornerPromptPayload } from "./types";
+import { placeOverPage } from "./top-layer";
+import type { CornerPromptPayload, PromptVault } from "./types";
 import { type VisibilityVouch, vouchVisibility } from "./visibility-vouch";
 
 const CORNER_ID = "bramble-corner-prompt";
@@ -26,6 +29,8 @@ let cornerPromptEl: HTMLElement | null = null;
 // Closed shadow root of the corner prompt; in-card DOM queries go through this.
 let cornerShadow: ShadowRoot | null = null;
 let currentPrompt: CornerPromptPayload | null = null;
+// Where a new login goes, once there is a choice: the vault the card started on, or the one picked.
+let pickedVault: PromptVault | undefined;
 // When a frame first found the card on screen and laid out as the frame before it did (a
 // performance.now() time), or null while the last frame found it hidden, covered or moved, or none
 // has looked since it appeared or was put back. A click counts only EARLY_CLICK_MS after it, so a
@@ -55,11 +60,15 @@ function watchCorner(): void {
 	cornerLayout = "";
 	const tick = (): void => {
 		cornerWatch = null;
+		const parent = cornerPromptEl?.parentElement;
 		// Gone, for good or until it is put back and watched again.
-		if (!cornerPromptEl?.isConnected) {
+		if (!cornerPromptEl || !parent || (!parent.isConnected && parent.localName === "body")) {
 			cornerSteadySince = null;
 			return;
 		}
+		// A modal dialog opened, closed or left the page. The card goes with the user, and has to be
+		// seen steady again there.
+		if (placeOverPage(cornerPromptEl, "fixed")) cornerSteadySince = null;
 		const layout = cornerLayoutNow();
 		if (layout !== cornerLayout || !hostIsTrustworthy(cornerPromptEl)) cornerSteadySince = null;
 		else cornerSteadySince ??= performance.now();
@@ -104,7 +113,7 @@ const remounter = new MutationObserver(() => {
 		remounter.disconnect();
 		return;
 	}
-	document.body.appendChild(cornerPromptEl);
+	placeOverPage(cornerPromptEl, "fixed");
 	watchCorner();
 });
 
@@ -122,6 +131,9 @@ const CONSENT = new Set([
 	"toggle-password",
 ]);
 const CONSENT_BUTTONS = [...CONSENT].map((a) => `[data-tp-action="${a}"]`).join();
+// Held to the same, for a page that would have a login saved where others see it. Not among the
+// buttons watched for moving: opening their menu would count as a move.
+const GATED = new Set([...CONSENT, "pick-vault"]);
 let cornerVouch: VisibilityVouch | null = null;
 
 function consentCounts(e: Event): boolean {
@@ -171,6 +183,7 @@ function removeCornerPrompt(): void {
 	cornerVouch = null;
 	cornerShadow = null;
 	currentPrompt = null;
+	pickedVault = undefined;
 	usernameField = null;
 	saving = false;
 	pendingFlush?.done();
@@ -180,6 +193,8 @@ function removeCornerPrompt(): void {
 export function queryCornerPrompt(): void {
 	if (!isTopFrame()) return;
 	if (!isExtensionAlive()) return;
+	// This wakes the background anyway, and a card or a framed form's menu is drawn from here.
+	askPageSettings();
 	try {
 		api.runtime
 			.sendMessage({ type: "CORNER_PROMPT_QUERY" })
@@ -193,17 +208,22 @@ export function queryCornerPrompt(): void {
 	}
 }
 
+/** The save card's main button, for a new login in the vault picked. */
+function saveButton(locked: boolean): { primaryAction: string; primaryLabel: string } {
+	return locked
+		? { primaryAction: "save-unlock-first", primaryLabel: t("actionUnlockAndSave") }
+		: { primaryAction: "save", primaryLabel: t("actionSave") };
+}
+
 /** Renders the "Save New Login" card body. */
 function buildSaveLoginBody(p: Extract<CornerPromptPayload, { kind: "save-login" }>): string {
-	const primaryLabel = t(p.locked ? "actionUnlockAndSave" : "actionSave");
-	const primaryAction = p.locked ? "save-unlock-first" : "save";
 	const { username, password, hostname } = p;
 	return saveLoginBody({
 		username,
 		password,
 		hostname,
-		primaryAction,
-		primaryLabel,
+		...saveButton(p.locked),
+		vault: pickedVault,
 		// Shown on another host of the site than the one that captured it (a sign-in landing on
 		// www.): that page never had the login, so its document gets neither value. The Username
 		// frame, which it can't read, still shows the username.
@@ -250,11 +270,64 @@ function sendPasskeyResponse(approved: boolean, explicitChoice?: string): void {
 	}
 	safeSendMessage({
 		type: "PASSKEY_PROMPT_RESPONSE",
-		payload: { promptId: currentPrompt.promptId, approved, ...(choice ? { choice } : {}) },
+		payload: {
+			promptId: currentPrompt.promptId,
+			approved,
+			...(choice ? { choice } : {}),
+			...(approved ? pickedVaultId() : {}),
+		},
 	});
 }
 
+const pickedVaultId = (): { vaultId?: string } => (pickedVault ? { vaultId: pickedVault.id } : {});
+
+/** Label of the passkey card's button. A new login's says whether its vault is unlocked first. */
+function passkeyButton(p: Extract<CornerPromptPayload, { kind: "save-passkey" }>): string {
+	if (p.intent === "get") return t(p.locked ? "passkeyUnlockUse" : "passkeyUse");
+	if (p.existingLoginName) return t(p.locked ? "passkeyUnlockAdd" : "passkeyAdd");
+	return t((pickedVault?.locked ?? p.locked) ? "actionUnlockAndSave" : "passkeySave");
+}
+
+function closeVaultMenu(): void {
+	cornerShadow?.querySelector(".tp-vault-menu")?.remove();
+	cornerShadow?.querySelector(".tp-vault-pick")?.setAttribute("aria-expanded", "false");
+}
+
+function toggleVaultMenu(toggle: HTMLElement): void {
+	const open = toggle.getAttribute("aria-expanded") === "true";
+	closeOverflowMenu();
+	if (open || !currentPrompt?.vaults || !pickedVault) return;
+	const menu = document.createElement("div");
+	menu.className = "tp-menu tp-vault-menu";
+	menu.innerHTML = vaultMenu(currentPrompt.vaults, pickedVault.id);
+	toggle.after(menu);
+	toggle.setAttribute("aria-expanded", "true");
+}
+
+/** Take the vault picked in the menu: its name on the button, and whether to unlock it first. */
+function pickVault(id: string | undefined): void {
+	const vault = currentPrompt?.vaults?.find((v) => v.id === id);
+	closeOverflowMenu();
+	if (!vault || !currentPrompt || !cornerShadow) return;
+	pickedVault = vault;
+	const row = document.createElement("div");
+	row.innerHTML = vaultField(vault);
+	const field = row.firstElementChild;
+	if (field) cornerShadow.querySelector(".tp-vault-row")?.replaceWith(field);
+	cornerShadow.querySelector<HTMLElement>(".tp-vault-pick")?.focus({ preventScroll: true });
+	const primary = cornerShadow.querySelector<HTMLElement>(".tp-btn-primary");
+	if (!primary) return;
+	if (currentPrompt.kind === "save-passkey") {
+		primary.textContent = passkeyButton(currentPrompt);
+		return;
+	}
+	const { primaryAction, primaryLabel } = saveButton(vault.locked);
+	primary.dataset.tpAction = primaryAction;
+	primary.textContent = primaryLabel;
+}
+
 function closeOverflowMenu(): void {
+	closeVaultMenu();
 	cornerShadow?.querySelector(".tp-menu")?.remove();
 }
 
@@ -326,7 +399,7 @@ async function saveWithUsername(
 	await flushUsernameField();
 	// The card went, or another took its place, while the frame answered.
 	if (!prompt || currentPrompt !== prompt) return;
-	sendCornerResponse(action, { ...extra, ...replyUsername() });
+	sendCornerResponse(action, { ...extra, ...replyUsername(), ...pickedVaultId() });
 	removeCornerPrompt();
 }
 
@@ -350,7 +423,10 @@ async function updateExisting(
 		kind: "update-login",
 		promptId: prompt.promptId,
 		hostname: prompt.hostname,
-		locked: prompt.locked,
+		// Those logins are in open vaults, whichever a new one would go in.
+		locked: false,
+		vaults: prompt.vaults,
+		vaultId: pickedVault?.id,
 		candidates: prompt.others,
 		newPassword: prompt.password,
 		newUsername: usernameField?.value ?? prompt.username,
@@ -378,14 +454,14 @@ function handleCornerCardClick(e: Event): void {
 	const target = e.target;
 	if (!(target instanceof HTMLElement)) return;
 	const actionEl = target.closest<HTMLElement>("[data-tp-action]");
-	// Any click that isn't the overflow toggle or the menu itself closes an open menu.
-	if (actionEl?.dataset.tpAction !== "toggle-menu") {
+	// Any click that isn't a menu's toggle or the menu itself closes an open menu.
+	if (!["toggle-menu", "toggle-vaults"].includes(actionEl?.dataset.tpAction ?? "")) {
 		if (!target.closest(".tp-menu")) closeOverflowMenu();
 	}
 	if (!actionEl || !cornerShadow?.contains(actionEl)) return;
 	const action = actionEl.dataset.tpAction;
 	if (!action || !currentPrompt) return;
-	if (CONSENT.has(action) && !consentCounts(e)) return;
+	if (GATED.has(action) && !consentCounts(e)) return;
 
 	if (action === "toggle-password") {
 		const pw = cornerShadow.querySelector<HTMLInputElement>("#tp-password");
@@ -394,7 +470,16 @@ function handleCornerCardClick(e: Event): void {
 		actionEl.textContent = t(pw.type === "password" ? "toggleShow" : "toggleHide");
 		return;
 	}
+	if (action === "toggle-vaults") {
+		toggleVaultMenu(actionEl);
+		return;
+	}
+	if (action === "pick-vault") {
+		pickVault(actionEl.dataset.tpValue);
+		return;
+	}
 	if (action === "toggle-menu") {
+		closeVaultMenu();
 		const existing = cornerShadow.querySelector(".tp-menu");
 		if (existing) {
 			existing.remove();
@@ -422,7 +507,13 @@ function handleCornerCardClick(e: Event): void {
 	}
 	if (action === "save-new") {
 		// Its own action: a plain "save" re-runs dedupe, which folds a single match back into an update.
-		sendCornerResponse("save-new", replyUsername());
+		// Beside the login picked, if one is.
+		const chosenEntryId = chosenUpdateTarget(cornerShadow);
+		sendCornerResponse("save-new", {
+			...(chosenEntryId ? { chosenEntryId } : {}),
+			...replyUsername(),
+			...pickedVaultId(),
+		});
 		removeCornerPrompt();
 		return;
 	}
@@ -480,6 +571,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	if (!isTopFrame()) return;
 	removeCornerPrompt();
 	currentPrompt = payload;
+	pickedVault = payload.vaults?.find((v) => v.id === payload.vaultId);
 
 	const root = document.createElement("div");
 	root.id = CORNER_ID;
@@ -496,20 +588,17 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	} else if (payload.kind === "update-login") {
 		body = buildUpdateLoginBody(payload);
 	} else {
-		let label: string;
-		if (payload.intent === "get") label = t(payload.locked ? "passkeyUnlockUse" : "passkeyUse");
-		else if (payload.existingLoginName)
-			label = t(payload.locked ? "passkeyUnlockAdd" : "passkeyAdd");
-		else label = t(payload.locked ? "actionUnlockAndSave" : "passkeySave");
 		body = savePasskeyBody({
 			rpId: payload.rpId,
 			rpName: payload.rpName,
 			userName: payload.userName,
 			intent: payload.intent,
 			existingLoginName: payload.existingLoginName,
+			existingLoginVault: payload.existingLoginVault,
 			candidates: payload.candidates,
 			passkeyChoices: payload.passkeyChoices,
-			primaryLabel: label,
+			vault: pickedVault,
+			primaryLabel: passkeyButton(payload),
 			locked: payload.locked,
 			requester: payload.requester,
 			pageOrigin: location.origin,
@@ -528,7 +617,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 
 	cornerPromptEl = root;
 	cornerShadow = shadow;
-	document.body.appendChild(root);
+	placeOverPage(root, "fixed");
 	cornerVouch = vouchVisibility(root);
 	watchCorner();
 	// Passkey cards are left alone: their consent rules assume the card was never moved.

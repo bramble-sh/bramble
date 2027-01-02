@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { savedToList } from "../extension/helpers";
 import { DESKTOP_PW, desk, expect, RELAY_URL } from "./fixtures";
 
 // The moves a person makes on each screen. Desktop steps run in its window through the bridge;
@@ -32,7 +33,7 @@ export async function desktopConnect(): Promise<void> {
 		await waitFor(() => find(/Confirm it.s you/, "h2"));
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
 		await click(/^Continue$/);
-		await waitFor(() => /press Link on the first screen/.test(text()));
+		await waitFor(() => /Press Link in your browser/.test(text()));
 	`);
 }
 
@@ -120,12 +121,13 @@ export async function desktopListedBrowsers(): Promise<number> {
 export async function desktopCreateAnotherVault(name: string): Promise<void> {
 	await desk(`
 		await front();
-		await click(/^Lock vault$/);
-		// One vault: the unlock screen offers it. Several: the picker does, in its own words.
-		const create = /^Create (another|new) vault$/;
-		await waitFor(() => find(create) || find(/choose a different vault$/i));
-		if (!find(create)) await click(/choose a different vault$/i);
-		await click(create);
+		await click(/^Lock (vault|all vaults)$/);
+		// One vault: the unlock screen offers it. Several: the picker does.
+		const add = /^Add a vault$/;
+		await waitFor(() => find(add) || find(/choose a different vault$/i));
+		if (!find(add)) await click(/choose a different vault$/i);
+		await click(add);
+		await click(/^Create a new vault/);
 		await fillLabel(/^Vault name/, ${JSON.stringify(name)});
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
 		await click(/^Create vault$/);
@@ -153,13 +155,57 @@ export async function desktopUseLocalRelay(): Promise<void> {
 export async function desktopOpenVault(title: string): Promise<void> {
 	await desk(`
 		await front();
-		await click(/^Lock vault$/);
+		await click(/^Lock (vault|all vaults)$/);
 		await click(/choose a different vault$/i);
 		// Each row reads initials, title, then the date it was made.
 		await click(new RegExp(${JSON.stringify(title)}));
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
 		await click(/^Unlock Vault$/);
 		await waitFor(() => find(/^Add New$/));
+	`);
+}
+
+/** Another vault, from the header's menu: the one on screen stays open. The new one opens empty. */
+export async function desktopAddVaultBeside(name: string): Promise<void> {
+	await desk(`
+		await front();
+		await click(/, switch vault$/);
+		await click(/^Add a vault$/, "[role=menuitem]");
+		await click(/^Create a new vault/);
+		await fillLabel(/^Vault name/, ${JSON.stringify(name)});
+		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
+		await click(/^Create vault$/);
+		await click(/I've saved it/);
+		await waitFor(() => find(/^Add New$/));
+	`);
+}
+
+/** Pick a vault in the header's menu, and what the window shows once it is the one named there. */
+export async function desktopSwitchTo(title: string): Promise<string> {
+	return desk<string>(`
+		await front();
+		await click(/, switch vault$/);
+		await click(new RegExp(${JSON.stringify(title)}), "[role=menuitem]:not([data-row-action])");
+		await waitFor(() => {
+			const label = document.querySelector("[data-testid=active-vault-label]");
+			return (label && names(label).includes(${JSON.stringify(title)})) || find(/^Unlock Vault$/);
+		});
+		await waitFor(() => find(/^Add New$/) || find(/^Unlock Vault$/));
+		return text();
+	`);
+}
+
+/** The labels of the vaults whose keys the app holds. */
+export async function desktopOpenVaults(): Promise<string[]> {
+	return desk<string[]>(`
+		const { desktopStorage } = await import("/src/adapters/storage.ts");
+		const { vaults } = await desktopStorage.getMeta("vault.registry");
+		const open = await window.__TAURI_INTERNALS__.invoke("crypto_open_vaults");
+		return vaults
+			.map((v, i) => [v.id, v.label || "Vault " + (i + 1)])
+			.filter(([id]) => open.includes(id))
+			.map(([, label]) => label)
+			.sort();
 	`);
 }
 
@@ -191,49 +237,48 @@ export async function desktopSyncRows(): Promise<{ browsers: number; devices: nu
 
 /** Remove every other device the open vault syncs with (Settings > Sync > Devices, each from its
  * menu), then any browser still listed under Browsers, confirming each in its own row: an armed
- * row shows its confirm where the trigger was. */
+ * row shows its confirm where the trigger was. Each row is a call of its own: earlier tests leave
+ * browsers on the vault, and together they can outlast one call's 30 s. */
 export async function desktopRemoveBrowsers(): Promise<void> {
+	// Arm the first row `button` finds with `arm`, then press its confirm. False once none is left.
+	const removeOne = (button: string, arm: string, confirm: RegExp) =>
+		desk<boolean>(`
+			const button = [...document.querySelectorAll("button")].filter(visible).find(${button});
+			if (!button) return false;
+			const row = button.closest("li");
+			button.click();
+			await sleep(150);
+			${arm}
+			const confirm = await waitFor(() =>
+				[...row.querySelectorAll("button")].filter(visible).find((b) => ${confirm}.test(b.textContent.trim())),
+			);
+			confirm.click();
+			await sleep(300);
+			return true;
+		`);
+	const removeAll = async (...row: Parameters<typeof removeOne>) => {
+		for (let i = 0; i < 50 && (await removeOne(...row)); i++) {}
+	};
 	await desk(`
 		await front();
-		// Arm a row with \`arm\`, then press its confirm.
-		const confirmEach = async (nextRow, arm, confirmText) => {
-			for (let i = 0; i < 50; i++) {
-				const row = nextRow();
-				if (!row) return;
-				await arm(row);
-				const confirm = await waitFor(() =>
-					[...row.querySelectorAll("button")].filter(visible).find((b) => confirmText.test(b.textContent.trim())),
-				);
-				confirm.click();
-				await sleep(300);
-			}
-		};
-		const buttons = () => [...document.querySelectorAll("button")].filter(visible);
 		await click(/^Settings$/); await click(/^Sync$/); await click(/^Devices/);
 		await waitFor(() => find(/^Advanced$/));
-		await confirmEach(
-			() => buttons()
-				.find((b) => (b.getAttribute("aria-label") || "").startsWith("Options for ") && !(b.closest("li")?.textContent || "").includes("This device"))
-				?.closest("li"),
-			async (row) => {
-				[...row.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") || "").startsWith("Options for ")).click();
-				await sleep(150);
-				(await waitFor(() => [...row.querySelectorAll("[role=menuitem]")].find((b) => /^Remove$/.test(b.textContent.trim())))).click();
-				await sleep(150);
-			},
-			/^Remove$/,
-		);
+	`);
+	await removeAll(
+		`(b) => (b.getAttribute("aria-label") || "").startsWith("Options for ") && !(b.closest("li")?.textContent || "").includes("This device")`,
+		`(await waitFor(() => [...row.querySelectorAll("[role=menuitem]")].find((b) => /^Remove$/.test(b.textContent.trim())))).click();
+			await sleep(150);`,
+		/^Remove$/,
+	);
+	await desk(`
 		await click(/^Go back$/); await click(/^Browsers/);
 		await waitFor(() => find(/^Connect a browser$/));
-		await confirmEach(
-			() => buttons().find((b) => b.getAttribute("aria-label") === "Disconnect this browser")?.closest("li"),
-			async (row) => {
-				[...row.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Disconnect this browser").click();
-				await sleep(150);
-			},
-			/^Disconnect$/,
-		);
 	`);
+	await removeAll(
+		`(b) => b.getAttribute("aria-label") === "Disconnect this browser"`,
+		"",
+		/^Disconnect$/,
+	);
 }
 
 /** In the browser's popup, lock and open the vault at `index` in its picker, as a person would. */
@@ -332,6 +377,7 @@ export async function addLogin(
 		await popup.getByLabel("Add a tag").press("Enter");
 	}
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText(name)).toBeVisible();
 }
 

@@ -5,6 +5,7 @@
 import { and, count, eq, ne } from "drizzle-orm";
 import type { Db, Entitlement } from "../core/app.ts";
 import { HttpError } from "../core/auth.ts";
+import { type Arriving, heldBytes } from "../core/quota.ts";
 import { mailboxes } from "../core/schema.ts";
 import { type AccountKey, accountActive, accountUsedBytes, resolveAccount } from "./accounts.ts";
 
@@ -22,6 +23,7 @@ export function accountEntitlement(
 	key: () => Promise<AccountKey>,
 	limits: AccountLimits,
 	now: () => number,
+	arriving: Arriving,
 ): Entitlement {
 	const { quotaBytes, maxMailboxes } = limits;
 	const accountOf = async (mailboxId: string) =>
@@ -32,6 +34,13 @@ export function accountEntitlement(
 				.where(eq(mailboxes.id, mailboxId))
 				.get()
 		)?.accountId ?? null;
+	const mailboxesOf = async (accountId: string) =>
+		(
+			await db
+				.select({ id: mailboxes.id })
+				.from(mailboxes)
+				.where(eq(mailboxes.accountId, accountId))
+		).map(({ id }) => id);
 	return {
 		async canPost(mailboxId) {
 			const accountId = await accountOf(mailboxId);
@@ -40,6 +49,16 @@ export function accountEntitlement(
 		async usage(mailboxId) {
 			const accountId = await accountOf(mailboxId);
 			return { usedBytes: accountId ? await accountUsedBytes(db, accountId) : 0, quotaBytes };
+		},
+		async sharing(mailboxId) {
+			const accountId = await accountOf(mailboxId);
+			return accountId ? await mailboxesOf(accountId) : [mailboxId];
+		},
+		async canHold(accountId, mailboxId) {
+			const [its, all] = [arriving.of([mailboxId]), arriving.of(await mailboxesOf(accountId))];
+			const held = its + (await heldBytes(db, eq(mailboxes.id, mailboxId)));
+			if (held > 0 && !(await accountActive(db, accountId, now()))) return false;
+			return all + (await accountUsedBytes(db, accountId)) <= quotaBytes;
 		},
 		async admit(account, mailboxId) {
 			if (!account) throw new HttpError(402, "account_required");

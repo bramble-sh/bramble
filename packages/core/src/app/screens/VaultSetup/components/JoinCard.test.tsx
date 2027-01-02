@@ -64,12 +64,14 @@ describe("joining on a device whose sync keys are gone", () => {
 		expect(screen.queryByText(/can't join yet/)).toBeNull();
 	});
 
-	it("still shows any other join error as it is", async () => {
-		mount(async () => {
-			throw new Error("That pairing code has expired.");
-		});
-		await join();
-		expect(await screen.findByText("That pairing code has expired.")).toBeTruthy();
-		expect(screen.queryByRole("button", { name: "Set up sync again" })).toBeNull();
-	});
+	// The desktop's shell rejects with a plain string.
+	it.each([new Error("That pairing code has expired."), "That pairing code has expired."])(
+		"still shows any other join error as it is",
+		async (cause) => {
+			mount(() => Promise.reject(cause));
+			await join();
+			expect(await screen.findByText("That pairing code has expired.")).toBeTruthy();
+			expect(screen.queryByRole("button", { name: "Set up sync again" })).toBeNull();
+		},
+	);
 });

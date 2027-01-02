@@ -7,6 +7,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode,
 	useContext,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -15,6 +16,8 @@ import { useCan, usePlatform } from "../../context/PlatformContext";
 import { packName, searchPack } from "../../entry-icons/builtin";
 import { encodeIcon, IconUploadError } from "../../entry-icons/encode";
 import { type EntryIcon, entryIcon, isUserIcon } from "../../entry-icons/saved";
+import { searchVaultIcons, vaultIcons } from "../../entry-icons/vault-icons";
+import { useVaultState } from "../../hooks/useVault";
 import { EntryTile } from "../components/EntryTile";
 import { Button } from "../components/ui/button";
 import { Modal, ModalHeader } from "../components/ui/modal";
@@ -116,7 +119,7 @@ export function IconButton(preview: Preview) {
 	);
 }
 
-type Tab = "upload" | "builtin";
+type Tab = "upload" | "builtin" | "vault";
 
 function IconPicker({
 	current,
@@ -136,7 +139,7 @@ function IconPicker({
 	const own = isUserIcon(shown) ? shown : null;
 	const status = !own ? t`No image` : own.source === "builtin" ? packName(own.key) : t`Your image`;
 	// What a screen reader hears when the icon changes away from the focus: an upload, or Remove
-	// image. A built-in pick says itself as it's focused.
+	// image. A pick from a grid says itself as it's focused.
 	const [said, setSaid] = useState("");
 	const setButton = useRef<HTMLButtonElement>(null);
 
@@ -146,11 +149,14 @@ function IconPicker({
 		<Modal open onClose={onClose} className="max-w-md flex flex-col">
 			<div className="px-4.5 pt-4 pb-4.5 flex flex-col gap-3 min-h-0">
 				<ModalHeader title={<Trans>Icon</Trans>} onClose={onClose} />
-				<div className="flex items-center gap-3">
-					<EntryTile {...preview} icon={shown} className={`${TILE} w-11 h-11`}>
-						{preview.fallback}
-					</EntryTile>
-					<span className="text-sm text-muted-foreground truncate min-w-0 flex-1">{status}</span>
+				{/* Remove image goes to a line of its own before it squeezes the status. */}
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<div className="flex items-center gap-3 min-w-0 grow">
+						<EntryTile {...preview} icon={shown} className={`${TILE} w-11 h-11`}>
+							{preview.fallback}
+						</EntryTile>
+						<span className="text-sm text-muted-foreground truncate min-w-0">{status}</span>
+					</div>
 					{own && (
 						<Button
 							variant="text"
@@ -170,12 +176,17 @@ function IconPicker({
 						{said}
 					</span>
 				</div>
-				<Segmented>
+				{/* Three tabs are wider than a small phone in some languages, and a short dialog must not
+				    squash the second line. */}
+				<Segmented className="flex-wrap shrink-0">
 					<SegmentedTab active={tab === "upload"} onClick={() => setTab("upload")}>
 						<Trans>Upload</Trans>
 					</SegmentedTab>
 					<SegmentedTab active={tab === "builtin"} onClick={() => setTab("builtin")}>
 						<Trans>Built-in</Trans>
+					</SegmentedTab>
+					<SegmentedTab active={tab === "vault"} onClick={() => setTab("vault")}>
+						<Trans>In this vault</Trans>
 					</SegmentedTab>
 				</Segmented>
 				{tab === "upload" ? (
@@ -185,8 +196,10 @@ function IconPicker({
 							setSaid(t`Your image`);
 						}}
 					/>
+				) : tab === "builtin" ? (
+					<BuiltinTab selected={own} onPick={setPending} />
 				) : (
-					<BuiltinTab selected={shown} onPick={setPending} />
+					<VaultTab selected={own} onPick={setPending} />
 				)}
 				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
 					<Button variant="text" size="sm" onClick={onClose}>
@@ -305,29 +318,113 @@ function UploadTab({ onPicked }: { onPicked: (icon: EntryIcon) => void }) {
 	);
 }
 
-function BuiltinTab({
-	selected,
-	onPick,
-}: {
+interface PickerTabProps {
+	/** The icon the user has or just picked; null for an automatic one. */
 	selected: EntryIcon | null;
 	onPick: (icon: EntryIcon) => void;
-}) {
+}
+
+function BuiltinTab({ selected, onPick }: PickerTabProps) {
 	const { t } = useLingui();
 	const [query, setQuery] = useState("");
-	const results = searchPack(query);
+	return (
+		<IconChoices
+			label={t`Built-in icons`}
+			searchLabel={t`Search icons`}
+			noMatch={t`No built-in icon matches.`}
+			query={query}
+			onQuery={setQuery}
+			choices={searchPack(query).map((key) => ({
+				key,
+				label: packName(key),
+				icon: { source: "builtin", key },
+			}))}
+			picked={selected?.source === "builtin" ? selected.key : null}
+			onPick={onPick}
+		/>
+	);
+}
+
+/** How many of the entries using an icon its label names. */
+const NAMES_SHOWN = 2;
+
+function VaultTab({ selected, onPick }: PickerTabProps) {
+	const { t } = useLingui();
+	const { entries } = useVaultState();
+	const all = useMemo(() => vaultIcons(entries), [entries]);
+	const [query, setQuery] = useState("");
+	if (all.length === 0) {
+		return (
+			<p className="text-sm text-muted-foreground py-2">
+				<Trans>No images in this vault yet.</Trans>
+			</p>
+		);
+	}
+	const label = (names: string[]) => {
+		const hidden = names.length - NAMES_SHOWN;
+		const shown = names.slice(0, NAMES_SHOWN);
+		return (hidden > 0 ? [...shown, t`${hidden} more`] : shown).join(", ") || t`Your image`;
+	};
+	const image = selected && selected.source !== "builtin" ? selected : null;
+	return (
+		<IconChoices
+			label={t`Icons in this vault`}
+			searchLabel={t`Search by entry name`}
+			noMatch={t`No icon in this vault matches.`}
+			query={query}
+			onQuery={setQuery}
+			choices={searchVaultIcons(all, query).map(({ id, icon, names }) => ({
+				key: id,
+				label: label(names),
+				icon,
+			}))}
+			picked={
+				all.find(({ icon }) => icon.data === image?.data && icon.type === image.type)?.id ?? null
+			}
+			onPick={onPick}
+		/>
+	);
+}
+
+interface Choice {
+	key: string;
+	label: string;
+	icon: EntryIcon;
+}
+
+/** A search field over a grid of icons to pick one from. */
+function IconChoices({
+	label,
+	searchLabel,
+	noMatch,
+	query,
+	onQuery,
+	choices,
+	picked,
+	onPick,
+}: {
+	label: string;
+	searchLabel: string;
+	noMatch: string;
+	query: string;
+	onQuery: (query: string) => void;
+	/** What matches the query. */
+	choices: Choice[];
+	/** The picked one's key. */
+	picked: string | null;
+	onPick: (icon: EntryIcon) => void;
+}) {
 	const group = useRef<HTMLDivElement>(null);
-	const picked = selected?.source === "builtin" ? selected.key : null;
 	// One Tab stop, on the icon picked; the arrow keys move between them and pick, as a radio group
 	// does, Up and Down by a row of the grid.
-	const focusable = picked && results.includes(picked) ? picked : results[0];
-	const move = (from: string, e: KeyboardEvent) => {
+	const focusable = choices.some((c) => c.key === picked) ? picked : choices[0]?.key;
+	const move = (i: number, e: KeyboardEvent) => {
 		const grid = group.current;
 		const columns = grid
 			? getComputedStyle(grid)
 					.gridTemplateColumns.split(" ")
 					.filter((track) => track.endsWith("px")).length || 1
 			: 1;
-		const i = results.indexOf(from);
 		const to =
 			e.key === "ArrowRight"
 				? i + 1
@@ -340,44 +437,47 @@ function BuiltinTab({
 							: e.key === "Home"
 								? 0
 								: e.key === "End"
-									? results.length - 1
+									? choices.length - 1
 									: null;
 		if (to === null) return;
 		e.preventDefault();
-		const key = results[Math.max(0, Math.min(results.length - 1, to))];
-		if (!key || key === from) return;
-		onPick({ source: "builtin", key });
-		grid?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
+		const next = Math.max(0, Math.min(choices.length - 1, to));
+		const choice = choices[next];
+		if (!choice || next === i) return;
+		onPick(choice.icon);
+		(grid?.children[next] as HTMLElement | undefined)?.focus();
 	};
 	return (
-		<div className="flex flex-col gap-2 min-h-0">
+		// The grid gives way first; in a short popup at a large text size, search and all scrolls.
+		// Padded for the focus outlines, as the grid is.
+		<div className="flex flex-col gap-2 min-h-0 overflow-y-auto -m-1 p-1">
 			<TextField
-				label={t`Search icons`}
+				label={searchLabel}
 				type="text"
 				autoComplete="off"
 				value={query}
-				onChange={(e) => setQuery(e.currentTarget.value)}
+				onChange={(e) => onQuery(e.currentTarget.value)}
 			/>
 			{/* Says how many match as the search narrows; shown only when none do. */}
 			<p
 				role="status"
-				className={cn("text-xs text-muted-foreground", results.length > 0 && "sr-only")}
+				className={cn("text-xs text-muted-foreground", choices.length > 0 && "sr-only")}
 			>
-				{results.length === 0 ? (
-					<Trans>No built-in icon matches.</Trans>
-				) : query.trim() ? (
-					plural(results.length, { one: "# icon", other: "# icons" })
-				) : null}
+				{choices.length === 0
+					? noMatch
+					: query.trim()
+						? plural(choices.length, { one: "# icon", other: "# icons" })
+						: null}
 			</p>
-			{results.length > 0 && (
+			{choices.length > 0 && (
 				<div
 					ref={group}
 					role="radiogroup"
-					aria-label={t`Built-in icons`}
+					aria-label={label}
 					// Padded so a focus outline at the edge isn't cut off by the scrolling.
 					className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1 p-1 min-h-24 max-h-60 overflow-y-auto"
 				>
-					{results.map((key) => {
+					{choices.map(({ key, label, icon }, i) => {
 						const active = picked === key;
 						return (
 							<Button
@@ -387,11 +487,11 @@ function BuiltinTab({
 								role="radio"
 								data-key={key}
 								aria-checked={active}
-								aria-label={packName(key)}
-								title={packName(key)}
+								aria-label={label}
+								title={label}
 								tabIndex={key === focusable ? 0 : -1}
-								onClick={() => onPick({ source: "builtin", key })}
-								onKeyDown={(e) => move(key, e)}
+								onClick={() => onPick(icon)}
+								onKeyDown={(e) => move(i, e)}
 								// A Windows contrast theme drops the ring, so the picked one gets an outline.
 								className={cn(
 									"w-full aspect-square flex items-center justify-center",
@@ -399,11 +499,7 @@ function BuiltinTab({
 										"bg-muted ring-2 ring-tint-ink forced-colors:outline-2 forced-colors:outline-offset-2 forced-colors:outline-[CanvasText]",
 								)}
 							>
-								<EntryTile
-									name={key}
-									icon={{ source: "builtin", key }}
-									className={`${TILE} w-7 h-7`}
-								>
+								<EntryTile name={label} icon={icon} className={`${TILE} w-7 h-7`}>
 									{null}
 								</EntryTile>
 							</Button>

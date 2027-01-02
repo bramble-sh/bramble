@@ -6,12 +6,16 @@ import type { CryptoAdapter } from "@core/adapters/crypto";
 import type { StorageAdapter } from "@core/adapters/storage";
 import { buildBackup } from "@core/backup/archive";
 import { noteSave } from "@core/backup/on-save";
+import { type BackupAsks, type BackupKey, backupAsks } from "@core/backup/open-with";
 import {
-	checkBackupPassword,
+	checkBackupKey,
 	commitRestore,
 	type PickedBackup,
+	type PickFailure,
 	readPickedBackup,
 } from "@core/backup/restore";
+import { ownSlotsAgain } from "@core/backup/restored";
+import { backupProtectionTyped } from "@core/backup/two-factor";
 import type { RandomAccessSource } from "@core/backup/zip";
 import type { Entry, EntryData } from "@core/hooks/useVault";
 import { openBrambleFile } from "@core/import/bramble";
@@ -34,8 +38,23 @@ import { contentChanged } from "@core/vault/parts";
 import { generateRecoveryCode, normalizeRecoveryCode } from "@core/vault/recovery-code";
 import { makeVaultScopedStorage } from "@core/vault/scoped-storage";
 import { makeSlotGuard } from "@core/vault/slot-mark";
+import {
+	checkMasterPassword,
+	SecondFactorError,
+	type SecondFactorProblem,
+	secondFactorsOf,
+	withSecondFactor,
+} from "@core/vault/two-factor";
 import { visibleEntries } from "@core/vault/visible";
-import { findPasswordSlot, verifierPrefix } from "@core/vault-format";
+import {
+	decodeVaultBlob,
+	encodeVaultBlob,
+	findPasswordSlots,
+	findRecoverySlots,
+	type PasswordSlot,
+	type VaultBlob,
+	verifierPrefix,
+} from "@core/vault-format";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { CliError } from "../i18n";
@@ -68,6 +87,38 @@ export class WrongPasswordError extends CliError {
 	constructor() {
 		super(msg`Incorrect master password`);
 	}
+}
+
+/** Thrown for a wrong emergency code. */
+export class WrongEmergencyCodeError extends CliError {
+	constructor() {
+		super(msg`Incorrect emergency code`);
+	}
+}
+
+const wrong = (key: BackupKey) =>
+	"emergencyCode" in key ? new WrongEmergencyCodeError() : new WrongPasswordError();
+
+/** What a second factor was refused for, in words for a terminal. */
+const FACTOR_PROBLEMS: Record<SecondFactorProblem, MessageDescriptor> = {
+	needed: msg`This vault also needs its key file: \`bramble unlock --key-file <file>\`.`,
+	"or-second-factor": msg`Incorrect master password, or it also needs a second factor: pass --key-file <file>, or --emergency-code.`,
+	"not-a-key-file": msg`That isn't a Bramble key file.`,
+	"newer-key-file": msg`That key file needs a newer version of Bramble. Run \`bramble update\`, then try again.`,
+	"other-key-file": msg`That key file doesn't open this vault.`,
+	"other-key": msg`Security keys don't work in the terminal. Pass --key-file or --emergency-code.`,
+	"no-key-answered": msg`Security keys don't work in the terminal. Pass --key-file or --emergency-code.`,
+	"damaged-slot": msg`This unlock method is damaged. Use another one, or --emergency-code.`,
+	"out-of-date": msg`This unlock method is out of date. Use another one, or --emergency-code.`,
+	"cannot-check": msg`This version of Bramble can't check this vault's master password. Run \`bramble update\`, then try again.`,
+	"left-behind": msg`This version of Bramble can't do that for a vault with two-factor on. Run \`bramble update\`, then try again.`,
+	"needs-update": msg`This version of Bramble can't do that for a vault with two-factor on. Run \`bramble update\`, then try again.`,
+	"several-people": msg`This version of Bramble can't do that for a vault that opens with more than one master password. Run \`bramble update\`, then try again.`,
+};
+
+/** `e`, worded where it's about a second factor. */
+export function inWords(e: unknown): unknown {
+	return e instanceof SecondFactorError ? new CliError(FACTOR_PROBLEMS[e.reason]) : e;
 }
 
 export class VaultSession {
@@ -143,19 +194,26 @@ export class VaultSession {
 		}
 	}
 
-	/**
-	 * A new vault from a backup file, as the apps' Restore screen makes one, opened with the master
-	 * password the vault had when it was backed up. Left open.
-	 */
-	async restore(
-		source: RandomAccessSource,
-		label: string,
-		password: string,
-	): Promise<{ vault: VaultSummary; report: RestoreReport }> {
+	/** A backup file, read far enough to know what opens it. */
+	async readBackup(source: RandomAccessSource): Promise<PickedBackup> {
 		const read = await readPickedBackup(source);
 		if (!read.ok) throw new CliError(PICK_FAILURES[read.reason]);
-		const picked: PickedBackup = read.picked;
-		if (!(await checkBackupPassword(this.crypto, picked, password))) throw new WrongPasswordError();
+		return read.picked;
+	}
+
+	/**
+	 * A new vault from a backup, as the apps' Restore screen makes one, opened with what opened the
+	 * vault when it was backed up. Left open.
+	 */
+	async restore(
+		picked: PickedBackup,
+		label: string,
+		key: BackupKey,
+	): Promise<{ vault: VaultSummary; report: RestoreReport }> {
+		const checked = await checkBackupKey(this.crypto, picked, key).catch((e: unknown) => {
+			throw inWords(e);
+		});
+		if (!checked) throw wrong(key);
 		await this.lock();
 		let id = "";
 		const outcome = await commitRestore(
@@ -167,41 +225,93 @@ export class VaultSession {
 					return id;
 				},
 				writeVaultBlob: (bytes, vaultId) => this.storage.writeVaultBlob(bytes, vaultId),
+				meta: this.storage,
 				unlock: async () => {},
 			},
 			picked,
-			password,
 			label,
 		);
 		const vault = await this.#summary(id);
-		if (!(await this.unlock(vault, password))) throw new WrongPasswordError();
+		const again = "password" in key ? { ...key, factor: checked.held } : key;
+		if (!(await this.unlock(vault, again))) throw wrong(key);
+		if ("password" in key) await this.#ownSlotsAgain(vault, key.password);
 		return { vault, report: { attachmentsNotKept: outcome.unstorable } };
 	}
 
-	/** False for a wrong password. */
-	async unlock(vault: VaultSummary, password: string): Promise<boolean> {
+	/** The vault just restored opens as it did, whatever its backup needed (backup/restored.ts). */
+	async #ownSlotsAgain(vault: VaultSummary, password: string): Promise<void> {
+		const { storage, readDecodedBlob } = this.#reader(vault.id);
+		const deps = { meta: this.storage, crypto: this.crypto };
+		const { blob } = await readDecodedBlob();
+		const own = await ownSlotsAgain(deps, vault.id, blob, this.settings(), password);
+		if (!own) return;
+		await storage.writeVaultBlob(encodeVaultBlob(own.apply(blob)));
+		await own.settled();
+	}
+
+	/** What a vault can be unlocked with here. */
+	async asks(vault: VaultSummary): Promise<BackupAsks> {
+		return backupAsks((await this.#reader(vault.id).readDecodedBlob()).blob);
+	}
+
+	/** False for a wrong password or emergency code. Never changes the file's slots, as the apps do
+	 * after an unlock: in the desktop app's folder it would take that for an older file. */
+	async unlock(vault: VaultSummary, key: BackupKey): Promise<boolean> {
 		await this.lock();
 		const { readDecodedBlob } = this.#reader(vault.id);
 		const { blob } = await readDecodedBlob();
-		const slot = findPasswordSlot(blob);
-		if (!slot) throw new CliError(msg`This vault has no master password set.`);
-		const ok = await this.crypto.unwrapVekPassword({
-			password,
-			saltB64: bytesToBase64(slot.salt),
-			slotIdB64: bytesToBase64(slot.slotId),
-			verifierB64: bytesToBase64(slot.verifier),
-			wrapIvB64: bytesToBase64(slot.wrapIv),
-			wrappedVekB64: bytesToBase64(slot.wrappedVek),
-			magicVersion: verifierPrefix(),
+		const took = await this.#takeKey(blob, key).catch((e: unknown) => {
+			throw inWords(e);
 		});
-		if (!ok) return false;
+		if (!took) return false;
 		try {
 			await this.#opened(vault);
 		} catch (e) {
 			await this.lock();
-			throw e;
+			throw took === "two-factor" && /aead/.test(String(e))
+				? inWords(new SecondFactorError("out-of-date"))
+				: e;
 		}
 		return true;
+	}
+
+	/** Loads the vault's key from the slot `key` opens. */
+	async #takeKey(blob: VaultBlob, key: BackupKey): Promise<false | "alone" | "two-factor"> {
+		const alone = (
+			slot: Pick<PasswordSlot, "slotId" | "salt" | "verifier" | "wrapIv" | "wrappedVek">,
+			password: string,
+		) =>
+			this.crypto.unwrapVekPassword({
+				password,
+				saltB64: bytesToBase64(slot.salt),
+				slotIdB64: bytesToBase64(slot.slotId),
+				verifierB64: bytesToBase64(slot.verifier),
+				wrapIvB64: bytesToBase64(slot.wrapIv),
+				wrappedVekB64: bytesToBase64(slot.wrappedVek),
+				magicVersion: verifierPrefix(),
+			});
+		if ("emergencyCode" in key) {
+			const slots = findRecoverySlots(blob);
+			if (slots.length === 0) throw new CliError(msg`This vault has no emergency code.`);
+			for (const slot of slots) {
+				if (await alone(slot, normalizeRecoveryCode(key.emergencyCode))) return "alone";
+			}
+			return false;
+		}
+		const { password, factor } = key;
+		for (const slot of findPasswordSlots(blob)) {
+			if (await alone(slot, password)) return "alone";
+		}
+		const asks = backupAsks(blob);
+		if (!asks.password) throw new CliError(msg`This vault has no master password set.`);
+		if (!asks.secondFactors) return false;
+		if (!factor) {
+			throw new SecondFactorError(asks.secondFactors.notForAll ? "or-second-factor" : "needed");
+		}
+		const got = await withSecondFactor(this.crypto, blob, factor, async (half) =>
+			(await this.crypto.unwrapVekTwoFactor({ password, ...half })) ? true : null,
+		);
+		return got ? "two-factor" : false;
 	}
 
 	/** Reads the open vault again: another process (the desktop app) wrote it since. It stays
@@ -276,7 +386,7 @@ export class VaultSession {
 	 * Null for a wrong password. Its attachments come back described by nothing: this app keeps
 	 * none, so they are only counted.
 	 */
-	async openBramble(source: RandomAccessSource, password: string): Promise<ImportResult | null> {
+	async openBramble(source: RandomAccessSource, key: BackupKey): Promise<ImportResult | null> {
 		const open = this.#require();
 		return openBrambleFile(
 			{
@@ -285,8 +395,10 @@ export class VaultSession {
 				held: new Set(open.state.entries.map((e) => e.id)),
 			},
 			source,
-			password,
-		);
+			key,
+		).catch((e: unknown) => {
+			throw inWords(e);
+		});
 	}
 
 	/** The open vault's live attachments (see `Open.attachments`). */
@@ -296,32 +408,39 @@ export class VaultSession {
 
 	/**
 	 * The open vault as a backup file, as the apps' Export writes one: its sealed bytes, under its
-	 * master password. Only for a vault without attachments, which this app can't add.
+	 * master password, and a second factor where the vault's backups need one. Its slots are made with
+	 * what `masterPassword` answers, which is only asked then. Only for a vault without attachments,
+	 * which this app can't add.
 	 */
-	async backup(): Promise<Uint8Array> {
-		const open = this.#require();
-		const { storage } = this.#reader(open.vault.id);
+	async backup(
+		masterPassword: () => Promise<string>,
+	): Promise<{ bytes: Uint8Array; twoFactor: boolean }> {
+		const { vault } = this.#require();
+		const { storage } = this.#reader(vault.id);
 		const { body } = await buildBackup({
 			vault: await storage.readVaultBlob(),
 			blobs: null,
 			decryptWithVek: (iv, ct) => this.crypto.decryptWithVek(iv, ct),
+			protection: backupProtectionTyped(
+				{ meta: this.storage, crypto: this.crypto },
+				vault.id,
+				masterPassword,
+			),
 		});
-		return body.read(0, body.size);
+		const bytes = await body.read(0, body.size);
+		const asks = secondFactorsOf(decodeVaultBlob(bytes));
+		return { bytes, twoFactor: asks !== null && !asks.notForAll };
 	}
 
 	/** Whether `password` is the open vault's master password, as the apps check it again before
 	 * an export that leaves it. */
 	async checkPassword(password: string): Promise<boolean> {
 		const { readDecodedBlob } = this.#reader(this.#require().vault.id);
-		const slot = findPasswordSlot((await readDecodedBlob()).blob);
-		if (!slot) return false;
-		return this.crypto.verifyPasswordSlot({
-			password,
-			saltB64: bytesToBase64(slot.salt),
-			slotIdB64: bytesToBase64(slot.slotId),
-			verifierB64: bytesToBase64(slot.verifier),
-			magicVersion: verifierPrefix(),
-		});
+		const { blob } = await readDecodedBlob();
+		if (!backupAsks(blob).password) return false;
+		const matches = await checkMasterPassword(this.crypto, blob, password);
+		if (matches === null) throw inWords(new SecondFactorError("cannot-check"));
+		return matches;
 	}
 
 	#reader(vaultId: string) {
@@ -422,8 +541,8 @@ export class VaultSession {
 	}
 }
 
-const PICK_FAILURES: Record<"not-a-backup" | "damaged" | "no-password", MessageDescriptor> = {
+const PICK_FAILURES: Record<PickFailure, MessageDescriptor> = {
 	"not-a-backup": msg`That file isn't a Bramble backup.`,
 	damaged: msg`That backup file is damaged and can't be read.`,
-	"no-password": msg`That backup has no master password to open it with.`,
+	"no-way-in": msg`That backup has no master password or emergency code to open it with.`,
 };

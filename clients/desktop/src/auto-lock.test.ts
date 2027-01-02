@@ -17,11 +17,12 @@ vi.mock("@tauri-apps/api/event", () => ({
 	},
 }));
 
-const { reportActivity, startAutoLock } = await import("./auto-lock");
+const { reportActivity } = await import("./activity");
+const { startAutoLock } = await import("./auto-lock");
 /** An event as the user's input makes it; one a script dispatches isn't trusted. */
 const input = (type: string) =>
 	Object.defineProperty(new Event(type), "isTrusted", { value: true });
-const { onExternalLock, onExternalUnlock, onVaultStateChange } = await import(
+const { onExternalLock, onExternalUnlock, onVaultClosed, onVaultStateChange } = await import(
 	"./adapters/vault-session"
 );
 
@@ -70,13 +71,42 @@ describe("startAutoLock", () => {
 		const stop = startAutoLock(new EventTarget());
 		await vi.waitFor(() => expect(h.listeners.has("vault://auto-locked")).toBe(true));
 
-		h.listeners.get("vault://auto-locked")?.({ payload: null });
+		h.listeners.get("vault://auto-locked")?.({ payload: { vaultId: null, othersOpen: false } });
 		expect(states).toEqual([true]);
-		expect(relocks).toHaveBeenCalledTimes(1);
+		expect(relocks.mock.calls).toEqual([["idle"]]);
 
 		stop();
 		offState();
 		offLock();
+	});
+
+	it("locks only the vault that sat unused while others are open", async () => {
+		const states: boolean[] = [];
+		const shut: string[] = [];
+		const relocks: string[] = [];
+		const offs = [
+			onVaultStateChange((locked) => states.push(locked)),
+			onVaultClosed((id) => shut.push(id)),
+			onExternalLock(() => relocks.push("a"), "a"),
+			onExternalLock(() => relocks.push("b"), "b"),
+		];
+		const stop = startAutoLock(new EventTarget());
+		await vi.waitFor(() => expect(h.listeners.has("vault://auto-locked")).toBe(true));
+		const autoLocked = (vaultId: string, othersOpen: boolean) =>
+			h.listeners.get("vault://auto-locked")?.({ payload: { vaultId, othersOpen } });
+
+		autoLocked("b", true);
+		expect({ states, shut, relocks }).toEqual({ states: [], shut: ["b"], relocks: ["b"] });
+		// The last one is the app locking.
+		autoLocked("a", false);
+		expect({ states, shut, relocks }).toEqual({
+			states: [true],
+			shut: ["b"],
+			relocks: ["b", "a"],
+		});
+
+		stop();
+		for (const off of offs) off();
 	});
 
 	it("turns an unlock in AutoFill into an app unlock of that vault", async () => {

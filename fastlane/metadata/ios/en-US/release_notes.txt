@@ -1,10 +1,16 @@
 What's new in this release:
 
+- Adding a device is simpler: choose Phone or Computer, then follow three steps.
+- A security key you add on one device now unlocks your vault on all your synced devices.
+- You can now subscribe to Bramble's hosted mailbox in the app. It's optional.
+- Choose where Bramble offers a login, for each of its websites.
 - Cloud backups can run after each save, at most every 15 minutes.
 - Import from NordPass, and import files of up to 200 MB.
 - Fastmail can name each masked email after its login.
-- Tap the vault's sync line to open the sync log.
-- Security updates to the libraries the app is built on.
-- Various fixes and UI improvements.
+- When you remove a device someone else used, Bramble now helps you change the vault's key and master password.
+- Backups no longer stop after you change a vault's key with Rotate secret or Pair again. If yours did, Settings → Backups now asks for the backup's credentials again.
+- With Until app closes, autofill now locks with the app. Restarting your phone locks it too, whatever the timeout.
+- The last sync time now counts the mailbox, not only direct syncs between devices.
+- Security updates, various fixes and UI improvements.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.

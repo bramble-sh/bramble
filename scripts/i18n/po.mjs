@@ -18,6 +18,8 @@ function parsePo(text) {
 		block,
 		msgid: decode(block.match(field("msgid"))?.[1]),
 		msgstr: decode(block.match(field("msgstr"))?.[1]),
+		// Which meaning, where one English word has two ("Lock" the symbol, and the button).
+		context: decode(block.match(field("msgctxt"))?.[1]),
 		// What `msg({ comment })` told the translator; not Lingui's own placeholder notes.
 		comment: block
 			.split("\n")
@@ -50,6 +52,7 @@ const TERMS = [
 	"Master password",
 	"Emergency code",
 	"Lock vault",
+	"You can close this tab and use the {0} popup.",
 	"Delete entry",
 	"Edit entry",
 	"This device",
@@ -59,15 +62,19 @@ const TERMS = [
 	"Restore or import",
 	"Import",
 	"Security key",
+	"Key file (optional)",
 	"Passkeys",
+	"Autofill",
 	"Username",
 	"Password",
 	"2FA code",
 	"Notes",
 	"Attachments",
 	"Website",
+	"Linked",
 	"Mailbox",
 	"Account number",
+	"Block screenshots",
 ];
 
 /** The shared words in core's translation for `code`, as an instruction for the model. */
@@ -98,9 +105,12 @@ function names(text, id) {
  * about the app (release notes, the store's text) then calls a setting what the app calls it.
  */
 export function labelsIn(code, text, { quoted = true } = {}) {
-	const pairs = [...translationsIn(PO_CATALOG(code))]
-		.filter(([id, str]) => id !== str && names(text, id))
-		.map(([id, str]) => `"${id.replace(/[.!?]$/, "")}" is "${str.replace(/[.!?]$/, "")}"`);
+	const pairs = labelsOf(PO_CATALOG(code))
+		.filter(({ id, str }) => id !== str && names(text, id))
+		.map(({ id, str, context }) => {
+			const about = context ? ` (${context})` : "";
+			return `"${id.replace(/[.!?]$/, "")}"${about} is "${str.replace(/[.!?]$/, "")}"`;
+		});
 	return pairs.length
 		? `The app's own labels this text names are, in this language: ${pairs.join("; ")}. ` +
 				(quoted
@@ -109,17 +119,25 @@ export function labelsIn(code, text, { quoted = true } = {}) {
 		: "";
 }
 
-/** Each msgid's translation in another catalog of the same locale; empty when it has none. */
-function translationsIn(path) {
+/** Every translated string in a catalog, with its context: one word can be two labels ("Lock", the
+ * button and the emoji's name). Empty when there is no catalog. */
+function labelsOf(path) {
 	try {
-		return new Map(
-			parsePo(readFileSync(path, "utf8"))
-				.filter((b) => b.msgid && b.msgstr)
-				.map((b) => [b.msgid, b.msgstr]),
-		);
+		return parsePo(readFileSync(path, "utf8"))
+			.filter((b) => b.msgid && b.msgstr)
+			.map((b) => ({ id: b.msgid, str: b.msgstr, context: b.context }));
 	} catch {
-		return new Map();
+		return [];
 	}
+}
+
+/** Each context-free msgid's translation in another catalog of the same locale. */
+function translationsIn(path) {
+	return new Map(
+		labelsOf(path)
+			.filter((l) => !l.context)
+			.map((l) => [l.id, l.str]),
+	);
 }
 
 export async function run() {
@@ -154,10 +172,11 @@ async function runCatalog({ name: catalog, path: pathFor, reuse, guidance }) {
 		// and a label it names ("Copy short code") what that label already says.
 		const named = labelsIn(code, asked.map((b) => b.msgid).join("\n"), { quoted: false });
 		const language = [name, guidance, termsFor(code), named].filter(Boolean).join(". ");
-		// A message with a translator's comment ("Note", the entry type, not a remark) goes on its
-		// own, with the comment: a batch would hand every string the same context.
-		const plain = asked.filter((b) => !b.comment);
-		const commented = asked.filter((b) => b.comment);
+		// A message with a context or a translator's comment ("Note", the entry type, not a remark)
+		// goes on its own, with it: a batch would tell every string the same.
+		const about = (b) => [b.context, b.comment].filter(Boolean).join(". ");
+		const plain = asked.filter((b) => !about(b));
+		const commented = asked.filter(about);
 		const translations = plain.length
 			? await translateBatch(
 					language,
@@ -169,7 +188,7 @@ async function runCatalog({ name: catalog, path: pathFor, reuse, guidance }) {
 			...plain.map((b, i) => [b, translations[i]]),
 		]);
 		for (const b of commented) {
-			const [one] = await translateBatch(`${language}. About this text: ${b.comment}`, [b.msgid]);
+			const [one] = await translateBatch(`${language}. About this text: ${about(b)}`, [b.msgid]);
 			filledWith.set(b, one);
 		}
 		let out = text;

@@ -9,6 +9,7 @@ import type { IdentityFillValues } from "@core/identity/fill-values";
 import type { DetailKind, IdentitySlot } from "@core/identity/slots";
 import type { AutofillDensity } from "@core/util/autofill-density";
 import type { AutofillTrigger } from "@core/util/autofill-trigger";
+import { rowsEach } from "@core/vault/vault-rows";
 import { affordance } from "./affordance";
 import { maybeCommitCapture, noteGeneratedPassword, onPasswordEnter } from "./capture";
 import { api } from "./content-api";
@@ -26,6 +27,7 @@ import {
 	type KindOptions,
 	kindOf,
 	labelText,
+	loginFieldsFor,
 	type PageFieldModel,
 	pageUsesShadowDom,
 	sectionOf,
@@ -53,6 +55,7 @@ import { cancelIdentityFill, endIdentityFillPass, fillIdentity } from "./identit
 import { hostIsTrustworthy } from "./legibility";
 import { onTeardown, safeRequest, safeSendMessage } from "./lifecycle";
 import { menuSchemeFor } from "./menu-scheme";
+import { askPageSettings, pushPageSettings } from "./page-settings";
 import {
 	holdGeneratedPassword,
 	requestGeneratedPassword,
@@ -103,8 +106,17 @@ function entriesForKind(
 ): MatchSummary[] {
 	if (kind === "identity") return result.identities ?? [];
 	if (kind === "card") return result.cards;
-	if (kind === "otp") return result.otps ?? [];
+	if (kind === "otp") return codeRows(result);
 	return result.logins;
+}
+
+/** The rows under a one-time-code box: every login for the site, saying which have no code. */
+function codeRows(result: QueryResult): MatchSummary[] {
+	return (result.otps ?? []).map((row) =>
+		row.noCode
+			? { ...row, secondary: [t("otpNoCode"), row.secondary].filter(Boolean).join(" · ") }
+			: row,
+	);
 }
 
 let mutationObserver: MutationObserver | null = null;
@@ -112,6 +124,7 @@ let mutationObserver: MutationObserver | null = null;
 // `null` until the first query response: distinguishes "unknown" from "queried,
 // came back empty" (a locked default would flash "Vault locked" on every load).
 let cachedResult: QueryResult | null = null;
+let cachedHref: string | null = null;
 // The user turned page autofill off (Settings -> General). Learned from a query response, or
 // pushed by the background when the toggle flips. While set, this frame shows no dropdown of any
 // kind - matches, the "Vault locked" row, and the generated-password suggestion alike - and stops
@@ -136,10 +149,11 @@ function isAutofillTrigger(value: unknown): value is AutofillTrigger {
 function isAutofillDensity(value: unknown): value is AutofillDensity {
 	return value === "compact" || value === "comfortable";
 }
-// The one-time "what is this mark?" hint is due. Cleared the first time it is shown, and
-// `autofillHintShown` keeps an in-flight query from setting the hint due again after the ack.
+// The one-time "what is this mark?" hint is due. Cleared the first time it is drawn, and
+// `autofillHintShown` keeps the next answer on this page from setting it due again.
 let autofillHintDue = false;
 let autofillHintShown = false;
+let autofillHintSeen = false;
 // Set when the user explicitly closes the popover; suppresses redisplay from
 // re-queries until they re-engage (focus, type, or mousedown on a field).
 let silenceAutoOpen = false;
@@ -174,9 +188,13 @@ type ActiveFill = {
 	/** An identity pick: the entry, its name and the page's languages, for the follow-up a
 	 *  re-render asks and the chip. */
 	identity?: { entryId: string; slots: IdentitySlot[]; langs: string[]; name: string };
+	/** The entry the fill shortcut chose. */
+	shortcut?: string;
 };
 
 let activeFill: ActiveFill | null = null;
+/** The login the fill shortcut filled in this page, until something else fills one (#426). */
+let shortcutFilled: string | null = null;
 /** This tab holds a launch grant the user hasn't taken over from yet. */
 let launchWatch = false;
 
@@ -327,6 +345,27 @@ function removePicker(): void {
  *  saved logins should not put 1,000 rows in the iframe for a menu that shows six. */
 const MAX_MENU_ROWS = 50;
 
+/** The rows to draw. Grouped by vault, each gets a share of the most, so one can't push another out. */
+function menuRows(matches: MatchSummary[]): MatchSummary[] {
+	if (matches.length <= MAX_MENU_ROWS) return matches;
+	const vaults = [...new Set(matches.map((m) => m.vault))];
+	const rows = vaults.map((vault) => matches.filter((m) => m.vault === vault));
+	const shown = rowsEach(
+		rows.map((r) => r.length),
+		MAX_MENU_ROWS,
+	);
+	return rows.flatMap((r, i) => r.slice(0, shown[i]));
+}
+
+/** `matches` with the row `id` first among its vault's. */
+function leading(matches: MatchSummary[], id: string): MatchSummary[] {
+	const row = matches.find((m) => m.id === id);
+	if (!row) return matches;
+	const rest = matches.filter((m) => m !== row);
+	const first = rest.findIndex((m) => m.vault === row.vault);
+	return first < 0 ? matches : [...rest.slice(0, first), row, ...rest.slice(first)];
+}
+
 function showMatchesFor(
 	matches: MatchSummary[],
 	field: HTMLInputElement,
@@ -343,8 +382,10 @@ function showMatchesFor(
 	},
 ): void {
 	if (matches.length === 0 && !opts?.suggest && !opts?.alias) return;
-	const shown = matches.length > MAX_MENU_ROWS ? matches.slice(0, MAX_MENU_ROWS) : matches;
+	const shown = menuRows(matches);
 	const more = shown.length < matches.length;
+	const vaults = cachedResult?.vaults;
+	const groups = vaults ? new Set(shown.map((m) => m.vault)).size : 0;
 	// The compact density puts the name and username on one line; comfortable gives the title its
 	// own row (and a second line when it needs one). The trigger mode only decides when the list
 	// opens, not how its rows are drawn.
@@ -355,6 +396,7 @@ function showMatchesFor(
 	const estimatedHeight = Math.min(
 		MAX_MENU_HEIGHT,
 		shown.length * rowHeight +
+			groups * 38 +
 			(opts?.suggest ? 60 : 0) +
 			(opts?.alias ? 60 : 0) +
 			(more ? 24 : 0) +
@@ -372,7 +414,7 @@ function showMatchesFor(
 	if (where === "local") {
 		dropRelayed();
 		affordance.setExpanded(field);
-		picker.showMatches(shown, field, { ...opts, compact, scheme, more, estimatedHeight });
+		picker.showMatches(shown, field, { ...opts, vaults, compact, scheme, more, estimatedHeight });
 		return;
 	}
 	picker.remove();
@@ -381,6 +423,7 @@ function showMatchesFor(
 	showRelayed(rectOf(field), {
 		kind: "matches",
 		matches: shown,
+		vaults,
 		otpOnly: opts?.otpOnly === true,
 		suggest: opts?.suggest,
 		alias: opts?.alias,
@@ -395,7 +438,7 @@ function showMatchesFor(
 }
 
 /**
- * Card rows with the tab's last-filled card first and named as such.
+ * Card rows with the tab's last-filled card first in its vault's and named as such.
  *
  * On a hosted-fields checkout each box is its own frame filling only its own inputs, so the
  * expiry and CVV frames ask again from scratch. Leading with the card already used on this page
@@ -407,13 +450,8 @@ function cardRows(result: QueryResult): {
 	opts?: { carriedId: string };
 } {
 	const carriedId = result.carriedCardId;
-	if (!carriedId) return { matches: result.cards };
-	const carried = result.cards.find((c) => c.id === carriedId);
-	if (!carried) return { matches: result.cards };
-	return {
-		matches: [carried, ...result.cards.filter((c) => c !== carried)],
-		opts: { carriedId },
-	};
+	if (!carriedId || !result.cards.some((c) => c.id === carriedId)) return { matches: result.cards };
+	return { matches: leading(result.cards, carriedId), opts: { carriedId } };
 }
 
 /** Arrow/Enter/Escape for a relayed picker; the field is here, the rows are upstairs. */
@@ -520,11 +558,19 @@ const KIND_WORD: Record<DetailKind, string> = {
 	birthday: "identityPartBirthday",
 };
 
-/** "Fills name, email and address": what a pick on `field` sends, read off its section. */
+/** What the last line of `field`'s menu named: the most a pick from it sends. */
+let named: { field: HTMLInputElement; kinds: ReadonlySet<DetailKind> } | null = null;
+
+/** "Fills name, email and address": what a pick on `field` sends, read off its section. In a menu
+ *  that is already open the line can lose a kind but never gain one the person hasn't read. */
 function fillsLine(field: HTMLInputElement): string | undefined {
 	const section = sectionOf(getPageFields(), field);
-	if (!section) return undefined;
-	const kinds = new Set(section.fields.map((f) => detailKind(f.slot)));
+	const before =
+		pickerIsOpen() && anchorField() === field && named?.field === field ? named.kinds : null;
+	const kinds = new Set(
+		section?.fields.map((f) => detailKind(f.slot)).filter((kind) => !before || before.has(kind)),
+	);
+	named = { field, kinds };
 	const words = KIND_ORDER.filter((kind) => kinds.has(kind)).map((kind) => t(KIND_WORD[kind]));
 	if (words.length === 0) return undefined;
 	let list: string;
@@ -833,6 +879,7 @@ function applySelectResponse(
 		data.isAuto,
 		intent.target,
 	);
+	shortcutFilled = intent.shortcut ?? null;
 	fillCustomFields(data.payload.customFields, data.isAuto);
 	fillOtp(data.payload.totp);
 	// The pick ends the typed-filter session. The field now holds the chosen username, so a second
@@ -1025,7 +1072,7 @@ function visibleLoginsForField(field: HTMLInputElement, logins: MatchSummary[]):
 }
 
 /**
- * The list as the user should see it: the site's last-used login leads, marked "Used here".
+ * The list as the user should see it: the site's last-used login leads its vault's, marked "Used here".
  *
  * The carry is an id the query response already contains; this only reorders and labels a row.
  * It is applied after the typed filter, so a carry the query no longer matches disappears with
@@ -1037,13 +1084,8 @@ function loginRows(
 ): { matches: MatchSummary[]; carriedId?: string } {
 	const visible = visibleLoginsForField(field, logins);
 	const carriedId = cachedResult?.carriedLoginId;
-	if (!carriedId) return { matches: visible };
-	const carried = visible.find((m) => m.id === carriedId);
-	if (!carried) return { matches: visible };
-	return {
-		matches: [carried, ...visible.filter((m) => m.id !== carriedId)],
-		carriedId,
-	};
+	if (!carriedId || !visible.some((m) => m.id === carriedId)) return { matches: visible };
+	return { matches: leading(visible, carriedId), carriedId };
 }
 
 /** Shows the login picker for `field`: existing matches, or ONLY the strong-password row on a signup/rotation form. */
@@ -1142,10 +1184,14 @@ function selectMatch(
 	const identity = !!cachedResult?.identities?.some((entry) => entry.id === entryId);
 	const targetKind = target ? currentTargetKind(target, identity) : null;
 	if (!target || !targetKind) return Promise.resolve(false);
-	// An identity pick names the details its section asks for, and the page's languages.
+	// An identity pick names the details its section asks for, of the kinds the menu named, and the
+	// page's languages.
 	const section = identity ? sectionOf(getPageFields(), target) : null;
-	if (identity && !section) return Promise.resolve(false);
-	const slots = section ? [...new Set(section.fields.map((f) => f.slot))] : [];
+	const kinds = named?.field === target ? named.kinds : null;
+	const slots = [...new Set(section?.fields.map((f) => f.slot))].filter((slot) =>
+		kinds?.has(detailKind(slot)),
+	);
+	if (identity && slots.length === 0) return Promise.resolve(false);
 	const langs = pageLanguages();
 	// Manual selection counts as an explicit dismissal; silence auto-redisplay
 	// (e.g. a re-query landing mid-fill) until the user re-engages a field.
@@ -1157,6 +1203,7 @@ function selectMatch(
 		targetKind,
 		refresh: true,
 		...(identity ? { identity: { entryId, slots, langs, name: entryName(entryId) ?? "" } } : {}),
+		...(shortcut ? { shortcut: entryId } : {}),
 	};
 	cancelFill();
 	activeFill = intent;
@@ -1175,9 +1222,8 @@ function selectMatch(
 /**
  * Open the full Bramble window on `entryId`, for fields the picker does not fill.
  *
- * The row action is a navigation, not a credential release: it sends only the opaque entry id and
- * a route, and the pop-out's own guards decide whether the entry can be shown. Nothing is returned
- * to the page.
+ * The row action is a navigation, not a credential release: it sends only the row's opaque id, and
+ * the pop-out's own guards decide whether the entry can be shown. Nothing is returned to the page.
  */
 function openEntryDetails(entryId: string): void {
 	if (!entryId) return;
@@ -1185,13 +1231,7 @@ function openEntryDetails(entryId: string): void {
 	silenceAutoOpen = true;
 	picker.remove();
 	dropRelayed();
-	safeSendMessage({
-		type: "POPOUT_OPEN",
-		payload: {
-			reason: "entry",
-			handoff: { path: `/vault/${encodeURIComponent(entryId)}` },
-		},
-	});
+	safeSendMessage({ type: "POPOUT_OPEN", payload: { reason: "entry", entryId } });
 }
 
 /** The "new login" row: Bramble's create form in a pop-out, for this site (#213). */
@@ -1303,6 +1343,29 @@ function shortcutPick(logins: MatchSummary[], typed: string): MatchSummary | und
 	return logins[0];
 }
 
+/** The login after the one the shortcut filled, first after last, while the form still holds that
+ * one (#426). Changed since, by the user or the page, it answers to what it holds now. */
+function nextLogin(logins: MatchSummary[], into: HTMLInputElement): MatchSummary | undefined {
+	// A quick second press can come before the first one's fill has landed.
+	const underway = activeFill?.shortcut;
+	const at = logins.findIndex((l) => l.id === (underway ?? shortcutFilled));
+	const filled = logins[at];
+	if (!filled || !(underway || formHolds(filled, into))) return undefined;
+	return logins[(at + 1) % logins.length];
+}
+
+/** Whether the login form `into` belongs to still reads as `login`, just as the shortcut left it. */
+function formHolds(login: MatchSummary, into: HTMLInputElement): boolean {
+	const { username, password } = loginFieldsFor(getPageFields(), into);
+	if (username) {
+		// Hidden by the page, it names the account a password step is for.
+		if (!isRendered(username)) return false;
+		const plain = (text: string) => text.trim().toLowerCase();
+		if (plain(username.value) !== plain(login.secondary)) return false;
+	}
+	return !password || password.value === getLastFilledPassword();
+}
+
 /** The login field a fill goes into: the focused one, else the form's username, else its password. */
 function loginTarget(): HTMLInputElement | undefined {
 	invalidatePageFields();
@@ -1313,9 +1376,15 @@ function loginTarget(): HTMLInputElement | undefined {
 	);
 }
 
-/** This page's logins, or the ones with a 2FA key, asked fresh: with "Autofill on web pages" off
- * this frame holds nothing, and the background answers only inside a one-fill grant. */
-async function freshMatches(otp: boolean): Promise<MatchSummary[] | null> {
+/** The shortcut chooses for the user, so it passes over a login whose own autofill is off. */
+const shortcutMayChoose = (match: MatchSummary): boolean => match.autofillEnabled !== false;
+
+/** The logins the shortcut may choose from here, or the ones with a 2FA key, and the one it last
+ * filled in this tab. Asked fresh: with "Autofill on web pages" off this frame holds nothing, and
+ * the background answers only inside a one-fill grant. */
+async function shortcutMatches(
+	otp: boolean,
+): Promise<{ matches: MatchSummary[]; last?: MatchSummary } | null> {
 	const response = await safeRequest<AutofillQueryResponse>({
 		type: "AUTOFILL_QUERY",
 		hasLogin: !otp,
@@ -1325,17 +1394,16 @@ async function freshMatches(otp: boolean): Promise<MatchSummary[] | null> {
 	if (!response?.ok || !isQueryResult(response.data)) return null;
 	const { logins, otps, locked, disabled } = response.data;
 	if (locked || disabled) return null;
-	return otp ? (otps ?? []) : logins;
+	const matches = (otp ? (otps ?? []).filter((m) => !m.noCode) : logins).filter(shortcutMayChoose);
+	return { matches, last: matches.find((l) => l.id === response.data.shortcutLoginId) };
 }
 
-/** The shortcut chooses for the user, so it passes over a login whose own autofill is off. */
-const shortcutMayChoose = (match: MatchSummary): boolean => match.autofillEnabled !== false;
-
 /**
- * The fill shortcut (#215): fill this page's login, the one `shortcutPick` chooses, or on a 2FA
- * field the code of the site's first login that has one. Every frame of the tab gets it; only the
- * one holding focus answers. The background answers its query only because the shortcut was just
- * pressed in this tab (fill-shortcut.ts).
+ * The fill shortcut (#215): fill this page's login, the one `shortcutPick` chooses, and pressed
+ * again the next one (#426). On a 2FA field it fills a code. Without a username to go by, a code or
+ * a password step takes the login the shortcut last filled in this tab, else the site's first.
+ * Every frame of the tab gets it; only the one holding focus answers. The background answers its
+ * query only because the shortcut was just pressed in this tab (fill-shortcut.ts).
  */
 async function fillFromShortcut(): Promise<void> {
 	if (!document.hasFocus() || deepActiveElement() instanceof HTMLIFrameElement) return;
@@ -1347,14 +1415,21 @@ async function fillFromShortcut(): Promise<void> {
 		return;
 	}
 	if (focused && currentTargetKind(focused) === "otp" && isOnScreen(focused)) {
-		const [first] = ((await freshMatches(true)) ?? []).filter(shortcutMayChoose);
-		if (first) fillAndReport(focused, first.id, first.name, { otpOnly: true, shortcut: true });
+		const codes = await shortcutMatches(true);
+		const pick = codes?.last ?? codes?.matches[0];
+		if (pick) fillAndReport(focused, pick.id, pick.name, { otpOnly: true, shortcut: true });
 		return;
 	}
 	const into = loginTarget();
 	if (!into) return;
-	const logins = (await freshMatches(false))?.filter(shortcutMayChoose);
-	const pick = logins && shortcutPick(logins, getPageFields().login.username?.value ?? "");
+	const answer = await shortcutMatches(false);
+	if (!answer) return;
+	const { matches, last } = answer;
+	const { username } = getPageFields().login;
+	const goByUsername = username && (username.value !== "" || isRendered(username));
+	const pick =
+		nextLogin(matches, into) ??
+		(goByUsername ? shortcutPick(matches, username.value) : (last ?? matches[0]));
 	if (pick) fillAndReport(into, pick.id, pick.name, { shortcut: true });
 }
 
@@ -1387,8 +1462,9 @@ function offerFor(field: HTMLInputElement): FieldOffer | null {
 			return n > 0 ? { hint: t("hintCards"), count: n } : null;
 		}
 		if (kind === "otp") {
-			const n = (cachedResult.otps ?? []).length;
-			return n > 0 ? { hint: t("hintOtp"), count: n } : null;
+			const otps = cachedResult.otps ?? [];
+			const hint = t(otps.some((m) => !m.noCode) ? "hintOtp" : "hintLogins");
+			return otps.length > 0 ? { hint, count: otps.length } : null;
 		}
 	}
 	const anyLogins = locked ? LOCKED_HAS_LOGINS : cachedResult.logins.length > 0;
@@ -1504,12 +1580,15 @@ function engageMark(field: HTMLInputElement): void {
 	// thing on screen. In focus mode the panel already announced itself.
 	if (autofillHintDue) {
 		const offer = offerFor(field);
-		if (offer) affordance.hint(field, offer.hint);
+		if (offer && affordance.hint(field, offer.hint)) {
+			autofillHintDue = false;
+			autofillHintShown = true;
+		}
 	}
 	// The mark is the entry point; warm the iframe now so its first click does not wait on a cold
 	// UI load (the `probe` state). A field whose picker will be relayed has no local iframe to
 	// warm, and creating one here would race the relay.
-	if (placement(field) === "local") picker.preload();
+	if (placement(field) === "local") picker.preload(field);
 }
 
 /**
@@ -1528,6 +1607,16 @@ function fillAndReport(
 		if (filled) affordance.flash(field, name);
 		else if (field.isConnected) affordance.flash(field, t("hudFillRefused"));
 	});
+}
+
+/** Fill the row the user picked. A login with no code has nothing for a code box, so its row opens
+ *  the login in Bramble, where one can be added. */
+function pickRow(field: HTMLInputElement, entryId: string, otpOnly: boolean): void {
+	if (otpOnly && cachedResult?.otps?.some((m) => m.id === entryId && m.noCode)) {
+		openEntryDetails(entryId);
+		return;
+	}
+	fillAndReport(field, entryId, entryName(entryId) ?? "", { otpOnly });
 }
 
 /** The name of the entry a picker row named. The id came from the same query response. */
@@ -1602,7 +1691,7 @@ function isQueryResult(v: unknown): v is QueryResult {
  * SECURITY: never fills without an explicit user gesture; secrets are fetched only
  * on AUTOFILL_SELECT, so a password is never injected into the DOM on load.
  */
-function handleResult(result: QueryResult | undefined): void {
+function handleResult(result: QueryResult | undefined, queriedHref: string = location.href): void {
 	// Background forwards `undefined` when offscreen erred; keep the last good
 	// cached result rather than clobbering it.
 	if (!isQueryResult(result)) return;
@@ -1611,6 +1700,7 @@ function handleResult(result: QueryResult | undefined): void {
 		return;
 	}
 	cachedResult = result;
+	cachedHref = queriedHref;
 	refreshOut = false;
 	if (result.launch) launchWatch = true;
 	if (claimLaunch()) return;
@@ -1670,7 +1760,7 @@ function handleResult(result: QueryResult | undefined): void {
 		return;
 	}
 	if (kind === "otp") {
-		const otps = result.otps ?? [];
+		const otps = entriesForKind(result, "otp");
 		if (otps.length > 0) showMatchesFor(otps, target, { otpOnly: true });
 		return;
 	}
@@ -1688,6 +1778,7 @@ function applyAutofillEnabled(enabled: boolean): void {
 	if (!enabled) {
 		endOperations();
 		cachedResult = null;
+		cachedHref = null;
 		reshowField = null;
 		pendingUnlockField = null;
 		removePicker();
@@ -1704,10 +1795,12 @@ function queryAutofill(): void {
 	const hasLogin = !!(fields.login.username || fields.login.password);
 	const hasCard = cardFieldsPresent(fields.card);
 	const hasOtp = fields.otp.length > 0;
+	if (fields.identity.length > 0 || hasLogin || hasCard || hasOtp) askPageSettings();
 	const hasIdentity = identitiesSeen() && fields.identity.length > 0;
 	if (!hasLogin && !hasCard && !hasOtp && !hasIdentity) return;
 
 	const generation = ++queryGeneration;
+	const queriedHref = location.href;
 	void safeRequest<AutofillQueryResponse>({
 		type: "AUTOFILL_QUERY",
 		hasLogin,
@@ -1716,14 +1809,14 @@ function queryAutofill(): void {
 		hasIdentity,
 	}).then((response) => {
 		if (generation !== queryGeneration || !response?.ok) return;
-		handleResult(response.data);
+		handleResult(response.data, queriedHref);
 	});
 }
 
 /** Decides what (if anything) to show when the user focuses or edits `field`, based on the cached result. */
 function showFor(field: HTMLInputElement, opts?: { explicit?: boolean }): void {
 	if (autofillDisabled) return;
-	if (!cachedResult) {
+	if (!cachedResult || cachedHref !== location.href) {
 		// An explicit open (the mark, or a post-unlock re-show) has to survive the round trip:
 		// remember the field so the response can open the panel on it.
 		if (opts?.explicit) reshowField = field;
@@ -1760,7 +1853,7 @@ function openPickerFor(field: HTMLInputElement): void {
 	// A menu opening replaces the pick chip: the user is asking to switch, not to read the last pick.
 	affordance.dismissPick();
 	updateMarkFor(field);
-	if (!cachedResult) {
+	if (!cachedResult || cachedHref !== location.href) {
 		reshowField = field;
 		queryAutofill();
 		return;
@@ -1954,7 +2047,7 @@ picker.onPick((entryId, otpOnly) => {
 	const field = anchorField();
 	if (!field) return;
 	if (switchToSwallowedField()) return;
-	fillAndReport(field, entryId, entryName(entryId) ?? "", { otpOnly });
+	pickRow(field, entryId, otpOnly);
 });
 picker.onUnlockRequest((field) => {
 	cancelOperations();
@@ -2079,18 +2172,24 @@ function openMenuFor(field: HTMLInputElement): void {
 	silenceAutoOpen = false;
 	showFor(field, { explicit: true });
 }
-affordance.onOpen(openMenuFor);
+affordance.onOpen((field) => {
+	// Whoever clicks a mark needs no introduction to it.
+	hintSeen();
+	openMenuFor(field);
+});
 // Our own menu over a field does not hide that field's mark: the mark is under the menu anyway,
 // and has to be there the moment the menu closes.
 affordance.setOwnUi((node) => !!picker.activeHost()?.contains(node) || relayHostContains(node));
-// The one-time introduction was actually shown. Reported once; the background owns the flag so a
-// page that never draws the hint cannot suppress it elsewhere.
-affordance.onHintShown(() => {
-	if (!autofillHintDue) return;
+/** The one-time introduction is done with. Reported once; the background owns the flag so a page
+ *  that never lets the hint be seen cannot suppress it elsewhere. */
+function hintSeen(): void {
 	autofillHintDue = false;
+	if (autofillHintSeen || !cachedResult?.hint) return;
+	autofillHintSeen = true;
 	autofillHintShown = true;
 	safeSendMessage({ type: "AUTOFILL_HINT_SEEN" });
-});
+}
+affordance.onHintSeen(hintSeen);
 
 // The top frame lends its document to descendants that have no room to draw; every
 // other frame keeps its own conversation with the UI it borrows. Only one of these
@@ -2110,7 +2209,7 @@ if (frameRelay.isTop()) {
 		onPick: (entryId, otpOnly) => {
 			const field = relayedField;
 			if (!field) return;
-			fillAndReport(field, entryId, entryName(entryId) ?? "", { otpOnly });
+			pickRow(field, entryId, otpOnly);
 		},
 		onHighlight: (_active, label) => {
 			if (label) affordance.announce(label);
@@ -2232,6 +2331,7 @@ try {
 			picker.remove();
 			dropRelayed();
 			fillForm(fill.username ?? "", fill.password, false, into);
+			shortcutFilled = null;
 			if (fill.totp) fillOtp(fill.totp);
 			sendResponse({ ok: true });
 			return false;
@@ -2270,6 +2370,12 @@ try {
 			return false;
 		}
 
+		if (message?.type === "PAGE_SETTINGS") {
+			pushPageSettings(message.payload);
+			sendResponse({ ok: true });
+			return false;
+		}
+
 		if (message?.type === "AUTOFILL_SHORTCUT") {
 			// The fill shortcut (#215). It reaches every frame; only the focused one answers, and it
 			// asks the background fresh so the shortcut works even with page autofill switched off.
@@ -2287,9 +2393,9 @@ try {
 			// storage.session. Keep the cached flag honest and refresh whatever is open so a
 			// stale "Vault locked" row clears on unlock (and stale matches hide on lock).
 			const locked = (message.payload as { locked?: boolean } | undefined)?.locked === true;
-			if (cachedResult) cachedResult.locked = locked;
 			const focused = focusedCandidate() ?? focusedAliasBox();
 			if (locked) {
+				if (cachedResult) cachedResult.locked = true;
 				// Lock only matters when a picker is open: swap to the "Vault locked" row on the focused
 				// field (or keep the strong-password suggestion, which needs no vault), or hide stale
 				// matches when focus has left. A fresh lock invalidates any pending unlock.
@@ -2301,6 +2407,9 @@ try {
 				refreshMarks();
 				pendingUnlockField = null;
 			} else {
+				// A vault opened, or closed with others still open: the answer held is of neither. Kept, it
+				// would be drawn from the next time the user is in a field, if nothing asks before that.
+				cachedResult = null;
 				// Unlock: re-surface matches on the focused field, the open picker's anchor (toolbar/pop-out
 				// unlock leaves the locked row up but moves focus off the page (issue #20), or the field the
 				// user clicked "unlock" from (that click dismissed the picker, so there's no active host).
@@ -2450,9 +2559,9 @@ function bootstrap(): void {
 				// multiple matches of this field's kind to disambiguate.
 				const model = getPageFields();
 				const kind = fieldKind(model, target);
-				// Only the username box narrows the list. In a password box nothing on it answers
-				// to the typing, and it lies over the next box or the submit button.
-				const unnarrowed = kind === "login" && target !== model.login.username;
+				// Only the username box narrows the list. In a password or a code box nothing on it
+				// answers to the typing, and it lies over the next box or the submit button.
+				const unnarrowed = kind === "otp" || (kind === "login" && target !== model.login.username);
 				const count = entriesForKind(cachedResult, kind).length;
 				if (unnarrowed || (count <= 1 && kind !== "login" && !cachedResult.locked)) {
 					// Held away like a dismissal: a re-query landing between keys would put it back.
@@ -2492,7 +2601,7 @@ function bootstrap(): void {
 			// A click on the mark retargets to its host element. Leave it alone: the mark's own
 			// listener is the one that opens the panel, and hiding here would remove it mid-click.
 			if (target instanceof Node && affordance.ownsNode(target)) return;
-			affordance.dismissHint();
+			affordance.dismissHint(target);
 			if (e.isTrusted && !isPickerInteractionTarget(target)) cancelSubmit();
 			if (e.isTrusted && activeFill && !isPickerInteractionTarget(target)) {
 				if (target !== activeFill.target) cancelOperations();
@@ -2537,7 +2646,7 @@ function bootstrap(): void {
 	document.addEventListener(
 		"pointerover",
 		(e) => {
-			if (!marksDrawn()) return;
+			if (!e.isTrusted || !marksDrawn()) return;
 			const target = composedTarget(e);
 			const field =
 				target instanceof HTMLInputElement
@@ -2591,6 +2700,7 @@ function bootstrap(): void {
 		if (e.persisted) {
 			endOperations();
 			cachedResult = null;
+			cachedHref = null;
 			affordance.clear();
 			queryAutofill();
 		}

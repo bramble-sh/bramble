@@ -12,7 +12,7 @@ import { mobileFiles } from "../adapters/files";
 import { mobileHttp } from "../adapters/http";
 import { mobileStorage, onVaultWritten } from "../adapters/storage";
 import { mobileTarget } from "../adapters/target";
-import { onVaultStateChange } from "../adapters/vault-session";
+import { onVaultClosed, onVaultStateChange } from "../adapters/vault-session";
 import { nativeBlobMover } from "./blob-mover";
 import {
 	activeVaultId,
@@ -52,6 +52,7 @@ const mobileMailbox = createInProcessMailbox({
 	blobs: mailboxBlobs,
 	activeVaultId,
 	onVaultStateChange,
+	onVaultClosed,
 	onVaultWritten,
 	onTick: (cb) => {
 		const id = setInterval(cb, TICK_MS);

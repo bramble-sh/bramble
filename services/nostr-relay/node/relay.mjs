@@ -246,7 +246,9 @@ function requesterOf(req) {
 
 function tokenOk(req) {
 	if (!RELAY_TOKEN) return true;
-	const given = Buffer.from(new URL(req.url ?? "/", "http://relay").searchParams.get("token") ?? "");
+	// Only the query: a request for `//` isn't a URL, and a throw here would take the relay down.
+	const query = new URLSearchParams((req.url ?? "").split("?")[1]);
+	const given = Buffer.from(query.get("token") ?? "");
 	const want = Buffer.from(RELAY_TOKEN);
 	return given.length === want.length && timingSafeEqual(given, want);
 }

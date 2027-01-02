@@ -1,6 +1,8 @@
 // STUN/TURN servers for the WebRTC data channel, so peers across networks/VPNs can
 // relay (DTLS + Noise ciphertext only). Empty list = direct-only. See docs/p2p-sync.md.
 
+import { DEFAULT_RELAY, LEGACY_HOSTED_RELAY } from "./relay-url";
+
 /** Map the relay URL to its /ice-servers endpoint (the default Worker serves both). */
 export function deriveIceUrl(relayUrl: string): string {
 	try {
@@ -20,6 +22,12 @@ export function deriveIceUrl(relayUrl: string): string {
  * relay follows it, one set by hand stays. */
 export function iceUrlForRelay(iceUrl: string, prevRelay: string, nextRelay: string): string {
 	return iceUrl === deriveIceUrl(prevRelay) ? deriveIceUrl(nextRelay) : iceUrl;
+}
+
+/** The ICE endpoint to ask: blank is the relay's own, and the hosted relay's old one, which pairing
+ * saved on earlier versions, is its new one (as relayOrDefault). */
+export function iceOrDefault(saved: string | undefined, relayUrl: string): string {
+	return iceUrlForRelay(saved || deriveIceUrl(relayUrl), LEGACY_HOSTED_RELAY, DEFAULT_RELAY);
 }
 
 /** Whether `iceUrl` is served by the relay at `relayUrl`, so it can check that relay's tickets. */

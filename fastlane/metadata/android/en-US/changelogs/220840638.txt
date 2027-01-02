@@ -1,0 +1,10 @@
+What's new in this release:
+
+- Adding a device takes three steps.
+- A security key you add on one device unlocks your vault on all your synced devices.
+- Linked apps show in a login. Tap one to open it.
+- Logins and passkeys work in Firefox Nightly, Titanium and many other browsers.
+- With Until app closes, autofill now locks with the app.
+- Various fixes and UI improvements.
+
+No account needed, and anything that leaves your device is end-to-end encrypted.

@@ -22,7 +22,7 @@ Not yet run on Windows or Linux.
 - **A host no key names keeps the user's own setup.** Bramble's config claims only the hosts named
   on its keys, so an agent the user set up for other hosts (a YubiKey agent, the system's) still
   serves them, and their own per-host `IdentityAgent` lines still win. Pointing `SSH_AUTH_SOCK` at
-  Bramble hands it every other host as well: every vault's keys, the open vault's first, as the
+  Bramble hands it every other host as well: every vault's keys, the open vaults' first, as the
   macOS AutoFill sheet offers every vault's logins in Safari. Git commit signing needs that line.
 - **Unlocked means it just works.** While the key's vault is open, signing asks nothing, for the
   auto-lock time the user set (15 minutes by default). A switch makes it ask every time.
@@ -162,7 +162,7 @@ Host 123.123.123.123 *.example.com
 ## How a request goes
 
 1. **ssh asks for the list.** Bramble answers with every vault's public keys, locked or not,
-   without asking: the open vault's first, then the others. Within a vault, the key last used in
+   without asking: the open vaults' first, then the others. Within a vault, the key last used in
    the app (copied or filled) comes first; a signature doesn't count as a use. The
    comment `ssh-add -l` shows is the entry's name. When the host is named on a key, ssh has
    already narrowed the offer to that key.
@@ -171,19 +171,19 @@ Host 123.123.123.123 *.example.com
 3. **ssh asks Bramble to sign** with the accepted key.
    - **Its vault is open:** sign and answer. With Ask before each use, a card first: "ssh wants to
      sign in to a server with GitHub", **Allow** and **Deny**.
-   - **Bramble is locked:** the vault window comes forward on that vault's unlock screen with a
+   - **No vault is open:** the vault window comes forward on that vault's unlock screen with a
      line saying who asked, for which key and why, and **Cancel**. The request waits. When the
      vault opens, the signature goes out. Cancel, closing the window, or two minutes with no
      unlock answers with a failure and ssh moves on to its next key or method. With **Unlock on
      open** on, Touch ID or Windows Hello comes up by itself, once per request, even after the
      Lock button ([auth-and-unlock.md](auth-and-unlock.md)). A request that joins one already
      waiting brings the window forward again, wherever the user put it.
-   - **Another vault is open:** a card in the open vault: "ssh wants to use Deploy from Work.
-     Open Work? Personal will lock." **Open Work** locks the open vault and shows Work's unlock
-     screen, as Lock then Choose a different vault does today; **Cancel** fails the request and
-     leaves the open vault as it was. The card is there because the app holds one vault's key at
-     a time: showing Work's unlock screen without locking first would leave the window on one
-     vault while Rust holds another's key, the shape of issue #27.
+   - **Its vault is locked and another is open:** a card in the open vault: "Open Work? ssh wants
+     to use Deploy from Work. Personal will lock." **Open Work** switches to Work's unlock screen,
+     as the menu in the header does; **Cancel** fails the request and leaves the window as it was.
+     With the `severalVaults` flag on, the vault left stays open and the card doesn't say it will
+     lock ([multiple-vaults.md](multiple-vaults.md#keeping-several-vaults-open)). The card is there so a program can't take somebody
+     off the screen they're working on.
 
 The line names the purpose, read from the data to sign: "sign in to a server", "sign a git commit"
 (an SSHSIG request in the `git` namespace) or "sign a message" (any other SSHSIG request).
@@ -206,8 +206,12 @@ is forwarded. On such a connection:
   locks." **Allow** and **Deny**. The server is named from `known_hosts` when its entry isn't
   hashed, else by the host key's fingerprint.
 - **Allow lasts until lock,** for that server's host key: later lists and signatures through it ask
-  nothing. Ask before each use still asks for each signature. While locked, the unlock screen
+  nothing. With several vaults open, the first of them to lock ends it. Ask before each use still asks for each signature. While locked, the unlock screen
   carries the same line, and unlocking from it allows that server.
+- **An unlock allows only the server on the screen.** The window tells Rust which line is up
+  (`ssh_agent_shown`). A server waiting behind another request, or whose line came up with the
+  unlock already running, gets the card once the vault is open. So does every server when AutoFill
+  opened the vault.
 - **Deny** answers that connection with an empty list and failures.
 - The forwarded flag sticks to the connection: the local client binds it before relaying anything
   from the server, so a later bind can't clear it.
@@ -227,7 +231,8 @@ is forwarded. On such a connection:
   signature can come from a script or a cron job, and counting it would keep the vault open
   forever.
 - **Keys leave memory on lock.** Lock and auto-lock drop every decrypted key and the parse cache,
-  so a locked Bramble holds no private key at all. Listing while locked runs from the public lists.
+  so a locked Bramble holds no private key at all. One vault locking takes its own keys and leaves those of
+  the vaults still open. Listing while locked runs from the public lists.
 - **Public keys and key names sit outside the vault.** Listing a locked vault's keys needs them in
   the clear, so each vault gets a small file in the app's data folder (0700), written while that
   vault is open: public keys, entry names and their order, no timestamps. Not the OS credential
@@ -238,20 +243,22 @@ is forwarded. On such a connection:
   once.
 - **Only keys Bramble can sign with are listed**, so a key with a wrong passphrase is never
   offered and never brings Bramble forward. Settings names it.
-- **The same key in two vaults** is offered once. Signing uses the open vault's copy if it holds
-  one.
+- **The same key in two vaults** is offered once. Signing uses an open vault's copy if one holds
+  it.
 - **The vault is the only source of keys.** `ssh-add` of a file, removing a key and the agent's own
   lock are refused.
 - **SHA-1 RSA signatures are refused.** OpenSSH has asked for `rsa-sha2-256` or `rsa-sha2-512`
   since 7.2, and turned SHA-1 `ssh-rsa` off by default in 8.8.
 - **Prompts stay calm.** One card or unlock line per vault at a time; a request that arrives while
   one is showing joins it rather than raising the window again. Never a confirm card, though: with
-  Ask before each use every use gets its own, and an unlock approves only the request that brought
-  it up. At most 8 requests wait and 64 connections are open; past that, requests fail at once.
+  Ask before each use every use gets its own, and an unlock approves only the request whose line was
+  up. At most 8 requests wait and 64 connections are open; past that, requests fail at once.
 - **A request always shows what it now needs.** One waiting on an unlock that finds another vault
   opened asks again, as the switch card. A window opened after a request was asked (rebuilt after
   a close, or reloaded) fetches the requests already waiting. While locked, the key's vault is put
-  on the unlock screen once per request, so choosing another vault there sticks.
+  on the unlock screen once per request, so choosing another vault there sticks. An unlock already
+  under way finishes first (`holdVault` in core's `useVault.tsx`): if it opens its vault, that one
+  stays on screen and the request asks again as the switch card, and if not, the key's vault comes up.
 - **Hostile keys can't stall the app.** At most 1024 bcrypt-pbkdf rounds and 8192-bit RSA; beyond
   either, the key is "not supported". Keys are parsed off the main thread.
 - **Only the vault window drives the agent.** The spotlight panel's capability

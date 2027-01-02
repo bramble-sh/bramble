@@ -1,0 +1,10 @@
+# Checks that Bramble's suggestions on the sign-in page are open, and fills USERNAME and LOGIN_PASSWORD
+# without an unlock. By way of the list: before Chrome 145 the login itself isn't suggested, because
+# Chrome doesn't say which site a field is on.
+appId: com.android.chrome
+---
+- runFlow: open-sign-in.yaml
+- assertVisible: "Show all logins"
+- assertNotVisible: "Unlock to autofill"
+- tapOn: "Show all logins"
+- runFlow: pick-login.yaml

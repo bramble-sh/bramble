@@ -35,6 +35,11 @@ keywords:
   - type the code
   - Show full code
   - Enter code instead
+  - Copy full code
+  - Need help?
+  - Can't scan it?
+  - Older version there?
+  - Does the other device show these?
 updatedDate: 2026-12-12
 ---
 
@@ -49,7 +54,7 @@ updatedDate: 2026-12-12
 
 1. Open **Settings → Sync → Devices** and choose **Add a device**.
 2. Enter your master password and choose **Continue**.
-3. Bramble shows a QR code and a 16-digit code under it<Since commit="52551ad5">, with a copy button beside it</Since>. Keep this screen open: the code lasts 3 minutes. Locking Bramble ends it.
+3. <Since commit="b9251372">Choose what you're adding: **Phone** shows a QR code to scan, **Computer** a 16-digit code to type.</Since><Until commit="b9251372">Bramble shows a QR code and a 16-digit code under it, with a copy button beside it.</Until> Keep this screen open: the code lasts 3 minutes. Locking Bramble ends it.
 
 <Callout type="warning" title="Keep the code private">
 Anyone who sees the code while it's on screen could try to join with it. Show it only to the device you're adding. [Why this matters](/docs/pairing-code-safety).
@@ -60,14 +65,14 @@ Anyone who sees the code while it's on screen could try to join with it. Show it
 <PlatformTabs>
 <div slot="mobile">
 
-1. Open Bramble, choose **Create your vault**, then the **Join a device** tab. If this phone already has a vault, choose **Create another vault** on the unlock screen first.
+1. <Since commit="b9251372">Open Bramble and choose **Add a vault**, then **Join a device**. If a vault is open on this phone, tap its name at the top to find **Add a vault**.</Since><Until commit="b9251372">Open Bramble, choose **Create your vault**, then the **Join a device** tab. If this phone already has a vault, choose **Create another vault** on the unlock screen first.</Until>
 2. Choose **Scan QR code** and point the camera at the code. Or choose **Enter code instead** and type the 16-digit code.
 3. Enter the master password of the device that made the code, and choose **Join vault**.
 
 </div>
 <div slot="computer">
 
-1. Open the Bramble browser extension or desktop app, choose **Create your vault**, then the **Join a device** tab. If it already has a vault, choose **Create another vault** on the unlock screen first. In the browser extension, you can also choose **Join a device** in **Settings → Sync → Devices**.
+1. <Since commit="b9251372">Open the Bramble browser extension or desktop app and choose **Add a vault**, then **Join a device**. If a vault is open there, choose its name at the top to find **Add a vault**.</Since><Until commit="b9251372">Open the Bramble browser extension or desktop app, choose **Create your vault**, then the **Join a device** tab. If it already has a vault, choose **Create another vault** on the unlock screen first. In the browser extension, you can also choose **Join a device** in **Settings → Sync → Devices**.</Until>
 2. Type the 16-digit code into **Pairing code**. If it ends in **@** and an address, type that too.
 3. Enter the master password of the device that made the code, and choose **Join vault**.
 
@@ -75,7 +80,7 @@ Anyone who sees the code while it's on screen could try to join with it. Show it
 </PlatformTabs>
 
 <Callout type="tip">
-A device on an older version of Bramble can't take the 16-digit code. Choose **Show full code (for older versions)**, then **Copy**, or **Share** to send it to yourself. Copying or sharing it keeps Bramble unlocked while you send it, even with auto-lock set to **Immediate**.
+A device on an older version of Bramble can't take the 16-digit code<Since commit="b9251372"> or scan the QR code</Since>. <Since commit="b9251372">On the **Computer** tab, choose **Need help?**, then **Copy full code**</Since><Until commit="b9251372">Choose **Show full code (for older versions)**, then **Copy**</Until>, or **Share** to send it to yourself. Copying or sharing it keeps Bramble unlocked while you send it, even with auto-lock set to **Immediate**.
 </Callout>
 
 ## Check the symbols
@@ -83,7 +88,7 @@ A device on an older version of Bramble can't take the 16-digit code. Choose **S
 Both devices now show the same row of symbols.
 
 1. On the new device, **Check this matches** shows the symbols. Leave it open.
-2. On the device that has your vault, **Is this your device?** shows them too. If they're exactly the same, choose **They match, approve**. If anything differs, choose **Reject**: someone else is trying to join.
+2. On the device that has your vault, <Since commit="b9251372">**Does the other device show these?**</Since><Until commit="b9251372">**Is this your device?**</Until> shows them too. If they're exactly the same, choose <Since commit="b9251372">**Yes, approve**</Since><Until commit="b9251372">**They match, approve**</Until>. If anything differs, choose <Since commit="b9251372">**No, reject**</Since><Until commit="b9251372">**Reject**</Until>: someone else is trying to join.
 3. Keep both screens open while the vault copies.
 
 Approve before the 3-minute timer runs out. When the copy finishes, the new device opens your vault, and from then on your devices sync on their own.

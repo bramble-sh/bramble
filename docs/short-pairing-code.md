@@ -29,20 +29,36 @@ Each trip through a chat app or a cloud clipboard leaves both behind in someone 
 
 ## What the user sees
 
-On the device that has the vault, **Add a device** shows the QR as today, with a short code
-under it:
+On the device that has the vault, **Add a device** is a dialog with two tabs, **Phone** and
+**Computer**, each three steps (`AddDevice.tsx`, since 2026-12-29). It opens on the kind of device
+people mostly add from there: Computer in the phone apps, Phone everywhere else.
 
 ```
-[ QR ]
-
-Or type this on your other device:
-4821-0937-5562-1847                         2:41
-Show full code (for older versions)
+[ Phone ] [ Computer ]
+1  Open Bramble on the other computer and choose Add a vault -> Join a device
+2  Type this code
+   4821-0937-5562-1847
+3  Enter your master password there
+Expires in 2:41                      Need help?
 ```
 
-On the new computer, the **Pairing code** field takes either the short code or the full one.
-Spaces and dashes don't matter. Everything after **Join vault** is as today: the symbols to
-compare, then Approve on the first device.
+The Phone tab's step 2 is **Scan this code**: a QR that holds the short code, not the full one.
+**Need help?** opens inside the dialog, with the short code to type for a phone that can't scan, where
+Add a vault is once a vault is open, and **Copy full code** for a computer on an older version.
+
+On the new device, the **Pairing code** field takes either the short code or the full one.
+Spaces and dashes don't matter. After **Join vault** both screens show the symbols, and the steps
+give way to **Does the other device show these?**, with **No, reject** and **Yes, approve**. Approve
+does nothing for its first 0.6 s (`APPROVE_AFTER_MS`): the question can appear under a tap that was on
+its way to something else.
+
+### The QR
+
+A short code is always 25 squares across at the QR's strongest repair level (H), against about 65
+for the full code, so it scans at 148 px. The Bramble logo covers the middle 7 by 7 squares. That
+is within what level H repairs whatever the digits are: `clients/mobile/src/pairing-qr.test.tsx` reads
+random codes with those squares painted over, by the decoder the Android app scans with, and with 11
+covered it fails. A code that names a relay after `@` is longer, so it has no logo.
 
 A device on a self-hosted relay adds the relay after the digits:
 
@@ -135,8 +151,9 @@ moves a few hundred bytes, so the relay path costs nothing noticeable.
   failed tag, an explicit mismatch notice and a peer that goes quiet or leaves after its message
   all count. Each raises `short-code-wrong-try` ("A wrong code was entered on another device"),
   shown under the code without spending it, so a typo can be fixed by typing again. At **5** the
-  host leaves the short-code room and raises `short-code-withdrawn`. The screen then hides the
-  short code and says why. The QR and the full code stay valid until the invite ends.
+  host leaves the short-code room and raises `short-code-withdrawn`. The screen then puts the full
+  code in its place, as a large QR and as text to paste, and says why. The full code stays valid
+  until the invite ends.
 - **One at a time.** The inviter runs one CPace exchange at a time, so a crowd in the room can't
   stack Argon2 runs on it. Others wait their turn, for up to 30 s, rather than being refused, so a
   second device arriving mid-exchange isn't failed. A peer joins that line only once its Noise
@@ -149,8 +166,10 @@ moves a few hundred bytes, so the relay path costs nothing noticeable.
   (above).
 - **Lifetime.** The short code lives inside the invite: claimed, expired, rejected or closed, the
   room is left with it. A successful courier exchange spends the short code too. Once it is spent,
-  or when its room can't open, the host raises `short-code-ended` and the screen shows the full
-  code in its place.
+  or when its room can't open, the host raises `short-code-ended`, which says whether a device
+  `claimed` it. Claimed, the screen says **Connecting to your other device…** until the symbols are
+  up, and shows the full code if that device fails or hasn't arrived 20 s later. Not claimed, it
+  shows the full code at once.
 - **Joiner.** Tries up to 4 peers in the room at once, keeps the first whose tag checks out and
   closes the rest. It waits up to 60 s for the inviter's answer, longer than one inviter-side
   exchange, since the inviter may be serving another device first. It gives up after that with
@@ -217,10 +236,13 @@ screen".
 
 | | old inviter | new inviter |
 | --- | --- | --- |
-| **old joiner** | unchanged | the short code isn't understood ("That isn't a Bramble pairing code."): scan the QR, or use **Show full code** |
+| **old joiner** | unchanged | the short code isn't understood, scanned or typed ("That isn't a Bramble pairing code."): paste the full code, from **Copy full code** under **Need help?** on the Computer tab |
 | **new joiner** | no short code shown: paste the full code as today | short code |
 
-The full code, the QR and the enrollment protocol are untouched, so there is no downgrade to
+Old here is a joiner from before 2026-12-08 (iOS 1.34, Android 0.39). The QR held the full code until
+2026-12-29, so such a phone could still scan it; now it pastes.
+
+The full code and the enrollment protocol are untouched, so there is no downgrade to
 worry about: the short code only ever leads to the path every client already runs. The courier
 protocol is versioned by its room label and domain strings. A change bumps them, and an old joiner
 then finds an empty room and times out with the message above. The ML-KEM seal bumped the room
@@ -236,7 +258,7 @@ label to `/v2`, so a beta from before it and a build with it don't meet.
 | `transport/enroll-host.ts` | Inviter takes an optional `shortCode` and runs the courier for the invite's lifetime |
 | `adapters/shell.ts` and the three hosts | `shortCode` passed through `startEnrollInvite`; new `claimShortCode`. Extension: a new `SYNC_*` message to the offscreen (Chrome) or event page (Firefox); desktop `sync/transport.ts`; mobile `sync/sync-manager.ts` |
 | `hooks/useSyncEnrollment.ts`, `hooks/useVault.tsx` | `inviteDevice` returns `{ code, shortCode }`; `startJoin` resolves a short code before `decodePairingCode` |
-| `SyncConnectSection.tsx`, `JoinCard.tsx` | Short code under the QR, full code behind a disclosure; the join field's copy; `short-code-wrong-try` and `short-code-withdrawn` events |
+| `SyncConnectSection.tsx`, `AddDevice.tsx`, `JoinCard.tsx` | The dialog's steps and symbols, full code under Need help?; the join field's copy; `short-code-wrong-try`, `short-code-withdrawn` and `short-code-ended` events |
 | Help center | `add-a-device`, `sync-two-computers`, `pairing-code-safety`, `device-wont-join`, `self-host-nostr-relay`, gated on the release with `<Since>` |
 | [p2p-sync.md](p2p-sync.md) | A pointer from "Pairing code" to this doc |
 
@@ -253,7 +275,8 @@ label to `/v2`, so a beta from before it and a build with it don't meet.
   `short_code_kem.rs`.
 - Mesh: a `relayOnly` session sends no offer, answer or candidate and makes no ICE request.
 - e2e (sync suite, local relay, so the suffix path runs): two extension peers pair by short code; a
-  wrong code then the right one; five wrong codes withdraw the short code and the QR still works.
+  wrong code then the right one; five wrong codes withdraw the short code and the full one still
+  works. `scan-logo-code.spec.ts` reads the logo QR off the screen and pairs two phone apps with it.
 - By hand: a Mac and a Linux laptop on the hosted relay, phone to laptop, and a self-hosted relay.
 
 ## Left to the builder

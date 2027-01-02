@@ -56,7 +56,7 @@ Open the identity and choose the copy button beside any detail. **Address** copi
 
 With the Bramble extension in Chrome or Firefox, a form that asks for your name, address or other details shows the Bramble mark in its first box. Click the mark, or press **Alt+↓** in any of its boxes, and pick an identity. The last line of the list says what the pick fills, such as **Fills name, email and address**.
 
-Bramble fills that part of the form at once. On a checkout, the shipping address and the billing address are separate parts, so pick once in each.
+Bramble fills that part of the form at once.<Since commit="d9e251ab" on="chromium firefox"> It skips boxes that are hidden or off the page: if part of the form is closed, open it and pick again.</Since> On a checkout, the shipping address and the billing address are separate parts, so pick once in each.
 
 - A box you typed in stays as you typed it, except the one you picked from.
 - Pick another identity and it replaces the first one's details. A box the new one has nothing for is emptied.

@@ -87,7 +87,11 @@ own WebRTC, the browser link, and the whole release and packaging story below.
   window gets all of them, through a `main-window` set build.rs generates, so a new command
   needs no edit there. The spotlight panel gets only the ones it calls: one it starts calling
   needs its `allow-` permission in `capabilities/spotlight.json`, which `src/capabilities.test.ts`
-  and `src-tauri/src/window_permissions.rs` check.
+  and `src-tauri/src/window_permissions.rs` check. Tauri's own and the plugins' commands are
+  granted one by one, never by a `default` set: the vault window gets the ones its code calls, the
+  panel none. The panel can't listen to events either, since a listener gets every one whoever it
+  was sent to: the shell tells it it opened with a line of script (`ANNOUNCE_SHOWN`). A debug build
+  adds two for development (`debug_capability` in lib.rs).
 - **The browser link works end to end.** Verified in Vivaldi through both UIs: the desktop
   app shows a code, the extension takes it, and `Test` then reconnects over KK with no code.
   (The code has since given way to an emoji link: see desktop-link-onboarding.md.)
@@ -182,10 +186,9 @@ that is simply not doing what you expected.
 
 **Debugging note.** `console.log` from the webview does not reach the `tauri dev` terminal,
 and both `osascript` and Quartz window queries need Accessibility permission the terminal will
-not have. The way to get diagnostics out is `@tauri-apps/plugin-log` (the Rust half is already
-registered for debug builds) plus `"log:default"` in `capabilities/default.json`; `info()` then
-prints to the dev terminal. Worth re-adding for the duration of a debugging session and
-removing afterwards.
+not have. The way to get diagnostics out is `@tauri-apps/plugin-log`: the vault window's console
+already goes through it (`log-forward.ts`). The panel would need `"log:allow-log"` in
+`capabilities/spotlight.json` for the duration of a debugging session.
 
 ## Why Tauri, and why the mobile Tauri rejection does not transfer
 
@@ -844,12 +847,16 @@ shows the target: the user sees where it is going. Hardening it properly means t
 the frontmost window itself rather than trusting a report `[unverified: needs NSWorkspace work]`.
 
 **What crosses, and over which connection.** The fill goes over the one connection that reported
-the page (`queue_on`, by its link number), not to whatever connection holds that browser's key
+the page (`queue_fill`, by its link number), not to whatever connection holds that browser's key
 when Enter is pressed: a second connection under the same key has reported nothing and gets
 nothing. If that connection is gone, the fill is refused rather than redirected. An entry with an
 authenticator key sends the code as of the fill (`code` on the wire), never the key, so what the
 browser receives is good for one sign-in. The extension still reads an older app's `totp`, which
 was the key, and turns it into a code before filling.
+
+**With several vaults open** (the `severalVaults` flag, off) the panel searches them all, and a fill names the vault it is from. It goes
+only to a browser linked to that vault, on screen or behind; with any other the password is copied, as
+when there is no browser. See [multiple-vaults.md](multiple-vaults.md#autofill-from-every-open-vault).
 
 **Limits, deliberate.** The fill goes to the top frame only, so a form inside an iframe is not
 filled. Enter also copies the password, because the browser may refuse the page or not be running,
@@ -884,8 +891,13 @@ differs in both shape and place. The shape names the add-on rather than an origi
 
 Linux is the surprising row: Firefox's XDG support moved new profiles under XDG_CONFIG_HOME, but
 `nsXREDirProvider.cpp` forces the legacy `~/.mozilla` for native manifests ("Keep forcing the legacy
-path for compatibility"). Firefox spawns the host with the manifest path and the add-on id as its
-arguments, where Chrome passes an origin; the proxy reads neither, so it needed no change.
+path for compatibility"). The forks are detected by their own folders and mostly read the same places.
+Waterfox and Orion also look in their own folder, so they get a manifest there too: before 6.7.0
+that was the only place Waterfox looked. `src/browsers.rs` lists every browser, Chromium's family
+included, with its folders and registry key on each platform.
+
+Firefox spawns the host with the manifest path and the add-on id as its arguments, where Chrome
+passes an origin; the proxy reads neither, so it needed no change.
 
 Checked against Firefox on macOS with `web-ext` and a probe add-on carrying the real id: Firefox
 spawns the proxy from the manifest `install_firefox` writes, and without it refuses with "No such
@@ -958,17 +970,20 @@ and the maintainer's machine is a Mac. Three things about that setup are load-be
   until the next release. bookworm's is one stable series behind trixie (2.50.6 against 2.52.6),
   actively updated by Debian, and that gap is the price of the low floor. The `.deb` and `.rpm` are
   unaffected either way: they link the WebKit the user's own distribution ships and patches.
-- **The repository is copied into the container, not bind-mounted for the build.** A shared mount
+- **The source is copied into the container, not bind-mounted for the build.** A shared mount
   would have the container's `pnpm install` overwrite `node_modules` with Linux binaries and break
-  the host's dev environment. It is mounted read-only and rsynced into a named volume, which also
-  keeps rebuilds incremental. Into a *subdirectory* of that volume: the volume root is owned by
-  root, and `rsync -a` sets times on its destination root, which a non-owner cannot do however
-  writable the directory is.
-- **Signing does not happen in the container.** The updater key is forwarded through the
-  environment with `docker run -e NAME` (no value: the value form puts it in argv, which is
-  world-readable in `/proc` and echoed back in error messages). The APT repository's GPG key never
-  goes near a container at all, because it lives on a YubiKey and Docker Desktop on macOS cannot
-  pass a USB device through. `pnpm run publish:apt` signs and uploads from the host.
+  the host's dev environment. A copy of the source alone (`scripts/build-tree.ts`: what git tracks,
+  plus new files that are neither ignored nor named like a secret) is mounted read-only and rsynced
+  into a volume. An `--unsigned` build keeps its volume, which makes the next one incremental. A
+  signed build starts from an empty one and removes it, so nothing an earlier build left behind
+  reaches a release. Into a *subdirectory* of the volume: the volume root is owned by root, and
+  `rsync -a` sets times on its destination root, which a non-owner cannot do however writable the
+  directory is.
+- **Signing does not happen in the container.** It runs code from npm and crates.io, so it builds
+  with a throwaway updater key, and the AppImages are signed on the host afterwards with the real
+  one (`scripts/updater-sign.ts`). The APT repository's GPG key never goes near a container either:
+  it lives on a YubiKey and Docker Desktop on macOS cannot pass a USB device through.
+  `pnpm run publish:apt` signs and uploads from the host.
 
 The build scripts are otherwise platform-aware rather than macOS-shaped: `universal-apple-darwin`
 is a lipo of two Apple slices, so it is asked for only on darwin, and elsewhere the host target is
@@ -1278,9 +1293,10 @@ nix build github:bramble-sh/bramble      # or `nix run`
 ```
 
 and it exposes `overlays.default` for a system configuration. `pnpm run test:nix` builds it in a
-container and asserts the result, the way `test:apt` does for the Debian package. It turns the
-Nix sandbox on, which the `nixos/nix` image leaves off: unsandboxed, the build saw the image's CA
-bundle and passed while users' builds failed (#229).
+container and asserts the result, the way `test:apt` does for the Debian package. `nix-build.yml`
+runs that once a week and blocks nothing; a check outside GitHub tells the maintainer when a run
+failed or is missing. The test turns the Nix sandbox on, which the `nixos/nix` image leaves off:
+unsandboxed, the build saw the image's CA bundle and passed while users' builds failed (#229).
 
 **A flake here rather than a nixpkgs submission, at least first.** nixpkgs is not a channel you
 publish to, it is one you submit to: a fix reaches users when a committer merges and Hydra builds,
@@ -1309,16 +1325,15 @@ Five things about the derivation are worth knowing before changing it:
   main, not a tag, so a release is not a boundary that protects anyone. The hash was last left
   stale for a month across seven lockfile changes and four desktop releases, and an outside
   contributor found it rather than us.
-- **One runtime dependency is invisible to Nix.** `libappindicator-sys` reaches for the tray
-  library with `dlopen()`, so `libayatana-appindicator` being in `buildInputs` is not enough: it
-  is never a `DT_NEEDED` entry, nothing patches an rpath for it, and the app builds and installs
-  and then panics on launch. `postFixup` puts it on the binary's RUNPATH by hand. Two details
-  there are load-bearing. It must run *after* fixup, because stdenv's `patchelf --shrink-rpath`
-  strips any rpath with no matching `DT_NEEDED` entry, which is precisely this one. And it must
-  be the binary's RUNPATH rather than `LD_LIBRARY_PATH` in the wrapper, because an environment is
-  inherited: the wrapper would push our copy of the library onto the browser and file manager
-  that `tauri-plugin-opener` spawns, ahead of their own `DT_RUNPATH`. `e2e/nix/build-test.sh`
-  asserts the RUNPATH entry resolves, since `ldd` by construction cannot see a `dlopen`.
+- **One runtime dependency is invisible to Nix.** `libappindicator-sys` opens the tray library
+  with `dlopen()` and a bare file name, so `libayatana-appindicator` being in `buildInputs` is not
+  enough: nothing links against it, NixOS has no global library folder to find it in, and the app
+  builds and installs and then panics on launch. `postPatch` writes the library's full store path
+  into the vendored crate, the way nixpkgs packages other Tauri apps. The path belongs to the
+  binary, so it also holds when the binary is started without its wrapper, and nothing leaks into
+  the browser and file manager that `tauri-plugin-opener` spawns, as `LD_LIBRARY_PATH` would. If
+  the crate renames the library, `--replace-fail` stops the build. `e2e/nix/build-test.sh` asserts
+  that the path is in the binary and exists, since `ldd` by construction cannot see a `dlopen`.
 - **The check phase runs in the sandbox: no CA roots, no network.** reqwest's rustls verifier
   refuses to build a client without CA roots, even for the plain-HTTP loopback server in
   `stream.rs`'s upload test, which then failed with "the request ended before its body was sent"

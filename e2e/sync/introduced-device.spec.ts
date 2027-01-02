@@ -3,12 +3,15 @@ import type { Page } from "@playwright/test";
 import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { optionsUrl, popupUrl, unlock } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	enterCode,
 	expect,
 	expectPaired,
 	fullCode,
 	gotoSync,
+	openAdvanced,
 	type Peer,
 	PW,
 	pairWithPhone,
@@ -46,8 +49,8 @@ async function newcomerWhileAway(
 		const code = await fullCode(mobile.page);
 		await second.page.getByRole("button", { name: /Join a device/i }).click();
 		await enterCode(second.page, code);
-		await expect(mobile.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-		await mobile.page.getByRole("button", { name: /They match, approve/i }).click();
+		await expect(mobile.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+		await mobile.page.getByRole("button", { name: APPROVE }).click();
 		await expect(second.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 			timeout: 90_000,
 		});
@@ -70,6 +73,9 @@ async function syncSettings(first: Peer & { extensionId: string }): Promise<Page
 	return sync;
 }
 
+/** A device's key as the app shows it, in fours. */
+const DEVICE_ID = /^\S{4} \S{4} \S{4} \S{4}$/;
+
 /** The newcomer, waiting on the first browser's Sync settings, with what the row shows. */
 async function waitsThere(sync: Page): Promise<void> {
 	// Nothing it says of itself: "A device", and its key in fours, with no date.
@@ -77,9 +83,9 @@ async function waitsThere(sync: Page): Promise<void> {
 		timeout: 90_000,
 	});
 	await expect(sync.getByText("Let it in if it's yours.")).toBeVisible();
-	await expect(sync.getByText(/^\S{4} \S{4} \S{4} \S{4}$/)).toHaveCount(1);
-	// The members' rows, with their dates.
-	await expect(sync.getByText(/^\S{4} \S{4} \S{4} \S{4} · added /)).toHaveCount(2);
+	await expect(sync.getByText(DEVICE_ID)).toHaveCount(1);
+	// The members' rows, with their dates and no keys.
+	await expect(sync.getByText(/^Added /)).toHaveCount(2);
 	await expectPaired(sync, 2);
 }
 
@@ -111,6 +117,17 @@ test("a device added while this one was away waits here, and syncs once let in",
 		await expect(first.getByRole("button", { name: "Let in", exact: true })).toHaveCount(0);
 		await first.getByRole("button", { name: "Review", exact: true }).click();
 		await waitsThere(first);
+	});
+
+	await test.step("by the ID the newcomer shows under Advanced", async () => {
+		const own = await syncSettings(ext2);
+		await openAdvanced(own);
+		const id = await own.getByText(DEVICE_ID).textContent();
+		await expect(first.getByText(DEVICE_ID)).toHaveText(id ?? "");
+		// A popup reopens where the last one was: back to the list, for the steps after.
+		await own.getByRole("button", { name: "Go to vault" }).click();
+		await expect(own.getByRole("button", { name: /Add New/i })).toBeVisible();
+		await own.close();
 	});
 
 	await test.step("Settings lets it in", async () => {

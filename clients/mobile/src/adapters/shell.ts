@@ -5,12 +5,16 @@ import { Share } from "@capacitor/share";
 import type { OptionsScreen, ShellAdapter } from "@core/index";
 import { bytesToBase64 } from "@core/util/bytes";
 import { requestStoreReview } from "../app-review";
-import { armFilePickGrace, keepUnlockedOnce } from "../auto-lock";
+import { armFilePickGrace, keepUnlockedOnce, showVaultOnScreen } from "../auto-lock";
 import { consumePendingAssociations as drainPendingAssociations } from "../autofill-pending-assoc";
 import { peekPendingLogins, removePendingLogins } from "../autofill-pending-logins";
-import { consumePendingPasskeys as drainPendingPasskeys } from "../autofill-pending-passkeys";
+import {
+	consumePendingPasskeys as drainPendingPasskeys,
+	returnPendingPasskeys,
+} from "../autofill-pending-passkeys";
 import { onDisplaySettings, shareTextSize } from "../display-settings";
 import { installedByUpdater } from "../install-source";
+import { installedApp, openApp } from "../linked-apps";
 import { mailboxStore } from "../mailbox-store";
 import { pendingNativeCalls } from "../native-calls";
 import { scanQr } from "../qr-scanner";
@@ -37,12 +41,14 @@ import {
 	syncDevicePublicKey,
 	syncSigningPublicKey,
 } from "../sync/sync-manager";
+import { cryptoFor } from "./crypto";
 import { newExportFolder } from "./export-folder";
 import { FileSaver } from "./file-saver";
 import { uriFromPath } from "./paths";
 import { spoolToCache } from "./spool";
 import { mobileStorage } from "./storage";
 import { mobileTarget } from "./target";
+import { opened } from "./vault-session";
 
 // Single-window in-app navigation to the setup/create-vault and import flows. The
 // root (main.tsx) registers a handler that swaps the mounted view; `openSetup`
@@ -122,6 +128,7 @@ export const mobileShell: ShellAdapter = {
 	// can't write the vault, so it hands them off (iOS App Group / Android file) and the app drains
 	// them here on launch. drainPendingPasskeys reads the right per-platform source.
 	consumePendingPasskeys: drainPendingPasskeys,
+	returnPendingPasskeys,
 	consumePendingAssociations: drainPendingAssociations,
 	peekPendingLogins,
 	removePendingLogins,
@@ -137,6 +144,8 @@ export const mobileShell: ShellAdapter = {
 	...(mobileTarget === "ios" ? { requestStoreReview } : {}),
 	// The mailbox's App Store subscription: iOS only, where the App Store is how apps sell.
 	...(mobileTarget === "ios" ? { appStore: mailboxStore } : {}),
+	// A login's linked apps open on Android only: iOS tells an app nothing about the others.
+	...(mobileTarget === "android" ? { installedApp, openApp } : {}),
 	// A native file picker backgrounds the app; without this the "Immediately" auto-lock
 	// would fire and drop the in-progress import. See ./auto-lock.ts.
 	notifyFilePickerOpening: armFilePickGrace,
@@ -219,12 +228,16 @@ export const mobileShell: ShellAdapter = {
 	// a merge that lands after the id moves but before the session stops writes into the wrong
 	// vault's file (issue #27). retargetActiveVault stops it and drains any in-flight merge.
 	setActiveVault: async (vaultId) => {
+		const before = await mobileStorage.getMeta<string>(ACTIVE_VAULT_KEY);
 		mailboxVaultSwitching(vaultId ?? null);
 		await retargetActiveVault(vaultId ?? null);
 		await (vaultId == null
 			? mobileStorage.removeMeta(ACTIVE_VAULT_KEY)
 			: mobileStorage.setMeta(ACTIVE_VAULT_KEY, vaultId));
+		// Open already, behind the one left: no unlock follows to start its sync and mailbox.
+		if (vaultId && vaultId !== before && !(await cryptoFor(vaultId).isLocked())) opened(vaultId);
 	},
+	setVaultOnScreen: showVaultOnScreen,
 	getActiveVault: async () => (await mobileStorage.getMeta<string>(ACTIVE_VAULT_KEY)) ?? null,
 
 	// P2P sync runs in-webview (the offscreen indirection collapses on mobile); the

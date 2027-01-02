@@ -129,6 +129,81 @@ describe("the fill shortcut (#215)", () => {
 		expect((await select(bg)).ok).toBe(false);
 	});
 
+	// #426: a later step of the sign-in (the password, the code) keeps to the login the shortcut
+	// filled in this tab. The page's content script gets its id, and only among ids it already has.
+	describe("the login it last filled in a tab", () => {
+		const SECOND = { ...LOGIN, id: "login2", username: "bob", totp: "JBSWY3DPEHPK3PXP" };
+		const twoLogins = async (opts: ChromeMockOptions = {}) => {
+			const bg = await unlocked(opts);
+			await setAutofillIndex(bg, [LOGIN, SECOND]);
+			return bg;
+		};
+		const fill = async (bg: Bg, entryId: string, shortcut = true) =>
+			(
+				await bg.send(
+					{ type: "AUTOFILL_SELECT", payload: { entryId, ...(shortcut ? { shortcut } : {}) } },
+					pageSender("example.com", TAB),
+				)
+			).resp.ok;
+		const named = async (bg: Bg, message = {}, sender = pageSender("example.com", TAB)) =>
+			(await bg.send({ type: "AUTOFILL_QUERY", hasLogin: true, ...message }, sender)).resp.data
+				.shortcutLoginId;
+
+		it("is named to that tab's next pages, a code page too", async () => {
+			const bg = await twoLogins();
+			expect(await named(bg)).toBeUndefined();
+			await press(bg);
+			expect(await fill(bg, "login2")).toBe(true);
+			expect(await named(bg)).toBe("login2");
+			expect(await named(bg, { hasLogin: false, hasOtp: true })).toBe("login2");
+		});
+
+		it("is not named to another tab, nor to a site it isn't saved for", async () => {
+			const bg = await twoLogins();
+			await press(bg);
+			await fill(bg, "login2");
+			expect(await named(bg, {}, pageSender("example.com", 12))).toBeUndefined();
+			expect(await named(bg, {}, pageSender("other.com", TAB))).toBeUndefined();
+		});
+
+		it("is forgotten after a pick from the list", async () => {
+			const bg = await twoLogins();
+			await press(bg);
+			await fill(bg, "login2");
+			await fill(bg, "login1", false);
+			expect(await named(bg)).toBeUndefined();
+		});
+
+		it("is forgotten when the vault locks and when the tab closes", async () => {
+			const bg = await twoLogins();
+			await press(bg);
+			await fill(bg, "login2");
+			bg.fireTabRemoved(TAB);
+			expect(await named(bg)).toBeUndefined();
+
+			await press(bg);
+			await fill(bg, "login2");
+			await bg.send({ type: "CRYPTO_LOCK" });
+			await bg.chrome.storage.session.set({ "vault.activeId": "v1" });
+			await bg.send({ type: "CRYPTO_UNLOCK_WITH_VEK", payload: { vekB64: "NEW" } });
+			await setAutofillIndex(bg, [LOGIN, SECOND]);
+			expect((await query(bg)).data.logins).toHaveLength(2);
+			expect(await named(bg)).toBeUndefined();
+		});
+
+		it("opens no second fill with autofill on web pages off", async () => {
+			const bg = await twoLogins(OFF);
+			await press(bg);
+			expect(await fill(bg, "login1")).toBe(true);
+			expect(await fill(bg, "login2")).toBe(false);
+			expect((await query(bg)).data).toMatchObject({ disabled: true, logins: [] });
+			await press(bg);
+			expect(await named(bg)).toBe("login1");
+			expect(await fill(bg, "login2")).toBe(true);
+			expect(await fill(bg, "login1")).toBe(false);
+		});
+	});
+
 	// The shortcut chooses for the user, so it passes over a
 	// login with its own autofill off. A pick from the list still fills it.
 	describe("a login with its own autofill off", () => {

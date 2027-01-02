@@ -19,25 +19,35 @@ export function placeMenu(anchor: Span, clip: Span, menuHeight: number): boolean
 	return menuHeight > below && menuHeight <= above;
 }
 
-/** The vertical span `el` can show a menu in: its nearest clipping ancestor, within the window. */
-function clipOf(el: HTMLElement): Span {
+/**
+ * The vertical span `el` can show a menu in: its nearest clipping ancestor, less the bars pinned
+ * over it (its scroll padding), within the window. `pinned`: `el` is in such a bar itself. Its menu
+ * shows over the others, and scrolling can't move it.
+ */
+function clipOf(el: HTMLElement): Span & { pinned: boolean } {
 	let top = 0;
 	let bottom = window.innerHeight;
+	let pinned = false;
 	for (let at = el.parentElement; at; at = at.parentElement) {
-		if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(at).overflowY)) {
+		const style = getComputedStyle(at);
+		if (style.position === "sticky") pinned = true;
+		if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
 			const box = at.getBoundingClientRect();
-			top = Math.max(top, box.top);
-			bottom = Math.min(bottom, box.bottom);
+			// "auto" where nothing is pinned.
+			const bar = (padding: string) => (pinned ? 0 : Number.parseFloat(padding) || 0);
+			top = Math.max(top, box.top + bar(style.scrollPaddingTop));
+			bottom = Math.min(bottom, box.bottom - bar(style.scrollPaddingBottom));
 			break;
 		}
 	}
-	return { top, bottom };
+	return { top, bottom, pinned };
 }
 
 /**
  * The classes that open an absolutely positioned menu on the side its scrolling list can show
- * (#323), scrolling the list to it when it fits neither side. Measured once the menu is in the DOM
- * and before it paints, so it never shows on the wrong side first.
+ * (#323), scrolling the list to it when it fits neither side. Under a pinned button, where that
+ * can't help, the menu stops at the edge and scrolls itself (#439). Measured once the menu is in the
+ * DOM and before it paints, so it never shows on the wrong side first.
  */
 export function useMenuPlacement(
 	open: boolean,
@@ -55,8 +65,14 @@ export function useMenuPlacement(
 		const clip = clipOf(a);
 		const up = placeMenu(a.getBoundingClientRect(), clip, m.offsetHeight);
 		setAbove(up);
-		if (!up && m.getBoundingClientRect().bottom > clip.bottom)
+		const box = m.getBoundingClientRect();
+		if (up || box.bottom <= clip.bottom) return;
+		if (clip.pinned) {
+			m.style.maxHeight = `${clip.bottom - GAP - box.top}px`;
+			m.style.overflowY = "auto";
+		} else {
 			m.scrollIntoView?.({ block: "nearest" });
+		}
 	}, [open, anchor, menu]);
 	return above ? "bottom-full mb-2" : "mt-2";
 }

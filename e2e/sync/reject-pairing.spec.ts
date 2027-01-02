@@ -1,5 +1,6 @@
 import { popupUrl } from "../extension/helpers";
 import {
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
@@ -7,7 +8,6 @@ import {
 	invite,
 	phoneEvents,
 	relayFanout,
-	shortCodeField,
 	test,
 	useLocalRelay,
 	wireMark,
@@ -29,19 +29,18 @@ test("rejecting the prompt sends nothing and kills the code", async ({ ext, mobi
 
 	const code = await invite(ext.page);
 
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(mobile.page, code);
 
 	// --- the prompt, then Reject ---
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /^Reject$/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: "No, reject" }).click();
 
 	// Rejecting just closes the pairing UI: no confirmation screen to dismiss. Both the prompt and
 	// the code itself go away, so a dead code can't be left on screen to be scanned.
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeHidden();
-	await expect(ext.page.locator("textarea[readonly]")).toBeHidden();
-	await expect(shortCodeField(ext.page)).toBeHidden();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeHidden();
+	await expect(ext.page.getByRole("dialog")).toBeHidden();
 
 	// The joiner is TOLD, rather than being left on a spinner until its own wait expires. That wait
 	// is the whole invite window, so without the explicit notice the real device sits there for

@@ -23,7 +23,7 @@ test("shows a locked vault and can reach the vault picker", async ({ page }) => 
 
 	await expect(picker).toBeVisible();
 	// At least one vault, and the affordance to add another — the surface the repro drives.
-	await expect(page.getByRole("button", { name: /Create new vault/i })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Add a vault", exact: true })).toBeVisible();
 });
 
 test("the unlock screen offers the master-password field", async ({ page }) => {

@@ -134,6 +134,8 @@ async function mountUnlocked() {
 			}),
 			generateSlotId: async () => bytesToBase64(new Uint8Array(LEN_SLOT_ID).fill(9)),
 			decryptEntries: async () => [],
+			encryptWithVek: async () => ({ iv: "", ciphertext: "" }),
+			decryptWithVek: async () => "{}",
 			lock: async () => {},
 		},
 		autofill: { clearIndex: async () => {}, setIndex: async () => {} },

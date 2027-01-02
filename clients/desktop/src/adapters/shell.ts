@@ -33,11 +33,14 @@ import {
 	stopEnrollInvite,
 	stopSync,
 } from "../sync/transport";
+import { showVaultOnScreen } from "../window-chrome";
 import { connectBackupOAuth, pendingBackupSignIn, settleBackupSignIn } from "./backup-connect";
-import { consumePendingPasskeys } from "./pending-passkeys";
+import { cryptoFor } from "./crypto";
+import { consumePendingPasskeys, returnPendingPasskeys } from "./pending-passkeys";
 import { desktopStorage } from "./storage";
 import { streamInto } from "./stream";
 import { canSelfUpdate, desktopUpdates, resolveUpdatability } from "./updates";
+import { opened } from "./vault-session";
 
 /** Filled once at boot; the Settings "About" row reads it synchronously. */
 let appVersion = "0.0.0";
@@ -82,7 +85,9 @@ export const desktopShell: ShellAdapter = {
 	},
 
 	// Only macOS has the AutoFill extension that leaves passkeys behind.
-	...(/Macintosh|Mac OS X/.test(navigator.userAgent) ? { consumePendingPasskeys } : {}),
+	...(/Macintosh|Mac OS X/.test(navigator.userAgent)
+		? { consumePendingPasskeys, returnPendingPasskeys }
+		: {}),
 
 	// The shell asks where in its own save dialog and keeps the path, handing back a grant to
 	// write it once. The bytes go through our own commands rather than the fs plugin, so there is
@@ -175,6 +180,12 @@ export const desktopShell: ShellAdapter = {
 		setBlocked: (blocked: boolean) => invoke<void>("screen_capture_set", { blocked }),
 		pause: (ms: number) => invoke<number>("screen_capture_pause", { ms }),
 		pausedUntil: () => invoke<number>("screen_capture_paused_until"),
+		onPauseChange: (callback) => {
+			const stop = listen<number>("screen-capture-paused", (e) => callback(e.payload));
+			return () => {
+				void stop.then((off) => off());
+			};
+		},
 	},
 
 	// The Windows and GNOME text size (src-tauri/src/display.rs); 1 on macOS, which has none.
@@ -200,10 +211,12 @@ export const desktopShell: ShellAdapter = {
 		invoke("display_share_text_size", { scale: step }).catch(() => {});
 	},
 
-	// The panel asking this window to open an entry. One window, so this is a route change
-	// rather than a new context; the router's guards still apply.
+	// The panel asking this window to open an entry, in whichever open vault holds it. One window,
+	// so this is a route change rather than a new context; the router's guards still apply.
 	onNavigateRequest: (callback) => {
-		const pending = listen<{ href: string }>("navigate", (e) => callback(e.payload.href));
+		const pending = listen<{ href: string; vaultId?: string }>("navigate", ({ payload }) =>
+			callback(payload.href, payload.vaultId),
+		);
 		let stop: (() => void) | null = null;
 		void pending.then((un) => {
 			stop = un;
@@ -233,12 +246,16 @@ export const desktopShell: ShellAdapter = {
 	// and a merge landing after the id moves but before the session stops writes into the
 	// wrong vault's file (issue #27). retargetActiveVault stops it and drains any merge.
 	setActiveVault: async (vaultId) => {
+		const before = await desktopStorage.getMeta<string>(ACTIVE_VAULT_KEY);
 		mailboxVaultSwitching(vaultId ?? null);
 		await retargetActiveVault(vaultId ?? null);
 		await (vaultId == null
 			? desktopStorage.removeMeta(ACTIVE_VAULT_KEY)
 			: desktopStorage.setMeta(ACTIVE_VAULT_KEY, vaultId));
+		// Open already, behind the one left: no unlock follows to start its sync and mailbox.
+		if (vaultId && vaultId !== before && !(await cryptoFor(vaultId).isLocked())) opened(vaultId);
 	},
+	setVaultOnScreen: showVaultOnScreen,
 	getActiveVault: async () => (await desktopStorage.getMeta<string>(ACTIVE_VAULT_KEY)) ?? null,
 
 	// This device's sync identity. Real: the keypairs live in the OS credential store and

@@ -1,8 +1,8 @@
 import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
-import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
-import { fullCode } from "../sync/fixtures";
+import { optionsUrl, popupUrl, STRONG_PW, savedToList } from "../extension/helpers";
+import { APPROVE, APPROVE_QUESTION, createVault, fullCode } from "../sync/fixtures";
 import { adbReverse, expect, test } from "./fixtures";
 
 // The most realistic test we can run: the browser extension pairs with the SHIPPED Android app on
@@ -47,11 +47,7 @@ test("the extension pairs with the app on the device and its data lands there", 
 
 	try {
 		// --- inviter: a vault with something in it ---
-		const pw = inviter.page.locator('input[type="password"]');
-		await pw.nth(0).fill(STRONG_PW);
-		await pw.nth(1).fill(STRONG_PW);
-		await inviter.page.getByRole("button", { name: "Create vault" }).click();
-		await inviter.page.getByRole("button", { name: /I've saved it/i }).click();
+		await createVault(inviter.page, STRONG_PW);
 
 		await inviter.page.goto(popupUrl(inviter.extensionId));
 		await expect(
@@ -70,6 +66,7 @@ test("the extension pairs with the app on the device and its data lands there", 
 			.first()
 			.fill("hunter2-c0rrect-h0rse");
 		await inviter.page.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(inviter.page);
 		await expect(inviter.page.getByText(NAME)).toBeVisible();
 
 		// --- inviter: point at the local relay, then invite ---
@@ -103,11 +100,11 @@ test("the extension pairs with the app on the device and its data lands there", 
 		expect(decoded.relay).toBe(RELAY);
 
 		// --- joiner: the real app on the device ---
-		// It already has vaults, so join from the picker's "Create new vault" -> "Join a device".
+		// It already has vaults, so join from the picker's "Add a vault" -> "Join a device".
 		const picker = device.getByRole("heading", { name: /Choose a vault/i });
 		const switchLink = device.getByRole("button", { name: /Choose a different vault/i });
 		if (!(await picker.isVisible().catch(() => false))) await switchLink.click();
-		await device.getByRole("button", { name: /Create new vault/i }).click();
+		await device.getByRole("button", { name: "Add a vault", exact: true }).click();
 		await device.getByRole("button", { name: /Join a device/i }).click();
 		const paste = device.getByRole("button", { name: /Enter code instead/i });
 		if (await paste.isVisible().catch(() => false)) await paste.click();
@@ -121,13 +118,13 @@ test("the extension pairs with the app on the device and its data lands there", 
 		// what proves the Android build derives the same number the extension does.
 		const deviceSas = device.locator(".font-mono.tabular-nums");
 		await expect(deviceSas).toBeVisible({ timeout: 90_000 });
-		await expect(inviter.page.getByText(/Is this your device\?/i)).toBeVisible({
+		await expect(inviter.page.getByText(APPROVE_QUESTION)).toBeVisible({
 			timeout: 90_000,
 		});
 		const inviterSas = inviter.page.locator(".font-mono.tabular-nums");
 		await expect(inviterSas).toHaveText(/^\d{4} \d{4} \d{4}$/);
 		expect(await inviterSas.textContent()).toBe(await deviceSas.textContent());
-		await inviter.page.getByRole("button", { name: /They match, approve/i }).click();
+		await inviter.page.getByRole("button", { name: APPROVE }).click();
 
 		// The device now holds a vault it did not create...
 		await expect(device.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({

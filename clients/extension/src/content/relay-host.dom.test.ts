@@ -15,12 +15,16 @@ vi.mock("./content-api", () => ({
 }));
 
 const EXT_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
-vi.mock("./lifecycle", () => ({ onTeardown: vi.fn() }));
+vi.mock("./lifecycle", () => ({ onTeardown: vi.fn(), safeRequest: async () => undefined }));
 
 import { resetHostOffsetForTest } from "./host-offset";
 import { closeRelayHost, destroyRelayHost, hostedFrameForTest, showRelayHost } from "./relay-host";
 
-const ANCHOR = { relayId: "relay-1", rect: { x: 24, y: 320, width: 432, height: 32 } };
+const ANCHOR = {
+	relayId: "relay-1",
+	rect: { x: 24, y: 320, width: 432, height: 32 },
+	frame: document.createElement("iframe"),
+};
 
 /** The host div relay-host appends; its shadow root is closed, so find it by shape. */
 function hostEl(): HTMLElement | null {
@@ -83,14 +87,14 @@ describe("hosting a descendant's picker", () => {
 	});
 
 	it("centers a wider menu under a narrow relayed field", () => {
-		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, width: 240 } });
+		showRelayHost({ ...ANCHOR, rect: { ...ANCHOR.rect, width: 240 } });
 
 		// 300px menu under a 240px field at x=24: 30px each side, clamped to the left edge.
 		expect(hostEl()!.style.transform).toBe("translate3d(0px, 354px, 0px)");
 	});
 
 	it("centers a narrower menu under a wide relayed field", () => {
-		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, width: 480 } });
+		showRelayHost({ ...ANCHOR, rect: { ...ANCHOR.rect, width: 480 } });
 
 		// 440px menu under a 480px field at x=24: 20px inset each side.
 		expect(hostEl()!.style.transform).toBe("translate3d(44px, 354px, 0px)");
@@ -117,8 +121,8 @@ describe("hosting a descendant's picker", () => {
 			value: { postMessage: (m: unknown) => sent.push(m) },
 		});
 
-		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
-		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
+		showRelayHost({ ...ANCHOR, rect: { ...ANCHOR.rect, y: 400 } });
+		showRelayHost({ ...ANCHOR, rect: { ...ANCHOR.rect, y: 400 } });
 
 		// position() also posts the viewport cap; the move signal is the one under test here.
 		expect(sent.filter((m) => (m as { type?: string }).type === "UI_MOVED")).toEqual([
@@ -128,7 +132,7 @@ describe("hosting a descendant's picker", () => {
 
 	it("re-parks rather than stacking a second host on repeat anchors", () => {
 		showRelayHost(ANCHOR);
-		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
+		showRelayHost({ ...ANCHOR, rect: { ...ANCHOR.rect, y: 400 } });
 
 		expect(document.body.querySelectorAll("div[id^='tp-']")).toHaveLength(1);
 		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0px)");
@@ -137,7 +141,7 @@ describe("hosting a descendant's picker", () => {
 	it("replaces the host when a different relay takes over", () => {
 		showRelayHost(ANCHOR);
 		const first = hostEl();
-		showRelayHost({ relayId: "relay-2", rect: ANCHOR.rect });
+		showRelayHost({ ...ANCHOR, relayId: "relay-2" });
 
 		expect(document.body.querySelectorAll("div[id^='tp-']")).toHaveLength(1);
 		expect(hostEl()).not.toBe(first);

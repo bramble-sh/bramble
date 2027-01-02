@@ -250,6 +250,10 @@ Manage subscription opens Apple's own sheet, which is where people cancel. "Term
 Apple's standard licence agreement and "Privacy Policy" to bramble.sh/privacy; neither is a
 purchase link.
 
+The App Store description ends with the same two links, after a line saying the mailbox is a
+subscription. App Review wants the Terms link in every language, and `pnpm i18n:check` fails without
+it.
+
 The vault list's paid-time card, from 14 days out with no auto-renew, gains a Subscribe button that
 opens the Mailbox card.
 

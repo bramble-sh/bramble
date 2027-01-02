@@ -96,9 +96,13 @@ pub fn arm(vault_id: &str, _allow_passcode: bool) -> BioResult<()> {
     let signature = sign(&credential, &challenge)?;
     let slot_id =
         vault_crypto::generate_slot_id().map_err(|e| BioError::new("failed", e.to_string()))?;
-    let blob =
-        vault_crypto::wrap_vek_webauthn(B64.encode(&*signature), slot_id.clone(), MAGIC.to_vec())
-            .map_err(|e| BioError::new("failed", e.to_string()))?;
+    let blob = vault_crypto::wrap_vek_webauthn(
+        B64.encode(&*signature),
+        slot_id.clone(),
+        MAGIC.to_vec(),
+        Some(vault_id.to_owned()),
+    )
+    .map_err(|e| BioError::new("failed", e.to_string()))?;
     let sealed = Sealed {
         challenge: B64.encode(challenge),
         slot_id,
@@ -146,6 +150,7 @@ pub fn unlock(vault_id: &str, _allow_passcode: bool) -> BioResult<()> {
         sealed.wrap_iv,
         sealed.wrapped_vek,
         MAGIC.to_vec(),
+        Some(vault_id.to_owned()),
     )
     .map_err(|e| BioError::new("failed", e.to_string()))?;
     if opened {

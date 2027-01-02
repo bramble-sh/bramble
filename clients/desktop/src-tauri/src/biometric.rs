@@ -117,7 +117,7 @@ pub fn biometric_is_enabled(vault_id: String) -> bool {
     checked(&vault_id).map(os::has).unwrap_or(false)
 }
 
-/// Cache the open vault's VEK behind the gate. `allow_passcode` picks the gate on macOS (Touch ID or
+/// Cache an open vault's VEK behind the gate. `allow_passcode` picks the gate on macOS (Touch ID or
 /// the watch, or those or the login password) and is fixed until the next `enable`; Windows Hello
 /// always takes its PIN and ignores it.
 #[tauri::command(async)]
@@ -145,18 +145,18 @@ pub fn biometric_unlock(
     }
 }
 
-/// The open vault's VEK, for a gate that stores it whole (macOS, Linux).
+/// An open vault's VEK, for a gate that stores it whole (macOS, Linux).
 #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
-fn session_vek() -> BioResult<Zeroizing<String>> {
-    vault_crypto::export_vek()
+fn session_vek(vault_id: &str) -> BioResult<Zeroizing<String>> {
+    vault_crypto::export_vek(Some(vault_id.to_owned()))
         .map(Zeroizing::new)
         .map_err(|e| BioError::new("failed", e.to_string()))
 }
 
-/// Load a VEK a gate released into the crypto session (macOS, Linux).
+/// Open a vault with the VEK its gate released (macOS, Linux).
 #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
-fn install_vek(mut vek: Zeroizing<String>) -> BioResult<()> {
-    vault_crypto::unlock_with_vek(std::mem::take(&mut *vek))
+fn install_vek(vault_id: &str, mut vek: Zeroizing<String>) -> BioResult<()> {
+    vault_crypto::unlock_with_vek(std::mem::take(&mut *vek), Some(vault_id.to_owned()))
         .map_err(|e| BioError::new("failed", e.to_string()))
 }
 
@@ -165,22 +165,30 @@ pub fn biometric_disable(vault_id: String) -> BioResult<()> {
     os::delete(checked(&vault_id)?)
 }
 
-/// The vault is about to lock. Only Linux holds a key across a lock, and only an idle one.
-pub fn before_lock(idle: bool) {
+/// `vault_id` is about to lock. Only Linux holds a key across a lock, and only an idle one.
+pub fn before_lock(vault_id: &str, idle: bool) {
     #[cfg(target_os = "linux")]
     if idle {
-        os::keep_for_idle();
+        os::keep_for_idle(vault_id);
     } else {
-        os::forget();
+        os::forget(vault_id);
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = idle;
+    let _ = (vault_id, idle);
 }
 
-/// The vault was unlocked some other way, so a key cached for the fingerprint is not needed.
-pub fn forget() {
+/// `vault_id` was unlocked, so a key cached for the fingerprint is not needed.
+pub fn forget(vault_id: &str) {
     #[cfg(target_os = "linux")]
-    os::forget();
+    os::forget(vault_id);
+    #[cfg(not(target_os = "linux"))]
+    let _ = vault_id;
+}
+
+/// Everything locks, or the session left the user's hands: no vault's cached key outlives that.
+pub fn forget_all() {
+    #[cfg(target_os = "linux")]
+    os::forget_all();
 }
 
 /// Wipes a cached key before the computer sleeps.
@@ -189,7 +197,7 @@ pub fn start() {
     os::watch_sleep();
 }
 
-/// Drops a cached key past its time cap; the auto-lock clock calls it on every check.
+/// Drops cached keys past their time cap; the auto-lock clock calls it on every check.
 pub fn expire() {
     #[cfg(target_os = "linux")]
     os::expire();

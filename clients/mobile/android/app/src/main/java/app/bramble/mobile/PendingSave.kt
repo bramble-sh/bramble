@@ -16,12 +16,14 @@ import java.util.UUID
 object PendingSave {
     const val DIR = "autofill_pending_saves"
 
-    /** `url` is `https://<host>` for a verified browser, `androidapp://<package>` for an app, else empty. */
-    fun write(context: Context, name: String, url: String, username: String, password: String) {
+    /** `url` is `https://<host>` for a verified browser, VaultReader.appUri for an app, else empty.
+     * `website` is the site that vouches for that app, if one does. */
+    fun write(context: Context, name: String, url: String, website: String?, username: String, password: String) {
         val now = System.currentTimeMillis()
         val json = JSONObject()
             .put("name", name)
             .put("url", url)
+            .put("website", website) // null: left out
             .put("username", username)
             .put("password", password)
             .put("at", now)

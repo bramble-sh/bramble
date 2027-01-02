@@ -25,7 +25,6 @@ import {
 import { askBlobStatus } from "@core/sync/blob-status";
 import { mimeFor } from "@core/vault/mime";
 import { invoke } from "@tauri-apps/api/core";
-import { onVaultStateChange } from "./vault-session";
 
 /** The shell's command results arrive as raw bytes (an ArrayBuffer), not a number array. */
 export async function rawBytes(
@@ -94,6 +93,7 @@ function createDesktopSealer(vaultId: string): FileSealer {
 		},
 		async resealMeta(record, meta) {
 			const out = await invoke<{ iv: string; ciphertext: string }>("files_reseal_meta", {
+				vaultId,
 				wrappedFek: record.wrappedFek,
 				fekIv: record.fekIv,
 				metaJson: encodeFileMeta(meta),
@@ -103,6 +103,7 @@ function createDesktopSealer(vaultId: string): FileSealer {
 		async describe(record) {
 			return decodeFileMeta(
 				await invoke<string>("files_open_meta", {
+					vaultId,
 					wrappedFek: record.wrappedFek,
 					fekIv: record.fekIv,
 					metaBlob: record.metaBlob,
@@ -166,12 +167,8 @@ export const desktopFiles: FileAdapter = {
 	},
 };
 
-/** Sweep decrypted copies now, and on every lock: none may outlive the session it was opened
- * in. Returns an unsubscribe. */
-export function startOpenedCopySweeps(): () => void {
-	const sweep = () => void invoke<void>("files_sweep_opened").catch(() => {});
-	sweep();
-	return onVaultStateChange((locked) => {
-		if (locked) sweep();
-	});
+/** Delete the decrypted copies an earlier page left, such as an import's it never finished. The
+ * shell deletes a vault's own when it closes (src-tauri/src/open_vaults.rs). */
+export function sweepOpenedCopies(): void {
+	void invoke<void>("files_sweep_opened").catch(() => {});
 }

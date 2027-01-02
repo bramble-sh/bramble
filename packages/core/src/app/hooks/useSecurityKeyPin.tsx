@@ -109,5 +109,7 @@ export function securityKeyErrorText(e: unknown, during: "add" | "unlock"): stri
 			return i18n._(
 				msg`Bramble Desktop only adds security keys. Try again and choose Security key.`,
 			);
+		case "not-portable":
+			return i18n._(msg`Only a security key works here. Try again with one.`);
 	}
 }

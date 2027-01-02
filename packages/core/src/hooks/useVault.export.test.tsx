@@ -3,7 +3,10 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BackupIncompleteError } from "../backup/archive";
+import { keptSlotsKeyFor } from "../backup/two-factor";
 import { type Platform, PlatformProvider } from "../context/PlatformContext";
+import { clearOverrides, setOverride } from "../dev-flags";
 import { mountVaultActions } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 import { useVaultActions, VaultProvider } from "./useVault";
@@ -54,7 +57,7 @@ function makePlatform(exportBytes?: (n: string, b: Exported, m: string) => Promi
 	const platform = {
 		storage,
 		crypto,
-		autofill: {},
+		autofill: { setIndex: async () => {} },
 		shell: exportBytes ? { exportBytes } : {},
 		clipboard: {},
 	} as unknown as Platform;
@@ -124,6 +127,21 @@ describe("exportVault", () => {
 	});
 });
 
+it("exports no backup without the second factor this device was told it needs", async () => {
+	const exportBytes = vi.fn(async () => true);
+	const platform = makeKdbxPlatform({ exportBytes });
+	const kept = vi.fn(async (k: string) =>
+		k === keptSlotsKeyFor("v1") ? {} : { vaults: [{ id: "v1", label: "", createdAt: 1 }] },
+	);
+	Object.assign(platform.storage, { getMeta: kept });
+	const getActions = mountVaultActions(platform);
+	await act(async () => {});
+	setOverride("twoFactor", true);
+	await expect(getActions().exportVault()).rejects.toThrow(BackupIncompleteError);
+	clearOverrides();
+	expect(exportBytes).not.toHaveBeenCalled();
+});
+
 // exportKdbx needs a saveKdbx-capable crypto adapter as well as a save mechanism; both are
 // optional on the CryptoAdapter/ShellAdapter, so each absence has its own guard.
 function makeKdbxPlatform(opts: {
@@ -136,9 +154,9 @@ function makeKdbxPlatform(opts: {
 		name: string;
 	}) => Promise<Exported & { release?: () => Promise<void> }>;
 }) {
-	// One registered vault, so it is the active one the export is scoped to.
+	// One registered vault, open, so it is the active one the export is scoped to.
 	const storage = {
-		hasVaultHandle: vi.fn(async () => false),
+		hasVaultHandle: vi.fn(async () => true),
 		readVaultBlob: vi.fn(async () => new Uint8Array([1, 2, 3, 4])),
 		getMeta: vi.fn(async (k: string) =>
 			k === VAULT_REGISTRY_KEY ? { vaults: [{ id: "v1", label: "", createdAt: 1 }] } : undefined,
@@ -146,16 +164,18 @@ function makeKdbxPlatform(opts: {
 		setMeta: vi.fn(async () => {}),
 	};
 	const crypto = {
-		isLocked: vi.fn(async () => true),
+		isLocked: vi.fn(async () => false),
 		onExternalLock: vi.fn(() => () => {}),
 		onExternalChange: vi.fn(() => () => {}),
+		decryptWithVek: vi.fn(async () => JSON.stringify({ entries: [], tombstones: [] })),
+		decryptEntries: vi.fn(async () => []),
 		verifyPasswordSlot: vi.fn(async (i: { password: string }) => i.password === MASTER.password),
 		...(opts.saveKdbx ? { saveKdbx: opts.saveKdbx } : {}),
 	};
 	const platform = {
 		storage,
 		crypto,
-		autofill: {},
+		autofill: { setIndex: async () => {} },
 		shell: opts.exportBytes ? { exportBytes: opts.exportBytes } : {},
 		clipboard: {},
 	} as unknown as Platform;

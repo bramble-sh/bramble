@@ -64,9 +64,8 @@ key list and policy (`clients/cli/src-rust/src/update/verify.rs`).
 **The monitor** (`scripts/sigsum-monitor.ts`, daily in `.github/workflows/verify-releases.yml`)
 reads every entry of both logs, checks each tree head against the log's key and the witness
 quorum, recomputes the Merkle root from all the entries so none can be withheld, and requires every
-entry signed with a Bramble key to match a file in some desktop or command-line release's
-`SHA256SUMS`. It keeps no
-state and needs only network:
+entry signed with a Bramble key to match a file on some desktop or command-line release, by the
+SHA-256 GitHub takes of each file it serves. It keeps no state and needs only network:
 
 ```sh
 node scripts/sigsum-monitor.ts
@@ -149,8 +148,8 @@ the secret, then delete the old record.
 
 ## If the monitor fails
 
-An unexplained entry is an entry signed with a Bramble key whose checksum is in no published
-desktop or command-line release. In order:
+An unexplained entry is an entry signed with a Bramble key whose checksum is that of no file on a
+published desktop or command-line release. In order:
 
 1. A release logged its artifacts in the last half hour and has not published yet: the monitor
    waits 30 minutes and checks again, so this should clear on its own. A failed release that

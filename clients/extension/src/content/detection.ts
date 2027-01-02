@@ -967,6 +967,36 @@ function segmentedRun(scan: PageScan): HTMLInputElement[] {
 	return run.length >= SEGMENTED_MIN_BOXES ? run : [];
 }
 
+const ANY_DIGITS_PATTERN_RE = /^\^?(\\d|\[0-9\])[*+]\$?$/;
+const BARE_ROW_BOXES = 6;
+
+/** True for a digits-only text box the page says nothing else about: no name, hint, label or width. */
+function isBareDigitBox(el: Element | null): el is HTMLInputElement {
+	return (
+		el instanceof HTMLInputElement &&
+		SEGMENT_TYPES.has(el.type) &&
+		el.maxLength === -1 &&
+		ANY_DIGITS_PATTERN_RE.test(el.getAttribute("pattern") ?? "") &&
+		/^(off)?$/.test(attrHint(el).trim()) &&
+		!el.title &&
+		!el.closest("label") &&
+		!labelText(el).trim()
+	);
+}
+
+/**
+ * The row of six matching bare digit boxes `first` starts, or empty: a UniFi OS console's code
+ * widget. Its boxes never say they take one character, so the row has to be exactly a code's
+ * length, side by side, and alone in its parent.
+ */
+function bareDigitRow(first: HTMLInputElement | undefined): HTMLInputElement[] {
+	const row = Array.from(first?.parentElement?.children ?? []);
+	if (row.length !== BARE_ROW_BOXES || row[0] !== first) return [];
+	return row.every(isBareDigitBox) && row.every((el) => el.className === first?.className)
+		? (row as HTMLInputElement[])
+		: [];
+}
+
 /**
  * A lone digits-only field of code length. The weakest rung, so it only fires
  * when exactly one field on the page qualifies: more than one means we can't
@@ -1015,7 +1045,8 @@ export interface OtpTargets {
  * left the widget blank.
  */
 export function splitOtpFields(fields: HTMLInputElement[]): OtpTargets {
-	const boxes = fields.filter(isSingleCharBox);
+	const bare = bareDigitRow(fields[0]);
+	const boxes = bare.length > 0 ? bare : fields.filter(isSingleCharBox);
 	// One box is not a widget: that's a lone field we happened to detect.
 	if (boxes.length < 2) return { boxes: [], whole: fields[0] ?? null };
 	const whole =
@@ -1029,10 +1060,10 @@ export function splitOtpFields(fields: HTMLInputElement[]): OtpTargets {
  * Inputs making up the one-time-code entry, in DOM order. Usually one field;
  * some sites split it into N single-char boxes. Empty array when none found.
  *
- * Four rungs, strongest first. The two structural ones exist because the hint
+ * Five rungs, strongest first. The three structural ones exist because the hint
  * list only covers languages someone thought to add: a run of single-character
- * boxes and a digits-only field of code length are the same shape in every
- * language. See docs/field-detection.md.
+ * boxes, a row of six bare digit boxes and a digits-only field of code length
+ * are the same shape in every language. See docs/field-detection.md.
  */
 export function otpInputs(
 	doc: Document = document,
@@ -1076,7 +1107,13 @@ export function otpInputs(
 	const run = segmentedRun(scan);
 	if (run.length > 0) return run;
 
-	// 4. Structural: a lone digits-only field of code length.
+	// 4. Structural: a row of six digit boxes that say nothing about themselves.
+	for (const el of scan.editable) {
+		const row = bareDigitRow(el);
+		if (row.length > 0) return row;
+	}
+
+	// 5. Structural: a lone digits-only field of code length.
 	return loneNumericCode(scan, card);
 }
 

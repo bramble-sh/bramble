@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Issue #27 on desktop: one VEK for the process, so before the app records a new active vault,
-// the mailbox and P2P must both have stopped writing to the old one, the mailbox first.
+// Issue #27 on desktop: before the app records a new active vault, the mailbox and P2P must both
+// have stopped writing to the old one, the mailbox first.
 
 const h = vi.hoisted(() => ({
 	order: [] as string[],
 	calls: [] as { cmd: string; args: unknown }[],
 	replies: {} as Record<string, unknown>,
 	streamed: [] as unknown[],
+	meta: new Map<string, unknown>(),
+	/** The vaults that are open. */
+	open: new Set<string>(),
+	navigate: null as ((e: { payload: unknown }) => void) | null,
 	focused: false,
 	onFocus: null as ((e: { payload: boolean }) => void) | null,
 	unlistened: 0,
@@ -32,7 +36,12 @@ vi.mock("@tauri-apps/api/core", () => ({
 		return h.replies[cmd] ?? null;
 	},
 }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/event", () => ({
+	listen: async (event: string, cb: (e: { payload: unknown }) => void) => {
+		if (event === "navigate") h.navigate = cb;
+		return () => {};
+	},
+}));
 vi.mock("../sync/bus", () => ({ onSyncEvent: () => () => {}, onSyncStatus: () => () => {} }));
 vi.mock("../sync/keys", () => ({
 	signRoster: vi.fn(),
@@ -72,13 +81,18 @@ vi.mock("../sync/roster", () => ({
 }));
 vi.mock("./storage", () => ({
 	desktopStorage: {
+		getMeta: async (key: string) => h.meta.get(key),
 		setMeta: async (key: string, value: unknown) => {
+			h.meta.set(key, value);
 			h.order.push(`record:${key}=${value}`);
 		},
 		removeMeta: async (key: string) => {
 			h.order.push(`remove:${key}`);
 		},
 	},
+}));
+vi.mock("./crypto", () => ({
+	cryptoFor: (vaultId: string) => ({ isLocked: async () => !h.open.has(vaultId) }),
 }));
 vi.mock("../sync/mailbox", () => ({
 	mailboxVaultSwitching: (next: string | null) => h.order.push(`mailbox:${next}`),
@@ -89,12 +103,15 @@ vi.mock("../sync/mailbox", () => ({
 }));
 
 const { desktopShell } = await import("./shell");
+const { onVaultStateChange } = await import("./vault-session");
 
 beforeEach(() => {
 	h.order.length = 0;
 	h.calls = [];
 	h.replies = {};
 	h.streamed = [];
+	h.meta.clear();
+	h.open.clear();
 });
 
 // The shell asks where in its own save dialog and hands back a grant: the webview never names
@@ -136,6 +153,14 @@ describe("the desktop shell's exports", () => {
 	});
 });
 
+// The panel searches every open vault, and entry ids can repeat between them.
+it("passes on which vault the panel's entry is in", async () => {
+	const asked: unknown[][] = [];
+	desktopShell.onNavigateRequest?.((...args) => asked.push(args));
+	h.navigate?.({ payload: { href: "/vault/e1", vaultId: "vault-b" } });
+	expect(asked).toEqual([["/vault/e1", "vault-b"]]);
+});
+
 describe("the desktop shell and the mailbox", () => {
 	it("stops the mailbox, then P2P, before recording the new active vault", async () => {
 		await desktopShell.setActiveVault?.("vault-b");
@@ -145,6 +170,18 @@ describe("the desktop shell and the mailbox", () => {
 	it("does the same when no vault is active", async () => {
 		await desktopShell.setActiveVault?.(null);
 		expect(h.order).toEqual(["mailbox:null", "p2p:null", "remove:active-vault"]);
+	});
+
+	// Sync and the mailbox serve one vault at a time, and one open already has no unlock to start them.
+	it("says an open vault switched to has opened, once the old one's sync has stopped", async () => {
+		const off = onVaultStateChange((locked) => h.order.push(locked ? "locked" : "opened"));
+		h.open.add("vault-b");
+		await desktopShell.setActiveVault?.("vault-b");
+		expect(h.order.at(-1)).toBe("opened");
+		h.order.length = 0;
+		await desktopShell.setActiveVault?.("vault-b");
+		expect(h.order).not.toContain("opened");
+		off();
 	});
 
 	it("asks the mailbox for a round and for its members", async () => {

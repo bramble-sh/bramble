@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BreachResult, BreachStatus, Entry, LoginEntry } from "../hooks/useVault";
 import { BREACH_RECHECK_MS } from "../util/pwned";
 import {
 	type BreachSweep,
+	backgroundWait,
 	dueForBreachCheck,
 	newBreachSweep,
+	SWEEP_ATTEMPTS,
 	SWEEP_CONCURRENCY,
 	SWEEP_SAVE_EVERY,
+	SWEEP_WAIT_MS,
 	sweepBreaches,
 } from "./breach-sweep";
 
@@ -33,6 +36,7 @@ function fakeVault(
 	let inFlight = 0;
 	let maxInFlight = 0;
 	const deps = {
+		wait: async () => {},
 		due: () => dueForBreachCheck(vault.entries, NOW),
 		check: async (password: string) => {
 			vault.checked.push(password);
@@ -69,12 +73,153 @@ describe("dueForBreachCheck", () => {
 		];
 		expect(dueForBreachCheck(entries, NOW).map((e) => e.id)).toEqual(["never", "stale"]);
 	});
+
+	// Otherwise short sessions would check the top of the list again every week and never reach
+	// the rest.
+	it("puts the logins never checked first, then the ones checked longest ago", () => {
+		const checked = (id: string, weeksAgo: number) =>
+			login(id, { breach: { leaked: false, checkedAt: NOW - weeksAgo * BREACH_RECHECK_MS - 1 } });
+		const entries = [checked("two", 2), checked("three", 3), login("new"), checked("one", 1)];
+		expect(dueForBreachCheck(entries, NOW).map((e) => e.id)).toEqual([
+			"new",
+			"three",
+			"two",
+			"one",
+		]);
+	});
 });
 
-describe("sweepBreaches", () => {
+describe("a sweep nobody asked for", () => {
+	/** Waits that last until the test ends them. */
+	function heldWaits() {
+		const ends: (() => void)[] = [];
+		return {
+			wait: () => new Promise<void>((r) => ends.push(r)),
+			started: () => ends.length,
+			end: async () => {
+				ends.at(-1)?.();
+				await new Promise((r) => setTimeout(r, 5));
+			},
+		};
+	}
+
+	it("waits before each check, the first included", async () => {
+		const f = fakeVault(logins(3));
+		const waits = heldWaits();
+		const done = sweepBreaches(newBreachSweep(), { ...f.deps, wait: waits.wait });
+		for (const n of [1, 2, 3]) {
+			await new Promise((r) => setTimeout(r, 5));
+			expect(waits.started()).toBe(n);
+			expect(f.vault.checked).toHaveLength(n - 1);
+			await waits.end();
+			expect(f.vault.checked).toHaveLength(n);
+		}
+		await done;
+		expect(waits.started()).toBe(3);
+	});
+
+	it("checks nothing when the vault locks during a wait", async () => {
+		const f = fakeVault(logins(3));
+		const waits = heldWaits();
+		const sweep = newBreachSweep();
+		const done = sweepBreaches(sweep, { ...f.deps, wait: waits.wait });
+		sweep.cancelled = true;
+		await waits.end();
+		await done;
+		expect(f.vault.checked).toEqual([]);
+	});
+
+	it("checks the password a login has once the wait is over", async () => {
+		const f = fakeVault([login("a")]);
+		const waits = heldWaits();
+		const done = sweepBreaches(newBreachSweep(), { ...f.deps, wait: waits.wait });
+		f.vault.entries = [login("a", { password: "changed" })];
+		await waits.end();
+		await done;
+		expect(f.vault.checked).toEqual(["changed"]);
+	});
+
+	// A popup closes without warning, and each save seals the whole vault and starts a mailbox round.
+	it("saves the first result at once, then fewer and fewer times", async () => {
+		const f = fakeVault(logins(75));
+		await sweepBreaches(newBreachSweep(), f.deps);
+		expect(f.vault.saves.map((s) => s.length)).toEqual([1, 1, 2, 4, 8, 16, 20, 20, 3]);
+	});
+
+	it("goes on after a check that failed, and tries it again", async () => {
+		let failed = false;
+		const f = fakeVault(logins(2), async (password) => {
+			if (password === "pw-l0" && !failed) {
+				failed = true;
+				return undefined;
+			}
+			return { leaked: false, checkedAt: NOW };
+		});
+		const sweep = newBreachSweep();
+		await sweepBreaches(sweep, f.deps);
+		expect(sweep.halted).toBe(false);
+		expect(dueForBreachCheck(f.vault.entries, NOW)).toEqual([]);
+	});
+
+	it("stops after several failures in a row, and keeps what it has", async () => {
+		const f = fakeVault(logins(9), async (password) =>
+			["pw-l0", "pw-l1", "pw-l2"].includes(password)
+				? { leaked: false, checkedAt: NOW }
+				: undefined,
+		);
+		const sweep = newBreachSweep();
+		await sweepBreaches(sweep, f.deps);
+		expect(sweep.halted).toBe(true);
+		expect(f.vault.checked).toHaveLength(3 + SWEEP_ATTEMPTS);
+		expect(f.vault.saves.flat().map((r) => r.id)).toEqual(["l0", "l1", "l2"]);
+	});
+});
+
+describe("backgroundWait", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	/** How long one wait takes. */
+	async function length(): Promise<number> {
+		const from = Date.now();
+		const done = backgroundWait();
+		await vi.runAllTimersAsync();
+		await done;
+		return Date.now() - from;
+	}
+
+	it("is different each time, and half a minute on average", async () => {
+		const waits: number[] = [];
+		for (let i = 0; i < 2000; i++) waits.push(await length());
+		expect(new Set(waits).size).toBeGreaterThan(1500);
+		const mean = waits.reduce((a, b) => a + b, 0) / waits.length;
+		expect(mean).toBeGreaterThan(SWEEP_WAIT_MS * 0.85);
+		expect(mean).toBeLessThan(SWEEP_WAIT_MS * 1.15);
+	});
+
+	// A phone back in the app, a laptop opened: the timer that was due meanwhile fires at that moment.
+	it("starts over when the device slept through its end", async () => {
+		let over = false;
+		void backgroundWait().then(() => {
+			over = true;
+		});
+		vi.setSystemTime(Date.now() + 60 * 60_000);
+		await vi.advanceTimersToNextTimerAsync();
+		expect(over).toBe(false);
+		await vi.runAllTimersAsync();
+		expect(over).toBe(true);
+	});
+});
+
+describe("a sweep the user asked for", () => {
 	it("checks every due login and saves the results", async () => {
 		const { vault, deps } = fakeVault([login("a"), login("bad")]);
-		const sweep = newBreachSweep();
+		const sweep = newBreachSweep(true);
 		await sweepBreaches(sweep, deps);
 		expect(vault.entries.map((e) => (e as LoginEntry).breach)).toEqual([
 			{ leaked: false, checkedAt: NOW },
@@ -83,16 +228,35 @@ describe("sweepBreaches", () => {
 		expect(sweep).toMatchObject({ running: false, halted: false });
 	});
 
+	it("never waits", async () => {
+		const f = fakeVault(logins(9));
+		const wait = vi.fn(async () => {});
+		await sweepBreaches(newBreachSweep(true), { ...f.deps, wait });
+		expect(f.vault.checked).toHaveLength(9);
+		expect(wait).not.toHaveBeenCalled();
+	});
+
+	it("waits before the checks of a later pass", async () => {
+		const f = fakeVault([login("a")]);
+		const wait = vi.fn(async () => {});
+		const sweep = newBreachSweep(true);
+		await sweepBreaches(sweep, { ...f.deps, wait });
+		f.vault.entries = [...f.vault.entries, login("b")];
+		await sweepBreaches(sweep, { ...f.deps, wait });
+		expect(f.vault.checked).toEqual(["pw-a", "pw-b"]);
+		expect(wait).toHaveBeenCalledTimes(1);
+	});
+
 	it("keeps a few checks in flight at once, not one per login", async () => {
 		const f = fakeVault(logins(SWEEP_CONCURRENCY * 3));
-		await sweepBreaches(newBreachSweep(), f.deps);
+		await sweepBreaches(newBreachSweep(true), f.deps);
 		expect(f.vault.checked).toHaveLength(SWEEP_CONCURRENCY * 3);
 		expect(f.maxInFlight()).toBe(SWEEP_CONCURRENCY);
 	});
 
 	it("saves in batches rather than once per check", async () => {
 		const f = fakeVault(logins(SWEEP_SAVE_EVERY * 2 + 3));
-		await sweepBreaches(newBreachSweep(), f.deps);
+		await sweepBreaches(newBreachSweep(true), f.deps);
 		expect(f.vault.saves.map((s) => s.length)).toEqual([SWEEP_SAVE_EVERY, SWEEP_SAVE_EVERY, 3]);
 	});
 
@@ -101,7 +265,7 @@ describe("sweepBreaches", () => {
 		const f = fakeVault(logins(10), async (pw) =>
 			pw === "pw-l5" ? undefined : { leaked: false, checkedAt: NOW },
 		);
-		const sweep = newBreachSweep();
+		const sweep = newBreachSweep(true);
 		await sweepBreaches(sweep, f.deps);
 		expect(sweep.halted).toBe(true);
 		expect(f.vault.checked).toHaveLength(8);
@@ -123,19 +287,19 @@ describe("sweepBreaches", () => {
 		f.deps.save = async () => {
 			throw new Error("the open vault has not finished loading");
 		};
-		const sweep = newBreachSweep();
+		const sweep = newBreachSweep(true);
 		await sweepBreaches(sweep, f.deps);
 		expect(sweep).toMatchObject({ running: false, halted: true });
 	});
 
 	// Locked mid-check: the vault can't take the write, and the results belong to the last session.
 	it("saves nothing once cancelled", async () => {
-		let sweep: BreachSweep = newBreachSweep();
+		let sweep: BreachSweep = newBreachSweep(true);
 		const f = fakeVault(logins(3), async () => {
 			sweep.cancelled = true;
 			return { leaked: false, checkedAt: NOW };
 		});
-		sweep = newBreachSweep();
+		sweep = newBreachSweep(true);
 		await sweepBreaches(sweep, f.deps);
 		expect(f.vault.checked).toHaveLength(3);
 		expect(f.vault.saves).toEqual([]);
@@ -146,7 +310,7 @@ describe("sweepBreaches", () => {
 	it("tries each login once per session", async () => {
 		const f = fakeVault([login("a")]);
 		f.deps.save = async () => {};
-		const sweep = newBreachSweep();
+		const sweep = newBreachSweep(true);
 		await sweepBreaches(sweep, f.deps);
 		await sweepBreaches(sweep, f.deps);
 		expect(f.vault.checked).toEqual(["pw-a"]);
@@ -161,7 +325,7 @@ describe("sweepBreaches", () => {
 			}
 			return { leaked: false, checkedAt: NOW };
 		});
-		await sweepBreaches(newBreachSweep(), f.deps);
+		await sweepBreaches(newBreachSweep(true), f.deps);
 		expect(f.vault.checked).toEqual(["pw-a", "pw-b"]);
 	});
 
@@ -178,7 +342,7 @@ describe("sweepBreaches", () => {
 				f.vault.entries = [...f.vault.entries, login("b")];
 			}
 		};
-		await sweepBreaches(newBreachSweep(), f.deps);
+		await sweepBreaches(newBreachSweep(true), f.deps);
 		expect(f.vault.checked).toEqual(["pw-a", "pw-b"]);
 	});
 
@@ -191,7 +355,7 @@ describe("sweepBreaches", () => {
 			await gate;
 			return { leaked: false, checkedAt: NOW };
 		});
-		const sweep = newBreachSweep();
+		const sweep = newBreachSweep(true);
 		const first = sweepBreaches(sweep, f.deps);
 		await sweepBreaches(sweep, f.deps);
 		release();

@@ -261,6 +261,33 @@ describe("render", () => {
 		const { body } = render({ general: [], sections: { browser: ["B."] } }, [], NOW);
 		assert.match(body, /^## Browser extensions/);
 	});
+
+	const point = (text: string) =>
+		render({ general: [], sections: { cli: [text] } }, [], NOW)
+			.body.split("## Command line\n\n")[1]
+			.split("\n\nFull release notes")[0];
+
+	it("writes a point's markup as text", () => {
+		assert.equal(point("Shows <b>all</b> items."), "- Shows &lt;b>all&lt;/b> items.");
+		assert.equal(
+			point("See [the site](https://x.example)."),
+			"- See &#91;the site](https://x.example).",
+		);
+		assert.equal(point("A \\<i> and a \\[link](x)."), "- A \\&lt;i> and a \\&#91;link](x).");
+	});
+
+	it("keeps a point on one line, so it starts no block of its own", () => {
+		assert.equal(point("One.\n\n## Two\r\n- Three"), "- One. ## Two - Three");
+	});
+
+	it("keeps emphasis, ampersands and code", () => {
+		const text = "**Alpha.** `apt remove` works in AutoFill & Passwords > General.";
+		assert.equal(point(text), `- ${text}`);
+	});
+
+	it("drops the backticks around markup, where an escape would show", () => {
+		assert.equal(point("Run `bramble get <name>`."), "- Run bramble get &lt;name>.");
+	});
 });
 
 describe("blogPost", () => {

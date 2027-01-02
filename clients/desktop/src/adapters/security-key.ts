@@ -10,11 +10,12 @@ import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
 import {
 	setWebauthnBackend,
 	setWebauthnRpId,
+	stopAskingForKeys,
 	type WebauthnBackend,
 } from "@core/vault/webauthn-ceremony";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { onVaultStateChange } from "./vault-session";
+import { onVaultClosed, onVaultStateChange, vaultOnScreen } from "./vault-session";
 
 // The desktop app's webview has no usable WebAuthn, so core's key ceremonies run through Rust,
 // which reaches the key itself (src-tauri/src/security_key). On macOS and Linux the PIN is typed
@@ -40,6 +41,11 @@ export const desktopWebauthnBackend: WebauthnBackend = nativeWebauthnBackend(
 	"Bramble Desktop adds security keys only, with their PIN.",
 );
 
+const cancelRequest = (): Promise<void> => {
+	stopAskingForKeys();
+	return invoke("security_key_cancel");
+};
+
 const desktopSecurityKeyPin: SecurityKeyPinAdapter = {
 	onStatus(cb) {
 		const stop = listen<SecurityKeyStatus>("security-key-status", (event) => cb(event.payload));
@@ -48,7 +54,8 @@ const desktopSecurityKeyPin: SecurityKeyPinAdapter = {
 		};
 	},
 	keyPresent: () => invoke<boolean>("security_key_present").catch(() => false),
-	cancel: () => invoke("security_key_cancel"),
+	cancel: cancelRequest,
+	pinOptional: true,
 };
 
 /** What installSecurityKeys gives the screens, spread into the platform. */
@@ -72,8 +79,12 @@ export async function installSecurityKeys(): Promise<SecurityKeyPlatform> {
 	}
 	setWebauthnRpId(UNLOCK_RP_ID, { implicitUsable: false });
 	setWebauthnBackend(desktopWebauthnBackend);
+	const cancel = () => void cancelRequest().catch(() => {});
 	onVaultStateChange((locked) => {
-		if (locked) void invoke("security_key_cancel").catch(() => {});
+		if (locked) cancel();
+	});
+	onVaultClosed((vaultId) => {
+		if (vaultId === vaultOnScreen()) cancel();
 	});
 	if (support === "inline") return { securityKeyPin: desktopSecurityKeyPin };
 	// "system-once": from webauthn.dll API 8, Windows reads the secret in the dialog that adds the key.

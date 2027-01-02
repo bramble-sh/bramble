@@ -4,8 +4,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn(async (..._: unknown[]) => {});
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
-const { ignoreStrayDrops, sizeWindowToVault } = await import("./window-chrome");
-const { markLocked, markUnlocked } = await import("./adapters/vault-session");
+const { ignoreStrayDrops, showVaultOnScreen } = await import("./window-chrome");
+const { vaultOnScreen } = await import("./adapters/vault-session");
 
 beforeAll(() => ignoreStrayDrops());
 afterEach(() => {
@@ -54,16 +54,17 @@ describe("drops on the vault window", () => {
 	});
 });
 
-describe("the window's size", () => {
-	it("is the vault's once a vault opens and the default again when it locks", () => {
+describe("the vault on the screen", () => {
+	it("tells the shell which vault input counts for, and to size the window to it", () => {
 		invoke.mockClear();
-		const stop = sizeWindowToVault();
-		markUnlocked();
-		markLocked();
-		stop();
-		markUnlocked();
+		showVaultOnScreen("a");
+		expect(vaultOnScreen()).toBe("a");
+		showVaultOnScreen(null);
+		expect(vaultOnScreen()).toBeNull();
 		expect(invoke.mock.calls).toEqual([
+			["autolock_vault_on_screen", { vaultId: "a" }],
 			["window_vault_shown", { shown: true }],
+			["autolock_vault_on_screen", { vaultId: null }],
 			["window_vault_shown", { shown: false }],
 		]);
 	});

@@ -18,3 +18,9 @@ FONCTIONNALITÉS
 
 CONFIDENTIALITÉ
 Bramble est gratuit et open source (GPLv3) et ne contient aucune télémétrie. Vous n’avez pas besoin de compte, tout le chiffrement se fait sur votre appareil, et seuls vos appareils peuvent lire votre coffre. La seule requête que Bramble effectue de lui-même est une vérification quotidienne des mises à jour, que vous pouvez désactiver dans Réglages.
+
+ABONNEMENT
+La boîte aux lettres est un abonnement optionnel de 6 mois ou 1 an, qui se renouvelle automatiquement jusqu’à ce que vous l’annuliez. Tout le reste de l’app est gratuit.
+
+Conditions d’utilisation (EULA) : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Politique de confidentialité : https://bramble.sh/privacy

@@ -3,11 +3,17 @@ import {
 	addLogin,
 	backgroundWorker,
 	createVault as createAnotherVault,
+	enableSeveralVaults,
+	lockButton as headerLock,
 	lockToPicker,
+	pickVault,
 	popupUrl,
 	selectVault,
+	vaultName,
 } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	expect,
 	fullCode,
@@ -48,7 +54,7 @@ async function pair(ext: Peer & { extensionId: string }, mobile: Peer): Promise<
 	) as { relay: string };
 	expect(decoded.relay, "the pairing code must name the local relay").toContain(LOCAL_RELAY_HOST);
 
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	const paste = mobile.page.getByRole("button", { name: /Enter code instead/i });
 	if (await paste.isVisible().catch(() => false)) await paste.click();
@@ -59,8 +65,8 @@ async function pair(ext: Peer & { extensionId: string }, mobile: Peer): Promise<
 	await expect(mobile.page.getByRole("heading", { name: /Check this matches/i })).toBeVisible({
 		timeout: 90_000,
 	});
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	await expect(mobile.page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 		timeout: 90_000,
 	});
@@ -132,11 +138,16 @@ test("...even when that vault's sync group lists the same devices", async ({ ext
 	await openAlongside(ext, mobile, { sharedDevices: true });
 });
 
+test("...nor while several vaults stay open (#356)", async ({ ext, mobile }) => {
+	await openAlongside(ext, mobile, { sharedDevices: true, severalOpen: true });
+});
+
 async function openAlongside(
 	ext: Peer & { extensionId: string },
 	mobile: Peer,
-	{ sharedDevices }: { sharedDevices: boolean },
+	{ sharedDevices, severalOpen = false }: { sharedDevices: boolean; severalOpen?: boolean },
 ): Promise<void> {
+	if (severalOpen) await enableSeveralVaults(ext.context);
 	await pair(ext, mobile);
 	const sw = await backgroundWorker(ext.context);
 	const stamp = Date.now().toString(36);
@@ -161,7 +172,7 @@ async function openAlongside(
 	// What the user sees: reopen the popup and open the second vault with its correct password.
 	const popup = await ext.context.newPage();
 	await popup.goto(popupUrl(ext.extensionId));
-	const lockButton = popup.getByRole("button", { name: "Lock vault", exact: true });
+	const lockButton = headerLock(popup);
 	const password = popup.locator('input[type="password"]').first();
 	await expect(lockButton.or(password)).toBeVisible();
 	if (!(await lockButton.isVisible())) {
@@ -182,8 +193,14 @@ async function openAlongside(
 	await expect(popup.getByText(beforeSwitch)).toHaveCount(0);
 
 	// Positive control: the peer's post-switch edit still reaches its own vault.
-	await lockToPicker(popup);
-	await selectVault(popup, /Vault 1/);
+	if (severalOpen) {
+		// Still open behind the other one, so it opens and syncs again without its password.
+		await pickVault(popup, /Vault 1/);
+		await expect(vaultName(popup)).toHaveText("Vault 1");
+	} else {
+		await lockToPicker(popup);
+		await selectVault(popup, /Vault 1/);
+	}
 	await showVaultList(popup);
 	await expect(popup.getByText(afterSwitch)).toBeVisible({ timeout: 90_000 });
 }

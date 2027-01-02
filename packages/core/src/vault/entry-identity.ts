@@ -19,6 +19,7 @@ import type { EntryData } from "../hooks/useVault";
 import { fullName } from "../identity/names";
 import { streetLines } from "../identity/street";
 import { withScheme } from "../util/url";
+import { androidPackageOf } from "./autofill-index";
 import { PART_STAMP_FIELDS } from "./parts";
 
 /**
@@ -69,10 +70,13 @@ export function entryContentKey(entry: EntryData): string {
 	return JSON.stringify(canonical(entry));
 }
 
-/** A website's host with case and `www.` dropped (a bare host read as https); an app link as itself. */
+/** A website's host with case and `www.` dropped (a bare host read as https); an Android app link by
+ *  its package, with or without a certificate; any other link as itself. */
 function siteKey(url: string): string {
 	const raw = url.trim();
 	if (!raw) return "";
+	const app = androidPackageOf(raw);
+	if (app) return `androidapp://${app.toLowerCase()}`;
 	try {
 		const parsed = new URL(withScheme(raw));
 		if (parsed.protocol === "http:" || parsed.protocol === "https:") {

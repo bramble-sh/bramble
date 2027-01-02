@@ -6,8 +6,9 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 
-struct Cred: Identifiable, Decodable {
-	var id: String { recordId }
+struct Cred: Identifiable, Decodable, HostCandidate {
+	/// By vault too: one restored from a backup of another has the same entries.
+	var id: String { vaultId.map { "\($0):\(recordId)" } ?? recordId }
 	let recordId: String
 	let name: String
 	let username: String
@@ -18,8 +19,11 @@ struct Cred: Identifiable, Decodable {
 	let totp: String?
 	/// "exact" or "subdomain" narrows which pages the login matches; absent is the default.
 	let subdomainMatch: String?
+	var hostRules: [String?]? = nil
 	/// The login's custom fields, for Insert (iOS). Absent from older bundles.
 	var fields: [ItemField]? = nil
+	/// The open vault it is in, where a list draws on several.
+	var vaultId: String? = nil
 }
 
 struct Slot {
@@ -45,6 +49,11 @@ struct Passkey: Decodable {
 	let alg: Int?
 	/// Absent from older bundles and from passkeys minted before PRF support.
 	let prf: PasskeyPrf?
+	/// The open vault it is in.
+	var vaultId: String? = nil
+
+	/// What to sign with; nil when no algorithm has the stored number, so nothing can.
+	var signingAlg: Int32? { Int32(exactly: alg ?? -7) }
 }
 
 // A passkey's PRF secrets as the bundle carries them (STANDARD base64). Only credWithUV is ever
@@ -126,8 +135,9 @@ func evalPrf(_ secretB64: String, _ salts: PrfSalts) -> (first: SymmetricKey, se
 	return (SymmetricKey(data: first), second.map { SymmetricKey(data: $0) })
 }
 
-/// The browser extension's unlock rpID: Bramble never holds a passkey for it (core-rust's rule).
+/// The rpIDs of Bramble's own unlock keys, today's and the one before it: no site is answered for them
+/// (@core's vault/reserved-rp.ts).
 func isReservedRpId(_ rpId: String) -> Bool {
 	let id = rpId.hasSuffix(".") ? String(rpId.dropLast()) : rpId
-	return id.lowercased() == "bramble.sh"
+	return ["unlock.bramble.sh", "bramble.sh"].contains(id.lowercased())
 }

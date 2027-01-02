@@ -88,11 +88,15 @@ describe("useAutostart", () => {
 		expect(screen.getByTestId("a-enabled").textContent).toBe("false");
 	});
 
-	it("rolls back and reports when the write fails", async () => {
+	// The desktop's shell rejects with a plain string, not an Error.
+	it.each([
+		["an Error", new Error("permission denied")],
+		["a plain string", "permission denied"],
+	])("rolls back and reports when the write fails with %s", async (_, failure) => {
 		const platform = makePlatform({
 			isEnabled: vi.fn(async () => false),
 			setEnabled: vi.fn(async () => {
-				throw new Error("permission denied");
+				throw failure;
 			}),
 		});
 		render(

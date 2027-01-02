@@ -15,7 +15,7 @@ import {
 	setup,
 	uploadBlob,
 } from "../test/harness.ts";
-import { ROW_BYTES } from "./messages.ts";
+import { ROW_BYTES } from "./quota.ts";
 import { blobs } from "./schema.ts";
 import { DAY_MS } from "./time.ts";
 

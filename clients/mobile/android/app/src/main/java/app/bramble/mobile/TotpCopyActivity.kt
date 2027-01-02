@@ -36,8 +36,8 @@ class TotpCopyActivity : Activity() {
         val id = intent.getStringExtra(EXTRA_LOGIN_ID) ?: return
         // Expired since the suggestion was shown: fill nothing, and the next tap asks to unlock.
         val vaultId = intent.getStringExtra(EXTRA_VAULT_ID)
-        val vek = KeepUnlockedStore.load(this, vaultId) ?: return
-        val login = CoreSession.borrow(vek) { VaultReader.readLogins(this, vaultId) }.firstOrNull { it.id == id } ?: return
+        val vek = KeepUnlockedStore.load(this, vaultId)?.vekB64 ?: return
+        val login = CoreSession.borrow(vek, vaultId) { VaultReader.readLogins(this, vaultId) }.firstOrNull { it.id == id } ?: return
         val now = System.currentTimeMillis()
         val dataset = Datasets.fillDataset(
             this, login,
@@ -46,6 +46,7 @@ class TotpCopyActivity : Activity() {
             ids(AutofillUnlockActivity.EXTRA_OTP_IDS),
             now,
         ) ?: return
+        VaultReader.used(this, vaultId)
         Totp.generate(login.totp, now)?.let { TotpCopy.copy(this, it) }
         setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
     }

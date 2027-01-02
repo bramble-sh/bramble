@@ -119,23 +119,25 @@ describe("Settings > Import & backup", () => {
 		expect(exportVault).toHaveBeenCalledTimes(2);
 	});
 
-	it("takes a tap again once an export fails, and says why", async () => {
-		const show = vi.fn();
-		h.show = show;
-		h.exportVault = async () => {
-			throw new Error("No space left on device");
-		};
-		const button = mount();
+	// The desktop's shell rejects with a plain string.
+	it.each([new Error("No space left on device"), "No space left on device"])(
+		"takes a tap again once an export fails, and says why",
+		async (cause) => {
+			const show = vi.fn();
+			h.show = show;
+			h.exportVault = () => Promise.reject(cause);
+			const button = mount();
 
-		fireEvent.click(button);
-		await waitFor(() =>
-			expect(show).toHaveBeenCalledWith(
-				expect.objectContaining({
-					message: "Couldn't export the backup: No space left on device",
-					variant: "error",
-				}),
-			),
-		);
-		expect(button.getAttribute("aria-disabled")).toBeNull();
-	});
+			fireEvent.click(button);
+			await waitFor(() =>
+				expect(show).toHaveBeenCalledWith(
+					expect.objectContaining({
+						message: "Couldn't export the backup: No space left on device",
+						variant: "error",
+					}),
+				),
+			);
+			expect(button.getAttribute("aria-disabled")).toBeNull();
+		},
+	);
 });

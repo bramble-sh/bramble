@@ -57,7 +57,7 @@ describe("the page's colours are the app's", () => {
 		}
 		for (const color of VAULT_COLORS.filter((c) => c !== "mono")) {
 			const app = rule(appTheme, new RegExp(`:is\\(:root\\[data-tint="${color}"\\]`));
-			const mine = rule(page, new RegExp(`\\.box\\.tp-tint-${color}\\b`));
+			const mine = rule(page, new RegExp(`:is\\(\\.box, \\.tp-tinted\\)\\.tp-tint-${color}\\b`));
 			for (const axis of ["h", "c", "l"]) expect(mine[`tp-tint-${axis}`]).toBe(app[`tint-${axis}`]);
 		}
 	});
@@ -65,7 +65,17 @@ describe("the page's colours are the app's", () => {
 	it("draws black and white in the text colour, as the app does", () => {
 		expect(rule(appTheme, /:is\(:root\[data-tint="mono"\]/)["tint-ink"]).toBe("var(--foreground)");
 		// The page's text colour, which the scheme and the palette set.
-		expect(rule(page, /\.box\.tp-tint-mono\b/)).toEqual({ "tp-ink": "var(--tp-foreground)" });
+		expect(rule(page, /:is\(\.box, \.tp-tinted\)\.tp-tint-mono\b/)).toEqual({
+			"tp-ink": "var(--tp-foreground)",
+		});
+	});
+
+	it("gives a vault named on a page the same tint and ink, light and dark", () => {
+		const light = rule(page, /\.tp-tinted(?=\s*\{)/);
+		for (const token of ["tp-tint-h", "tp-tint-c", "tp-tint-l", "tp-ink"]) {
+			expect(light[token]).toBe(pageLight[token]);
+		}
+		expect(rule(page, /\.tp-dark \.tp-tinted/)["tp-ink"]).toBe(pageDark["tp-ink"]);
 	});
 
 	it("draws links in the tint's ink as the app does", () => {

@@ -10,7 +10,8 @@ const h = vi.hoisted(() => ({
 	rmdirs: [] as string[],
 	shareError: null as Error | null,
 	lockListener: null as ((locked: boolean) => void) | null,
-	lastOpen: null as { srcPath: string; dstPath: string } | null,
+	closeListener: null as ((vaultId: string) => void) | null,
+	lastOpen: null as { srcPath: string; dstPath: string; vaultId: string } | null,
 	lastShare: null as { files?: string[]; title?: string } | null,
 	lastSave: null as { srcPath: string; name: string; mime: string } | null,
 	saved: true,
@@ -56,7 +57,7 @@ vi.mock("../auto-lock", () => ({
 }));
 vi.mock("../native-crypto", () => ({
 	nativeFileCrypto: {
-		openFileToPath: async (o: { srcPath: string; dstPath: string }) => {
+		openFileToPath: async (o: { srcPath: string; dstPath: string; vaultId: string }) => {
 			h.calls.push("decrypt");
 			h.lastOpen = o;
 			return { value: 10 };
@@ -66,6 +67,10 @@ vi.mock("../native-crypto", () => ({
 vi.mock("./vault-session", () => ({
 	onVaultStateChange: (cb: (locked: boolean) => void) => {
 		h.lockListener = cb;
+		return () => {};
+	},
+	onVaultClosed: (cb: (vaultId: string) => void) => {
+		h.closeListener = cb;
 		return () => {};
 	},
 }));
@@ -106,7 +111,7 @@ describe("createMobileSaver", () => {
 			mime: "application/pdf",
 		});
 		// Unlike Open, nothing reads the copy once the save resolves.
-		const folder = h.lastOpen?.dstPath.match(/open\/[0-9a-f-]{36}/)?.[0];
+		const folder = h.lastOpen?.dstPath.match(/open\/[0-9a-f-]{36}\/[0-9a-f-]{36}/)?.[0];
 		expect(h.rmdirs).toEqual([`CACHE:${folder}`]);
 	});
 
@@ -141,7 +146,10 @@ describe("createMobilePresenter", () => {
 		await createMobilePresenter(VAULT, sealerNamed("passport.pdf"))(record);
 		expect(h.calls).toEqual(["mkdir:open", "decrypt", "grace", "share"]);
 		expect(h.lastOpen?.srcPath).toBe(`/data/blobs/${VAULT}/${HASH}`);
-		expect(h.lastOpen?.dstPath).toMatch(/^\/cache\/open\/[0-9a-f-]{36}\/passport\.pdf$/);
+		expect(h.lastOpen?.vaultId).toBe(VAULT);
+		expect(h.lastOpen?.dstPath).toMatch(
+			new RegExp(`^/cache/open/${VAULT}/[0-9a-f-]{36}/passport\\.pdf$`),
+		);
 		expect(h.lastShare?.title).toBe("passport.pdf");
 		expect(h.lastShare?.files?.[0]).toMatch(/^file:\/\/\/cache\/open\/.+\/passport\.pdf$/);
 	});
@@ -155,7 +163,7 @@ describe("createMobilePresenter", () => {
 
 	it("keeps a slash in the name from becoming a folder", async () => {
 		await createMobilePresenter(VAULT, sealerNamed("tax/2026.pdf"))(record);
-		expect(h.lastOpen?.dstPath).toMatch(/\/open\/[0-9a-f-]{36}\/tax_2026\.pdf$/);
+		expect(h.lastOpen?.dstPath).toMatch(/\/[0-9a-f-]{36}\/tax_2026\.pdf$/);
 	});
 
 	it("treats dismissing the share sheet as a choice, and anything else as an error", async () => {
@@ -181,5 +189,13 @@ describe("startOpenedCopySweeps", () => {
 		h.lockListener?.(true);
 		await Promise.resolve();
 		expect(h.rmdirs).toEqual(["CACHE:open", "CACHE:open"]);
+	});
+
+	it("deletes only the copies of a vault that closed while others stay open", async () => {
+		startOpenedCopySweeps();
+		await Promise.resolve();
+		h.closeListener?.(VAULT);
+		await Promise.resolve();
+		expect(h.rmdirs).toEqual(["CACHE:open", `CACHE:open/${VAULT}`]);
 	});
 });

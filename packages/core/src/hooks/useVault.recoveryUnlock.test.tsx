@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { askedAfterCodeUnlock } from "../app/code-unlock-mark";
 import type { Platform } from "../context/PlatformContext";
 import { mountVault } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
@@ -51,7 +52,7 @@ function makePlatform() {
 			getMeta: async (k: string) => meta.get(k),
 			setMeta: async (k: string, v: unknown) => void meta.set(k, v),
 			removeMeta: async (k: string) => void meta.delete(k),
-			hasVault: async () => true,
+			hasVaultHandle: async () => true,
 			readVaultBlob: async () => new Uint8Array([1]),
 		},
 		crypto: {
@@ -79,8 +80,7 @@ function makePlatform() {
 	return { platform, verifyPasswordSlot };
 }
 
-async function mountReady() {
-	const { platform, verifyPasswordSlot } = makePlatform();
+async function mountReady({ platform, verifyPasswordSlot } = makePlatform()) {
 	const vault = mountVault(platform);
 	await waitFor(() => expect(vault.state().ready).toBe(true));
 	return { ...vault, verifyPasswordSlot };
@@ -104,6 +104,41 @@ describe("unlockedWithRecoveryCode", () => {
 		await act(() => actions().unlock("master"));
 		expect(state().isLocked).toBe(false);
 		expect(state().unlockedWithRecoveryCode).toBe(false);
+	});
+});
+
+// A restore unlocks on the setup screen, and the app that opens after it has its own provider.
+describe("the app opened after an emergency-code unlock", () => {
+	it("knows of it until Settings has asked for a new password", async () => {
+		const made = makePlatform();
+		const setup = await mountReady(made);
+		await act(() => setup.actions().unlockWithRecoveryCode("bbbbb"));
+		cleanup();
+
+		const app = await mountReady(made);
+		await waitFor(() => expect(app.state().isLocked).toBe(false));
+		expect(app.state().unlockedWithRecoveryCode).toBe(true);
+		cleanup();
+
+		askedAfterCodeUnlock();
+		const later = await mountReady(made);
+		await waitFor(() => expect(later.state().isLocked).toBe(false));
+		expect(later.state().unlockedWithRecoveryCode).toBe(false);
+	});
+
+	it("forgets it with the lock", async () => {
+		const made = makePlatform();
+		const setup = await mountReady(made);
+		await act(() => setup.actions().unlockWithRecoveryCode("bbbbb"));
+		cleanup();
+		await made.platform.crypto.lock();
+
+		const app = await mountReady(made);
+		await act(() => app.actions().unlock("master"));
+		cleanup();
+		const later = await mountReady(made);
+		await waitFor(() => expect(later.state().isLocked).toBe(false));
+		expect(later.state().unlockedWithRecoveryCode).toBe(false);
 	});
 });
 

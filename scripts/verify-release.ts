@@ -31,7 +31,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir, arch as hostArch, tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { packageNames } from "./cli-packages.ts";
@@ -43,8 +43,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = process.env.GITHUB_REPOSITORY ?? "bramble-sh/bramble";
 const DOCKERFILE = "docker/reproducible-build.Dockerfile";
 const ANDROID_SCRIPT = "docker/reproducible-android.sh";
+const MAVEN_MIRROR = "docker/maven-mirror.init.gradle";
 const DESKTOP_SCRIPT = "docker/reproducible-desktop.sh";
 const DESKTOP_DOCKERFILE = "clients/desktop/docker/linux-build.Dockerfile";
+const UNPACK_DOCKERFILE = "docker/unpack-installer.Dockerfile";
 const AMO_ID = "firefox@bramble.app";
 const AMO_API = "https://addons.mozilla.org/api/v5/addons/addon";
 const CWS_CRX =
@@ -373,6 +375,8 @@ function rebuildAndroid(src: string, out: string): Files {
 			`${out}:/out`,
 			"-v",
 			`${join(ROOT, ANDROID_SCRIPT)}:/verify/build.sh:ro`,
+			"-v",
+			`${join(ROOT, MAVEN_MIRROR)}:/verify/maven-mirror.init.gradle:ro`,
 			"-e",
 			`HOST_OWNER=${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
 			base,
@@ -630,12 +634,48 @@ async function verifyDesktopMacos(tag: string, scratch: string): Promise<boolean
 	return ok;
 }
 
+/** Everything inside a Windows installer, and inside its uninstaller, which packs plugins of its own. */
+function unpackInstaller(installer: string, into: string): void {
+	const image = "bramble-unpack-installer";
+	const dockerfile = join(ROOT, UNPACK_DOCKERFILE);
+	execFileSync("docker", ["build", "-t", image, "-f", dockerfile, dirname(dockerfile)], {
+		stdio: "inherit",
+	});
+	mkdirSync(into, { recursive: true });
+	const unpack = (dir: string, file: string) =>
+		execFileSync(
+			"docker",
+			[
+				"run",
+				"--rm",
+				"--network",
+				"none",
+				"--user",
+				`${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
+				"-v",
+				`${dirname(file)}:/in:ro`,
+				"-v",
+				`${into}:/out`,
+				image,
+				"7z",
+				"x",
+				"-bso0",
+				"-bsp0",
+				`-o/out/${dir}`,
+				`/in/${basename(file)}`,
+			],
+			{ stdio: "inherit" },
+		);
+	unpack("", installer);
+	unpack("uninstaller", join(into, "uninstall.exe"));
+}
+
 /**
  * Rebuild a desktop release's Windows installer in the tag's own container, as sign-windows.yml
  * does, and compare it with the published one once the Authenticode signature is off it. The files
- * inside were signed between builds, so the rebuild takes their signed copies out of the published
- * installer: a file whose rebuilt bytes match no signed copy stays unsigned, and the installers then
- * differ.
+ * inside were signed before they were packed, so the rebuild takes their signed copies out of the
+ * published installer: a file whose rebuilt bytes match no signed copy stays unsigned, and the
+ * installers then differ.
  */
 async function verifyDesktopWindows(
 	tag: string,
@@ -667,12 +707,14 @@ async function verifyDesktopWindows(
 	const signedInside = readFileSync(join(src, "scripts/build-windows.ts"), "utf8").includes(
 		"--sign-from",
 	);
+	const signed = join(scratch, "signed");
+	if (signedInside) unpackInstaller(join(published, name), signed);
 	execFileSync(
 		process.execPath,
 		[
 			"scripts/build-windows.ts",
 			"--container",
-			...(signedInside ? ["--sign-from", published, "--sign-lenient"] : []),
+			...(signedInside ? ["--sign-from", signed, "--sign-lenient"] : []),
 		],
 		{
 			cwd: src,

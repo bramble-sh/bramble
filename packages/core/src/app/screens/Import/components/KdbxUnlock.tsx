@@ -2,29 +2,19 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { usePlatform } from "../../../../context/PlatformContext";
-import { bytesToBase64 } from "../../../../util/bytes";
 import { Button } from "../../../components/ui/button";
 import { PasswordField } from "../../../components/ui/password-field";
 import { Header } from "./Header";
 import { Shell } from "./Shell";
 
-/**
- * Credential step for any import that is behind a password: a .kdbx and its optional key
- * file, or a .bramble sealed under a password chosen at export. The label and the key-file
- * field are per-format, since only KeePass has key files.
- */
+/** What opens a picked .kdbx: its password, its key file, or both. */
 export function KdbxUnlock({
 	providerLabel,
-	passwordLabel,
-	allowKeyfile = true,
 	onOpen,
 	onBack,
 }: {
 	providerLabel: string;
-	passwordLabel: string;
-	/** KeePass only; a .bramble has no second factor. */
-	allowKeyfile?: boolean;
-	onOpen: (password: string, keyfileB64?: string) => Promise<void>;
+	onOpen: (password: string, keyfile?: File) => Promise<void>;
 	onBack: () => void;
 }) {
 	const { t } = useLingui();
@@ -39,10 +29,7 @@ export function KdbxUnlock({
 		setError(null);
 		setBusy(true);
 		try {
-			const keyfileB64 = keyfile
-				? bytesToBase64(new Uint8Array(await keyfile.arrayBuffer()))
-				: undefined;
-			await onOpen(password, keyfileB64);
+			await onOpen(password, keyfile ?? undefined);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : t`Couldn't open this database.`);
 		} finally {
@@ -55,26 +42,24 @@ export function KdbxUnlock({
 			<Header subtitle={t`Enter the password for your ${providerLabel} database`} />
 			<form onSubmit={submit} className="space-y-4">
 				<PasswordField
-					label={passwordLabel}
+					label={t`KeePass master password`}
 					autoFocus
 					value={password}
 					onChange={(e) => setPassword(e.target.value)}
 					error={error ?? undefined}
 				/>
-				{allowKeyfile && (
-					<label className="flex flex-col gap-3">
-						<span className="text-xs text-muted-foreground">
-							<Trans>Key file (optional)</Trans>
-						</span>
-						<input
-							type="file"
-							// Keep the vault unlocked while the OS picker backgrounds the app (mobile).
-							onClick={() => shell.notifyFilePickerOpening?.()}
-							onChange={(e) => setKeyfile(e.currentTarget.files?.[0] ?? null)}
-							className="block w-full text-xs text-muted-foreground file:me-3 file:rounded-control file:border file:border-border file:bg-transparent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-foreground hover:file:bg-muted"
-						/>
-					</label>
-				)}
+				<label className="flex flex-col gap-3">
+					<span className="text-xs text-muted-foreground">
+						<Trans>Key file (optional)</Trans>
+					</span>
+					<input
+						type="file"
+						// Keep the vault unlocked while the OS picker backgrounds the app (mobile).
+						onClick={() => shell.notifyFilePickerOpening?.()}
+						onChange={(e) => setKeyfile(e.currentTarget.files?.[0] ?? null)}
+						className="block w-full text-xs text-muted-foreground file:me-3 file:rounded-control file:border file:border-border file:bg-transparent file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-foreground hover:file:bg-muted"
+					/>
+				</label>
 				<div className="pt-1 flex items-center justify-between gap-3">
 					<Button
 						variant="text"

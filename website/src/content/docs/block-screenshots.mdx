@@ -9,6 +9,12 @@ keywords:
   - screenshots
   - screen recording
   - screen sharing
+  - Screen Sharing Mac
+  - remote desktop
+  - window missing
+  - invisible window
+  - Allow Screenshots for 10 Minutes
+  - Block Screenshots Now
   - screen mirroring
   - black screenshot
   - blank screenshot
@@ -27,7 +33,7 @@ keywords:
   - Screenshots allowed until
   - Excluded Apps
   - Misc
-updatedDate: 2026-12-03
+updatedDate: 2026-12-27
 ---
 
 Bramble keeps your vault out of screenshots, screen recordings and assistants that read your screen, such as Gemini and Circle to Search. It's on from the start.
@@ -45,6 +51,14 @@ On iPhone, a blocked screenshot brings up **Screenshots are blocked**. Choose **
 
 Your emergency code doesn't need a screenshot: choose **Copy** or **Download** where Bramble shows it.
 
+## Bramble's window is missing over screen sharing
+
+If you use your computer through screen sharing, Bramble can be running with no window to see. Its window is being kept out of the shared screen.
+
+<Since commit="e5ff2cb7" on="desktop">Choose Bramble's icon in the menu bar or system tray, then **Allow Screenshots for 10 Minutes**. The window comes up, and you don't need to unlock first. To end it sooner, choose **Block Screenshots Now** in the same menu.</Since><Until commit="e5ff2cb7" on="desktop">Go to the computer itself once, unlock Bramble there and turn off **Block screenshots**.</Until>
+
+To always see Bramble over screen sharing, turn off **Block screenshots**.
+
 ## Turn it off
 
 Turn off **Block screenshots** in **Settings → Security**. Each device has its own setting.
@@ -56,5 +70,5 @@ If a screen magnifier or another accessibility tool shows Bramble as blank, turn
 - **Android:** screenshots, screen recordings, casting and assistants that read the screen. Android tells you the app doesn't allow screenshots. The autofill and passkey unlock screens are blocked too.
 - **iPhone:** screenshots, screen recordings and screen mirroring. The app switcher shows a blank preview. If **Block screenshots** isn't in Settings, your version of iOS doesn't let Bramble block them.
 - **Windows:** screenshots, screen sharing and Recall.
-- **Mac:** Bramble asks macOS to leave its windows out of screenshots and screen sharing, but many current apps ignore that. On macOS 27 you can also keep Apple Intelligence out of Bramble: add it under **System Settings → Siri → Excluded Apps**.
+- **Mac:** screenshots and screen sharing, though some apps can still capture Bramble. On macOS 27 you can also keep Apple Intelligence out of Bramble: add it under **System Settings → Siri → Excluded Apps**.
 - **Linux and the browser extension:** nothing. They give apps no way to block screenshots, so the setting isn't there.

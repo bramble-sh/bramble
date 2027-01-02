@@ -59,7 +59,7 @@ export function SasDisplay({ digits, emoji, large }: SasDisplayProps) {
 			{/* The fallback rail, for another device that has not updated yet. */}
 			<p className="text-center text-[0.65rem] text-muted-foreground">
 				<Trans>Older version on the other device? Compare this instead:</Trans>{" "}
-				<span className="font-mono tabular-nums">{digits}</span>
+				<span className="inline-block font-mono tabular-nums">{digits}</span>
 			</p>
 		</div>
 	);

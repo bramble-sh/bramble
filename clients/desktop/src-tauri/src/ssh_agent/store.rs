@@ -1,6 +1,6 @@
 //! What the agent knows, and the one decision it makes for every request: sign, ask, or fail.
 //!
-//! The open vault's keys are held decrypted until lock. Every vault's public keys are kept in a
+//! An open vault's keys are held decrypted until it locks. Every vault's public keys are kept in a
 //! list (and on disk, see `write_list`) so they can be offered while locked. A request that needs
 //! the user waits here for an answer, an unlock, or its timeout, and the decision is re-made on
 //! every wake, so a lock while it waits can never sign with keys that are gone.
@@ -67,7 +67,7 @@ pub struct UnusableKey {
 pub enum Mode {
     /// Bramble is locked: the key's vault's unlock screen.
     Unlock,
-    /// Another vault is open: a card offering to open the key's vault.
+    /// Other vaults are open: a card offering to open the key's vault.
     Switch,
     /// Ask before each use is on.
     Confirm,
@@ -129,6 +129,7 @@ pub struct Store {
 struct Open {
     vault_id: String,
     keys: Vec<(PublicEntry, Arc<AgentKey>)>,
+    unusable: Vec<UnusableKey>,
 }
 
 struct Pending {
@@ -146,12 +147,14 @@ type CacheEntry = ([u8; 32], Result<Arc<AgentKey>, Unusable>);
 struct State {
     enabled: bool,
     ask_each_use: bool,
-    open: Option<Open>,
+    /// Every open vault, the last to send its keys first.
+    open: Vec<Open>,
     lists: Vec<PublicList>,
-    unusable: Vec<UnusableKey>,
     cache: HashMap<String, CacheEntry>,
     allowed_servers: HashSet<Vec<u8>>,
     pending: HashMap<String, Pending>,
+    /// The ask whose line the unlock screen has up.
+    shown: Option<String>,
     /// Bumped by every lock: work started before it is thrown away.
     generation: u64,
     claimed: HashMap<String, u64>,
@@ -292,11 +295,15 @@ impl Store {
         };
         st.lists.retain(|l| l.vault_id != vault_id);
         st.lists.insert(0, list.clone());
-        st.open = Some(Open {
-            vault_id: vault_id.to_string(),
-            keys: open,
-        });
-        st.unusable = unusable;
+        st.open.retain(|o| o.vault_id != vault_id);
+        st.open.insert(
+            0,
+            Open {
+                vault_id: vault_id.to_string(),
+                keys: open,
+                unusable,
+            },
+        );
         drop(st);
         self.changed.notify_all();
         Some(Applied { list, hosted })
@@ -310,13 +317,24 @@ impl Store {
         self.changed.notify_all();
     }
 
+    /// One vault locked and others may be open. The parse cache goes whole, as it doesn't say whose
+    /// key is whose, and so do the servers allowed with `ssh -A`, which are allowed until a lock.
+    pub fn forget_keys_of(&self, vault_id: &str) {
+        let mut st = self.state();
+        // A save of its keys that is on its way counts as done, so it can't put them back.
+        if let Some(seq) = st.claimed.get(vault_id).copied() {
+            st.applied.insert(vault_id.to_string(), seq);
+        }
+        forget_one(&mut st, vault_id);
+        drop(st);
+        self.changed.notify_all();
+    }
+
     /// A vault was deleted or left the picker.
     pub fn forget_vault(&self, vault_id: &str) {
         let mut st = self.state();
         st.lists.retain(|l| l.vault_id != vault_id);
-        if st.open.as_ref().is_some_and(|o| o.vault_id == vault_id) {
-            forget(&mut st);
-        }
+        forget_one(&mut st, vault_id);
         drop(st);
         self.changed.notify_all();
     }
@@ -361,10 +379,11 @@ impl Store {
     }
 
     pub fn unusable(&self) -> Vec<UnusableKey> {
-        self.state().unusable.clone()
+        let st = self.state();
+        st.open.iter().flat_map(|o| o.unusable.clone()).collect()
     }
 
-    /// The keys to offer: the open vault's first, then every other vault's, each once.
+    /// The keys to offer: the open vaults' first, then every other vault's, each once.
     pub fn list(
         &self,
         conn: &Conn,
@@ -413,6 +432,14 @@ impl Store {
         self.changed.notify_all();
     }
 
+    /// The unlock screen has this ask's line up, or none. What was up as the vault opened stays:
+    /// that is what the unlock was for.
+    pub fn set_shown(&self, id: Option<String>, locked: bool) {
+        if locked {
+            self.state().shown = id;
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn cached(&self) -> usize {
         self.state().cache.len()
@@ -443,17 +470,25 @@ impl Store {
             let asked = pending.map(|p| p.ask.mode);
             let created = mine.as_ref().is_some_and(|(_, c)| *c);
             if let Some(host_key) = &conn.forwarded_by {
-                // A yes to the server card, or an unlock this request asked for, allows the server.
-                let unlocked_for_it = asked == Some(Mode::Unlock) && !locked && st.open.is_some();
+                // A yes to the server card, or an unlock with the server's name on the screen,
+                // allows it. One the unlock screen never named gets the card.
+                let shown = st.shown.as_ref().and_then(|id| st.pending.get(id));
+                let named = shown.is_some_and(|p| p.ask.server == conn.server);
+                let unlocked_for_it =
+                    asked == Some(Mode::Unlock) && !locked && !st.open.is_empty() && named;
                 if answer == Some(true) || unlocked_for_it {
                     st.allowed_servers.insert(host_key.clone());
                 }
             }
             // A yes, or an unlock or switch the request waited on, approves it. Under Ask before
-            // each use only the request that brought the card up counts it as its own yes.
+            // each use only the request that brought the card up counts it as its own yes, and an
+            // unlock only if the screen had its line up.
+            let own = mine.as_ref().is_some_and(|(id, created)| {
+                *created && (asked == Some(Mode::Switch) || st.shown.as_ref() == Some(id))
+            });
             let approved = answer == Some(true)
                 || (matches!(asked, Some(Mode::Unlock | Mode::Switch))
-                    && (created || !st.ask_each_use));
+                    && (own || !st.ask_each_use));
             match decide(&st, &target, conn, locked, answer, approved) {
                 Decision::Proceed(key) => break Some(key),
                 Decision::Fail => break None,
@@ -573,11 +608,16 @@ fn leave(st: &mut State, id: &str) -> Option<String> {
 }
 
 fn forget(st: &mut State) {
-    st.open = None;
+    st.open.clear();
     st.cache.clear();
-    st.unusable.clear();
     st.allowed_servers.clear();
     st.generation += 1;
+}
+
+fn forget_one(st: &mut State, vault_id: &str) {
+    st.open.retain(|o| o.vault_id != vault_id);
+    st.cache.clear();
+    st.allowed_servers.clear();
 }
 
 /// The one decision, re-made on every wake. `answer` and `approved` are this request's own.
@@ -598,11 +638,12 @@ fn decide(
     };
     let owner = blob.and_then(|b| owner_of(st, b));
     let open_key = blob.and_then(|b| {
-        st.open
-            .as_ref()
-            .and_then(|o| o.keys.iter().find(|(e, _)| e.public_key == b))
+        st.open.iter().find_map(|o| {
+            let (entry, key) = o.keys.iter().find(|(e, _)| e.public_key == b)?;
+            Some((&o.vault_id, entry, key))
+        })
     });
-    let unlocked = !locked && st.open.is_some();
+    let unlocked = !locked && !st.open.is_empty();
     if let Some(host_key) = &conn.forwarded_by {
         if !st.allowed_servers.contains(host_key) {
             let mode = if unlocked {
@@ -620,18 +661,17 @@ fn decide(
     if blob.is_none() {
         return Decision::Proceed(None);
     }
-    if let (Some((entry, key)), false) = (open_key, locked) {
+    if let (Some((vault, entry, key)), false) = (open_key, locked) {
         if st.ask_each_use && !approved {
-            let vault = st.open.as_ref().map(|o| o.vault_id.clone());
             let name = st
                 .lists
                 .iter()
-                .find(|l| Some(&l.vault_id) == vault.as_ref())
+                .find(|l| l.vault_id == *vault)
                 .map(|l| l.vault_name.clone())
                 .unwrap_or_default();
             return Decision::Ask {
                 mode: Mode::Confirm,
-                vault: vault.map(|v| (v, name)),
+                vault: Some((vault.clone(), name)),
                 key_name: Some(entry.name.clone()),
             };
         }
@@ -648,10 +688,16 @@ fn decide(
     }
 }
 
-/// The vault (id, name) and key name a public key belongs to: the open vault if it holds it,
+/// Whether that vault is open here, its keys held.
+fn holds(st: &State, vault_id: &str) -> bool {
+    st.open.iter().any(|o| o.vault_id == vault_id)
+}
+
+/// The vault (id, name) and key name a public key belongs to: an open vault if one holds it,
 /// else the list written last.
 fn owner_of(st: &State, blob: &[u8]) -> Option<((String, String), String)> {
-    st.lists.iter().find_map(|l| {
+    let (open, closed): (Vec<_>, Vec<_>) = st.lists.iter().partition(|l| holds(st, &l.vault_id));
+    open.into_iter().chain(closed).find_map(|l| {
         l.keys
             .iter()
             .find(|e| e.public_key == blob)
@@ -665,7 +711,7 @@ fn identities(st: &State) -> Vec<(Vec<u8>, String)> {
     let rest = st
         .lists
         .iter()
-        .filter(|l| st.open.as_ref().map(|o| &o.vault_id) != Some(&l.vault_id))
+        .filter(|l| !holds(st, &l.vault_id))
         .flat_map(|l| l.keys.iter());
     open.chain(rest)
         .filter(|e| seen.insert(e.public_key.clone()))
@@ -848,6 +894,23 @@ mod tests {
             }
             panic!("no ask arrived");
         }
+        /// The asks so far, once there are `n`.
+        fn wait_asks(&self, n: usize) -> Vec<Ask> {
+            for _ in 0..200 {
+                if self.asks().len() >= n {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            let asks = self.asks();
+            assert_eq!(asks.len(), n, "{asks:?}");
+            asks
+        }
+        /// Unlock with a vault holding the ED key.
+        fn unlock(&self, store: &Store) {
+            self.locked.store(false, Ordering::SeqCst);
+            open(store, "A", vec![key("1", "K", ED, None, &[])]).unwrap();
+        }
     }
 
     fn key(id: &str, name: &str, pem: &str, pass: Option<&str>, hosts: &[&str]) -> KeyInput {
@@ -864,6 +927,11 @@ mod tests {
         let seq = store.claim(vault);
         let prepared = store.prepare(keys);
         store.apply(seq, vault, &format!("{vault} vault"), prepared, false)
+    }
+
+    fn open_ids(store: &Store) -> Vec<String> {
+        let st = store.state();
+        st.open.iter().map(|o| o.vault_id.clone()).collect()
     }
 
     fn blob(pem: &str) -> Vec<u8> {
@@ -894,10 +962,14 @@ mod tests {
     }
 
     fn forwarded(host_key: &[u8]) -> Conn {
+        forwarded_by(host_key, "bastion")
+    }
+
+    fn forwarded_by(host_key: &[u8], server: &str) -> Conn {
         Conn {
             caller: "ssh".into(),
             forwarded_by: Some(host_key.to_vec()),
-            server: Some("bastion".into()),
+            server: Some(server.into()),
         }
     }
 
@@ -1011,6 +1083,126 @@ mod tests {
     }
 
     #[test]
+    fn every_open_vaults_keys_sign_without_asking() {
+        let store = Store::new(
+            vec![list_of("C", &[("Shut", b"shut".to_vec())])],
+            true,
+            false,
+        );
+        open(&store, "A", vec![key("a", "Old", ECDSA, None, &[])]).unwrap();
+        open(&store, "B", vec![key("b", "Deploy", ED, None, &[])]).unwrap();
+        let hooks = unlocked();
+        let sign = |pem| store.sign(&blob(pem), b"d", 0, &local(), &*hooks, SHORT);
+        assert!(sign(ECDSA).is_some());
+        assert!(sign(ED).is_some());
+        assert!(hooks.asks().is_empty());
+
+        // Listed before the vault that isn't open.
+        let names: Vec<_> = store
+            .list(&local(), &*hooks, SHORT)
+            .into_iter()
+            .map(|(_, n)| n)
+            .collect();
+        assert_eq!(names, ["Deploy", "Old", "Shut"]);
+
+        // A locks: its key asks to open it, and B's still signs.
+        store.forget_keys_of("A");
+        assert!(sign(ED).is_some());
+        assert!(sign(ECDSA).is_none());
+        let asks = hooks.asks();
+        assert_eq!(asks.len(), 1);
+        assert_eq!(
+            (asks[0].mode, asks[0].vault_id.as_deref()),
+            (Mode::Switch, Some("A"))
+        );
+    }
+
+    #[test]
+    fn a_confirm_names_the_vault_the_key_is_in() {
+        let store = Store::new(vec![], true, true);
+        open(&store, "A", vec![key("a", "Old", ECDSA, None, &[])]).unwrap();
+        open(&store, "B", vec![key("b", "Deploy", ED, None, &[])]).unwrap();
+        let hooks = unlocked();
+        assert!(store
+            .sign(&blob(ECDSA), b"d", 0, &local(), &*hooks, SHORT)
+            .is_none());
+        let asks = hooks.asks();
+        assert_eq!(
+            (
+                asks[0].mode,
+                asks[0].vault_id.as_deref(),
+                asks[0].vault_name.as_deref()
+            ),
+            (Mode::Confirm, Some("A"), Some("A vault"))
+        );
+    }
+
+    #[test]
+    fn unusable_keys_are_told_for_every_open_vault() {
+        let store = Store::new(vec![], true, false);
+        open(
+            &store,
+            "A",
+            vec![key("a", "Broken", ED_ENC, Some("nope"), &[])],
+        )
+        .unwrap();
+        open(&store, "B", vec![key("b", "Deploy", ED, None, &[])]).unwrap();
+        let names = || -> Vec<_> { store.unusable().into_iter().map(|k| k.name).collect() };
+        assert_eq!(names(), ["Broken"]);
+        store.forget_keys_of("A");
+        assert!(names().is_empty());
+    }
+
+    #[test]
+    fn a_vault_locking_takes_the_servers_allowed_meanwhile() {
+        let store = Store::new(vec![], true, false);
+        open(&store, "A", vec![key("a", "Old", ECDSA, None, &[])]).unwrap();
+        open(&store, "B", vec![key("b", "Deploy", ED, None, &[])]).unwrap();
+        store.state().allowed_servers.insert(b"bastion".to_vec());
+        store.forget_keys_of("A");
+        assert!(store.state().allowed_servers.is_empty());
+    }
+
+    #[test]
+    fn another_vault_locking_takes_only_its_own_keys() {
+        let store = Store::new(vec![], true, false);
+        let deploy = || vec![key("b", "Deploy", ED, None, &[])];
+        open(&store, "A", vec![key("a", "Old", ECDSA, None, &[])]).unwrap();
+        open(&store, "B", deploy()).unwrap();
+        assert_eq!(store.cached(), 2);
+
+        let seq = store.claim("B");
+        let in_flight = store.prepare(deploy());
+        store.forget_keys_of("A");
+        assert_eq!(store.cached(), 0);
+        assert_eq!(open_ids(&store), ["B"]);
+        // B's save that was on its way still lands.
+        assert!(store.apply(seq, "B", "B vault", in_flight, false).is_some());
+
+        store.forget_keys_of("B");
+        assert!(open_ids(&store).is_empty());
+        assert_eq!(store.cached(), 0);
+        // What each offers while locked stays.
+        assert_eq!(store.state().lists.len(), 2);
+    }
+
+    #[test]
+    fn a_vault_that_locks_while_its_keys_are_on_their_way_never_serves_them() {
+        let store = Store::new(vec![], true, false);
+        open(&store, "B", vec![key("b", "Deploy", ED, None, &[])]).unwrap();
+        let seq = store.claim("A");
+        let prepared = store.prepare(vec![key("a", "Old", ECDSA, None, &[])]);
+        store.forget_keys_of("A");
+        // Read as unlocked just before it locked.
+        assert!(store.apply(seq, "A", "A vault", prepared, false).is_none());
+        assert_eq!(store.cached(), 0);
+        assert_eq!(open_ids(&store), ["B"]);
+        // Opened again, it serves them.
+        open(&store, "A", vec![key("a", "Old", ECDSA, None, &[])]).unwrap();
+        assert_eq!(open_ids(&store), ["A", "B"]);
+    }
+
+    #[test]
     fn a_key_in_two_vaults_is_listed_once_and_the_open_one_signs() {
         let store = Store::new(vec![list_of("A", &[("Copy", blob(ED))])], true, false);
         open(&store, "B", vec![key("b1", "Deploy", ED, None, &[])]).unwrap();
@@ -1118,6 +1310,173 @@ mod tests {
         open(&store, "A", vec![key("1", "K", ED, None, &[])]).unwrap();
         assert!(store.list(&forwarded(b"HK"), &*hooks, SHORT).is_empty());
         assert_eq!(hooks.asks().len(), 2);
+    }
+
+    /// A locked store that knows vault A holds the ED key.
+    fn locked_store() -> (Arc<Store>, Arc<TestHooks>) {
+        let lists = vec![list_of("A", &[("K", blob(ED))])];
+        (
+            Arc::new(Store::new(lists, true, false)),
+            TestHooks::locked(),
+        )
+    }
+
+    fn list_from(
+        store: &Arc<Store>,
+        hooks: &Arc<TestHooks>,
+        conn: Conn,
+    ) -> thread::JoinHandle<usize> {
+        let (store, hooks) = (store.clone(), hooks.clone());
+        thread::spawn(move || store.list(&conn, &*hooks, LONG).len())
+    }
+
+    #[test]
+    fn an_unlock_allows_the_server_on_the_unlock_screen_until_lock() {
+        let (store, hooks) = locked_store();
+        let lister = list_from(&store, &hooks, forwarded(b"HK"));
+        let ask = hooks.wait_ask();
+        assert_eq!(
+            (ask.mode, ask.server.as_deref()),
+            (Mode::Unlock, Some("bastion"))
+        );
+        store.set_shown(Some(ask.id), true);
+        // The screen may go before the keys arrive.
+        store.set_shown(None, false);
+        hooks.unlock(&store);
+        assert_eq!(lister.join().unwrap(), 1);
+        assert!(store
+            .sign(&blob(ED), b"d", 0, &forwarded(b"HK"), &*hooks, SHORT)
+            .is_some());
+        assert_eq!(hooks.asks().len(), 1);
+
+        hooks.locked.store(true, Ordering::SeqCst);
+        store.forget_keys();
+        let lister = list_from(&store, &hooks, forwarded(b"HK"));
+        hooks.wait_asks(2);
+        hooks.unlock(&store);
+        assert_eq!(hooks.wait_asks(3)[2].mode, Mode::AllowServer);
+        store.cancel_all();
+        assert_eq!(lister.join().unwrap(), 0);
+    }
+
+    #[test]
+    fn an_unlock_allows_no_server_the_unlock_screen_did_not_name() {
+        // On the screen: the user's own ssh, another server, or nothing.
+        for on_screen in [Some(local()), Some(forwarded_by(b"HK2", "build")), None] {
+            let (store, hooks) = locked_store();
+            let lister = list_from(&store, &hooks, forwarded(b"HK"));
+            hooks.wait_ask();
+            let other = on_screen.map(|conn| {
+                let waiter = {
+                    let (store, hooks) = (store.clone(), hooks.clone());
+                    thread::spawn(move || store.sign(&blob(ED), b"d", 0, &conn, &*hooks, LONG))
+                };
+                store.set_shown(Some(hooks.wait_asks(2)[1].id.clone()), true);
+                waiter
+            });
+            let asked = hooks.asks().len();
+            hooks.unlock(&store);
+            if let Some(waiter) = other {
+                assert!(waiter.join().unwrap().is_some());
+            }
+            let asks = hooks.wait_asks(asked + 1);
+            let last = asks.last().unwrap();
+            assert_eq!(
+                (last.mode, last.server.as_deref()),
+                (Mode::AllowServer, Some("bastion"))
+            );
+            store.answer(&last.id, true);
+            assert_eq!(lister.join().unwrap(), 1);
+        }
+    }
+
+    #[test]
+    fn a_server_named_only_after_the_unlock_or_no_longer_is_not_allowed() {
+        for shown_late in [true, false] {
+            let (store, hooks) = locked_store();
+            let lister = list_from(&store, &hooks, forwarded(b"HK"));
+            let ask = hooks.wait_ask();
+            if shown_late {
+                store.set_shown(Some(ask.id), false);
+            } else {
+                store.set_shown(Some(ask.id), true);
+                store.set_shown(None, true);
+            }
+            hooks.unlock(&store);
+            assert_eq!(hooks.wait_asks(2)[1].mode, Mode::AllowServer);
+            store.cancel_all();
+            assert_eq!(lister.join().unwrap(), 0);
+        }
+    }
+
+    /// The agent around `store`, as the window's commands and AutoFill reach it.
+    fn agent(store: &Arc<Store>, hooks: &Arc<TestHooks>) -> crate::ssh_agent::Agent {
+        crate::ssh_agent::Agent {
+            root: PathBuf::new(),
+            home: None,
+            store: store.clone(),
+            hooks: hooks.clone(),
+            state: Mutex::default(),
+        }
+    }
+
+    #[test]
+    fn the_window_names_a_server_only_while_the_vault_is_locked() {
+        for open_already in [false, true] {
+            let (store, hooks) = locked_store();
+            let lister = list_from(&store, &hooks, forwarded(b"HK"));
+            let ask = hooks.wait_ask();
+            hooks.locked.store(!open_already, Ordering::SeqCst);
+            agent(&store, &hooks).shown(Some(ask.id));
+            hooks.unlock(&store);
+            if open_already {
+                assert_eq!(hooks.wait_asks(2)[1].mode, Mode::AllowServer);
+                store.cancel_all();
+            }
+            assert_eq!(lister.join().unwrap(), usize::from(!open_already));
+        }
+    }
+
+    #[test]
+    fn an_unlock_by_autofill_allows_no_server() {
+        let (store, hooks) = locked_store();
+        let agent = agent(&store, &hooks);
+        let lister = list_from(&store, &hooks, forwarded(b"HK"));
+        agent.shown(Some(hooks.wait_ask().id));
+        // The vault is open by the time the agent hears.
+        hooks.locked.store(false, Ordering::SeqCst);
+        agent.unlocked_elsewhere();
+        hooks.unlock(&store);
+        assert_eq!(hooks.wait_asks(2)[1].mode, Mode::AllowServer);
+        store.cancel_all();
+        assert_eq!(lister.join().unwrap(), 0);
+    }
+
+    #[test]
+    fn an_unlock_covers_every_request_of_the_server_it_named() {
+        // One for a key in each of six vaults, so each has an ask of its own, woken in any order.
+        let lists = (0..6u8)
+            .map(|i| list_of(&format!("V{i}"), &[("K", vec![i; 8])]))
+            .collect();
+        let store = Arc::new(Store::new(lists, true, false));
+        let hooks = TestHooks::locked();
+        let waiters: Vec<_> = (0..6u8)
+            .map(|i| {
+                let (store, hooks) = (store.clone(), hooks.clone());
+                thread::spawn(move || {
+                    store.sign(&[i; 8], b"d", 0, &forwarded(b"HK"), &*hooks, LONG)
+                })
+            })
+            .collect();
+        let asks = hooks.wait_asks(6);
+        store.set_shown(Some(asks[5].id.clone()), true);
+        hooks.unlock(&store);
+        let asks = hooks.wait_asks(12);
+        assert!(asks[6..].iter().all(|a| a.mode == Mode::Switch), "{asks:?}");
+        store.cancel_all();
+        for w in waiters {
+            assert!(w.join().unwrap().is_none());
+        }
     }
 
     #[test]
@@ -1318,7 +1677,7 @@ mod tests {
             let (store, hooks) = (store.clone(), hooks.clone());
             thread::spawn(move || store.sign(&blob(ED), b"d", 0, &local(), &*hooks, LONG))
         };
-        hooks.wait_ask();
+        store.set_shown(Some(hooks.wait_ask().id), true);
         let second = {
             let (store, hooks) = (store.clone(), hooks.clone());
             thread::spawn(move || store.sign(&blob(ED), b"d", 0, &local(), &*hooks, SHORT))
@@ -1331,6 +1690,27 @@ mod tests {
         assert!(second.join().unwrap().is_none(), "it needed its own yes");
         let asks = hooks.asks();
         assert_eq!(asks.last().map(|a| a.mode), Some(Mode::Confirm));
+    }
+
+    #[test]
+    fn under_ask_each_use_an_unlock_approves_no_request_the_screen_did_not_show() {
+        let lists = vec![list_of("A", &[("K", blob(ED))])];
+        let store = Arc::new(Store::new(lists, true, true));
+        let hooks = TestHooks::locked();
+        let sign = |conn: Conn| {
+            let (store, hooks) = (store.clone(), hooks.clone());
+            thread::spawn(move || store.sign(&blob(ED), b"d", 0, &conn, &*hooks, LONG))
+        };
+        let shown = sign(forwarded(b"HK"));
+        store.set_shown(Some(hooks.wait_ask().id), true);
+        let hidden = sign(local());
+        hooks.wait_asks(2);
+        hooks.unlock(&store);
+        assert!(shown.join().unwrap().is_some());
+        let card = hooks.wait_asks(3)[2].clone();
+        assert_eq!((card.mode, card.server), (Mode::Confirm, None));
+        store.answer(&card.id, true);
+        assert!(hidden.join().unwrap().is_some());
     }
 
     #[test]

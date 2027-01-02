@@ -1,8 +1,8 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { ArrowLeft, Loader2, LockIcon, Tag } from "lucide-react";
+import { ArrowLeft, Loader2, Tag } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-	checkBackupPassword,
+	checkBackupKey,
 	commitRestore,
 	fileSource,
 	type PickedBackup,
@@ -11,29 +11,30 @@ import {
 	readPickedBackup,
 } from "../../../backup/restore";
 import { usePlatform } from "../../../context/PlatformContext";
+import { useSecondFactorMessage } from "../../../hooks/useSecondFactorMessage";
 import { useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
 import { CryptoErrorText } from "../../components/CryptoErrorText";
 import { DoneMark } from "../../components/GlyphHeader";
 import { Button } from "../../components/ui/button";
-import { PasswordField } from "../../components/ui/password-field";
 import { TextField } from "../../components/ui/text-field";
+import { useVaultKey, VaultKeyFields } from "../../components/VaultKeyFields";
 import { useSetupFinished } from "../../hooks/useSetupFinished";
 
 /**
- * Restore a .bramble backup: validate the VLT1 blob and verify the backup's master password
- * (non-destructively). If no vault exists yet, it fills the first vault and unlocks it. If a vault
- * already exists, it is added as a NEW vault (never overwriting an existing one) and left locked to
- * open from the picker. A panel of the setup screen's "Restore or import" tab, whose list the file
- * was picked from. See docs/cloud-storage-backups.md and docs/multiple-vaults.md (Restore
- * destination).
+ * Restore a .bramble backup: validate the VLT1 blob and check what opens it (its master password,
+ * with any second factor, or its emergency code) without changing anything. If no vault exists yet,
+ * it fills the first vault and unlocks it. If a vault already exists, it is added as a NEW vault
+ * (never overwriting an existing one) and left locked to open from the picker. A panel of the setup
+ * screen's "Restore or import", whose list the file was picked from. See
+ * docs/cloud-storage-backups.md and docs/multiple-vaults.md (Restore destination).
  */
 export function RestoreShell({
 	file,
 	onBack,
 	onRestored,
 }: {
-	/** The .bramble picked from the tab's list, read at once. */
+	/** The .bramble picked from that screen's list, read at once. */
 	file: File;
 	/** Back to that list, for another file. */
 	onBack: () => void;
@@ -41,7 +42,8 @@ export function RestoreShell({
 	 * distinguishes a new locked vault (vaults already existed) from the first vault unlocked in place. */
 	onRestored: (result: { addedNew: boolean }) => void;
 }) {
-	const { unlock } = useVault();
+	const { unlock, unlockWithRecoveryCode } = useVault();
+	const secondFactorMessage = useSecondFactorMessage();
 	const { createRecord } = useVaultRegistry();
 	const { shell, crypto, storage, files } = usePlatform();
 	const { t } = useLingui();
@@ -61,7 +63,7 @@ export function RestoreShell({
 		};
 	}, [storage]);
 	const [picked, setPicked] = useState<(PickedBackup & { name: string }) | null>(null);
-	const [password, setPassword] = useState("");
+	const backupKey = useVaultKey(picked?.asks ?? null);
 	// Optional name for the restored vault when it's added as a new one (vaults already exist).
 	const [label, setLabel] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -78,8 +80,8 @@ export function RestoreShell({
 		switch (reason) {
 			case "damaged":
 				return t`This backup can't be read. It may be damaged, or not a Bramble backup.`;
-			case "no-password":
-				return t`This backup has no master password, so it can't be restored here.`;
+			case "no-way-in":
+				return t`This backup has no master password or emergency code, so it can't be opened here.`;
 			default:
 				return t`That doesn't look like a Bramble backup (.bramble) file.`;
 		}
@@ -97,7 +99,6 @@ export function RestoreShell({
 				return;
 			}
 			setPicked({ ...read.picked, name: file.name });
-			setPassword("");
 		} catch (e) {
 			setError(e instanceof Error ? e.message : t`Couldn't read this file.`);
 		} finally {
@@ -114,21 +115,25 @@ export function RestoreShell({
 	}, [file]);
 
 	const restore = async () => {
-		if (!picked || !password) return;
+		const key = picked && backupKey.take();
+		if (!key) return;
 		setBusy(true);
-		setError(null);
 		try {
-			// Verify the backup's password BEFORE replacing anything, so a typo can't
-			// destroy the vault currently on this device.
-			const checked = await checkBackupPassword(crypto, picked, password);
+			// Open the backup BEFORE replacing anything, so a typo can't destroy the vault currently
+			// on this device.
+			const checked = await checkBackupKey(crypto, picked, key);
 			if (!checked) {
-				setError(t`Incorrect master password for this backup.`);
+				backupKey.refuse(
+					"emergencyCode" in key
+						? t`Incorrect emergency code`
+						: t`Incorrect master password for this backup.`,
+				);
 				return;
 			}
 			// A vault already exists: NEVER overwrite it. The backup becomes a brand-new vault, so a
 			// stray restore can't cost the user the vault on this device; it has no sync identity
 			// yet, so nothing needs resetting, and it is left locked to open from the picker with
-			// the backup's password. With no vault here it fills the first one and is unlocked in
+			// what opened the backup. With no vault here it fills the first one and is unlocked in
 			// place. See docs/multiple-vaults.md (Restore destination).
 			//
 			// Every write NAMES the new id. An id-less write used to mint the record itself, and
@@ -138,16 +143,19 @@ export function RestoreShell({
 					hasVault,
 					createRecord,
 					writeVaultBlob: (bytes, id) => storage.writeVaultBlob(bytes, id),
+					meta: storage,
 					files,
 					resetSyncState: async () => {
 						await shell.resetSyncState?.();
 					},
 					// Named: createRecord only just selected it via React state, so the `unlock` in hand
 					// still closes over no active id and would record null for the crypto layer.
-					unlock: (pw, id) => unlock(pw, id),
+					unlock: (id) =>
+						"emergencyCode" in key
+							? unlockWithRecoveryCode(key.emergencyCode, id)
+							: unlock(key.password, id, checked.held),
 				},
 				picked,
-				password,
 				label,
 			);
 			const notCarried = checked.notCarried ?? 0;
@@ -163,7 +171,7 @@ export function RestoreShell({
 			}
 		} catch (e) {
 			// Kept raw: CryptoErrorText renders it, so an internal code or raw crypto text never shows.
-			setError(e instanceof Error ? e.message : t`Couldn't restore this backup.`);
+			backupKey.takeError(secondFactorMessage(e), t`Couldn't restore this backup.`);
 		} finally {
 			setBusy(false);
 		}
@@ -275,7 +283,6 @@ export function RestoreShell({
 							<p className="text-xs text-muted-foreground">
 								<Trans>
 									Restore <span className="text-foreground">{picked.name}</span> as a new vault.
-									Enter its master password.
 								</Trans>
 							</p>
 							<TextField
@@ -291,19 +298,16 @@ export function RestoreShell({
 						<p className="text-xs text-muted-foreground">
 							<Trans>
 								Open <span className="text-foreground">{picked.name}</span> as the vault on this
-								device. Enter its master password.
+								device.
 							</Trans>
 						</p>
 					)}
-					<PasswordField
-						label={t`Backup's master password`}
-						startAdornment={<LockIcon className="w-4 h-4" />}
-						value={password}
-						autoFocus
-						onChange={(e) => setPassword(e.target.value)}
-						error={error ? <CryptoErrorText message={error} /> : undefined}
+					<VaultKeyFields
+						input={backupKey}
+						passwordLabel={t`Backup's master password`}
+						busy={busy}
 					/>
-					<div className="pt-1 flex items-center justify-between gap-3">
+					<div className="pt-1 flex flex-wrap items-center justify-between gap-3">
 						<Button
 							variant="text"
 							size="none"
@@ -319,7 +323,7 @@ export function RestoreShell({
 							variant="primary"
 							size="none"
 							className="px-4 py-2 text-sm font-semibold"
-							disabled={busy || !password}
+							disabled={busy || !backupKey.secret}
 						>
 							{busy ? (
 								<>

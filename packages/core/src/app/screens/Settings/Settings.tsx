@@ -8,6 +8,7 @@ import { AliasSection } from "./components/AliasSection";
 import { AppearanceSection } from "./components/AppearanceSection";
 import { AttachmentsSection } from "./components/AttachmentsSection";
 import { BackupSection } from "./components/BackupSection";
+import { BackupTwoFactorSection } from "./components/BackupTwoFactorSection";
 import { DataSection } from "./components/DataSection";
 import { DeleteVaultSection } from "./components/DeleteVaultSection";
 import { GeneralSection } from "./components/GeneralSection";
@@ -52,7 +53,9 @@ export function Settings() {
 	];
 
 	return (
-		<main className="max-w-5xl mx-auto px-4 pt-1 pb-8">
+		<main
+			className={cn("max-w-5xl mx-auto px-4 pt-1 pb-8", page && "flex min-h-full flex-col pb-4")}
+		>
 			{/* A Sync page is a step in: the header names it, and back returns to the list. */}
 			<div className={cn("relative", page && "hidden")}>
 				<nav
@@ -82,7 +85,8 @@ export function Settings() {
 				<ScrollEdgeFades strip={tabStrip} />
 			</div>
 
-			<div>
+			{/* A Sync page can be one message, centred in the room there is. */}
+			<div className={cn(page && "flex flex-1 flex-col")}>
 				{tab === "general" && (
 					<>
 						<GeneralSection />
@@ -104,6 +108,8 @@ export function Settings() {
 				)}
 				{tab === "backups" && (
 					<>
+						{/* Renders itself away until it's released. */}
+						<BackupTwoFactorSection />
 						<DataSection />
 						{canCloudBackup && <BackupSection />}
 					</>

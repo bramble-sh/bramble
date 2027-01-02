@@ -48,10 +48,19 @@ scrub = ["dep:crc32fast", "dep:lopdf"]
 # with --no-default-features so it carries none of the vault crypto. lopdf's wasm_js picks
 # getrandom 0.4's browser backend.
 scrub-wasm = ["scrub", "dep:wasm-bindgen", "dep:js-sys", "getrandom/wasm_js", "lopdf/wasm_js"]
+# One-time codes (src/totp.rs): the AutoFill extensions and Android through `ffi`, and the desktop.
+totp = ["dep:sha1"]
+# Which logins fit a site (src/host_match.rs): the AutoFill extensions and Android through `ffi`, and
+# the desktop. Not the extension's wasm, which has tldts for the same list.
+host-match = ["dep:psl"]
+# Reading a vault file (src/vault_file.rs). Android alone opens one outside the webview.
+vault-file = []
+# Sharing a list between open vaults (src/vault_rows.rs): Android and the desktop.
+vault-rows = []
 # Native FFI binding layer: uniffi -> Swift + Kotlin for the iOS autofill credential
 # provider and Lockdown-Mode-safe (JIT-free) main-app crypto. Inherits snow/k256 from
 # `native` so sync handshake + nostr run natively on device (no WASM under Lockdown Mode).
-ffi = ["native", "dep:uniffi", "dep:serde_json"]
+ffi = ["native", "totp", "host-match", "dep:uniffi", "dep:serde_json"]
 # Native WebRTC data channel, for webviews with no RTCPeerConnection: iOS WKWebView on the
 # capacitor:// scheme, and WebKitGTK on Linux (built without WebRTC by every major distro).
 # The P2P sync transport runs on the pure-Rust `webrtc` crate behind a JS shim. Excluded
@@ -69,9 +78,16 @@ aes-gcm = "0.11"
 hmac = "0.13"
 hkdf = "0.13"
 sha2 = "0.11"
+# The Public Suffix List (`host-match`). Update it together with tldts, or a phone and the extension
+# can disagree about what one site is.
+psl = { version = "2.1", optional = true }
+# TOTP's usual hash (`totp`).
+sha1 = { version = "0.11.0", optional = true }
 zeroize = { version = "1.9", features = ["derive"] }
 getrandom = "0.4"
 base64 = "0.23"
+# NFC for the two-factor slot's password, so every app normalizes with the same tables.
+unicode-normalization = { version = "0.1.26", default-features = false }
 serde = { version = "1", features = ["derive"] }
 
 # --- WASM binding layer (optional) ---
@@ -138,6 +154,9 @@ libcrux-ml-kem = { version = "=0.0.13", default-features = false, features = ["m
 # Host-only: build.rs parses packages/core/src/flags.json to generate feature-flag constants; not
 # shipped in the binary.
 [build-dependencies]
+serde_json = "1"
+
+[dev-dependencies]
 serde_json = "1"
 
 [profile.release]

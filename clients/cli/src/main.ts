@@ -25,6 +25,8 @@ interface Request {
 	vault?: string | null;
 	/** `--master-password`, from the flag, standard input or the environment. */
 	password?: string | null;
+	/** `--key-file`, or `BRAMBLE_KEY_FILE`: the key file of the vault or backup this opens. */
+	keyFile?: string;
 	/** The terminal's language ("de-DE"), from its environment; empty for English. */
 	locale?: string;
 	/** The `max-unlock` the open vault is under, in seconds, whatever the setting says now. */
@@ -92,6 +94,7 @@ async function handle(requestJson: string): Promise<string> {
 			// Null and absent both mean "not given".
 			vault: request.vault ?? undefined,
 			password: request.password ?? undefined,
+			keyFile: request.keyFile,
 			maxUnlock: request.maxUnlock,
 			changedElsewhere: () => invoke<boolean>("storage_changed_elsewhere"),
 			where,

@@ -94,8 +94,9 @@ These count as failures even if the feature otherwise works:
 
 ### The banner
 
-**Decided by the user:** a highlighted card above the tabs on today's setup screen, rather than
-replacing the tabs or nesting the option inside "Join a device".
+**Decided by the user:** a highlighted card above the choices on the setup screen, rather than
+replacing them or nesting the option inside "Join a device". (They were tabs until 2026-12-29; the
+card shows on the first screen only, not over a form.)
 
 - In the extension: "Using Bramble desktop? Link it instead of making a new vault", with a
   **Link** button.
@@ -138,7 +139,10 @@ applies to first run and to Settings > Desktop app.
 - no entries, counting trash and quarantined entries (quarantined entries are kept forever);
 - no files;
 - no other device in its sync roster;
-- no synced settings the user set, such as an email alias provider and its API key.
+- no synced settings the user set: an email alias provider and its API key, a mailbox account
+  number, or a mailbox server of their own;
+- no backup targets, whose sign-ins live nowhere else. The desktop leaves its own out when it says
+  whether its vault is empty: that vault stays whatever the browser does, and its targets with it.
 
 Unlock methods and recovery codes don't count, because on an empty vault they protect nothing.
 A vault with zero entries but a phone in its roster is not empty, so it lands in the "not empty"
@@ -190,7 +194,10 @@ mine unless marked otherwise.
 - **It stays listed where hiding it could lose something by accident** (the user's rule, 2026-11-06:
   a failed copy, damaged entries, an unfinished link): files that did not copy, entries it could not
   decrypt, tags past the 32 an entry can carry, an alias provider or backup target that failed to
-  store, a save into it during the copy, or a pairing that did not finish. The dialog says why.
+  store, a save into it during the copy, or a pairing that did not finish. The dialog says why. A
+  mailbox account or a mailbox server the desktop's vault doesn't have keeps it listed too: the mailbox
+  isn't brought over, since turning it on is for every device in the desktop's group to share, and a
+  hidden vault's account number could no longer be looked up.
 - **The screen says up front that this browser will now unlock with the desktop's master
   password.**
 - **If the old vault also syncs with other devices,** one warning line names them and says only
@@ -421,8 +428,9 @@ same way.
 
 ### Constraints from the code
 
-- **The desktop keeps one vault unlocked** (`vault_crypto`), and its open vault is meta
-  `active-vault` (`pairing::open_vault_id`). Its per-vault lists and the admission gate (connect,
+- **The desktop keeps one vault unlocked** (`vault_crypto`), and its open vault is the one its window
+  last said it shows (`pairing::open_vault_id`). That is recorded as meta `active-vault` too, but
+  the file is read only until the window has said so: any program can write it. Its per-vault lists and the admission gate (connect,
   every frame, every push, closing on `vault_opened`) are the enforcement point.
 - **The desktop has one sync identity for every vault** (`clients/desktop/src/sync/keys.ts`: "both
   keypairs are shared by all of them"). The extension cannot tell desk-a from desk-b by it, only
@@ -462,6 +470,9 @@ stays in it and says so.
 - **The desktop's invite.** It is prepared before the link window opens. If that fails, the window
   does not open: the password dialog shows the error, and Continue tries again. Today a failed
   invite still opens the window, for a link without the copy; that goes.
+- **One Connect window, one link.** A link belongs to the window it came in under. If that window
+  closes first, the desktop refuses the link before any symbols show, even when another window has
+  opened since, and an answer counts only for the symbols it was given to.
 - **The copy step.** It offers no "Not now". Leaving it (closing it, going back, closing the tab)
   abandons the link: nothing is attached in the browser, and the desktop forgets that browser. The
   link in progress rides a pipe the page lends, even to a background with its own, so it lives

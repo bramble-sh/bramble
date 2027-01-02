@@ -1,0 +1,19 @@
+# Opens the sign-in page of SITE in a new Chrome tab and taps its email field. The last tab, filled in,
+# can still be on screen when Chrome comes up, so VISIT gives each page an address of its own to wait for.
+appId: com.android.chrome
+---
+- openLink:
+    link: ${SITE}/signin.html?after=${VISIT}
+    browser: true
+- extendedWaitUntil:
+    visible:
+      id: "com.android.chrome:id/url_bar"
+      text: ".*after=${VISIT}"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "email"
+    timeout: 30000
+- assertNotVisible: ${USERNAME}
+- tapOn:
+    id: "email"

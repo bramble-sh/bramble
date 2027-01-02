@@ -58,15 +58,18 @@ class PasskeyPolicyTest {
     }
 
     @Test
-    fun reservesBrambleShInAnyCase() {
-        assertTrue(PasskeyPolicy.isReservedRpId("bramble.sh"))
-        assertTrue(PasskeyPolicy.isReservedRpId("BRAMBLE.SH"))
-        assertTrue(PasskeyPolicy.isReservedRpId("bramble.sh."))
+    fun reservesTheUnlockKeysRpIdsInAnyCase() {
+        for (id in listOf("unlock.bramble.sh", "bramble.sh")) {
+            assertTrue(PasskeyPolicy.isReservedRpId(id))
+            assertTrue(PasskeyPolicy.isReservedRpId(id.uppercase()))
+            assertTrue(PasskeyPolicy.isReservedRpId("$id."))
+        }
     }
 
     @Test
-    fun leavesSubdomainsAlone() {
+    fun leavesOtherSubdomainsAlone() {
         assertFalse(PasskeyPolicy.isReservedRpId("mailbox.bramble.sh"))
+        assertFalse(PasskeyPolicy.isReservedRpId("x.unlock.bramble.sh"))
         assertFalse(PasskeyPolicy.isReservedRpId("notbramble.sh"))
         assertFalse(PasskeyPolicy.isReservedRpId("bramble.sh.evil.com"))
         assertFalse(PasskeyPolicy.isReservedRpId(""))

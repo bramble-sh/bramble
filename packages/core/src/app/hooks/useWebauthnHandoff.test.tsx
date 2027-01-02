@@ -194,3 +194,17 @@ describe("waiting until the screen can service it", () => {
 		expect(onResume).toHaveBeenCalledOnce();
 	});
 });
+
+describe("what the window is handed", () => {
+	it.each([
+		[{ webauthn: "backup-factor", factor: "key-file" }, true],
+		[{ webauthn: "backup-factor", factor: "security-key" }, true],
+		[{ webauthn: "backup-factor", factor: "this-device" }, false],
+		[{ webauthn: "backup-factor" }, false],
+	])("resumes a second factor for backups: %o", (draft, resumes) => {
+		h.draft = draft;
+		const onResume = vi.fn();
+		mount("firefox", true, onResume);
+		expect(onResume.mock.calls).toEqual(resumes ? [[draft]] : []);
+	});
+});

@@ -52,3 +52,10 @@ export function releaseEventPage(): void {
 		timer = null;
 	}
 }
+
+/** Keep the worker, or the event page, from stopping while one piece of work waits on something it
+ * would lose: a person answering, a browser window. Returns what ends it. */
+export function keepAwake(): () => void {
+	const id = setInterval(() => void api.runtime.getPlatformInfo().catch(() => {}), PING_MS);
+	return () => clearInterval(id);
+}

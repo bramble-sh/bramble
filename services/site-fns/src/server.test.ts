@@ -105,6 +105,16 @@ test("the README's badges answer as on Pages, and an unknown one is the function
 	assert.match(await unavailable.text(), /unavailable/);
 });
 
+test("a name every object has is not a platform", async () => {
+	for (const name of ["constructor", "__proto__", "toString"])
+		for (const path of ["/api/version", "/api/downloads", "/latest"]) {
+			const res = await get(`${path}/${name}`);
+			assert.equal(res.status, 404, `${path}/${name}`);
+			assert.deepEqual(await res.json(), { error: "unknown platform" });
+		}
+	assert.deepEqual(outside, []);
+});
+
 test("a malformed escape in a path names nothing: 404, not 500", async () => {
 	const res = await get("/latest/%zz");
 	assert.equal(res.status, 404);

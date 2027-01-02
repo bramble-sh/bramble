@@ -47,6 +47,11 @@ msgstr "{0, plural, other {此备份中缺少 # 个附件。较早的备份中�
 msgid "{0, plural, one {# attachment restored with it.} other {# attachments restored with it.}}"
 msgstr "{0, plural, other {已一并恢复 # 个附件。}}"
 
+#. placeholder {0}: e.left
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{0, plural, one {# backup couldn't be deleted.} other {# backups couldn't be deleted.}}"
+msgstr "{0, plural, one {有 # 个备份无法删除。} other {有 # 个备份无法删除。}}"
+
 #. placeholder {0}: leftBehind.unreadableTargets
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "{0, plural, one {# backup target couldn't be opened, so it wasn't brought over.} other {# backup targets couldn't be opened, so they weren't brought over.}}"
@@ -67,7 +72,7 @@ msgstr "{0, plural, other {有 # 台设备尚未确认。请在该设备上打�
 msgid "{0, plural, one {# entry goes into the file, with its passkeys and history.} other {# entries go into the file, with their passkeys and history.}}"
 msgstr "{0, plural, other {# 个条目将连同其通行密钥和历史记录写入文件。}}"
 
-#. placeholder {0}: results.length
+#. placeholder {0}: choices.length
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "{0, plural, one {# icon} other {# icons}}"
 msgstr "{0, plural, other {# 个图标}}"
@@ -139,6 +144,10 @@ msgstr "剩余 {0}/{1}"
 msgid "{0} used"
 msgstr "已使用 {0}"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "{add} → {join}"
+msgstr "{add} → {join}"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "{affected, plural, one {Tag # entry} other {Tag # entries}}"
 msgstr "{affected, plural, other {为 # 个条目添加标签}}"
@@ -181,6 +190,10 @@ msgid "{caller} wants to sign in to a server with <0>{keyName}</0>"
 msgstr "{caller} 想要使用 <0>{keyName}</0> 登录服务器"
 
 #: packages/core/src/app/components/SshAgentRequests.tsx
+msgid "{caller} wants to use <0>{keyName}</0> from <1>{vaultName}</1>."
+msgstr "{caller} 想要使用 <1>{vaultName}</1> 中的 <0>{keyName}</0>。"
+
+#: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "{caller} wants to use <0>{keyName}</0> from <1>{vaultName}</1>. <2>{openVault}</2> will lock."
 msgstr "{caller} 想要使用 <1>{vaultName}</1> 中的 <0>{keyName}</0>。<2>{openVault}</2> 将会锁定。"
 
@@ -210,6 +223,10 @@ msgstr "{count, plural, other {# 台设备}}"
 msgid "{count, plural, one {# item} other {# items}}"
 msgstr "{count, plural, other {# 个条目}}"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {# older backup here still opens with your master password only.} other {# older backups here still open with your master password only.}}"
+msgstr "{count, plural, one {此处仍有 # 个较早的备份只需您的主密码即可打开。} other {此处仍有 # 个较早的备份只需您的主密码即可打开。}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, other {已选择 # 个}}"
@@ -222,6 +239,14 @@ msgstr "{count, plural, other {此设备上有 # 个保险库}}"
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
 msgstr "{count, plural, other {将 # 个条目复制到}}"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {Delete # backup} other {Delete # backups}}"
+msgstr "{count, plural, one {删除 # 个备份} other {删除 # 个备份}}"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "{count, plural, one {Delete it} other {Delete them}}"
+msgstr "{count, plural, one {删除} other {删除}}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "{count, plural, one {Move # entry to} other {Move # entries to}}"
@@ -264,6 +289,7 @@ msgid "{held, plural, one {# entry looks like one the desktop's vault already ha
 msgstr "{held, plural, other {# 个条目看起来与桌面应用的保险库中已有的条目相同，因此未复制。}}"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
+#: packages/core/src/app/entry-modes/icon.tsx
 msgid "{hidden} more"
 msgstr "另有 {hidden} 个"
 
@@ -280,6 +306,10 @@ msgstr "{hiddenCount, plural, other {# 个被当前筛选条件隐藏}}"
 #: packages/core/src/app/bulk-actions/export.tsx
 msgid "{hiddenCount, plural, one {# of them is hidden by the current filter.} other {# of them are hidden by the current filter.}}"
 msgstr "{hiddenCount, plural, other {其中 # 个被当前筛选条件隐藏。}}"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{hostLabel} and its subdomains"
+msgstr "{hostLabel} 及其子域名"
 
 #: packages/core/src/app/OptionsApp.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -483,8 +513,12 @@ msgid "A device is trying to sync with this one."
 msgstr "一台设备正在尝试与此设备同步。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "A device used your pairing code. Approve only if it shows these exact symbols."
-msgstr "一台设备使用了您的配对码。仅当它显示完全相同的符号时才批准。"
+#~ msgid "A device used your pairing code. Approve only if it shows these exact symbols."
+#~ msgstr "一台设备使用了您的配对码。仅当它显示完全相同的符号时才批准。"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "A file you save, or a code you write down"
+msgstr "一个由您保存的文件，或一个由您写下的代码"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "A new address needs its credentials entered again."
@@ -502,6 +536,7 @@ msgstr "“{name}”上的通行密钥已损坏，因此无法导出。请将其
 msgid "A security code is 3 or 4 digits."
 msgstr "安全码为 3 或 4 位数字。"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "A security key needs two taps."
 msgstr "安全密钥需要轻触两次。"
@@ -521,6 +556,10 @@ msgstr "输入框中会出现一个小的 Bramble 标记。点击它即可查看
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
 msgstr "令牌至少包含 16 个字母、数字、短横线或下划线"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "A two-factor unlock method that no longer opened this vault was removed."
+msgstr "一种已无法打开此保险库的双因素解锁方式已被移除。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A wrong code was entered on another device."
@@ -582,6 +621,7 @@ msgstr "添加 2FA 验证码"
 msgid "Add a backup target"
 msgstr "添加备份目标"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultHome/EmptyVault.tsx
 msgid "Add a device"
@@ -596,12 +636,20 @@ msgid "Add a key outside Bramble Desktop before you can turn off the master pass
 msgstr "请先在 Bramble 桌面应用之外添加一把密钥，然后才能关闭主密码。"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Add a key under Tap to unlock before you can turn off the master password."
-msgstr "请先在“轻点解锁”下添加一把密钥，然后才能关闭主密码。"
+msgid "Add a key under Additional unlock methods before you can turn off the master password."
+msgstr "请先在“附加解锁方式”下添加一把密钥，然后才能关闭主密码。"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#~ msgid "Add a key under Tap to unlock before you can turn off the master password."
+#~ msgstr "请先在“轻点解锁”下添加一把密钥，然后才能关闭主密码。"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Add a new login"
 msgstr "添加新登录信息"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Add a second factor"
+msgstr "添加第二因素"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Add a security key"
@@ -613,6 +661,9 @@ msgid "Add a tag"
 msgstr "添加标签"
 
 #: packages/core/src/app/components/VaultSwitcher.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Add a vault"
 msgstr "添加保险库"
@@ -634,6 +685,10 @@ msgstr "添加账号以启用邮箱中转"
 msgid "Add an encrypted .bramble backup or export to this vault. Does not replace on conflict."
 msgstr "将加密的 .bramble 备份或导出文件添加到此保险库。发生冲突时不会替换。"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Add another"
+msgstr "再添加一个"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Add another target"
 msgstr "添加其他目标"
@@ -651,6 +706,7 @@ msgid "Add it for me"
 msgstr "帮我添加"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Add key"
 msgstr "添加密钥"
 
@@ -700,6 +756,7 @@ msgid "Add your first item"
 msgstr "添加第一个条目"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added {added}"
 msgstr "添加于 {added}"
 
@@ -733,6 +790,10 @@ msgstr "添加设备需要主密码"
 msgid "Adding…"
 msgstr "正在添加…"
 
+#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
+msgid "Additional unlock methods"
+msgstr "附加解锁方式"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "address"
 msgstr "地址"
@@ -752,6 +813,10 @@ msgstr "Addy 需要先设置域名才能创建别名。"
 #: packages/core/src/app/components/ui/advanced-disclosure.tsx
 msgid "Advanced"
 msgstr "高级"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Advanced options"
+#~ msgstr "高级选项"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Aeroplane"
@@ -822,6 +887,10 @@ msgstr "允许使用设备密码作为备选"
 msgid "Allow this use of {keyName}?"
 msgstr "允许此次使用 {keyName}？"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Almost linked"
+msgstr "即将完成关联"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already have an account number?"
 msgstr "已有账号？"
@@ -829,6 +898,10 @@ msgstr "已有账号？"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Already using it on your other devices?"
 msgstr "已在其他设备上使用？"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Also stop using a server its owner runs:"
+msgstr "同时停止使用该设备所有者运行的服务器："
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "An account number is 25 digits"
@@ -854,6 +927,10 @@ msgstr "以 JSON 格式返回您自己的 ICE 服务器的端点。默认使用�
 msgid "An entry these attachments go on was deleted on another device, so nothing was imported. Choose the file again."
 msgstr "这些附件所属的条目已在另一台设备上被删除，因此未导入任何内容。请重新选择文件。"
 
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "An older version of Bramble had added a way to unlock without your second factor. It was removed."
+msgstr "旧版 Bramble 曾添加过一种无需第二因素即可解锁的方式。该方式已被移除。"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Anchor"
 msgstr "锚"
@@ -869,6 +946,10 @@ msgstr "另一条登录信息使用了此密码"
 #: packages/core/src/app/save-dialog-copy.tsx
 msgid "Another save dialog was already open. Try again."
 msgstr "另一个保存对话框已打开。请重试。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Anywhere on the site"
+msgstr "网站的任意位置"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
@@ -956,8 +1037,8 @@ msgid "Ask to save a sign-in that Bramble doesn't have yet."
 msgstr "询问是否保存 Bramble 中尚未有的登录信息。"
 
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
-msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
-msgstr "请求 macOS 在截屏和屏幕共享中排除 Bramble。许多应用会忽略此请求。"
+#~ msgid "Asks macOS to keep Bramble out of screenshots and screen sharing. Many apps ignore it."
+#~ msgstr "请求 macOS 在截屏和屏幕共享中排除 Bramble。许多应用会忽略此请求。"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "At most every 15 minutes"
@@ -1044,7 +1125,11 @@ msgstr "自动填充建议"
 msgid "Avoid look-alike characters (0 O l 1)"
 msgstr "避免外观相似的字符（0 O l 1）"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+#: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Back"
 msgstr "返回"
 
@@ -1081,6 +1166,7 @@ msgstr "在您解锁此保险库时备份"
 msgid "Backup folder (optional)"
 msgstr "备份文件夹（可选）"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Backup's master password"
 msgstr "备份的主密码"
@@ -1101,6 +1187,10 @@ msgstr "球"
 msgid "Banana"
 msgstr "香蕉"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Base domain"
+msgstr "基础域名"
+
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Bell"
 msgstr "铃铛"
@@ -1114,7 +1204,6 @@ msgid "Bicycle"
 msgstr "自行车"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Biometric unlock"
 msgstr "生物识别解锁"
 
@@ -1244,6 +1333,10 @@ msgstr "已泄露"
 msgid "Bring your logins, cards and notes over from another manager"
 msgstr "从其他密码管理器迁移您的登录信息、卡片和笔记"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "browser extension only"
+msgstr "仅限浏览器扩展"
+
 #: packages/core/src/app/screens/Settings/sync/sync-pages.tsx
 msgid "Browsers"
 msgstr "浏览器"
@@ -1276,6 +1369,14 @@ msgstr "仙人掌"
 msgid "Cake"
 msgstr "蛋糕"
 
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
+msgid "Can't confirm? Remove this device from another one instead."
+msgstr "无法确认？请改为在另一台设备上移除此设备。"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Can't find {addVault}?"
+msgstr "找不到“{addVault}”？"
+
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Can't reach Bramble right now."
 msgstr "目前无法连接到 Bramble。"
@@ -1287,6 +1388,10 @@ msgstr "无法连接到邮箱中转；即将重试"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Can't save this code"
 msgstr "无法保存此代码"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Can't scan it?"
+msgstr "无法扫描？"
 
 #: packages/core/src/app/entry-modes/unknown.tsx
 msgid "Can't show this entry"
@@ -1300,6 +1405,7 @@ msgstr "无法使用 {0}：{1}"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/components/SshAgentRequests.tsx
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
@@ -1308,7 +1414,9 @@ msgstr "无法使用 {0}：{1}"
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
@@ -1317,6 +1425,7 @@ msgstr "无法使用 {0}：{1}"
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -1426,6 +1535,10 @@ msgstr "请确认这些与您的桌面应用一致"
 msgid "Check this matches"
 msgstr "请确认此项一致"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Check your key file"
+msgstr "检查密钥文件"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Checked for breaches {when}"
 msgstr "{when}已检查泄露情况"
@@ -1438,6 +1551,7 @@ msgstr "刚刚已检查泄露情况"
 msgid "Checking for breaches…"
 msgstr "正在检查泄露情况…"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checking…"
 msgstr "正在检查…"
@@ -1484,13 +1598,29 @@ msgstr "选择要解锁的保险库"
 msgid "Choose another file"
 msgstr "选择其他文件"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose key file"
+msgstr "选择密钥文件"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose the file instead"
+msgstr "改为选择文件"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Choose the vault these items should go into"
 msgstr "选择这些条目要放入的保险库"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Choose the vault's name at the top."
+msgstr "点击顶部的保险库名称。"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Choose where to store encrypted backups."
 msgstr "选择加密备份的存储位置。"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Choose your key file."
+msgstr "请选择您的密钥文件。"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Choose..."
@@ -1519,7 +1649,6 @@ msgstr "时钟"
 #: packages/core/src/app/components/ui/modal.tsx
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Close"
 msgstr "关闭"
 
@@ -1590,6 +1719,11 @@ msgstr "公司"
 msgid "Compare versions"
 msgstr "比较版本"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgctxt "kind of device"
+msgid "Computer"
+msgstr "电脑"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -1597,6 +1731,7 @@ msgid "Confirm"
 msgstr "确认"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Confirm here and approve in the desktop app, only if both show the same symbols."
 msgstr "仅当两边显示相同的符号时，才在此确认并在桌面应用中批准。"
 
@@ -1619,6 +1754,7 @@ msgid "Confirm master password"
 msgstr "确认主密码"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Confirm new password"
 msgstr "确认新密码"
 
@@ -1655,8 +1791,12 @@ msgid "Confirm your new password"
 msgstr "确认新密码"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
-msgid "Confirmed. Sign in again on {rp}."
-msgstr "已确认。请在 {rp} 上重新登录。"
+msgid "Confirmed"
+msgstr "已确认"
+
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+#~ msgid "Confirmed. Sign in again on {rp}."
+#~ msgstr "已确认。请在 {rp} 上重新登录。"
 
 #: packages/core/src/app/components/ReauthField.tsx
 msgid "Confirming with your key continues in a window."
@@ -1701,6 +1841,7 @@ msgstr "已连接。已使用 {0}/{1} 个别名。"
 msgid "Connecting a browser needs a master password. Turn one on in Settings → Security first."
 msgstr "连接浏览器需要主密码。请先在“设置 → 安全”中开启主密码。"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Connecting to your other device…"
 msgstr "正在连接您的另一台设备…"
@@ -1718,6 +1859,7 @@ msgstr "内容"
 msgid "contents"
 msgstr "内容"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -1739,6 +1881,7 @@ msgid "Controls which URLs this entry will offer credentials for."
 msgstr "控制此条目为哪些 URL 提供凭据。"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Copied"
 msgstr "已复制"
@@ -1778,7 +1921,6 @@ msgstr "填充登录信息时复制其 2FA 验证码"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy"
 msgstr "复制"
 
@@ -1799,6 +1941,10 @@ msgstr "填充时复制 2FA 验证码"
 msgid "Copy code {0}"
 msgstr "复制代码 {0}"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Copy full code"
+msgstr "复制完整代码"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Copy log"
 msgstr "复制日志"
@@ -1815,7 +1961,7 @@ msgstr "复制旧密码"
 msgid "Copy shell line"
 msgstr "复制 shell 命令行"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Copy short code"
 msgstr "复制短代码"
 
@@ -1855,6 +2001,7 @@ msgstr "无法连接桌面应用。"
 msgid "Could not sync with the desktop app."
 msgstr "无法与桌面应用同步。"
 
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Couldn't archive this entry. Try again."
 msgstr "无法归档此条目。请重试。"
@@ -1863,7 +2010,7 @@ msgstr "无法归档此条目。请重试。"
 msgid "Couldn't check for breaches"
 msgstr "无法检查数据泄露"
 
-#. placeholder {0}: (e as Error).message
+#. placeholder {0}: errorMessage(e)
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Couldn't export the backup: {0}"
 msgstr "无法导出备份：{0}"
@@ -1872,6 +2019,10 @@ msgstr "无法导出备份：{0}"
 msgid "Couldn't let it in."
 msgstr "无法允许其加入。"
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Couldn't lock {label}."
+msgstr "无法锁定 {label}。"
+
 #: packages/core/src/app/screens/Auth/OlderVaultFile.tsx
 msgid "Couldn't open it. Try again."
 msgstr "无法打开。请重试。"
@@ -1879,6 +2030,10 @@ msgstr "无法打开。请重试。"
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "无法打开此数据库。"
+
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Couldn't open this file."
+msgstr "无法打开此文件。"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't open this vault. The file may be missing or unreadable."
@@ -1917,6 +2072,7 @@ msgstr "无法移除。它已发生变化：请重新查看。"
 msgid "Couldn't restore this backup."
 msgstr "无法恢复此备份。"
 
+#: packages/core/src/app/routes/EntryDetailRoute.tsx
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Couldn't restore this entry. Try again."
 msgstr "无法恢复此条目。请重试。"
@@ -1949,6 +2105,7 @@ msgstr "无法验证您的密钥。请重试。"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "Couldn't write the file."
 msgstr "无法写入文件。"
 
@@ -1972,6 +2129,11 @@ msgstr "县"
 msgid "Create"
 msgstr "创建"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
+msgid "Create a new vault"
+msgstr "新建保险库"
+
 #: packages/core/src/app/components/AliasGenerator.tsx
 msgid "Create alias"
 msgstr "创建别名"
@@ -1990,21 +2152,21 @@ msgid "Create and store passkeys for websites that offer them. Bramble becomes y
 msgstr "为支持通行密钥的网站创建并存储通行密钥。Bramble 将成为您的通行密钥提供方。"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Create another vault"
-msgstr "创建另一个保险库"
+#~ msgid "Create another vault"
+#~ msgstr "创建另一个保险库"
 
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
 #: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
-msgid "Create new vault"
-msgstr "新建保险库"
+#~ msgid "Create new vault"
+#~ msgstr "新建保险库"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Create vault"
 msgstr "创建保险库"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Create your vault"
-msgstr "创建您的保险库"
+#~ msgid "Create your vault"
+#~ msgstr "创建您的保险库"
 
 #. placeholder {0}: formatDateTime(entry.createdAt)
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2052,6 +2214,7 @@ msgid "Dark"
 msgstr "深色"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Default"
 msgstr "默认"
 
@@ -2123,6 +2286,7 @@ msgstr "仅从此设备删除此保险库。此操作无法撤销。"
 #: packages/core/src/app/bulk-actions/delete.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -2166,6 +2330,10 @@ msgstr "设备密码"
 msgid "Devices"
 msgstr "设备"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Did someone else use this vault?"
+msgstr "是否有其他人使用过此保险库？"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Digits"
 msgstr "数字"
@@ -2206,6 +2374,10 @@ msgstr "请先断开此设备的同步，再关闭主密码。"
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
 msgstr "关闭"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Does the other device show these?"
+msgstr "另一台设备显示的是这些符号吗？"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Doesn't renew"
@@ -2335,7 +2507,12 @@ msgstr "电子邮件"
 msgid "Email alias"
 msgstr "电子邮件别名"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Email aliases: {aliasServer}"
+msgstr "电子邮件别名：{aliasServer}"
+
 #: packages/core/src/app/components/ReauthField.tsx
+#: packages/core/src/app/components/VaultKeyFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
@@ -2376,6 +2553,19 @@ msgstr "端点"
 msgid "Enter a new password"
 msgstr "输入新密码"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a regular expression."
+msgstr "请输入正则表达式。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Enter a website, like example.com"
+msgstr "输入网站，例如 example.com"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Enter an email, like name@example.com"
+msgstr "输入电子邮件，例如 name@example.com"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Enter code instead"
 msgstr "改为输入代码"
@@ -2392,6 +2582,10 @@ msgstr "只输入服务器地址，例如 https://mailbox.example.com"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter master password"
 msgstr "输入主密码"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Enter the day, month and year"
+msgstr "输入日、月、年"
 
 #. placeholder {0}: link.summary.name
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -2430,6 +2624,10 @@ msgstr "输入紧急代码"
 msgid "Enter your emergency code. Older copies call it a recovery code."
 msgstr "请输入您的紧急代码。旧版本中称其为恢复代码。"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Enter your key file's code."
+msgstr "请输入您的密钥文件代码。"
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Enter your key's PIN. Then hold your key to your phone, or plug it in."
 msgstr "请输入密钥的 PIN。然后将密钥贴近手机，或将其插入。"
@@ -2441,6 +2639,10 @@ msgstr "请输入主密码，以便此设备检查哪些设备可以与其同步
 #: packages/core/src/app/components/WaitingDeviceCard.tsx
 msgid "Enter your master password so your other devices can sync with this one."
 msgstr "请输入主密码，以便您的其他设备可以与此设备同步。"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Enter your master password there"
+msgstr "在那里输入您的主密码"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to add the new device."
@@ -2454,6 +2656,7 @@ msgstr "请输入主密码以连接浏览器。"
 msgid "Enter your master password to finish securing sync"
 msgstr "输入主密码以完成同步的安全设置"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/hooks/useSecurityKeyPin.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
@@ -2486,6 +2689,10 @@ msgid "Everything in this file is already in your vault."
 msgstr "此文件中的所有内容都已在您的保险库中。"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Exact"
+msgstr "完全匹配"
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Exact hostname (and port, if the URL has one)"
 msgstr "精确主机名（如果 URL 包含端口，则包括端口）"
 
@@ -2506,9 +2713,14 @@ msgid "Expires"
 msgstr "到期"
 
 #. placeholder {0}: mmss(secondsLeft)
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Expires in {0}"
+msgstr "{0} 后过期"
+
+#. placeholder {0}: mmss(secondsLeft)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Expires in {0} · keep this window open until pairing finishes"
-msgstr "{0} 后过期 · 请保持此窗口打开，直到配对完成"
+#~ msgid "Expires in {0} · keep this window open until pairing finishes"
+#~ msgstr "{0} 后过期 · 请保持此窗口打开，直到配对完成"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "expiry"
@@ -2665,6 +2877,10 @@ msgstr "格式"
 msgid "Frequency"
 msgstr "频率"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "From a backup or another app"
+msgstr "来自备份或其他应用"
+
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "General"
 msgstr "通用"
@@ -2809,6 +3025,10 @@ msgstr "隐藏私钥"
 msgid "Hide value"
 msgstr "隐藏值"
 
+#: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
+msgid "Hides Bramble from screenshots and screen sharing. Some apps can still capture it."
+msgstr "在截屏和屏幕共享中隐藏 Bramble。某些应用仍可能截取到它。"
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "Hides them from the list and autofill."
 msgstr "将它们从列表和自动填充中隐藏。"
@@ -2839,6 +3059,7 @@ msgstr "蜂蜜色"
 msgid "Horse"
 msgstr "马"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Host"
 msgstr "主机"
@@ -2855,6 +3076,18 @@ msgstr "主机"
 msgid "Hourglass"
 msgstr "沙漏"
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can read this API key."
+msgstr "http:// 未加密。网络上的任何人都可以读取此 API 密钥。"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can read this password."
+msgstr "http:// 未加密。网络上的任何人都可以读取此密码。"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "http:// isn't encrypted. Anyone on the network can see and change what is sent."
+msgstr "http:// 未加密。网络上的任何人都可以查看和修改发送的内容。"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Hyphen (-)"
 msgstr "连字符（-）"
@@ -2870,6 +3103,10 @@ msgstr "我已保存，继续"
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "Icon"
 msgstr "图标"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Icons in this vault"
+msgstr "此保险库中的图标"
 
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Identity"
@@ -2950,13 +3187,17 @@ msgid "In the Autofill tab, open your browser's developer tools, click Generate 
 msgstr "在 Autofill 标签页中，打开浏览器的开发者工具，点击 Generate Private Duck Address，然后在“网络”标签页中复制 authorization: Bearer 后面的令牌。"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
-msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
-msgstr "在 Bramble 扩展中，在首个界面点按“关联”，或打开“设置 → 同步 → 桌面应用”。"
+#~ msgid "In the Bramble extension, press Link on the first screen, or open Settings → Sync → Desktop app."
+#~ msgstr "在 Bramble 扩展中，在首个界面点按“关联”，或打开“设置 → 同步 → 桌面应用”。"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then press Link here."
 msgstr "在桌面应用中，打开“设置 → 同步 → 浏览器”，选择“连接浏览器”，然后在此处点按“关联”。"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "In this vault"
+msgstr "在此保险库中"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "In use:"
@@ -2966,6 +3207,8 @@ msgstr "使用中："
 msgid "Include a number"
 msgstr "包含数字"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/hooks/useVault.tsx
 msgid "Incorrect emergency code"
 msgstr "紧急代码不正确"
@@ -2981,6 +3224,10 @@ msgstr "主密码不正确"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Incorrect master password for this backup."
 msgstr "此备份的主密码不正确。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "Incorrect master password, or it also needs your second factor."
+msgstr "主密码不正确，或者它还需要您的第二因素。"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Increase contrast"
@@ -2999,14 +3246,18 @@ msgstr "已中断：Bramble 在此备份确认前被关闭。下次打开 Brambl
 msgid "Interrupted: Bramble was closed before this backup was confirmed. Tap Back up now to try again."
 msgstr "已中断：Bramble 在此备份确认前被关闭。请轻点“立即备份”重试。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Invalid regular expression."
+msgstr "无效的正则表达式。"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Is this your device?"
-msgstr "这是您的设备吗？"
+#~ msgid "Is this your device?"
+#~ msgstr "这是您的设备吗？"
 
 #. placeholder {0}: approval.label
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "It calls itself \"{0}\". Only the symbols above prove who it is."
-msgstr "它自称“{0}”。只有上方的符号才能证明它的身份。"
+#~ msgid "It calls itself \"{0}\". Only the symbols above prove who it is."
+#~ msgstr "它自称“{0}”。只有上方的符号才能证明它的身份。"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "It holds {extra} passkeys the version shown doesn't."
@@ -3031,6 +3282,11 @@ msgstr "它会一直显示在“设备”下，直到在那里将其移除。"
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "it's in an old encrypted format"
 msgstr "它采用旧的加密格式"
+
+#. It: the Link button, named in the title above
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "It's on the Bramble extension's first screen, or in Settings → Sync → Desktop app."
+msgstr "它位于 Bramble 扩展的第一个屏幕上，或在“设置”→“同步”→“桌面应用”中。"
 
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Italic"
@@ -3057,12 +3313,16 @@ msgid "Its address changed since its credentials were saved. Edit the target and
 msgstr "自保存凭据以来，其地址已更改。请编辑该目标并重新输入凭据。"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
-msgstr "其凭据是在另一个保险库中输入的，因此此保险库无法打开。请编辑该目标并重新输入凭据，以立即备份。"
+#~ msgid "Its credentials were entered in another vault, so this one cannot open them. Edit the target and enter them again to back up now."
+#~ msgstr "其凭据是在另一个保险库中输入的，因此此保险库无法打开。请编辑该目标并重新输入凭据，以立即备份。"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
-msgid "Its light is blinking. Touch it to continue."
-msgstr "指示灯正在闪烁。请触摸以继续。"
+#~ msgid "Its light is blinking. Touch it to continue."
+#~ msgstr "指示灯正在闪烁。请触摸以继续。"
+
+#: packages/core/src/app/screens/Settings/components/CombineResult.tsx
+msgid "Its mailbox wasn't brought over. It is still set up in the old vault."
+msgstr "它的邮箱中转未被转移过来，仍在旧保险库中设置。"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Its password is different from the version shown."
@@ -3076,15 +3336,15 @@ msgstr "其私钥位于安全密钥上"
 msgid "Its unlock methods aren't the ones last saved on this device. An older copy may have been put back to bring back a password or security key you replaced."
 msgstr "其解锁方式与此设备上次保存的不同。可能有人放回了旧副本，以恢复您已替换的密码或安全密钥。"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Join a device"
 msgstr "加入设备"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Join from another device"
-msgstr "从另一台设备加入"
+#~ msgid "Join from another device"
+#~ msgstr "从另一台设备加入"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Join vault"
@@ -3093,6 +3353,10 @@ msgstr "加入保险库"
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
 msgstr "此处无法导出 KDBX。"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Keep"
+msgstr "保留"
 
 #: packages/core/src/app/components/MoveEntriesDialog.tsx
 msgid "Keep a copy in {here}"
@@ -3138,7 +3402,7 @@ msgstr "请保持此界面打开，直到配对完成。"
 msgid "Keep this somewhere safe and offline. Anyone with this code can unlock your vault, and it's the only way back in if you're locked out."
 msgstr "请将其离线保存在安全的地方。任何拥有此代码的人都能解锁您的保险库；如果您无法打开保险库，这是唯一的恢复途径。"
 
-#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "KeePass master password"
 msgstr "KeePass 主密码"
 
@@ -3154,9 +3418,18 @@ msgstr "防止 Bramble 出现在截屏、屏幕共享和 Recall 中。"
 msgid "Key"
 msgstr "钥匙"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Key file"
+msgstr "密钥文件"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Key file (optional)"
 msgstr "密钥文件（可选）"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Key file code"
+msgstr "密钥文件代码"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Key name (optional)"
@@ -3301,6 +3574,8 @@ msgstr "请关联它，而不是新建保险库。"
 msgid "Link the desktop app to attach files"
 msgstr "关联桌面应用以添加附件"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Link your desktop app"
 msgstr "关联您的桌面应用"
@@ -3315,6 +3590,15 @@ msgstr "已关联"
 msgid "Linked {0}"
 msgstr "已关联 {0}"
 
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Linked app"
+msgstr "已关联的应用"
+
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+msgid "Linked apps"
+msgstr "已关联的应用"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Linking continues in a window."
 msgstr "关联将在一个窗口中继续。"
@@ -3328,9 +3612,22 @@ msgid "Lion"
 msgstr "狮子"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
-#: packages/core/src/app/components/VaultFileCards.tsx
 msgid "Lock"
 msgstr "锁"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+#: packages/core/src/app/components/VaultKeyHints.tsx
+msgctxt "lock the vault"
+msgid "Lock"
+msgstr "锁定"
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Lock {label}"
+msgstr "锁定 {label}"
+
+#: packages/core/src/app/layouts/AppLayout.tsx
+msgid "Lock all vaults"
+msgstr "锁定所有保险库"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Lock the vault and require autofill auth after inactivity"
@@ -3404,6 +3701,10 @@ msgstr "邮箱中转上次连接：今天"
 msgid "Mailbox ended {date}"
 msgstr "邮箱中转已于 {date} 结束"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Mailbox: {mailboxServer}"
+msgstr "邮箱中转：{mailboxServer}"
+
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make Bramble your default password manager"
 msgstr "将 Bramble 设为默认密码管理器"
@@ -3459,6 +3760,10 @@ msgstr "主密码已设置。"
 msgid "Master password updated."
 msgstr "主密码已更新。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Match detection"
+msgstr "匹配方式"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Matching tags"
 msgstr "匹配的标签"
@@ -3508,6 +3813,7 @@ msgid "Moon"
 msgstr "月亮"
 
 #: packages/core/src/app/components/EntryRow.tsx
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "More options"
 msgstr "更多选项"
 
@@ -3515,7 +3821,7 @@ msgstr "更多选项"
 msgid "Move"
 msgstr "移动"
 
-#: packages/core/src/app/entry-modes/custom-fields.tsx
+#: packages/core/src/app/components/ui/sort-row.tsx
 msgid "Move {name}"
 msgstr "移动 {name}"
 
@@ -3575,9 +3881,17 @@ msgstr "名称 Z-A"
 msgid "Name, address, phone and email"
 msgstr "姓名、地址、电话和电子邮件"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Need help?"
+msgstr "需要帮助？"
+
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Needs your master password"
 msgstr "需要您的主密码"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Never"
+msgstr "从不"
 
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "New"
@@ -3590,6 +3904,10 @@ msgstr "新建{modeLabel}"
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "New login"
 msgstr "新建登录信息"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "New master password (optional)"
+msgstr "新主密码（可选）"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "New password"
@@ -3608,6 +3926,10 @@ msgstr "下次尝试：{0}"
 msgid "No archived items found matching your search."
 msgstr "没有与您的搜索匹配的已归档条目。"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "No browsers linked"
+msgstr "未关联任何浏览器"
+
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "No built-in icon matches."
 msgstr "没有匹配的内置图标。"
@@ -3617,8 +3939,16 @@ msgid "No emergency code yet."
 msgstr "尚无紧急代码。"
 
 #: packages/core/src/app/entry-modes/icon.tsx
+msgid "No icon in this vault matches."
+msgstr "此保险库中没有匹配的图标。"
+
+#: packages/core/src/app/entry-modes/icon.tsx
 msgid "No image"
 msgstr "无图片"
+
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "No images in this vault yet."
+msgstr "此保险库中暂无图片。"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
@@ -3660,6 +3990,10 @@ msgstr "这些网站不显示保存提示"
 msgid "No save card on this site"
 msgstr "此网站不显示保存提示"
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "No security key answered. Try again."
+msgstr "没有安全密钥响应。请重试。"
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "No security key registered on this vault."
 msgstr "此保险库未注册安全密钥。"
@@ -3676,6 +4010,10 @@ msgstr "没有待接收的传输。请在另一个应用中发起传输并选择
 #: packages/core/src/hooks/useVault.tsx
 msgid "No vault is selected."
 msgstr "未选择保险库。"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "No, reject"
+msgstr "不是，拒绝"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/entry-modes/identity.tsx
@@ -3728,12 +4066,25 @@ msgid "Not linked"
 msgstr "未关联"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Not now"
 msgstr "以后再说"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on {hostLabel}"
+msgstr "不用于 {hostLabel}"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Not on this device yet. Waiting for a device that has it."
 msgstr "此设备上尚无此项。正在等待拥有它的设备。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Not on this site"
+msgstr "不用于此网站"
+
+#: packages/core/src/hooks/useSaveWait.tsx
+msgid "Not saved. Bramble is still writing another change to this vault. Try again in a moment."
+msgstr "未保存。Bramble 仍在将另一项更改写入此保险库。请稍后重试。"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
@@ -3804,6 +4155,10 @@ msgstr "没有可导入的内容"
 msgid "Nothing was linked."
 msgstr "未关联任何内容。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Nowhere else on the site"
+msgstr "不用于网站的其他位置"
+
 #: packages/core/src/app/components/ui/notes-field.tsx
 msgid "Numbered list"
 msgstr "编号列表"
@@ -3834,15 +4189,28 @@ msgstr "已关闭。您通过轻触密钥解锁。"
 msgid "Offer saved logins, cards, and generated passwords in a dropdown on the page."
 msgstr "在页面上的下拉菜单中提供已保存的登录信息、卡片和生成的密码。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Offer this login"
+msgstr "提供此登录信息"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Offer to save logins"
 msgstr "提示保存登录信息"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Older key. Add it again for better protection."
+msgstr "较旧的密钥。请重新添加以获得更好的保护。"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Older version on the other device? Compare this instead:"
 msgstr "另一台设备上是旧版本？请改为比对以下内容："
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Older version there?"
+msgstr "那台设备的版本较旧？"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "On"
@@ -3852,9 +4220,37 @@ msgstr "开启"
 msgid "On · until {date}"
 msgstr "开启 · 至 {date}"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses matching a pattern"
+msgstr "匹配模式的地址"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On addresses that start with this"
+msgstr "以此开头的地址"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "On for this vault, so its backups need it too"
+msgstr "此保险库已开启，因此其备份也需要"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "On this computer"
 msgstr "在此电脑上"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this exact address"
+msgstr "仅限此精确地址"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "On this host only"
+msgstr "仅限此主机"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "On your other devices, change the master password to your new one first."
+msgstr "请先在其他设备上将主密码改为新密码。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "One of this vault's unlock methods can't move to a new password, so nothing was changed. Update Bramble, then try again."
+msgstr "此保险库的一种解锁方式无法改用新密码，因此未做任何更改。请更新 Bramble，然后重试。"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
@@ -3864,10 +4260,22 @@ msgstr "{name} 的一键登录将在未来的更新中推出。目前，请在�
 msgid "Only {brand} can unlock. Adding or removing a face or fingerprint turns this off."
 msgstr "只有 {brand} 可以解锁。添加或移除面容或指纹会关闭此功能。"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only {hostLabel}"
+msgstr "仅限 {hostLabel}"
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Only a security key works here. Try again with one."
+msgstr "此处只能使用安全密钥。请使用安全密钥重试。"
+
 #. placeholder {0}: descriptor.label
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "仅适用于自托管的 {0}。留空则使用托管服务。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+#~ msgid "Only matches in the browser extension. Native apps will not suggest this URL."
+#~ msgstr "仅在浏览器扩展中匹配。原生应用不会推荐此 URL。"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Only the attachments in this file are new. Link this browser to the Bramble desktop app to add them."
@@ -3876,6 +4284,10 @@ msgstr "此文件中只有附件是新的。请将此浏览器关联到 Bramble 
 #: packages/core/src/app/screens/Settings/sync/SyncOverview.tsx
 msgid "Only this device"
 msgstr "仅此设备"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Only this host"
+msgstr "仅限此主机"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -3894,6 +4306,10 @@ msgstr "只有您的设备密码可以解锁。添加或移除面容或指纹会
 msgid "Open"
 msgstr "打开"
 
+#: packages/core/src/app/entry-modes/linked-apps.tsx
+msgid "Open {appName}"
+msgstr "打开 {appName}"
+
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Open {vaultName}"
 msgstr "打开 {vaultName}"
@@ -3904,8 +4320,13 @@ msgstr "打开 {vaultName}？"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
-msgstr "将 <0>{0}</0> 作为此设备上的保险库打开。请输入其主密码。"
+msgid "Open <0>{0}</0> as the vault on this device."
+msgstr "将 <0>{0}</0> 作为此设备上的保险库打开。"
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Open <0>{0}</0> as the vault on this device. Enter its master password."
+#~ msgstr "将 <0>{0}</0> 作为此设备上的保险库打开。请输入其主密码。"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Open a Bramble backup, or bring your passwords from another app."
@@ -3919,6 +4340,10 @@ msgstr "打开附件"
 msgid "Open Bramble on that device and enter your master password there."
 msgstr "请在那台设备上打开 Bramble，并在那里输入您的主密码。"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Open Bramble on the other computer and choose {path}"
+msgstr "在另一台电脑上打开 Bramble，然后选择 {path}"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or enter it there."
 msgstr "请在您的另一台设备上打开 Bramble 并扫描代码，或在那里输入代码。"
@@ -3927,6 +4352,10 @@ msgstr "请在您的另一台设备上打开 Bramble 并扫描代码，或在那
 msgid "Open Bramble on your other devices and enter your master password there."
 msgstr "请在您的其他设备上打开 Bramble，并在那里输入您的主密码。"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Open Bramble on your phone and tap {path}"
+msgstr "在手机上打开 Bramble，然后点按 {path}"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Open database"
 msgstr "打开数据库"
@@ -3934,6 +4363,10 @@ msgstr "打开数据库"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Open Email Protection settings"
 msgstr "打开 Email Protection 设置"
+
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Open file"
+msgstr "打开文件"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
@@ -3947,8 +4380,13 @@ msgstr "仍然打开"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/OptionsApp.tsx
-msgid "Open it from the {0} popup and unlock it with its master password."
-msgstr "请从 {0} 弹出窗口中打开它，并使用其主密码解锁。"
+msgid "Open it from the {0} popup and unlock it the way you opened the backup."
+msgstr "请从 {0} 弹出窗口中打开它，并用打开备份时的方式解锁。"
+
+#. placeholder {0}: shell.appName
+#: packages/core/src/app/OptionsApp.tsx
+#~ msgid "Open it from the {0} popup and unlock it with its master password."
+#~ msgstr "请从 {0} 弹出窗口中打开它，并使用其主密码解锁。"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Open on focus"
@@ -3962,8 +4400,13 @@ msgstr "打开那个保险库"
 msgid "Open website"
 msgstr "打开网站"
 
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
+msgid "Open your .bramble file"
+msgstr "打开您的 .bramble 文件"
+
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Opening…"
 msgstr "正在打开…"
@@ -3993,8 +4436,8 @@ msgid "Or something honest, either works. Reviews are how people find Bramble."
 msgstr "或者说些真心话，都可以。人们正是通过评价发现 Bramble 的。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Or type this code on your other device:"
-msgstr "或在您的另一台设备上输入此代码："
+#~ msgid "Or type this code on your other device:"
+#~ msgstr "或在您的另一台设备上输入此代码："
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Other vendors"
@@ -4010,7 +4453,7 @@ msgstr "重新配对"
 msgid "Pairing again failed and nothing was changed. Unlock and try again."
 msgstr "重新配对失败，未做任何更改。请解锁后重试。"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pairing code"
 msgstr "配对代码"
@@ -4020,8 +4463,12 @@ msgid "Pairing devices needs a master password"
 msgstr "配对设备需要主密码"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Pairing didn't complete."
-msgstr "配对未完成。"
+msgid "Pairing didn't complete"
+msgstr "配对未完成"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Pairing didn't complete."
+#~ msgstr "配对未完成。"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Panda"
@@ -4083,7 +4530,7 @@ msgstr "密码已于 {0} 更改"
 msgid "Password for the file"
 msgstr "文件密码"
 
-#: packages/core/src/app/screens/Import/ImportShell.tsx
+#: packages/core/src/app/screens/Import/components/BrambleUnlock.tsx
 msgid "Password for the file (a backup's is its master password)"
 msgstr "文件密码（备份文件的密码即其主密码）"
 
@@ -4112,8 +4559,17 @@ msgid "passwords don't match"
 msgstr "密码不一致"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Passwords don't match"
 msgstr "密码不一致"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Paste the full code instead."
+msgstr "请改为粘贴完整代码。"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Paste this code"
+msgstr "粘贴此代码"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Paste your codes"
@@ -4122,6 +4578,14 @@ msgstr "粘贴您的代码"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Path prefix (optional)"
 msgstr "路径前缀（可选）"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (nested quantifier)."
+msgstr "模式过于复杂（嵌套量词）。"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Pattern is too complex (repeated alternation)."
+msgstr "模式过于复杂（重复分支）。"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Payment card"
@@ -4151,6 +4615,11 @@ msgstr "电话"
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "Phone"
 msgstr "电话"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgctxt "kind of device"
+msgid "Phone"
+msgstr "手机"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Pick a color for your first vault"
@@ -4229,6 +4698,10 @@ msgstr "按 Enter 键或逗号添加标签。按左方向键移到已添加的�
 msgid "Press keys…"
 msgstr "请按键…"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+msgid "Press Link in your browser"
+msgstr "请在您的浏览器中点击“关联”"
+
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "Press the new shortcut"
 msgstr "请按下新的快捷键"
@@ -4273,7 +4746,8 @@ msgstr "公钥"
 msgid "Public key"
 msgstr "公钥"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 msgid "QR code"
 msgstr "QR 码"
 
@@ -4336,9 +4810,13 @@ msgstr "恢复代码"
 msgid "Region"
 msgstr "地区"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Regular expression"
+msgstr "正则表达式"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Reject"
-msgstr "拒绝"
+#~ msgid "Reject"
+#~ msgstr "拒绝"
 
 #: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
 msgid "Relay only"
@@ -4354,6 +4832,7 @@ msgstr "请记住此密码，然后在下一个屏幕上保存紧急代码。它
 
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -4370,6 +4849,10 @@ msgstr "移除 {0}"
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Remove {host} from never-save list"
 msgstr "从“从不保存”列表中移除 {host}"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Remove {label}"
+msgstr "移除 {label}"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "Remove {name}"
@@ -4398,6 +4881,10 @@ msgstr "移除主机"
 #: packages/core/src/app/entry-modes/icon.tsx
 msgid "Remove image"
 msgstr "移除图片"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Remove key file"
+msgstr "移除密钥文件"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Remove passkey"
@@ -4443,6 +4930,7 @@ msgstr "移除通行密钥会将其删除。"
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Removing…"
@@ -4530,15 +5018,19 @@ msgstr "恢复"
 
 #. placeholder {0}: picked.name
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
-msgstr "将 <0>{0}</0> 恢复为新的保险库。请输入其主密码。"
+msgid "Restore <0>{0}</0> as a new vault."
+msgstr "将 <0>{0}</0> 恢复为新保险库。"
+
+#. placeholder {0}: picked.name
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+#~ msgid "Restore <0>{0}</0> as a new vault. Enter its master password."
+#~ msgstr "将 <0>{0}</0> 恢复为新的保险库。请输入其主密码。"
 
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore entry"
 msgstr "恢复条目"
 
-#: packages/core/src/app/screens/Auth/Auth.tsx
-#: packages/core/src/app/screens/VaultSetup/components/ModeTabs.tsx
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Restore or import"
 msgstr "恢复或导入"
@@ -4554,6 +5046,14 @@ msgstr "恢复保险库"
 #: packages/core/src/app/routes/VaultHomeRoute.tsx
 msgid "Restored"
 msgstr "已恢复"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Restoring requires your master password and a second factor. Unlocking is not affected."
+msgstr "恢复时需要您的主密码和第二因素。解锁不受影响。"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Restoring your backup requires your master password and a second factor"
+msgstr "恢复备份时需要您的主密码和第二因素"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4595,6 +5095,7 @@ msgid "Rose"
 msgstr "玫瑰色"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Rotate secret"
 msgstr "轮换密钥"
 
@@ -4635,6 +5136,7 @@ msgstr "相同密码（{0}）"
 msgid "Santa"
 msgstr "圣诞老人"
 
+#: packages/core/src/app/components/VaultKeyHints.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -4658,9 +5160,17 @@ msgstr "保存卡片"
 msgid "Save an encrypted .bramble copy of your vault."
 msgstr "保存一份加密的 .bramble 保险库副本。"
 
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "Save anyway"
+msgstr "仍然保存"
+
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Save attachment"
 msgstr "保存附件"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save file"
+msgstr "保存文件"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Save it somewhere safe and offline now. It's the only way back in if you're locked out."
@@ -4670,9 +5180,17 @@ msgstr "请立即将其保存在安全的离线位置。如果您无法打开保
 msgid "Save new login"
 msgstr "保存新的登录信息"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save the file, or write the code down. Keep it away from your backups."
+msgstr "保存该文件，或将代码写下来。请勿将其与备份存放在一起。"
+
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "Save your emergency code"
 msgstr "保存您的紧急代码"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Save your key file"
+msgstr "保存密钥文件"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Save your new emergency code now. You won't be able to see it again."
@@ -4725,6 +5243,10 @@ msgstr "说几句好话？"
 msgid "Scan authenticator QR code from current webpage"
 msgstr "从当前网页扫描验证器 QR 码"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Scan its code"
+msgstr "扫描其二维码"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scan QR code"
 msgstr "扫描 QR 码"
@@ -4741,13 +5263,17 @@ msgstr "改为扫描 QR 码"
 msgid "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup key."
 msgstr "扫描网站 2FA 页面上的 QR 码，或粘贴 otpauth:// URI 或设置密钥。"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private."
-msgstr "请在您的另一台设备上扫描此码，或复制下方的代码。请勿泄露。"
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Scan this code"
+msgstr "扫描此代码"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or type the code below. Keep it private."
-msgstr "请在您的另一台设备上扫描此码，或输入下方的代码。请勿泄露。"
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private."
+#~ msgstr "请在您的另一台设备上扫描此码，或复制下方的代码。请勿泄露。"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "Scan this on your other device, or type the code below. Keep it private."
+#~ msgstr "请在您的另一台设备上扫描此码，或输入下方的代码。请勿泄露。"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
@@ -4786,6 +5312,10 @@ msgstr "清除元数据"
 msgid "Search #{importedTag} to find them."
 msgstr "搜索 #{importedTag} 即可找到它们。"
 
+#: packages/core/src/app/entry-modes/icon.tsx
+msgid "Search by entry name"
+msgstr "按条目名称搜索"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Search for the login to add the code to."
 msgstr "搜索要添加验证码的登录信息。"
@@ -4802,6 +5332,10 @@ msgstr "搜索保险库"
 msgid "Search your logins"
 msgstr "搜索您的登录信息"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Second factor for backups"
+msgstr "备份的第二因素"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Secret access key"
 msgstr "秘密访问密钥"
@@ -4814,11 +5348,17 @@ msgstr "安全笔记"
 msgid "Security"
 msgstr "安全"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "security key"
+msgstr "安全密钥"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Security key"
 msgstr "安全密钥"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Security key PIN"
@@ -4831,6 +5371,14 @@ msgstr "安全密钥"
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Security keys and biometric unlock are turned off."
 msgstr "安全密钥和生物识别解锁已关闭。"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys and Touch ID"
+msgstr "安全密钥和 Touch ID"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys and Windows Hello"
+msgstr "安全密钥和 Windows Hello"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Security-key unlock failed (verifier mismatch)."
@@ -4847,6 +5395,10 @@ msgstr "全选"
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Select items"
 msgstr "选择条目"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "Select your key file to check its validity"
+msgstr "选择您的密钥文件以检查其有效性"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Self-hosted"
@@ -4939,12 +5491,17 @@ msgstr "重新设置同步"
 
 #. placeholder {0}: shell.appName
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "Set up your {0} vault first, then come back to import."
-msgstr "请先设置您的 {0} 保险库，然后回来导入。"
+#~ msgid "Set up your {0} vault first, then come back to import."
+#~ msgstr "请先设置您的 {0} 保险库，然后回来导入。"
+
+#. placeholder {0}: shell.appName
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "Set up your {0} vault, then come back to import."
+msgstr "设置好您的 {0} 保险库，然后返回导入。"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
-msgid "Set up your vault"
-msgstr "设置您的保险库"
+#~ msgid "Set up your vault"
+#~ msgstr "设置您的保险库"
 
 #: packages/core/src/app/layouts/AppLayout.tsx
 msgid "Settings"
@@ -4954,11 +5511,11 @@ msgstr "设置"
 msgid "Settings sections"
 msgstr "设置分区"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Share"
 msgstr "分享"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
 msgid "Short code"
 msgstr "短代码"
 
@@ -5010,8 +5567,8 @@ msgid "Show everything tagged {tag}"
 msgstr "显示所有带有标签 {tag} 的条目"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Show full code (for older versions)"
-msgstr "显示完整代码（适用于旧版本）"
+#~ msgid "Show full code (for older versions)"
+#~ msgstr "显示完整代码（适用于旧版本）"
 
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show items with attachments"
@@ -5071,6 +5628,10 @@ msgstr "已在其文件夹中显示"
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Sign in"
 msgstr "登录"
+
+#: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
+msgid "Sign in again on {rp}."
+msgstr "在 {rp} 上重新登录。"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Sign in and Bramble stores encrypted backups in its own {name} folder."
@@ -5170,6 +5731,14 @@ msgstr "登录时启动"
 msgid "Start Bramble at login"
 msgstr "登录时启动 Bramble"
 
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "Starts empty"
+msgstr "从空白开始"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Starts with"
+msgstr "开头为"
+
 #: packages/core/src/app/entry-modes/identity.tsx
 msgid "State"
 msgstr "省/州"
@@ -5195,7 +5764,7 @@ msgstr "仍在保存。所需时间比预期更长。"
 msgid "Stop"
 msgstr "停止"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stop syncing"
 msgstr "停止同步"
 
@@ -5203,7 +5772,7 @@ msgstr "停止同步"
 msgid "Stop syncing them"
 msgstr "停止同步它们"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stop syncing this device"
 msgstr "停止同步此设备"
 
@@ -5220,7 +5789,7 @@ msgstr "停止使用邮箱中转"
 msgid "Stopping…"
 msgstr "正在停止…"
 
-#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#: packages/core/src/app/screens/Settings/components/StopSyncing.tsx
 msgid "Stops syncing this device. Nothing is deleted."
 msgstr "停止同步此设备。不会删除任何内容。"
 
@@ -5257,6 +5826,18 @@ msgid "Subdomain match"
 msgstr "子域名匹配"
 
 #: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains"
+msgstr "子域名"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too"
+msgstr "包括子域名"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Subdomains too. The default."
+msgstr "包括子域名。默认。"
+
+#: packages/core/src/app/entry-modes/login.tsx
 msgid "Submit the form right after filling."
 msgstr "填充后立即提交表单。"
 
@@ -5272,6 +5853,10 @@ msgstr "已订阅。添加另一台设备后，邮箱中转即会开启。"
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Subscribing…"
 msgstr "正在订阅…"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Such as the pages under it"
+msgstr "例如其下的页面"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Suggested"
@@ -5298,6 +5883,10 @@ msgstr "要使用的符号"
 #: packages/core/src/app/screens/Settings/Settings.tsx
 msgid "Sync"
 msgstr "同步"
+
+#: packages/core/src/app/screens/VaultSetup/components/SetupChoices.tsx
+msgid "Sync a vault from your other device"
+msgstr "从您的另一台设备同步保险库"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -5327,6 +5916,10 @@ msgstr "通过中继同步，绝不直接连接您的设备。速度较慢，且
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "与桌面应用同步"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Sync your devices"
+msgstr "同步您的设备"
 
 #: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -5404,6 +5997,18 @@ msgstr "请先进行备份。"
 msgid "Take your key away or unplug it, then try again."
 msgstr "请移开或拔下您的密钥，然后重试。"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap {enterInstead} and paste the full code."
+msgstr "点按 {enterInstead}，然后粘贴完整代码。"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap {enterInstead} and type:"
+msgstr "点按 {enterInstead}，然后输入："
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Tap the vault's name at the top."
+msgstr "点按顶部的保险库名称。"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 msgid "Tap to confirm"
 msgstr "轻点以确认"
@@ -5413,8 +6018,6 @@ msgid "Tap to scan again"
 msgstr "轻点以重新扫描"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
-#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Tap to unlock"
 msgstr "轻点解锁"
 
@@ -5467,6 +6070,10 @@ msgstr "该代码用于另一个保险库。要在此处添加该保险库，请
 msgid "That didn't include a setup code. Open the site's 2FA page and add it from the login instead."
 msgstr "其中不包含设置代码。请打开该网站的 2FA 页面，改为从登录信息中添加。"
 
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "That didn't open a test backup, so nothing was changed. Try again."
+msgstr "未能打开测试备份，因此未做任何更改。请重试。"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "That doesn't look like a Bramble backup (.bramble) file."
 msgstr "这似乎不是 Bramble 备份（.bramble）文件。"
@@ -5487,9 +6094,25 @@ msgstr "该图片细节过多，不适合用作图标。请换一张更简单的
 msgid "That image is over 10 MB."
 msgstr "该图片超过 10 MB。"
 
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That isn't a Bramble key file, or its code has a typo."
+msgstr "这不是 Bramble 密钥文件，或者其代码有输入错误。"
+
+#: packages/core/src/app/screens/Settings/components/BackupFactorDialog.tsx
+msgid "That isn't the key file you just saved."
+msgstr "这不是您刚刚保存的密钥文件。"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "That isn't the right number of digits for this type of card."
 msgstr "该位数与此类卡片不符。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That key file doesn't open this vault."
+msgstr "该密钥文件无法打开此保险库。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That key file needs a newer version of Bramble. Update Bramble, then try again."
+msgstr "该密钥文件需要更新版本的 Bramble。请更新 Bramble，然后重试。"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "That link holds several accounts. Add each one from its own site instead."
@@ -5525,6 +6148,10 @@ msgstr "该 QR 码用于设置 {0}，而不是 Bramble。请在该网站上选�
 #: packages/core/src/hooks/useVault.tsx
 msgid "That relay address after @ isn't valid."
 msgstr "@ 后面的中继地址无效。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "That security key doesn't open this vault."
+msgstr "该安全密钥无法打开此保险库。"
 
 #: packages/core/src/app/screens/Settings/components/QuickAccessShortcutRow.tsx
 msgid "That shortcut is taken or can't be used. Try another."
@@ -5612,6 +6239,14 @@ msgstr "邮箱中转会为离线的设备保留更改。"
 msgid "The mailbox only delivers right now"
 msgstr "邮箱中转目前仅能投递"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "The new key may already be in place. Unlock with your new master password, or the old one, then make a new emergency code."
+msgstr "新密钥可能已经生效。请用新主密码或旧主密码解锁，然后生成新的紧急代码。"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "The new key may already be in place. Unlock, then make a new emergency code."
+msgstr "新密钥可能已经生效。请解锁，然后生成新的紧急代码。"
+
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
 msgid "The old vault stays"
 msgstr "保留旧保险库"
@@ -5643,6 +6278,10 @@ msgstr "保存对话框未能打开。请重试。"
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
 msgstr "已保存的密码短语无法打开它"
+
+#: packages/core/src/app/components/VaultKeyFields.tsx
+msgid "The second factor this needs doesn't work here, and there's no emergency code. Update Bramble, or try another device."
+msgstr "此处无法使用它所需的第二因素，也没有紧急代码。请更新 Bramble，或尝试其他设备。"
 
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "The server didn't accept the access token"
@@ -5710,12 +6349,20 @@ msgid "They match"
 msgstr "匹配"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "They match, approve"
-msgstr "匹配，批准"
+#~ msgid "They match, approve"
+#~ msgstr "匹配，批准"
 
 #: packages/core/src/app/bulk-actions/accept-risk.tsx
 msgid "They no longer count as at risk."
 msgstr "它们不再被视为有风险。"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "They still have a copy. Rotate its secret and choose a new master password."
+#~ msgstr ""
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "They still have a copy. Rotate this vault's secret and choose a new master password."
+msgstr "此人仍持有一份副本。轮换此保险库的密钥并选择新的主密码。"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "They're in your vault now."
@@ -5744,12 +6391,17 @@ msgid "This backup can't be read. It may be damaged, or not a Bramble backup."
 msgstr "无法读取此备份。它可能已损坏，或不是 Bramble 备份。"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "This backup has no master password, so it can't be opened here."
-msgstr "此备份没有主密码，因此无法在此处打开。"
+#: packages/core/src/app/screens/Restore/RestoreShell.tsx
+msgid "This backup has no master password or emergency code, so it can't be opened here."
+msgstr "此备份不包含主密码或紧急代码，因此无法在此打开。"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+#~ msgid "This backup has no master password, so it can't be opened here."
+#~ msgstr "此备份没有主密码，因此无法在此处打开。"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
-msgid "This backup has no master password, so it can't be restored here."
-msgstr "此备份没有主密码，因此无法在此处恢复。"
+#~ msgid "This backup has no master password, so it can't be restored here."
+#~ msgstr "此备份没有主密码，因此无法在此处恢复。"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This browser already has that vault. Opening it switches you to it."
@@ -5792,8 +6444,12 @@ msgid "This can't be undone:"
 msgstr "此操作无法撤销："
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "This code has expired."
-msgstr "此代码已过期。"
+msgid "This code has expired"
+msgstr "此代码已过期"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+#~ msgid "This code has expired."
+#~ msgstr "此代码已过期。"
 
 #: packages/core/src/app/OptionsApp.tsx
 msgid "This code opens all {vaultCount} vaults you just made."
@@ -5860,9 +6516,18 @@ msgstr "此设备仍在使用您的旧主密码。请先在此处更改。"
 msgid "This device stops syncing these vaults, and keeps everything in them:"
 msgstr "此设备将停止同步以下保险库，并保留其中的所有内容："
 
+#. placeholder {0}: fingerprint(myPub)
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device's ID: <0>{0}</0>"
+msgstr "此设备的 ID：<0>{0}</0>"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This domain and its subdomains"
 msgstr "此域名及其子域名"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "This domain and subdomains"
+msgstr "此域名及子域名"
 
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "This entry has as many tags as it can hold."
@@ -5897,6 +6562,10 @@ msgstr "此文件包含 {0} {noun}，但没有一个符合支持的格式。"
 msgid "This file is too large to import ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
 msgstr "此文件过大，无法导入（{sizeMb} MB；上限 {MAX_IMPORT_FILE_MB} MB）。"
 
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "This key file is too large ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
+msgstr "此密钥文件过大（{sizeMb} MB；最大 {MAX_IMPORT_FILE_MB} MB）。"
+
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "This key has a PIN now. Enter it to add the key."
 msgstr "此密钥现已设置 PIN。请输入 PIN 以添加该密钥。"
@@ -5930,9 +6599,18 @@ msgid "This password is weak. Anyone who gets this file could crack it offline."
 msgstr "此密码强度较弱。任何获得此文件的人都可能离线破解它。"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "This password is weak. Anyone who gets your vault file could crack it offline."
 msgstr "此密码强度较弱。任何获得您保险库文件的人都可能离线破解它。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This unlock method is damaged. Use another one, or your emergency code."
+msgstr "此解锁方式已损坏。请使用另一种方式，或使用您的紧急代码。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This unlock method is out of date. Use another one, or your emergency code."
+msgstr "此解锁方式已过期。请使用另一种方式，或使用您的紧急代码。"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "This vault"
@@ -5941,6 +6619,18 @@ msgstr "此保险库"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault already syncs with the desktop app."
 msgstr "此保险库已与桌面应用同步。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This vault also needs your second factor."
+msgstr "此保险库还需要您的第二因素。"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "This vault can't open its saved credentials. Edit the target and enter them again."
+msgstr "此保险库无法打开其已保存的凭据。请编辑目标并重新输入。"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+msgid "This vault can't open its saved sign-in. Reconnect the account."
+msgstr "此保险库无法打开其已保存的登录信息。请重新连接该账户。"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no emergency code."
@@ -5957,6 +6647,10 @@ msgstr "此保险库没有主密码。请开启主密码，以便新设备同步
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no password set."
 msgstr "此保险库未设置密码。"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "This vault needs a newer version of Bramble."
+msgstr "此保险库需要更新版本的 Bramble。"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault syncs with the desktop app."
@@ -5989,6 +6683,22 @@ msgstr "此保险库的文件夹：{folder}"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault's key was changed in the desktop app. What changed here comes along."
 msgstr "此保险库的密钥已在桌面应用中更改。此处的更改会一并保留。"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "This vault's second factor doesn't work in this app."
+msgstr "此保险库的第二因素在此应用中无法使用。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't check this vault's master password. Update Bramble, then try again."
+msgstr "此版本的 Bramble 无法检查此保险库的主密码。请更新 Bramble，然后重试。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't do that for a vault that opens with more than one master password. Update Bramble, then try again."
+msgstr "此版本的 Bramble 无法对使用多个主密码打开的保险库执行此操作。更新 Bramble，然后重试。"
+
+#: packages/core/src/hooks/useSecondFactorMessage.tsx
+msgid "This version of Bramble can't do that for a vault with two-factor on. Update Bramble, then try again."
+msgstr "此版本的 Bramble 无法对启用了双因素的保险库执行此操作。请更新 Bramble，然后重试。"
 
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Those passwords don't match."
@@ -6106,8 +6816,12 @@ msgid "Too many tries. Wait a minute and try again."
 msgstr "尝试次数过多。请稍等一分钟后重试。"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Too many wrong tries. Scan the QR code, or generate a new code."
-msgstr "错误尝试次数过多。请扫描 QR 码，或生成新代码。"
+#~ msgid "Too many wrong tries. Scan the QR code, or generate a new code."
+#~ msgstr "错误尝试次数过多。请扫描 QR 码，或生成新代码。"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Too many wrong tries. The code below has changed."
+msgstr "错误尝试次数过多。下方的代码已更改。"
 
 #: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 msgid "Touch 1 of 2"
@@ -6122,7 +6836,6 @@ msgid "Touch ID"
 msgstr "Touch ID"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
-#: packages/core/src/app/screens/Settings/components/SecuritySection.tsx
 msgid "Touch ID for your browser"
 msgstr "浏览器的 Touch ID"
 
@@ -6196,6 +6909,14 @@ msgstr "TURN / ICE 服务器 URL"
 msgid "Turn it on here"
 msgstr "在此处开启"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Turn off"
+msgstr "关闭"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Turn on"
+msgstr "开启"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Turn on master password"
 msgstr "开启主密码"
@@ -6213,6 +6934,14 @@ msgstr "关闭浏览器内置的密码管理器"
 msgid "Turtle"
 msgstr "乌龟"
 
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Two-factor"
+msgstr "双因素保护"
+
+#: packages/core/src/app/screens/Settings/components/BackupTwoFactorSection.tsx
+msgid "Two-factor for backups"
+msgstr "备份的双因素保护"
+
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Type"
 msgstr "类型"
@@ -6222,9 +6951,17 @@ msgstr "类型"
 msgid "Type {0} to confirm"
 msgstr "输入 {0} 以确认"
 
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Type its code instead"
+msgstr "改为输入其代码"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Type the 16-digit code, or paste the full code"
 msgstr "输入 16 位代码，或粘贴完整代码"
+
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Type this code"
+msgstr "输入此代码"
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Umbrella"
@@ -6250,6 +6987,10 @@ msgstr "独角兽"
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Unlock"
 msgstr "解锁"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock in a window"
+msgstr "在窗口中解锁"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -6369,6 +7110,10 @@ msgstr "使用您的指纹或面容解锁保险库"
 msgid "Unlock your vault using your passcode"
 msgstr "使用您的设备密码解锁保险库"
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Unlocked"
+msgstr "已解锁"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Unlocking counts as confirming it's you until the vault locks."
 msgstr "在保险库锁定之前，解锁即视为已确认是您本人。"
@@ -6484,6 +7229,15 @@ msgstr "使用当前网站"
 msgid "Use digits only."
 msgstr "请只使用数字。"
 
+#: packages/core/src/app/components/VaultKeyFields.tsx
+msgid "Use emergency code instead"
+msgstr "改用紧急代码"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Use key file instead"
+msgstr "改用密钥文件"
+
+#: packages/core/src/app/components/VaultKeyFields.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Use master password"
 msgstr "使用主密码"
@@ -6499,6 +7253,10 @@ msgstr "只填写主机，例如 github.com 或 10.0.0.5"
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Use password"
 msgstr "使用此密码"
+
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "Use security key instead"
+msgstr "改用安全密钥"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Use the mailbox on this device"
@@ -6570,6 +7328,10 @@ msgstr "用户名"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Username or email"
 msgstr "用户名或电子邮件"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Uses the login's subdomain setting"
+msgstr "使用该登录项的子域名设置"
 
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 msgid "Using Bramble desktop?"
@@ -6664,6 +7426,10 @@ msgstr "正在等待 {finishing} 完成关联…"
 msgid "Waiting for a device to join…"
 msgstr "正在等待设备加入…"
 
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting for a second factor"
+msgstr "正在等待第二因素"
+
 #: packages/core/src/app/screens/Settings/sync/mailbox-status.tsx
 msgid "Waiting for another device to add this one"
 msgstr "正在等待另一台设备添加此设备"
@@ -6682,6 +7448,14 @@ msgstr "正在等待桌面应用…"
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Waiting for your key…"
 msgstr "正在等待您的密钥…"
+
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting: this vault has no master password"
+msgstr "等待中：此保险库没有主密码"
+
+#: packages/core/src/app/components/backup-blocked.tsx
+msgid "Waiting: unlock once with your master password"
+msgstr "等待中：请使用主密码解锁一次"
 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Warn me again"
@@ -6777,6 +7551,10 @@ msgstr "PIN 错误。"
 msgid "Year (YY)"
 msgstr "年份（YY）"
 
+#: packages/core/src/app/screens/Settings/components/AddDevice.tsx
+msgid "Yes, approve"
+msgstr "是，批准"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "You already share this vault"
 msgstr "您已共享此保险库"
@@ -6799,8 +7577,16 @@ msgid "You have two vaults"
 msgstr "您有两个保险库"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
-msgid "You need a vault before you can import into it"
-msgstr "需要先有保险库才能导入"
+#~ msgid "You need a vault before you can import into it"
+#~ msgstr "需要先有保险库才能导入"
+
+#: packages/core/src/app/screens/Import/ImportShell.tsx
+msgid "You need a vault first"
+msgstr "您需要先创建一个保险库"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "You removed a device. If its owner knows your master password, choose a new one."
+msgstr "您移除了一台设备。如果其所有者知道您的主密码，请设置一个新的主密码。"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "You unlocked with your emergency code. If you've forgotten your master password, change it here."
@@ -6817,6 +7603,11 @@ msgstr "您已使用紧急代码。您现在可以重置它。"
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "You won't be able to see this code again."
 msgstr "您将无法再次查看此代码。"
+
+#. Right after this button is pressed, the system asks the user to touch their security key
+#: packages/core/src/app/components/SecondFactorFields.tsx
+msgid "You'll be asked for your security key next."
+msgstr "接下来会要求您提供安全密钥。"
 
 #: packages/core/src/app/components/ReauthField.tsx
 msgid "You'll confirm it's you with one of your keys first."
@@ -6934,6 +7725,10 @@ msgstr "您的另一台设备正在显示相同的符号。只有在它们与这
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Your other devices still use the old master password. Change it there too."
 msgstr "您的其他设备仍在使用旧的主密码。请在那些设备上也进行更改。"
+
+#: packages/core/src/app/components/VaultFileCards.tsx
+msgid "Your other two-factor unlock methods now take your current master password."
+msgstr "您的其他双因素解锁方式现在使用您当前的主密码。"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAppStore.tsx
 msgid "Your subscription is on this account."

@@ -75,8 +75,8 @@ pub fn clear() {
 
 #[cfg(test)]
 pub(crate) fn test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: Mutex<()> = Mutex::new(());
-    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    // Locking a vault spends every grant, so not beside a test that does.
+    crate::pairing::test_lock()
 }
 
 #[cfg(test)]

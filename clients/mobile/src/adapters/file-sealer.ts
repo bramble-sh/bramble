@@ -36,6 +36,8 @@ const LEGACY_SPOOL_DIR = "blobs";
 const LEGACY_SPOOL_PREFIX = ".spool-";
 
 export interface MobileFileSealerDeps {
+	/** Whose key wraps the files' own. */
+	vaultId: string;
 	blobs: BlobStore;
 	/** Injected so tests can drive the seam without a device. */
 	native?: Pick<NativeFileCrypto, "sealFile" | "scrubFile" | "resealFileMeta" | "openFileMeta">;
@@ -64,6 +66,7 @@ export async function sweepSealSpools(): Promise<void> {
 }
 
 export function createMobileFileSealer({
+	vaultId,
 	blobs,
 	native = nativeFileCrypto,
 }: MobileFileSealerDeps): FileSealer {
@@ -76,7 +79,7 @@ export function createMobileFileSealer({
 
 		let sealed: SealedFile;
 		try {
-			sealed = await native.sealFile({ srcPath, dstPath, metaJson: encodeFileMeta(meta) });
+			sealed = await native.sealFile({ srcPath, dstPath, metaJson: encodeFileMeta(meta), vaultId });
 		} catch (e) {
 			// Discard, never adopt: adopting here would publish a half-written file under some
 			// address, and a blob store's whole contract is that what it holds hashes to its
@@ -128,6 +131,7 @@ export function createMobileFileSealer({
 				wrappedFekB64: record.wrappedFek,
 				fekIvB64: record.fekIv,
 				metaJson: encodeFileMeta(meta),
+				vaultId,
 			});
 			return { metaBlob: out.ciphertext, metaIv: out.iv };
 		},
@@ -138,6 +142,7 @@ export function createMobileFileSealer({
 				fekIvB64: record.fekIv,
 				metaBlobB64: record.metaBlob,
 				metaIvB64: record.metaIv,
+				vaultId,
 			});
 			return decodeFileMeta(value);
 		},

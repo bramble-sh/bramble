@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { LifeBuoy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useVault } from "../../../../hooks/useVault";
+import { errorMessage } from "../../../../util/error-message";
 import { RecoveryCodeDisplay } from "../../../components/RecoveryCodeDisplay";
 import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
@@ -61,7 +62,7 @@ export function RecoveryCodeSection() {
 			}
 			await rotate();
 		} catch (e) {
-			setError((e as Error).message);
+			setError(errorMessage(e));
 		} finally {
 			setBusy(false);
 		}
@@ -81,7 +82,7 @@ export function RecoveryCodeSection() {
 			setGating(false);
 			setPassword("");
 		} catch (err) {
-			setError((err as Error).message);
+			setError(errorMessage(err));
 		} finally {
 			setBusy(false);
 		}

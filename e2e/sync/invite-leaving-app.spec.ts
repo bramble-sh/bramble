@@ -1,12 +1,14 @@
 import { type Browser, chromium, type Page } from "@playwright/test";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
 	gotoSync,
-	invite,
+	inviteShort,
 	PHONE_SIZE,
-	pairingCodeField,
+	shortCodeField,
 	test,
 	useLocalRelay,
 	withoutWebRTC,
@@ -54,17 +56,15 @@ async function returnToApp(page: Page): Promise<void> {
 async function inviterWithCode(browser: Browser): Promise<{ inviter: Page; code: string }> {
 	const inviter = await openApp(browser);
 	await withoutWebRTC(inviter);
-	// createVault clicks this only if it is already showing, which it isn't straight after a load.
-	await inviter.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(inviter);
 	await gotoSync(inviter);
 	await useLocalRelay(inviter);
-	return { inviter, code: await invite(inviter) };
+	return { inviter, code: await inviteShort(inviter) };
 }
 
 async function joinerEntering(browser: Browser, code: string): Promise<Page> {
 	const joiner = await openApp(browser);
-	await joiner.getByRole("button", { name: /Create your vault/i }).click();
+	await joiner.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await joiner.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(joiner, code);
 	return joiner;
@@ -75,16 +75,16 @@ test("copying the code keeps the invite open while it goes out in another app", 
 	try {
 		const { inviter, code } = await inviterWithCode(browser);
 
-		await inviter.getByRole("button", { name: "Copy", exact: true }).click();
+		await inviter.getByRole("button", { name: "Copy short code" }).click();
 		await leaveApp(inviter);
 		await returnToApp(inviter);
 		// Still unlocked, on the same invite.
-		await expect(pairingCodeField(inviter)).toHaveValue(code);
+		await expect(shortCodeField(inviter)).toHaveText(code);
 		await expect(inviter.getByRole("button", { name: "Unlock Vault" })).toHaveCount(0);
 
 		const joiner = await joinerEntering(browser, code);
-		await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-		await inviter.getByRole("button", { name: /They match, approve/i }).click();
+		await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+		await inviter.getByRole("button", { name: APPROVE }).click();
 		await expect(joiner.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 			timeout: 90_000,
 		});
@@ -98,7 +98,7 @@ test("leaving the app with a device on the prompt refuses it straight away", asy
 	try {
 		const { inviter, code } = await inviterWithCode(browser);
 		const joiner = await joinerEntering(browser, code);
-		await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
+		await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
 
 		await leaveApp(inviter);
 		await expect(inviter.getByRole("button", { name: "Unlock Vault" })).toBeVisible();

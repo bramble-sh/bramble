@@ -165,7 +165,11 @@ fn run_command(
         Ok(command) => command,
         Err(e) => return fail(json, &e),
     };
-    match cli::to_request(command, vault, password, interactive, json) {
+    // Only ever a path: the environment is no place for the key itself.
+    let key_file = std::env::var_os("BRAMBLE_KEY_FILE")
+        .filter(|path| !path.is_empty())
+        .map(std::path::PathBuf::from);
+    match cli::to_request(command, vault, password, key_file, interactive, json) {
         Ok(request) => client::run(request, json),
         Err(e) => fail(json, &e),
     }

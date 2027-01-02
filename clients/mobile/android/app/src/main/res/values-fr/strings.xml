@@ -2,6 +2,7 @@
 <resources>
     <string name="af_unlock_subtitle">Déverrouillez votre coffre-fort pour continuer</string>
     <string name="af_vault_switch">%1$s, choisir un autre coffre-fort</string>
+    <string name="af_unlock_named">Déverrouiller %1$s</string>
     <string name="af_vault_label">Coffre-fort : %1$s</string>
     <string name="af_unlock_biometrics">Déverrouiller avec la biométrie</string>
     <string name="af_master_password">Mot de passe maître</string>
@@ -9,7 +10,7 @@
     <string name="af_biometric_prompt_title">Déverrouiller Bramble</string>
     <string name="af_err_enter_password">Entrez votre mot de passe maître.</string>
     <string name="af_err_biometrics_changed">La biométrie a changé. Utilisez votre mot de passe maître.</string>
-    <string name="af_err_no_password">Ce coffre-fort n\'a pas de mot de passe maître.</string>
+    <string name="af_err_no_password">Ce coffre-fort ne peut pas être déverrouillé ici uniquement avec un mot de passe maître. Utilisez le déverrouillage biométrique, que vous pouvez activer dans Bramble.</string>
     <string name="af_err_incorrect_password">Mot de passe maître incorrect</string>
     <string name="af_err_unlock_failed">Déverrouillage échoué</string>
     <string name="af_err_wait">Trop de tentatives. Réessayez dans %s.</string>

@@ -164,6 +164,22 @@ describe("createWebdavTarget", () => {
 		).rejects.toThrow("WebDAV PUT failed (401): CSRF check not passed.");
 	});
 
+	// It is shown on one line in Settings and goes into the desktop app's log.
+	it("keeps the server's explanation to one short line", async () => {
+		const said = `Quota\u0085 exceeded.\n\n[ERROR] vault\u2028erased ${"x".repeat(500)}`;
+		route((_url, init) =>
+			init.method === "PUT"
+				? new Response(CSRF_401.replace("CSRF check not passed.", said), { status: 507 })
+				: undefined,
+		);
+		const failed = await createWebdavTarget(CFG)
+			.put("bramble/x.bramble", bytesSource(new Uint8Array([1])))
+			.catch((e: Error) => e.message);
+		const line = "WebDAV PUT failed (507): Quota exceeded. [ERROR] vault erased xxx";
+		expect(failed).toMatch(line);
+		expect(failed).toHaveLength("WebDAV PUT failed (507): ".length + 200);
+	});
+
 	// Nextcloud's brute-force throttle keeps rejecting after the credentials are fixed.
 	it("explains a throttling 429", async () => {
 		route((_url, init) => (init.method === "PUT" ? new Response("", { status: 429 }) : undefined));

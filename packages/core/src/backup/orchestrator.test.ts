@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	backupKey,
 	MAX_RECORDED,
+	passwordOnlyToOffer,
+	removeSnapshots,
 	runBackup,
 	type SnapshotRecord,
 	STALE_UPLOAD_MS,
@@ -574,5 +576,69 @@ describe("sweeping uploads that never finished", () => {
 			false,
 		);
 		expect(own[0]?.("x/bramble-20260101T000000Z-12345678-vaaaaaaaa.bramble")).toBe(false);
+	});
+});
+
+describe("backups made before they needed a second factor", () => {
+	const VAULT = "9f2c1a44-0000-4000-8000-000000000000";
+	const backUp = (target: BackupTarget, n: number, twoFactor: boolean, keep = 10) =>
+		run(target, new TextEncoder().encode(`vault-${n}`), {
+			keep,
+			twoFactor,
+			vaultId: VAULT,
+			now: new Date(Date.UTC(2026, 0, n)),
+		});
+
+	it("are on record from the first one that does, until they're pruned", async () => {
+		const { target } = mockTarget();
+		const first = await backUp(target, 1, false);
+		const second = await backUp(target, 2, false);
+		expect(second.record.passwordOnly).toBeUndefined();
+		const third = await backUp(target, 3, true);
+		expect(third.record.passwordOnly).toEqual([second.key, first.key]);
+		expect(passwordOnlyToOffer(third.record)).toEqual([second.key, first.key]);
+		const fourth = await backUp(target, 4, true, 3);
+		expect(fourth.record.passwordOnly).toEqual([second.key]);
+	});
+
+	it("aren't on offer once new ones open with the password alone again", async () => {
+		const { target } = mockTarget();
+		await backUp(target, 1, false);
+		await backUp(target, 2, true);
+		const off = await backUp(target, 3, false);
+		expect(off.record.passwordOnly).toContain(off.key);
+		expect(passwordOnlyToOffer(off.record)).toEqual([]);
+		const on = await backUp(target, 4, true);
+		expect(passwordOnlyToOffer(on.record)).toHaveLength(2);
+	});
+
+	it("leave out what was in the folder already: nothing says what those need", async () => {
+		const { target, store } = mockTarget();
+		store.set(backupKey("bramble", "20250101T000000Z", "a".repeat(64), VAULT), new Uint8Array([0]));
+		const { record } = await backUp(target, 1, true);
+		expect(record.olderSnapshots).toHaveLength(1);
+		expect(passwordOnlyToOffer(record)).toEqual([]);
+	});
+
+	it("are deleted by name, and only names this vault's own runs give theirs", async () => {
+		const { target, removed } = mockTarget();
+		const own = backupKey("bramble", "20260101T000000Z", "a".repeat(64), VAULT);
+		const kept = backupKey("bramble", "20260102T000000Z", "b".repeat(64), VAULT);
+		const others = [
+			backupKey("bramble", "20260101T000000Z", "a".repeat(64), "11111111-0000-4000"),
+			backupKey("elsewhere", "20260101T000000Z", "a".repeat(64), VAULT),
+			"bramble/photo.jpg",
+		];
+		const { remove } = target;
+		target.remove = async (key) => {
+			if (key === kept) throw new Error("403");
+			return remove(key);
+		};
+		const gone = await removeSnapshots(target, [own, kept, ...others], {
+			prefix: "bramble",
+			vaultId: VAULT,
+		});
+		expect(gone).toEqual([own]);
+		expect(removed).toEqual([own]);
 	});
 });

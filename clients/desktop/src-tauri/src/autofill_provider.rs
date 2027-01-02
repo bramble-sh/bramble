@@ -49,7 +49,8 @@ pub struct Mirror {
     pub one_time_code_identities: Vec<CodeIdentity>,
     #[serde(default, skip_serializing)]
     pub passkey_identities: Vec<PasskeyIdentity>,
-    /// Whether macOS may list logins and codes. Off, every vault's leave the store, not only this one's.
+    /// Whether macOS may list any vault's logins and codes. Off, every vault's leave the store, not
+    /// only this one's.
     #[serde(default, skip_serializing)]
     pub suggest_logins: bool,
     /// The vaults the app lists. A copy of any other vault is pruned; empty prunes nothing.

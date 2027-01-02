@@ -38,6 +38,18 @@ async function open(page: Page) {
 	await page.getByRole("button", { name: "Yes, it's mine" }).click();
 }
 
+/** A refundable purchase as the history lists it. */
+const asPast = ({ id, day, days }: { id: string; day: string; days: number }) => ({
+	id,
+	day,
+	days,
+	amount: 2520,
+	tax: 120,
+	currency: "usd",
+	renewal: false,
+	refunded: false,
+});
+
 test("off, with time to spare, its section offers it, and so does paying by card", async ({
 	page,
 }) => {
@@ -180,7 +192,10 @@ test("refunding says auto-renew turns off, then the section says the card went",
 			currency: "usd",
 		},
 	];
-	services.purchases = () => ({ code: 200, body: { purchases: listed } });
+	services.purchases = () => ({
+		code: 200,
+		body: { purchases: listed, history: listed.map(asPast) },
+	});
 	services.refund = () => {
 		listed = [];
 		services.renewal = () => ({ code: 200, body: { state: "off" } });
@@ -216,6 +231,7 @@ test("a refund Stripe fails still shows auto-renew off, as billing turned it off
 					currency: "usd",
 				},
 			],
+			history: [asPast({ id: "p1", day: "2027-05-02", days: 184 })],
 		},
 	});
 	services.refund = () => {

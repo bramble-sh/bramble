@@ -25,6 +25,10 @@ keywords:
   - Fill and save
   - Just fill
   - Save to Bramble?
+  - Linked app
+  - Linked apps
+  - open an app from a login
+  - androidapp://
   - Offer to save logins
   - supported browsers
   - browser allowlist
@@ -41,19 +45,33 @@ keywords:
   - CalyxOS
   - Iceraven
   - Firefox Beta
+  - Firefox Nightly
   - WebLibre
   - iodéOS
   - Brave
   - Samsung Internet
   - Vivaldi
   - DuckDuckGo
+  - Titanium
+  - Helium
+  - Autofill using another service
+  - Autofill services
+  - Autofill with Google
+  - Google Password Manager
+  - Chrome Beta
+  - Chrome Canary
+  - Brave Nightly
+  - Firefox Focus
+  - Yandex
+  - Silk
+  - work browser
   - Edge
   - Opera
   - Fennec
   - 2FA code
   - one-time code
   - TOTP
-updatedDate: 2026-12-15
+updatedDate: 2026-12-30
 ---
 
 Bramble fills logins and 2FA codes in apps and browsers on Android 8 and later.
@@ -64,6 +82,16 @@ Bramble fills logins and 2FA codes in apps and browsers on Android 8 and later.
 2. Open the autofill service setting and choose **Bramble**.
 
 The name and place of this setting differ between phone makers and Android versions.
+
+### In Chrome, Brave and Vivaldi
+
+These browsers fill from their own saved passwords until you change a setting of their own. Until then, Bramble's suggestions don't appear in them.
+
+1. In the browser, open the menu and choose **Settings**.
+2. Choose **Autofill services**. In some versions of Chrome, it's **Autofill and passwords**, then **Autofill settings**.
+3. Choose **Autofill using another service**, then restart the browser when it asks.
+
+The browser then no longer fills the passwords, payment methods and addresses saved in it. If you don't see the setting, update the browser.
 
 ## Fill a login
 
@@ -78,18 +106,18 @@ Bramble always lets you pick, even when only one login matches.
 
 After you unlock, Bramble stays unlocked for autofill for as long as your **Auto-lock timeout** in **Settings → General**. While it's unlocked, the suggestions list the matching logins directly, plus **Show all logins** to search your whole vault.
 
-With **Immediate**, Bramble asks you to unlock every time. With **Until app closes**, it stays unlocked until you lock the app.
+With **Immediate**, Bramble asks you to unlock every time. With **Until app closes**, it stays unlocked until you lock the app<Since commit="90c6c1cc" on="android">, open the app and it's locked, or restart your phone</Since>.
 
 ### Which logins match
 
-- In a browser, Bramble on Android offers logins saved for the same site, its parent domain or its subdomains. A login for `example.com` shows on `shop.example.com`, but a login for `accounts.example.com` doesn't. This is narrower than the browser extension.
-- In an app, Bramble offers a login only once you've linked it to the app (see below), or when the app's website confirms the app belongs to it.
+- In a browser, Bramble on Android <Since commit="9613ba1d" on="android">offers logins saved for anywhere on the same site, the closest address first. A login for `accounts.example.com` also shows on `shop.example.com`, as in the browser extension.</Since><Until commit="9613ba1d" on="android">offers logins saved for the same site, its parent domain or its subdomains. A login for `example.com` shows on `shop.example.com`, but a login for `accounts.example.com` doesn't. This is narrower than the browser extension.</Until>
+- In an app, Bramble offers a login only once you've linked it to the app (see below), or when the app's website confirms the app belongs to it.<Since commit="5d11125a" on="android"> When you save a new login from an app whose website confirms it, Bramble adds that website to the login too. The login then also works on the website and in the app's other versions that the website confirms, such as a beta.</Since>
 - Bramble offers only logins that have a password. Archived logins are never offered.
 - Autofill starts on the vault you last opened, in Bramble or in autofill. With more than one vault, its name shows at the top of Bramble's autofill screens: choose it to switch to another.
 
 ### Fill and save
 
-If you pick a login that isn't linked to this app or site, Bramble asks **Save to Bramble?**. Choose **Fill and save** to add the app or site to the login, so Bramble offers it here next time. **Just fill** fills without saving.
+If you pick a login that isn't linked to this app or site, Bramble asks **Save to Bramble?**. Choose **Fill and save** to add the app or site to the login, so Bramble offers it here next time.<Since commit="8a1a997a" on="android"> If you later install the same app from another store, Bramble asks once more.</Since> **Just fill** fills without saving.<Since commit="382f4422" on="android"> The login then lists the app by its icon and name under **Linked app**: tap it there to open the app.</Since>
 
 ### Make a new login
 
@@ -120,19 +148,19 @@ With **Offer to save logins** on in **Settings → General**, Android offers to 
 
 A browser tells Bramble which site you're on. Bramble trusts that only from browsers on a built-in list, and checks each browser's signature so another app can't pretend to be one:
 
-- Chrome
-- Firefox<Since commit="3d899c70" on="android">, Firefox Beta</Since>, and Firefox from F-Droid, iodéOS Firefox, Iceraven and WebLibre
-- Microsoft Edge, including Beta, Dev and Canary
-- Brave
-- DuckDuckGo
-- Opera Mini
+- Chrome<Since commit="0852a254" on="android">, including Beta, Dev and Canary</Since>
+- Firefox, Firefox Beta<Since commit="0852a254" on="android">, Firefox Nightly</Since>, and Firefox from F-Droid, iodéOS Firefox, Iceraven and WebLibre
+- Microsoft Edge, including Beta, Dev and Canary<Since commit="0852a254" on="android">, and the work browsers Island, Prisma and Netskope</Since>
+- Brave<Since commit="0852a254" on="android">, including Beta and Nightly</Since>
+- DuckDuckGo<Since commit="0852a254" on="android">, Firefox Focus and Firefox Klar</Since>
+- <Since commit="0852a254" on="android">Opera and </Since>Opera Mini<Since commit="0852a254" on="android">, including their betas</Since>
 - Samsung Internet and Samsung Internet Beta
-- Vivaldi
-- Waterfox
+- Vivaldi<Since commit="0852a254" on="android">, Yandex Browser, Aloha, Naver Whale, Seznam.cz, Ulaa, Quetta, Comet, Norton Neo, Amazon Silk and HeyTap's Internet Browser</Since>
+- Waterfox<Since commit="0852a254" on="android">, Titanium, Puffin Secure Browser, Bare Browser, DDU Browser, Aerium, Zed, WS Browser and Keep Browser</Since>
 - Vanadium, CalyxOS Chromium and Cromite
 - IronFox and IronFox Nightly
 
-In any other browser, including most beta and nightly versions, Bramble still opens, but it can't tell which site you're on. Tap **Unlock to autofill** or **Show all logins** and search for the login. You can't add browsers to the list yourself. To ask for one, email support@bramble.sh.
+In any other browser<Until commit="0852a254" on="android">, including most beta and nightly versions</Until>, Bramble still opens, but it can't tell which site you're on. Tap **Unlock to autofill** or **Show all logins** and search for the login. You can't add browsers to the list yourself. To ask for one, email support@bramble.sh.
 
 ## Something not working?
 

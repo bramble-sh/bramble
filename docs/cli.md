@@ -167,6 +167,11 @@ Every question has a flag, so scripts and servers never need a terminal:
   by the user. An argument is visible to other users' `ps` on most systems and lands in shell
   history, so the same value is also taken from standard input (`--master-password-stdin`) or the
   `BRAMBLE_MASTER_PASSWORD` environment variable, which only the same user can read.
+- `--emergency-code` on `unlock`, `vault create --backup-file` and `import` of a Bramble file opens
+  it with its emergency code instead: piped in, or typed unseen. Never an argument's value.
+- `--key-file <file>` for a vault or backup that takes a key file beside its master password.
+  `BRAMBLE_KEY_FILE` names the same file for any command that would unlock. Security keys need the
+  apps; the emergency code works everywhere.
 - `--yes` for confirmations (`rm`, `vault remove`).
 - `--json` for output a script can read (Output, below).
 - `--name` for the vault name on `init`, `--device-name` for how this device appears to the others.
@@ -214,24 +219,25 @@ bramble pair 4821-0937-5562-1847 [@ relay.example.org] [--master-password P] [--
 ## Vaults
 
 ```
-bramble vault create [--name N] [--master-password P] [--backup-file F]   also: bramble init
+bramble vault create [--name N] [--master-password P]                  also: bramble init
+bramble vault create --backup-file F [--master-password P | --emergency-code] [--key-file K]
 bramble vault create --import F [--from APP] [--skip-vault NAME]... [--file-password P] [--key-file K]
 bramble vaults                                                         also: bramble vault
 bramble vault remove <vault> [--yes]                                   also: vault rm
 bramble select <vault>                                 the vault later commands use
-bramble unlock [vault] [--master-password P]           the selected vault when none is named
+bramble unlock [vault] [--master-password P | --emergency-code]   the selected one when none is named
 ```
 
 - `vault create` makes a vault as the apps do: a password slot and an emergency-code slot,
   registered in `vault.registry`. It prints the emergency code once (and in `--json`), to write
   down. The new vault is selected and left unlocked.
 - `--backup-file` creates it from a backup instead, as the apps' Restore screen does
-  (`backup/restore.ts`: `readPickedBackup`, `checkBackupPassword`, `commitRestore`): a plain vault
-  file or an archive, opened with the master password it had when it was backed up. Attachments in
-  an archive are counted but not kept in v1 (the CLI has no attachment store); the vault still
-  lists them.
+  (`backup/restore.ts`: `readPickedBackup`, `checkBackupKey`, `commitRestore`): a plain vault file
+  or an archive, opened with the master password it had when it was backed up, or its emergency
+  code. Attachments in an archive are counted but not kept in v1 (the CLI has no attachment store);
+  the vault still lists them.
 - `--import` creates it holding another app's export instead, as the apps' setup does on its
-  "Restore or import" tab (docs/setup-import.md): read as `import` reads it (`--from`,
+  "Restore or import" screen (docs/setup-import.md): read as `import` reads it (`--from`,
   `--file-password`, `--key-file` as there), split by core's `splitEachVault`, `keptVaults` and
   `plannedVaults`, so the CLI makes the vaults the apps would. An export with several vaults
   (1Password, Proton Pass) makes one of each, named as the export names it, under one master
@@ -291,7 +297,8 @@ same core code (`packages/core/src/import`):
   tip shows the line with `--from`); a script gets an error listing the names. A file left out is
   asked for in a terminal, before the request goes, since the request must grant it.
 - A KeePass or Bramble file's password: asked in a terminal, `--file-password` or
-  `BRAMBLE_FILE_PASSWORD` otherwise. A KeePass key file: `--key-file`, granted with the database.
+  `BRAMBLE_FILE_PASSWORD` otherwise, or `--emergency-code` for a Bramble backup. A KeePass key file,
+  or the one a Bramble backup takes: `--key-file`, granted with the file.
   The database is opened in Rust from its path (`fs_open_kdbx`), so it never crosses into
   JavaScript whole.
 - Exact copies of entries already in the vault (or repeated in the file) are left out, counted.
@@ -331,6 +338,7 @@ bramble config                      every setting, its value and what it can be
 bramble config idle-lock            one setting's value
 bramble config idle-lock 30         change it
 bramble config max-unlock 480       lock 8 hours after the unlock, even in use; `off` is the default
+bramble config password-echo XXX    show XXX for each character of a password; `off` shows nothing
 bramble config language de          the language bramble speaks; `auto` follows the terminal
 ```
 
@@ -354,15 +362,25 @@ setting, and the one a script can't get wrong.
     the unlock (`VaultTime`, src/agent/timers.rs), and `config` says so when it's the one in force.
   - A script that has the master password can unlock again. This limits how long an unlock lasts,
     not who may unlock.
+- `password-echo`: what a prompt shows for each character of a password as it's typed: 1 to 8
+  characters, `*` by default, or `off` for nothing, so nobody watching can count them. It covers every
+  hidden prompt (an entry's password, an account number), not only the master password's.
+  - Nothing that would move the cursor (control characters), nor text that takes no cell. A space
+    counts as text, so the value isn't trimmed.
+  - It stops at the end of the prompt's line, one cell short, and the rest is typed unseen: a
+    terminal can't step back over the start of a line, so Backspace couldn't erase one that wrapped.
+  - `*` alone is every file name to a shell: `bramble config password-echo '*'` goes back to it.
+  - The apps have no such setting. Their password fields are the system's own, which always show one
+    dot a character.
 - `language`: `auto` (the default, the terminal's language) or one the apps ship, by its code,
   the language alone (`pt` is `pt-BR`) or its own name (`Deutsch`). It wins over the terminal's; `--json` stays English.
 - Kept in `meta.json` under the CLI's own keys (`cli.idleLockMinutes`,
-  `cli.maxUnlockMinutes`, `cli.language`), so in the desktop app's folder they sit apart from the
-  app's settings. The agent reads the first two afresh each time it sets its timer, so a
-  change applies from the next command; the client reads the language itself, since `--help` and
-  the menu are drawn before any agent runs. A value edited by hand to something the setting
-  doesn't take is ignored. `BRAMBLE_CLI_IDLE_LOCK_SECONDS` and
-  `BRAMBLE_CLI_MAX_UNLOCK_SECONDS` still override them (tests, scripts).
+  `cli.maxUnlockMinutes`, `cli.passwordEcho`, `cli.language`), so in the desktop app's
+  folder they sit apart from the app's settings. The agent reads the first two afresh each time it
+  sets its timer, so a change applies from the next command; the client reads the other two itself,
+  since it draws the prompts, and `--help` and the menu before any agent runs. A value edited by
+  hand to something the setting doesn't take is ignored. `BRAMBLE_CLI_IDLE_LOCK_SECONDS` and
+  `BRAMBLE_CLI_MAX_UNLOCK_SECONDS` still override the first two (tests, scripts).
 
 ## Output
 
@@ -621,9 +639,9 @@ the agent at every Tab, which was weighed and left out.
 
 `<entry>` is a name, a unique prefix of one, or an id. Ambiguous matches list the candidates and
 fail; scripts can pass an id. Any command that needs the vault open asks for the master password
-when it is locked. Password prompts show a `*` for each character typed. An argument in brackets
-is asked for in a terminal when left out (Interactive mode); without one, leaving it out is an
-error that names it.
+when it is locked. Password prompts show a `*` for each character typed (`config password-echo`
+changes it). An argument in brackets is asked for in a terminal when left out (Interactive mode);
+without one, leaving it out is an error that names it.
 
 `get` shows the whole entry: each field with a value under its label, the 2FA code as it is now
 rather than its key, and the secrets (password, CVV, private key, passphrase, hidden custom
@@ -673,8 +691,8 @@ Leaving out an argument a command needs asks for it instead of failing:
 - `add` with no name: the type (a picker), the name, then for a login the username, the website
   and the password, where empty generates one; for a note, its text.
 - `edit` with no `--set`: the entry, then the field (a picker of the type's fields, the custom
-  fields, name, notes, tags and "New custom field"), then its value. A secret shows a `*` for each
-  character typed; an empty new password generates one.
+  fields, name, notes, tags and "New custom field"), then its value. A secret shows as at any
+  password prompt; an empty new password generates one.
 - `vault create` (and `init`) with no `--name`: the name, where empty keeps the apps' "Vault N".
 
 ```
@@ -745,7 +763,7 @@ Tip: run this directly with `bramble get GitHub`
 
 - Own target, own version (`clients/cli/src-rust/Cargo.toml`), tags `X.Y.Z-cli`, its own workflow
   `cli-release.yml` on the existing pattern: tested, build jobs without secrets, publish jobs in
-  an environment with a required reviewer. Touches `scripts/release.ts`, `release-paths.ts`,
+  an environment that waits for an approval. Touches `scripts/release.ts`, `release-paths.ts`,
   `publish-release-notes.ts`, `cargo-audit.ts`.
 - Built by `scripts/build-cli.ts`, packaged by `scripts/cli-packages.ts`, checked by
   `verify-release.ts <version>-cli`, released by `pnpm run release cli <version>` through
@@ -757,10 +775,10 @@ Tip: run this directly with `bramble get GitHub`
   dnf repositories (`publish-apt.ts`/`publish-dnf.ts --release <version>-cli`), which is what makes
   WSL's install a signed one; it first runs with the first release. Left: the native Windows build,
   unsigned; adding `--live cli` to `verify-releases.yml` once a release exists.
-- Where third-party code runs, and where it doesn't (security audit, 2026-12-20). The gate (lint,
-  types, tests) has a job of its own with no token and no secret, and nothing after it reads what it
-  writes, so a bad package in the lockfile can neither commit nor choose the commit the signing jobs
-  check out. The bump job holds the release app's key: it installs nothing and runs GitHub's own
+- Where third-party code runs, and where it doesn't (security audit, 2026-12-20). Lint, types and
+  tests run in CI, which has to have passed on the commit (`release-tested.yml`) and hands the
+  release nothing, so a bad package in the lockfile can neither commit nor choose the commit the
+  signing jobs check out. The bump job holds the release app's key: it installs nothing and runs GitHub's own
   actions and `release.ts` only. The macOS build job writes the shell completions from the binary
   and hands them over with it, so the signing job, which holds the Apple keys, never runs the
   binary it signs.

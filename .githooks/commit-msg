@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Block a commit whose message credits Claude.
+exec sh "$(git rev-parse --show-toplevel)/scripts/no-ai-credit.sh" --message "$1"

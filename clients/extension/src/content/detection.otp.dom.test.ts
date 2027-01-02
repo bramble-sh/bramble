@@ -260,6 +260,67 @@ describe("otp: structural rungs (no readable hint at all)", () => {
 		});
 	});
 
+	describe("boxes that say nothing but digits", () => {
+		// Verbatim from a UniFi OS console's own sign-in (192.168.1.1): no name, label, token or
+		// maxlength, and a pattern that takes any number of digits.
+		const UNIFI =
+			'<input class="confirmationCodeItem__B5wkDxHA confirmationCodeItem-light__B5wkDxHA"' +
+			' pattern="\\d*" inputmode="numeric" value="">';
+		const row = (n: number, box = UNIFI) =>
+			`<div class="confirmationCodeWrapper__B5wkDxHA"><div>${box.repeat(n)}</div><span></span></div>`;
+		const found = (html: string) => {
+			document.body.innerHTML = html;
+			return otpInputs().length;
+		};
+
+		it("finds all six, as boxes", () => {
+			expect(found(row(6))).toBe(6);
+			expect(splitOtpFields(otpInputs()).boxes).toHaveLength(6);
+			expect(splitOtpFields(otpInputs()).whole).toBeNull();
+			expect(candidateKind(document.querySelector("input"))).toBe("otp");
+		});
+
+		it("still finds them once they hold digits, or the picker quiets one", () => {
+			found(row(6));
+			for (const el of document.querySelectorAll("input")) el.value = "1";
+			document.querySelector("input")!.setAttribute("autocomplete", "off");
+			expect(splitOtpFields(otpInputs()).boxes).toHaveLength(6);
+		});
+
+		it.each([4, 5, 7, 12])("ignores a row of %i", (n) => {
+			expect(found(row(n))).toBe(0);
+		});
+
+		it.each([
+			["a name", 'name="qty"'],
+			["an id", 'id="qty"'],
+			["a placeholder", 'placeholder="0"'],
+			["an aria-label", 'aria-label="Quantity"'],
+			["a title", 'title="Quantity"'],
+			["a longer maxlength", 'maxlength="3"'],
+		])("ignores the row when a box has %s", (_name, attr) => {
+			const odd = UNIFI.replace("<input", `<input ${attr}`);
+			expect(found(`<div>${UNIFI.repeat(5)}${odd}</div>`)).toBe(0);
+		});
+
+		it("ignores labelled number fields", () => {
+			expect(found(`<label>Sizes ${UNIFI.repeat(6)}</label>`)).toBe(0);
+		});
+
+		it("ignores fields laid out one per cell", () => {
+			expect(found(`<table><tr>${`<td>${UNIFI}</td>`.repeat(6)}</tr></table>`)).toBe(0);
+		});
+
+		it("ignores number fields that don't match each other", () => {
+			const other = UNIFI.replace('class="', 'class="wide ');
+			expect(found(`<div>${UNIFI.repeat(3)}${other.repeat(3)}</div>`)).toBe(0);
+		});
+
+		it("ignores plain text boxes", () => {
+			expect(found(`<div>${'<input type="text">'.repeat(6)}</div>`)).toBe(0);
+		});
+	});
+
 	it("finds a lone digits-only field of code length", () => {
 		expect(
 			ids('<input id="a" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}">'),

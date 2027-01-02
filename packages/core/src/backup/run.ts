@@ -1,3 +1,5 @@
+import type { CryptoAdapter } from "../adapters/crypto";
+import { errorMessage } from "../util/error-message";
 import type { BackupBlocked, BackupBody, BackupPlan } from "./archive";
 import {
 	applyBackupOutcomes,
@@ -5,11 +7,13 @@ import {
 	type BackupSecrets,
 	type BackupTargetConfig,
 	credsAreOsHeld,
+	FOREIGN_CREDS_ERROR,
 	openSealedSecrets,
 	type WrappedCreds,
 } from "./config";
 import type { SnapshotRecord } from "./orchestrator";
 import { isDue, nextSaveBackup, selectDueTargets } from "./schedule";
+import { withTargetsLock } from "./target-list";
 
 /**
  * The I/O a scheduled run needs, injected so the orchestration is testable without
@@ -29,6 +33,19 @@ export interface OpenedCreds {
 	plaintext: string;
 }
 
+/** `openCreds` with one vault's own key. */
+export async function openCredsWith(
+	crypto: Pick<CryptoAdapter, "decryptWithVek" | "isLocked">,
+	creds: WrappedCreds,
+): Promise<OpenedCreds | null> {
+	try {
+		return { plaintext: await crypto.decryptWithVek(creds.iv, creds.ciphertext) };
+	} catch {
+		if (await crypto.isLocked().catch(() => true)) return null;
+		throw new Error(FOREIGN_CREDS_ERROR);
+	}
+}
+
 export interface ScheduledBackupDeps {
 	/** Every local vault's sealed blob. Reading one needs no VEK, so a locked vault still has
 	 * bytes to upload; whether it can is decided by openCreds. */
@@ -42,11 +59,15 @@ export interface ScheduledBackupDeps {
 	/** Why this vault cannot be backed up whole right now, if it cannot. Its due targets are then
 	 * marked waiting and nothing is uploaded: a partial backup is never made in its place. */
 	blocked?(vault: VaultBackup): Promise<BackupBlocked | undefined>;
-	/** Open a target's credentials, or null when no resident VEK opens them (that vault is
-	 * locked). Null is a skip, not a failure: nothing is wrong, the run just can't happen yet.
+	/** Open a target's credentials, or null while its vault is locked. Null is a skip, not a failure:
+	 * nothing is wrong, the run just can't happen yet. With the vault open, credentials its key
+	 * doesn't open throw FOREIGN_CREDS_ERROR.
 	 * Not called at all for a target whose credentials the OS holds (desktop). The runner checks
 	 * what it opens against the target's address (see openSealedSecrets). */
 	openCreds(vaultId: string, creds: WrappedCreds): Promise<OpenedCreds | null>;
+	/** Whether a vault is locked whose key `openCreds` would try too, were it open. Absent where only
+	 * a target's own vault is asked. */
+	othersLocked?(): boolean | Promise<boolean>;
 	/** Upload one vault's backup to one of its targets. `secrets` is null when the platform holds
 	 * them outside the vault, in which case its transport authenticates instead. Resolves to what
 	 * the target should remember of its snapshots (`runBackup`'s `record`). */
@@ -89,6 +110,7 @@ export function backupPlanner(planFor: (vault: VaultBackup) => Promise<BackupPla
 		plan,
 		/** The runner's `hashVault`. */
 		fingerprint: async (vault: VaultBackup) => (await plan(vault)).fingerprint,
+		twoFactor: async (vault: VaultBackup) => (await plan(vault)).twoFactor,
 		/** The runner's `blocked`. */
 		blocked: async (vault: VaultBackup) => (await plan(vault)).blocked,
 		body: (vault: VaultBackup): Promise<BackupBody> => {
@@ -121,6 +143,17 @@ export async function runScheduledBackups(
 		waiting: 0,
 	};
 	const vaults = await deps.listVaults();
+	/** Change a vault's list as it is by then. None left: the vault, or its last target, was deleted
+	 * meanwhile, and stays so. */
+	const change = (
+		vaultId: string,
+		to: (latest: BackupTargetConfig[]) => BackupTargetConfig[],
+	): Promise<BackupTargetConfig[]> =>
+		withTargetsLock(async () => {
+			const next = to(await deps.loadTargets(vaultId));
+			if (next.length > 0) await deps.saveTargets(vaultId, next);
+			return next;
+		});
 	const savedAtOf = async (vaultId: string, targets: BackupTargetConfig[]) =>
 		targets.some((t) => t.onSave) ? deps.savedAt?.(vaultId) : undefined;
 	// A save that could go up already is left out: a lock or a missing file holds it, not the clock.
@@ -140,9 +173,7 @@ export async function runScheduledBackups(
 		const blocked = await deps.blocked?.(vault);
 		if (blocked) {
 			const due = targets.filter((t) => isDue(t, now, savedAt));
-			const latest = await deps.loadTargets(vault.id);
-			await deps.saveTargets(
-				vault.id,
+			await change(vault.id, (latest) =>
 				applyBackupOutcomes(latest, new Map(due.map((t) => [t.id, { blocked }])), now),
 			);
 			result.waiting += due.length;
@@ -154,9 +185,7 @@ export async function runScheduledBackups(
 		if (toRun.length === 0) {
 			// Every due target already holds this vault. One that was waiting no longer is.
 			if (targets.some((t) => t.waiting)) {
-				const latest = await deps.loadTargets(vault.id);
-				await deps.saveTargets(
-					vault.id,
+				await change(vault.id, (latest) =>
 					latest.map((t) => (t.waiting ? { ...t, waiting: undefined } : t)),
 				);
 			}
@@ -189,15 +218,29 @@ export async function runScheduledBackups(
 				const record = await deps.upload(vault.id, t, secrets, vault);
 				outcome.set(t.id, { hash, record });
 			} catch (e) {
-				outcome.set(t.id, { error: (e as Error).message, hash });
+				const error = errorMessage(e);
+				// Carried over from the device-global list, sealed under whichever vault entered them.
+				if (error === FOREIGN_CREDS_ERROR && t.sharedFolder && (await deps.othersLocked?.())) {
+					result.skipped += 1;
+					continue;
+				}
+				outcome.set(t.id, { error, hash });
 			}
 		}
 		if (outcome.size === 0) continue;
 
-		// Re-read the list (it may have changed during the uploads) and fold results in by id.
-		const latest = applyBackupOutcomes(await deps.loadTargets(vault.id), outcome, now);
-		// None left: the vault, or its last target, was deleted meanwhile.
-		if (latest.length > 0) await deps.saveTargets(vault.id, latest);
+		// Into the list as it is now (it may have changed during the uploads), by id.
+		const latest = await change(vault.id, (targets) => {
+			for (const t of toRun) {
+				if (outcome.get(t.id)?.error !== FOREIGN_CREDS_ERROR) continue;
+				const creds = targets.find((l) => l.id === t.id)?.creds;
+				if (JSON.stringify(creds) === JSON.stringify(t.creds)) continue;
+				// Replaced since the run read them, as a change of the vault's key does.
+				outcome.delete(t.id);
+				result.skipped += 1;
+			}
+			return applyBackupOutcomes(targets, outcome, now);
+		});
 		// Read again: a save made during the uploads waits for the cooldown they started.
 		noteNextSave(latest, await savedAtOf(vault.id, latest));
 

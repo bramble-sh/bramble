@@ -40,6 +40,17 @@ export function validReq(subId: unknown, filters: unknown[]): subId is string {
 	);
 }
 
+/** A connection's subscriptions with this one added or replaced, or null when a new one is over `max`. */
+export function withSub(
+	subs: Record<string, NostrFilter[]>,
+	subId: string,
+	filters: NostrFilter[],
+	max: number,
+): Record<string, NostrFilter[]> | null {
+	if (!Object.hasOwn(subs, subId) && Object.keys(subs).length >= max) return null;
+	return { ...subs, [subId]: filters };
+}
+
 export function ephemeralEvent(event: unknown): event is NostrEvent {
 	return (
 		isObject(event) &&

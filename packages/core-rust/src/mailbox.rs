@@ -84,22 +84,25 @@ fn open(key: &[u8], aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, Cry
 
 /// The group's mailbox id: 32 bytes from the VEK salted by the group key, base64url unpadded.
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-#[cfg_attr(feature = "ffi", uniffi::export)]
-pub fn mailbox_id(group_key_b64: String) -> Result<String, CryptoError> {
+#[cfg_attr(feature = "ffi", uniffi::export(default(vault = None)))]
+pub fn mailbox_id(group_key_b64: String, vault: Option<String>) -> Result<String, CryptoError> {
     let group = group_key(&group_key_b64)?;
-    super::with_vek(|vek| Ok(URL_SAFE_NO_PAD.encode(derive_key(vek, &group, ID_INFO)?.as_slice())))
+    super::with_vek(vault.as_deref(), |vek| {
+        Ok(URL_SAFE_NO_PAD.encode(derive_key(vek, &group, ID_INFO)?.as_slice()))
+    })
 }
 
 /// Seal `plaintext` for the group's mailbox, binding `aad`. Base64 out.
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-#[cfg_attr(feature = "ffi", uniffi::export)]
+#[cfg_attr(feature = "ffi", uniffi::export(default(vault = None)))]
 pub fn mailbox_seal(
     group_key_b64: String,
     aad: String,
     plaintext: String,
+    vault: Option<String>,
 ) -> Result<String, CryptoError> {
     let group = group_key(&group_key_b64)?;
-    super::with_vek(|vek| {
+    super::with_vek(vault.as_deref(), |vek| {
         let key = derive_key(vek, &group, SEAL_INFO)?;
         Ok(B64.encode(seal(key.as_slice(), aad.as_bytes(), plaintext.as_bytes())?))
     })
@@ -107,15 +110,16 @@ pub fn mailbox_seal(
 
 /// Open a sealed message with the same `aad`; any mismatch or tampering is "mailbox open failed".
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
-#[cfg_attr(feature = "ffi", uniffi::export)]
+#[cfg_attr(feature = "ffi", uniffi::export(default(vault = None)))]
 pub fn mailbox_open(
     group_key_b64: String,
     aad: String,
     sealed_b64: String,
+    vault: Option<String>,
 ) -> Result<String, CryptoError> {
     let group = group_key(&group_key_b64)?;
     let sealed = super::b64_decode(&sealed_b64)?;
-    super::with_vek(|vek| {
+    super::with_vek(vault.as_deref(), |vek| {
         let key = derive_key(vek, &group, SEAL_INFO)?;
         let plain = open(key.as_slice(), aad.as_bytes(), &sealed)?;
         String::from_utf8(plain.to_vec()).map_err(|_| super::err("plaintext is not utf-8"))
@@ -137,7 +141,7 @@ mod tests {
     }
 
     fn load(vek: [u8; 32]) {
-        crate::unlock_with_vek(B64.encode(vek)).unwrap();
+        crate::unlock_with_vek(B64.encode(vek), None).unwrap();
     }
 
     fn msg<T: std::fmt::Debug>(r: Result<T, CryptoError>) -> String {
@@ -154,22 +158,22 @@ mod tests {
     fn the_id_is_43_base64url_chars_and_deterministic() {
         let _g = held();
         load(VEK_A);
-        let id = mailbox_id(group(1)).unwrap();
+        let id = mailbox_id(group(1), None).unwrap();
         assert_eq!(id.len(), 43);
         assert!(id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'));
-        assert_eq!(id, mailbox_id(group(1)).unwrap());
+        assert_eq!(id, mailbox_id(group(1), None).unwrap());
     }
 
     #[test]
     fn the_id_differs_by_group_key_and_by_vault_key() {
         let _g = held();
         load(VEK_A);
-        let a1 = mailbox_id(group(1)).unwrap();
-        assert_ne!(a1, mailbox_id(group(2)).unwrap());
+        let a1 = mailbox_id(group(1), None).unwrap();
+        assert_ne!(a1, mailbox_id(group(2), None).unwrap());
         load(VEK_B);
-        assert_ne!(a1, mailbox_id(group(1)).unwrap());
+        assert_ne!(a1, mailbox_id(group(1), None).unwrap());
     }
 
     #[test]
@@ -183,13 +187,13 @@ mod tests {
     fn sealing_round_trips_and_binds_the_aad() {
         let _g = held();
         load(VEK_A);
-        let sealed = mailbox_seal(group(1), "aad".into(), "hello".into()).unwrap();
+        let sealed = mailbox_seal(group(1), "aad".into(), "hello".into(), None).unwrap();
         assert_eq!(
-            mailbox_open(group(1), "aad".into(), sealed.clone()).unwrap(),
+            mailbox_open(group(1), "aad".into(), sealed.clone(), None).unwrap(),
             "hello"
         );
         assert_eq!(
-            msg(mailbox_open(group(1), "other".into(), sealed)),
+            msg(mailbox_open(group(1), "other".into(), sealed, None)),
             "mailbox open failed"
         );
     }
@@ -198,9 +202,9 @@ mod tests {
     fn opening_under_another_group_key_fails() {
         let _g = held();
         load(VEK_A);
-        let sealed = mailbox_seal(group(1), "aad".into(), "hello".into()).unwrap();
+        let sealed = mailbox_seal(group(1), "aad".into(), "hello".into(), None).unwrap();
         assert_eq!(
-            msg(mailbox_open(group(2), "aad".into(), sealed)),
+            msg(mailbox_open(group(2), "aad".into(), sealed, None)),
             "mailbox open failed"
         );
     }
@@ -210,9 +214,9 @@ mod tests {
         let _g = held();
         load(VEK_A);
         let sealed = B64
-            .decode(mailbox_seal(group(1), "aad".into(), "hello".into()).unwrap())
+            .decode(mailbox_seal(group(1), "aad".into(), "hello".into(), None).unwrap())
             .unwrap();
-        let open = |bytes: &[u8]| mailbox_open(group(1), "aad".into(), B64.encode(bytes));
+        let open = |bytes: &[u8]| mailbox_open(group(1), "aad".into(), B64.encode(bytes), None);
 
         let mut flipped = sealed.clone();
         *flipped.last_mut().unwrap() ^= 1;
@@ -228,8 +232,8 @@ mod tests {
     fn two_seals_of_the_same_plaintext_differ() {
         let _g = held();
         load(VEK_A);
-        let one = mailbox_seal(group(1), "aad".into(), "same".into()).unwrap();
-        let two = mailbox_seal(group(1), "aad".into(), "same".into()).unwrap();
+        let one = mailbox_seal(group(1), "aad".into(), "same".into(), None).unwrap();
+        let two = mailbox_seal(group(1), "aad".into(), "same".into(), None).unwrap();
         assert_ne!(one, two);
     }
 
@@ -238,24 +242,28 @@ mod tests {
         let _g = held();
         load(VEK_A);
         let big = "x".repeat(1 << 20);
-        let sealed = mailbox_seal(group(1), "aad".into(), big.clone()).unwrap();
-        assert_eq!(mailbox_open(group(1), "aad".into(), sealed).unwrap(), big);
+        let sealed = mailbox_seal(group(1), "aad".into(), big.clone(), None).unwrap();
+        assert_eq!(
+            mailbox_open(group(1), "aad".into(), sealed, None).unwrap(),
+            big
+        );
     }
 
     #[test]
     fn a_bad_group_key_is_an_error_not_a_panic() {
         let _g = held();
         load(VEK_A);
-        assert!(mailbox_id("!!not base64!!".into()).is_err());
+        assert!(mailbox_id("!!not base64!!".into(), None).is_err());
         assert_eq!(
-            msg(mailbox_id(B64.encode([1u8; 16]))),
+            msg(mailbox_id(B64.encode([1u8; 16]), None)),
             "group key must be 32 bytes"
         );
         assert_eq!(
             msg(mailbox_seal(
                 B64.encode([1u8; 33]),
                 "aad".into(),
-                "x".into()
+                "x".into(),
+                None
             )),
             "group key must be 32 bytes"
         );
@@ -265,15 +273,15 @@ mod tests {
     fn everything_refuses_a_locked_vault() {
         let _g = held();
         load(VEK_A);
-        let sealed = mailbox_seal(group(1), "aad".into(), "hello".into()).unwrap();
+        let sealed = mailbox_seal(group(1), "aad".into(), "hello".into(), None).unwrap();
         crate::lock();
-        assert_eq!(msg(mailbox_id(group(1))), "vault is locked");
+        assert_eq!(msg(mailbox_id(group(1), None)), "vault is locked");
         assert_eq!(
-            msg(mailbox_seal(group(1), "aad".into(), "x".into())),
+            msg(mailbox_seal(group(1), "aad".into(), "x".into(), None)),
             "vault is locked"
         );
         assert_eq!(
-            msg(mailbox_open(group(1), "aad".into(), sealed)),
+            msg(mailbox_open(group(1), "aad".into(), sealed, None)),
             "vault is locked"
         );
     }

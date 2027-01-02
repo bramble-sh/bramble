@@ -1333,13 +1333,14 @@ pub struct KdbxExportFile {
 /// time, for the desktop app and the phones. Returns the file's length.
 ///
 /// Whole or not at all, as a backup is: every blob is checked against its recorded size, and
-/// every file's stream keyed under the VEK in the slot now, before a byte is written. The file
+/// every file's stream keyed under the vault's VEK, before a byte is written. The file
 /// is written beside `out` and renamed into place only once complete, so a failed export never
 /// leaves a file under the name the caller asked for. `out` can be in a folder others write to
 /// (the CLI exports wherever it is told), so that file beside it is new, owner-only from the
 /// start and named so that nobody can guess it: see `create_partial`.
 #[cfg_attr(not(any(feature = "ffi", feature = "native")), allow(dead_code))]
 pub fn save_to_path(
+    vault: Option<&str>,
     entries: &[SaveEntry],
     password: &str,
     files: &[KdbxExportFile],
@@ -1358,7 +1359,7 @@ pub fn save_to_path(
     let mut streams = files
         .iter()
         .map(|f| {
-            crate::begin_open_stream_core(&f.wrapped_fek, &f.fek_iv, &f.nonce_prefix, f.size)
+            crate::begin_open_stream_core(vault, &f.wrapped_fek, &f.fek_iv, &f.nonce_prefix, f.size)
                 .map_err(|e| e.to_string())
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -1435,18 +1436,26 @@ fn create_partial(out: &std::path::Path) -> Result<(std::path::PathBuf, std::fs:
 /// `KdbxExportFile[]`), so the Swift and Kotlin plugins pass through what JS sent rather than
 /// rebuilding each record by hand.
 #[cfg(feature = "ffi")]
-#[uniffi::export]
+#[uniffi::export(default(vault = None))]
 pub fn save_kdbx4(
     entries_json: String,
     password: String,
     files_json: String,
     out_path: String,
+    vault: Option<String>,
 ) -> Result<u64, crate::CryptoError> {
     let entries: Vec<SaveEntry> =
         serde_json::from_str(&entries_json).map_err(|e| crate::err(format!("KDBX_INPUT:{e}")))?;
     let files: Vec<KdbxExportFile> =
         serde_json::from_str(&files_json).map_err(|e| crate::err(format!("KDBX_INPUT:{e}")))?;
-    save_to_path(&entries, &password, &files, std::path::Path::new(&out_path)).map_err(crate::err)
+    save_to_path(
+        vault.as_deref(),
+        &entries,
+        &password,
+        &files,
+        std::path::Path::new(&out_path),
+    )
+    .map_err(crate::err)
 }
 
 /// The writer, for JS: attachments streamed in from the vault's store, the file streamed out.
@@ -2136,7 +2145,7 @@ mod export_tests {
         std::os::unix::fs::symlink(&victim, dir.join(".x.kdbx.partial")).unwrap();
         let out = dir.join("x.kdbx");
         let entries = vec![entry(&[("Title", "GitHub", false)])];
-        save_to_path(&entries, "pw", &[], &out).unwrap();
+        save_to_path(None, &entries, "pw", &[], &out).unwrap();
         assert_eq!(std::fs::read(&victim).unwrap(), b"untouched");
         let read = open_inner(&std::fs::read(&out).unwrap(), "pw", None).unwrap();
         assert_eq!(find(&read[0], "Title"), Some("GitHub"));

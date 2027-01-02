@@ -9,7 +9,7 @@ import {
 	postMessage,
 } from "../test/harness.ts";
 import { HttpError } from "./auth.ts";
-import { ROW_BYTES } from "./messages.ts";
+import { DELIVERY_BYTES, ROW_BYTES } from "./quota.ts";
 import { accounts, mailboxes } from "./schema.ts";
 
 // What the hosted service decides through Entitlement: whether a mailbox may be created and for
@@ -68,7 +68,9 @@ describe("entitlement", () => {
 
 	it("a post counts against the quota the entitlement reports", async () => {
 		const server = makeServer({
-			entitlement: { usage: async () => ({ usedBytes: 10, quotaBytes: 20 + ROW_BYTES }) },
+			entitlement: {
+				usage: async () => ({ usedBytes: 10, quotaBytes: 20 + ROW_BYTES + DELIVERY_BYTES }),
+			},
 		});
 		const { owner, id } = await created(server);
 		expect((await postMessage(owner, id, { bytes: new Uint8Array(15) })).res.status).toBe(507);
@@ -94,6 +96,24 @@ describe("entitlement", () => {
 		expect(refused.status).toBe(429);
 		expect(await refused.json()).toEqual({ error: "rate_limited" });
 		expect((await b.owner.request("GET", `/v1/mailboxes/${b.id}/inbox`)).status).toBe(200);
+	});
+
+	it("reading the inbox has an allowance of its own, and collecting goes on past it", async () => {
+		const asked: string[] = [];
+		const server = makeServer({
+			limitInbox: async (id) => {
+				asked.push(id);
+				return asked.length <= 2;
+			},
+		});
+		const { owner, id } = await created(server);
+		const outsider = await makeDevice(server);
+		const read = async (d = owner) => (await d.request("GET", `/v1/mailboxes/${id}/inbox`)).status;
+		expect([await read(outsider), await read(), await read(), await read()]).toEqual([
+			403, 200, 200, 429,
+		]);
+		expect(new Set(asked)).toEqual(new Set([id]));
+		expect((await owner.request("GET", `/v1/mailboxes/${id}/members`)).status).toBe(200);
 	});
 
 	it("a removed device's requests don't spend the members' rate limit", async () => {
@@ -145,11 +165,12 @@ describe("entitlement", () => {
 	});
 
 	it("the self-hosted entitlement counts the mailbox's own bytes against QUOTA_BYTES", async () => {
-		const server = makeServer({ quotaBytes: 20 + ROW_BYTES });
+		const row = ROW_BYTES + DELIVERY_BYTES;
+		const server = makeServer({ quotaBytes: 20 + row });
 		const { owner, id } = await created(server);
 		expect((await postMessage(owner, id, { bytes: new Uint8Array(15) })).res.status).toBe(200);
 		expect((await postMessage(owner, id, { bytes: new Uint8Array(15) })).res.status).toBe(507);
 		const box = await inbox(owner, id);
-		expect([box.usedBytes, box.quotaBytes]).toEqual([15 + ROW_BYTES, 20 + ROW_BYTES]);
+		expect([box.usedBytes, box.quotaBytes]).toEqual([15 + row, 20 + row]);
 	});
 });

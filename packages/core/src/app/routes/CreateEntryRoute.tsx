@@ -1,8 +1,8 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlatform } from "../../context/PlatformContext";
 import { usePrefs } from "../../hooks/usePrefs";
-import { type EntryData, useVaultActions } from "../../hooks/useVault";
+import { type EntryData, useVaultActions, useVaultState } from "../../hooks/useVault";
 import { checkPasswordBreach } from "../../util/pwned";
 import { withoutEmptyObjects } from "../../vault/merge-edit";
 import { isKnownEntryType } from "../entry-modes";
@@ -20,6 +20,9 @@ export function CreateEntryRoute() {
 	// back to a real mode rather than rendering a broken form.
 	const entryType = isKnownEntryType(type) ? type : "login";
 	const { addEntry } = useVaultActions();
+	const { entries } = useVaultState();
+	const addedRef = useRef<string | undefined>(undefined);
+	const [savedId, setSavedId] = useState<string | null>(null);
 	const { shell } = usePlatform();
 	const { prefs } = usePrefs();
 	const { registerDraftGetter, takeInitialDraft } = usePopOut();
@@ -47,6 +50,19 @@ export function CreateEntryRoute() {
 		};
 	}, [shell, draft, pendingInitial, entryType]);
 
+	// The item's route turns away an id the vault doesn't show yet, so wait for it. Replacing the
+	// form keeps it out of history: back goes to the list, where it was.
+	const saved = savedId !== null && entries.some((e) => e.id === savedId);
+	useEffect(() => {
+		if (!saved || savedId === null) return;
+		void navigate({
+			to: "/vault/$entryId",
+			params: { entryId: savedId },
+			search: true,
+			replace: true,
+		});
+	}, [saved, savedId, navigate]);
+
 	if (defaultUrl === null) return null;
 
 	const handleSave = async (values: EntryData) => {
@@ -55,30 +71,30 @@ export function CreateEntryRoute() {
 			const breach = prefs.breachCheckEnabled
 				? await checkPasswordBreach(data.password)
 				: undefined;
-			await addEntry({ ...data, breach });
+			addedRef.current = await addEntry({ ...data, breach });
 			return;
 		}
-		await addEntry(data);
+		addedRef.current = await addEntry(data);
 	};
 
 	const toVault = () => navigate({ to: "/vault" });
+	const onSaved = () => {
+		if (addedRef.current) setSavedId(addedRef.current);
+		else toVault();
+	};
 
-	// pb-3 balances EntryForm's pt-3: the card is height-capped here and scrolls internally.
 	return (
-		<div className="flex-1 min-h-0 flex flex-col pb-3">
-			<EntryForm
-				key={entryType}
-				type={entryType}
-				defaultUrl={defaultUrl}
-				initialEntry={pendingInitial}
-				isNew
-				draftValues={draft}
-				registerDraft={registerDraftGetter}
-				// Cancel reopens the list where it was; a save starts it fresh, to find the new item.
-				onBack={back ?? toVault}
-				onSaved={toVault}
-				onSave={handleSave}
-			/>
-		</div>
+		<EntryForm
+			key={entryType}
+			type={entryType}
+			defaultUrl={defaultUrl}
+			initialEntry={pendingInitial}
+			isNew
+			draftValues={draft}
+			registerDraft={registerDraftGetter}
+			onBack={back ?? toVault}
+			onSaved={onSaved}
+			onSave={handleSave}
+		/>
 	);
 }

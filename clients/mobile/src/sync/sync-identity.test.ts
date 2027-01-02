@@ -28,7 +28,8 @@ vi.mock("../adapters/storage", () => ({
 }));
 vi.mock("../adapters/crypto", () => ({ mobileCrypto: {} }));
 vi.mock("../adapters/vault-session", () => ({
-	notifyExternalChange: () => {},
+	changed: () => {},
+	onVaultClosed: () => () => {},
 	onVaultStateChange: () => () => {},
 }));
 vi.mock("../native-crypto", () => ({

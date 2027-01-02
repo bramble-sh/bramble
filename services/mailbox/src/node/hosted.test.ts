@@ -15,6 +15,16 @@ const TOKEN = "t".repeat(40);
 let dataDir: string;
 let server: Awaited<ReturnType<typeof startServer>>;
 
+const ENV = () => ({
+	PORT: "0",
+	ACCOUNTS_PORT: "0",
+	DATA_DIR: dataDir,
+	ACCOUNT_KEY_FILE: join(dataDir, "account_key"),
+	ACCOUNTS_TOKEN: TOKEN,
+	ACCOUNT_QUOTA_BYTES: "1000000",
+	ACCOUNT_MAX_MAILBOXES: "2",
+});
+
 async function call(method: string, args: unknown[] = [], token = TOKEN) {
 	const res = await fetch(`${server.accountsUrl}/v1/accounts/${method}`, {
 		method: "POST",
@@ -27,15 +37,7 @@ async function call(method: string, args: unknown[] = [], token = TOKEN) {
 beforeEach(async () => {
 	dataDir = await mkdtemp(join(tmpdir(), "mailbox-hosted-"));
 	await writeFile(join(dataDir, "account_key"), randomBytes(32).toString("base64"));
-	server = await startServer({
-		PORT: "0",
-		ACCOUNTS_PORT: "0",
-		DATA_DIR: dataDir,
-		ACCOUNT_KEY_FILE: join(dataDir, "account_key"),
-		ACCOUNTS_TOKEN: TOKEN,
-		ACCOUNT_QUOTA_BYTES: "1000000",
-		ACCOUNT_MAX_MAILBOXES: "2",
-	});
+	server = await startServer(ENV());
 });
 afterEach(async () => {
 	await server.close();
@@ -90,6 +92,12 @@ describe("hosted mode", () => {
 		// A numeric op would be another op than the string billing keeps; "false" isn't false.
 		expect((await call("credit", [accountId, 30, 12345])).status).toBe(400);
 		expect((await call("credit", [accountId, "30", "sale:x"])).status).toBe(400);
+		// More days than any purchase or refund: a date the apps couldn't read.
+		expect((await call("credit", [accountId, 40_000, "sale:x"])).status).toBe(500);
+		expect((await call("status", [accountId])).body.result).toEqual({
+			paidThrough: 0,
+			frozen: false,
+		});
 		expect((await call("freeze", [accountId, "false"])).status).toBe(400);
 		expect((await call("stats", [0])).status).toBe(400);
 		expect((await call("status")).status).toBe(400);
@@ -126,6 +134,63 @@ describe("hosted mode", () => {
 		const asSocket = [(await ask("127.0.0.1")).status, (await ask("::ffff:127.0.0.1")).status];
 		expect(asSocket).toContain(429);
 		expect((await ask("203.0.113.9")).status).not.toBe(429);
+	});
+
+	it("a requester that isn't the proxy can't name its own address", async () => {
+		await server.close();
+		server = await startServer({ ...ENV(), TRUST_PROXY: "192.0.2.1" });
+		let last = 0;
+		for (let i = 0; i < 61; i++) {
+			last = (
+				await fetch(`${server.url}/v1/accounts/status`, {
+					headers: {
+						[HEADERS.account]: "00000 00000 00000 00000 00000",
+						"x-forwarded-for": `203.0.113.${i}`,
+					},
+				})
+			).status;
+		}
+		expect(last).toBe(429);
+	});
+
+	it("asking an account's status doesn't use up its attaches", async () => {
+		const { number } = (await call("open")).body.result as { number: string };
+		const status = async (i: number) =>
+			(
+				await fetch(`${server.url}/v1/accounts/status`, {
+					headers: { [HEADERS.account]: number, "x-forwarded-for": `203.0.113.${i}` },
+				})
+			).status;
+		const asked = await Promise.all(Array.from({ length: 61 }, (_, i) => status(i)));
+		expect(asked.filter((s) => s === 429)).toHaveLength(1);
+		const device = await makeRemoteDevice(() => server.url);
+		const created = await device.request(
+			"POST",
+			`/v1/mailboxes/${randomBytes(32).toString("base64url")}`,
+			{ members: [device.sigKey] },
+			{ headers: { [HEADERS.account]: number } },
+		);
+		expect(created.status).toBe(200);
+	});
+
+	it("reading one mailbox's inbox is limited apart from the rest of its requests", async () => {
+		const device = await makeRemoteDevice(() => server.url);
+		const id = randomBytes(32).toString("base64url");
+		const { number } = (await call("open")).body.result as { number: string };
+		await device.request(
+			"POST",
+			`/v1/mailboxes/${id}`,
+			{ members: [device.sigKey] },
+			{ headers: { [HEADERS.account]: number } },
+		);
+		const get = async (what: string) =>
+			(await device.request("GET", `/v1/mailboxes/${id}/${what}`)).status;
+		const reads: number[] = [];
+		for (let i = 0; i < 25; i++)
+			reads.push(...(await Promise.all(Array.from({ length: 10 }, () => get("inbox")))));
+		expect(reads.filter((status) => status === 200).length).toBeLessThanOrEqual(240);
+		expect(reads).toContain(429);
+		expect(await get("members")).toBe(200);
 	});
 
 	it("an error crosses as its message alone, never the query and its values", async () => {

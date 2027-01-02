@@ -16,16 +16,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 		return h.replies[cmd];
 	},
 }));
-vi.mock("./vault-session", () => ({
-	markLocked: () => {},
-	markUnlocked: () => {},
-	onExternalChange: () => () => {},
-	onExternalLock: () => () => {},
-	onExternalUnlock: () => () => {},
-	onVaultStateChange: () => () => {},
-}));
 
-const { desktopCrypto } = await import("./crypto");
+const { cryptoFor, desktopCrypto } = await import("./crypto");
+const { closed, onExternalLock, onExternalUnlock, onVaultClosed, onVaultStateChange } =
+	await import("./vault-session");
 
 const VAULT = "11111111-2222-4333-8444-555555555555";
 
@@ -152,8 +146,10 @@ describe("desktop portable vault (.bramble)", () => {
 // and the UI offers the feature anyway (the .bramble export once failed like that).
 describe("desktop crypto coverage", () => {
 	it("implements every call the shared adapter does", () => {
-		const shared = Object.keys(buildCryptoAdapter(async () => ({}) as never));
-		expect(shared.filter((k) => !(k in desktopCrypto))).toEqual([]);
+		const shared = buildCryptoAdapter(async () => ({}) as never);
+		const missing = (a: object, b: object) => Object.keys(a).filter((k) => !(k in b));
+		expect(missing(shared, desktopCrypto)).toEqual([]);
+		expect(missing(shared.withVault?.("a") ?? {}, cryptoFor("a"))).toEqual([]);
 	});
 });
 
@@ -188,5 +184,104 @@ describe("desktop vault keys", () => {
 		h.replies.crypto_rotate_vek = "KEY";
 		expect(await desktopCrypto.generateVek()).toBeUndefined();
 		expect(await desktopCrypto.rotateVek()).toBeUndefined();
+	});
+
+	it("names its vault in every call that uses a key, and in none that doesn't", async () => {
+		const magicVersion = new Uint8Array([1]);
+		const one = (vault: string) => ({ iv: vault, ciphertext: "" }) as never;
+		const slot = { password: "p", saltB64: "s", slotIdB64: "i", verifierB64: "v", magicVersion };
+		const wrapped = { ...slot, hmacSecretB64: "h", wrapIvB64: "w", wrappedVekB64: "k" };
+		const b = desktopCrypto.withVault?.("b") ?? desktopCrypto;
+		const keyed: (() => Promise<unknown> | undefined)[] = [
+			() => b.generateVek(),
+			() => b.unlockWithVek("K"),
+			() => b.rotateVek(),
+			() => b.isLocked(),
+			() => b.wrapVekPassword(slot),
+			() => b.unwrapVekPassword(wrapped),
+			() => b.wrapVekWebauthn(wrapped),
+			() => b.unwrapVekWebauthn(wrapped),
+			() => b.unwrapVekTwoFactor({ password: "p", payloadB64: "x", secretB64: "y" }),
+			() => b.verifyTwoFactorPassword("p", "x"),
+			() => b.rewrapTwoFactorSlots("p", []),
+			() => b.makeTwoFactorSlots("p", []),
+			() => b.encryptEntry("{}"),
+			() => b.encryptEntries?.([]),
+			() => b.decryptEntry(one("")),
+			() => b.decryptEntries([]),
+			() => b.encryptWithVek("{}"),
+			() => b.decryptWithVek("", ""),
+			() => b.mailboxId?.("G"),
+			() => b.mailboxSeal?.("G", "A", "P"),
+			() => b.mailboxOpen?.("G", "A", "S"),
+			() => b.openVaultBackup?.({ password: "p", file: magicVersion, magicVersion } as never),
+		];
+		for (const call of keyed) await call();
+		expect(h.calls.map(({ cmd, args }) => [cmd, (args as { vaultId?: string }).vaultId])).toEqual(
+			h.calls.map(({ cmd }) => [cmd, "b"]),
+		);
+		expect(h.calls).toHaveLength(keyed.length);
+
+		h.calls = [];
+		await b.verifyPasswordSlot(slot);
+		await b.verifyWebauthnSlot(wrapped);
+		expect(h.calls.every(({ args }) => !("vaultId" in (args as object)))).toBe(true);
+	});
+});
+
+// Sync, the unlock screen and the opened attachments all go by what the adapter reports.
+describe("desktop vault session", () => {
+	const heard: string[] = [];
+	beforeEach(() => {
+		heard.length = 0;
+		const offs = [
+			onVaultStateChange((locked) => heard.push(locked ? "all locked" : "opened")),
+			onVaultClosed((id) => heard.push(`${id} closed`)),
+			onExternalLock(() => heard.push("a's window"), "a"),
+			onExternalLock(() => heard.push("b's window"), "b"),
+			onExternalUnlock((id) => heard.push(`${id} unlocked elsewhere`)),
+		];
+		return () => {
+			for (const off of offs) off();
+		};
+	});
+	const unlock = (vaultId: string) =>
+		cryptoFor(vaultId).unwrapVekPassword({ magicVersion: new Uint8Array() } as never);
+
+	it("reports an unlock only once the password was right", async () => {
+		h.replies.crypto_unwrap_vek_password = false;
+		expect(await unlock("a")).toBe(false);
+		expect(heard).toEqual([]);
+		h.replies.crypto_unwrap_vek_password = true;
+		expect(await unlock("a")).toBe(true);
+		expect(heard).toEqual(["opened"]);
+	});
+
+	it("closes one vault and leaves the others, until it was the last", async () => {
+		h.replies.crypto_open_vaults = ["b"];
+		await cryptoFor("a").closeVault?.();
+		expect(h.calls[0]).toEqual({ cmd: "crypto_close_vault", args: { vaultId: "a" } });
+		expect(heard).toEqual(["a closed", "a's window"]);
+
+		heard.length = 0;
+		h.replies.crypto_open_vaults = [];
+		await cryptoFor("b").closeVault?.();
+		expect(heard).toEqual(["all locked", "b's window"]);
+	});
+
+	it("locks every vault from any of them", async () => {
+		await cryptoFor("a").lock();
+		expect(h.calls).toEqual([{ cmd: "crypto_lock", args: undefined }]);
+		expect(heard).toEqual(["all locked", "a's window", "b's window"]);
+	});
+
+	it("tells a vault's window about its own lock alone", () => {
+		const own: string[] = [];
+		const off = cryptoFor("a").onExternalLock(() => own.push("a"));
+		closed({ vaultId: "b", othersOpen: true });
+		expect(own).toEqual([]);
+		closed({ vaultId: "a", othersOpen: true });
+		expect(own).toEqual(["a"]);
+		off();
 	});
 });

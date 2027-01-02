@@ -6,6 +6,10 @@ export interface StorageAdapter {
 	/** True when a vault exists on this device (any vault when vaultId is omitted, else that specific one). */
 	hasVaultHandle(vaultId?: string): Promise<boolean>;
 	readVaultBlob(vaultId?: string): Promise<Uint8Array>;
+	/** What the vault's entries were last sealed with, new with every save of them, so sync can tell
+	 * an unchanged vault without opening it. Null when there is none to read. Optional: without it,
+	 * sync opens the vault to see. */
+	readVaultSeal?(vaultId: string): Promise<string | null>;
 	// Must snapshot the previous bytes into a recovery store BEFORE overwriting, so
 	// a crash mid-write leaves the previous good bytes recoverable. Writing with an id
 	// that is not yet registered (and no primary exists) bootstraps the first vault.

@@ -1,9 +1,10 @@
 // How wide text is on a terminal, for lining up columns: Korean and Chinese characters take two
 // cells, and the marks Bengali writes its vowels with take none, so `.length` misaligns both.
 
-/** What a terminal draws in two cells: Hangul, Chinese characters, kana, and the full-width forms. */
+/** What a terminal draws in two cells: Hangul, Chinese characters, kana, the full-width forms and the
+ * emoji (but not a flag's two letters, which draw as one emoji between them). */
 const WIDE =
-	/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]/u;
+	/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]|(?!\p{Regional_Indicator})\p{Emoji_Presentation}/u;
 /** Combining marks (Bengali's vowel signs) and invisible format characters: no cell of their own. */
 const ZERO = /[\p{M}\p{Cf}]/u;
 

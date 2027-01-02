@@ -11,9 +11,12 @@
 //    navigator.credentials and forwards, with the origin from the message sender.
 // See docs/passkey-provider.md and docs/firefox-port.md.
 
-import type { PasskeyPromptResponse, SavePasskeyPrompt } from "@core/adapters/autofill";
+import type { PasskeyPromptResponse, SavePasskeyPrompt, VaultLabel } from "@core/adapters/autofill";
+import type { Entry } from "@core/hooks/useVault";
 import { bytesToBase64 } from "@core/util/bytes";
+import type { PasskeyPlacement } from "@core/vault/passkey";
 import { api } from "../platform-api";
+import { keepAwake } from "./event-page-keepalive";
 import {
 	loadDecryptedEntries,
 	passkeyGetAssertion,
@@ -24,8 +27,18 @@ import {
 import { openPopoutAt, openUnlockView } from "./popout";
 import { getPasskeyConfirmOncePerUnlock, getPasskeyProviderEnabled } from "./prefs";
 import { extensionOnly, on } from "./router";
-import { vaultLocked } from "./session";
+import { vaultChoice, vaultForNew } from "./save-vault";
+import { vaultIsOpen } from "./session";
 import {
+	type EntryRef,
+	listedVaultLabels,
+	splitRowId,
+	vaultRowId,
+	vaultsForPages,
+} from "./vault-rows";
+import { openVaultIds } from "./vek-store";
+import {
+	type CardReply,
 	type CeremonyFn,
 	type CeremonyHost,
 	type CeremonyRequest,
@@ -38,17 +51,55 @@ import {
 // backstop: the page must never give up while a ceremony could still save a passkey.
 const CEREMONY_DEADLINE_MS = 150_000;
 
-type PromptReply = { approved: boolean; choice?: string; dismissed?: boolean };
+type PromptReply = CardReply & { dismissed?: boolean };
 // In-flight passkey cards keyed by promptId; resolved by PASSKEY_PROMPT_RESPONSE.
 const pendingPrompts = new Map<string, (reply: PromptReply) => void>();
 
-async function waitForUnlock(timeoutMs: number): Promise<boolean> {
+const isUnlocked = (vaultId?: string) =>
+	vaultId === undefined ? openVaultIds().length > 0 : vaultIsOpen(vaultId);
+
+async function waitForUnlock(timeoutMs: number, vaultId?: string): Promise<boolean> {
 	const deadline = Date.now() + timeoutMs;
 	while (Date.now() < deadline) {
-		if (!vaultLocked()) return true;
+		if (isUnlocked(vaultId)) return true;
 		await new Promise((r) => setTimeout(r, 400));
 	}
-	return !vaultLocked();
+	return isUnlocked(vaultId);
+}
+
+/** Every open vault's entries, the one on screen's first, each under its row id; or one vault's. */
+async function loadEntries(only?: string): Promise<Entry[]> {
+	const vaultIds = only === undefined ? vaultsForPages(await listedVaultLabels()) : [only];
+	const read = await Promise.allSettled(
+		vaultIds.map(async (vaultId) =>
+			(await loadDecryptedEntries(vaultId)).map((entry) => ({
+				...entry,
+				id: vaultRowId({ vaultId, entryId: entry.id }),
+			})),
+		),
+	);
+	const entries = read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+	// One that can't be read doesn't stand in the way of the others.
+	if (entries.length === 0) throw new Error("no open vault could be read");
+	return entries.flat();
+}
+
+/** The open vault a row id is in. */
+function refOf(rowId: string): EntryRef {
+	const { vaultId, entryId } = splitRowId(rowId);
+	if (vaultId === null) throw new Error("vault locked");
+	return { vaultId, entryId };
+}
+
+function savePlacementIn(plan: PasskeyPlacement, vaultId?: string): Promise<void> {
+	if (plan.kind === "attach") {
+		const { vaultId: holder, entryId } = refOf(plan.entryId);
+		return savePlacement({ ...plan, entryId }, holder);
+	}
+	// None named: there is one vault.
+	const into = vaultId ?? openVaultIds()[0];
+	if (into === undefined || !vaultIsOpen(into)) throw new Error("vault locked");
+	return savePlacement(plan, into);
 }
 
 // Show one corner card (same placement as save-login) and await the reply; teardown or
@@ -72,15 +123,36 @@ function showCard(
 	});
 }
 
-function cardPayload(
+async function cardPayload(
 	req: CeremonyRequest,
-	extra: Partial<SavePasskeyPrompt> = {},
-): SavePasskeyPrompt {
+	tabId: number,
+	{ existingLogin, candidates, passkeyChoices }: Parameters<CeremonyHost["showCard"]>[0],
+): Promise<SavePasskeyPrompt> {
+	const labels = await listedVaultLabels();
+	const inVault = (rowId: string): { vault?: VaultLabel } => {
+		const vault = labels.size > 1 ? labels.get(splitRowId(rowId).vaultId ?? "") : undefined;
+		return vault ? { vault } : {};
+	};
+	const extra: Partial<SavePasskeyPrompt> = {};
+	if (existingLogin) {
+		extra.existingLoginName = existingLogin.name;
+		extra.existingLoginVault = inVault(existingLogin.id).vault;
+	} else if (req.kind === "create" && labels.size > 1) {
+		const holding = (candidates ?? []).map((c) => refOf(c.id).vaultId);
+		Object.assign(extra, vaultChoice(labels, await vaultForNew(labels, tabId, holding)));
+	}
+	if (candidates) extra.candidates = candidates.map((c) => ({ ...c, ...inVault(c.id) }));
+	if (passkeyChoices) {
+		extra.passkeyChoices = passkeyChoices.map(({ entryId, ...choice }) => ({
+			...choice,
+			...inVault(entryId),
+		}));
+	}
 	return {
 		kind: "save-passkey",
 		promptId: globalThis.crypto.randomUUID(),
 		hostname: req.rpId,
-		locked: vaultLocked(),
+		locked: !isUnlocked(),
 		intent: req.kind,
 		rpId: req.rpId,
 		rpName: req.kind === "create" ? req.rpName : undefined,
@@ -96,19 +168,20 @@ type VerifyOutcome = { verified: boolean; keepWindow: boolean };
 // settles them.
 const pendingVerifications = new Map<
 	string,
-	{ settle: (outcome: VerifyOutcome) => void; requestGone: () => boolean }
+	{ vaultId: string; settle: (outcome: VerifyOutcome) => void; requestGone: () => boolean }
 >();
 
 // A key tap detaches Chrome's proxy, ending the site's request (docs/passkey-provider.md). The tap
 // still verified the user, so that site's next try uses it: once, and only briefly.
 const RETRY_GRANT_MS = 60_000;
-let retryGrant: { origin: string; rpId: string; until: number } | null = null;
+let retryGrant: { origin: string; rpId: string; vaultId: string; until: number } | null = null;
 
-function takeRetryGrant(req: CeremonyRequest): boolean {
+function takeRetryGrant(req: CeremonyRequest, vaultId: string): boolean {
 	if (
 		!retryGrant ||
 		retryGrant.origin !== req.origin ||
 		retryGrant.rpId !== req.rpId ||
+		retryGrant.vaultId !== vaultId ||
 		Date.now() >= retryGrant.until
 	) {
 		return false;
@@ -117,50 +190,59 @@ function takeRetryGrant(req: CeremonyRequest): boolean {
 	return true;
 }
 
-// Ask the user to confirm it's them in a detached window (master password or a key), for a request
-// that needs verification while the vault is already unlocked. Timeout counts as no.
+// Ask the user to confirm it's them in a detached window (that vault's master password or a key), for
+// a request that needs verification while the vault is already unlocked. Timeout counts as no.
 async function verifyUser(
 	req: CeremonyRequest,
+	vaultId: string,
 	timeoutMs: number,
 	requestGone: () => boolean,
 ): Promise<boolean> {
-	if (takeRetryGrant(req)) return true;
+	if (takeRetryGrant(req, vaultId)) return true;
 	const id = globalThis.crypto.randomUUID();
 	const answer = new Promise<VerifyOutcome>((resolve) => {
-		pendingVerifications.set(id, { settle: resolve, requestGone });
+		pendingVerifications.set(id, { vaultId, settle: resolve, requestGone });
 		setTimeout(() => {
 			if (pendingVerifications.delete(id)) resolve({ verified: false, keepWindow: false });
 		}, timeoutMs);
 	});
 	const windowId = await openPopoutAt(
 		`/passkey-verify?${new URLSearchParams({ id, rp: req.rpId, from: req.origin })}`,
+		vaultId,
 	);
 	const { verified, keepWindow } = await answer;
 	if (windowId !== undefined && !keepWindow) await api.windows.remove(windowId).catch(() => {});
 	return verified;
 }
 
-// Only an extension page may answer: content scripts run inside pages we don't control.
+// Only an extension page may answer: content scripts run inside pages we don't control. A yes counts
+// for the vault asked about, so one from a window that has moved to another is a no.
 on(
 	"PASSKEY_VERIFY_RESULT",
 	extensionOnly(async (message) => {
-		const { id, verified } = (message.payload ?? {}) as { id?: string; verified?: boolean };
+		const { id, vaultId, ...answer } = (message.payload ?? {}) as {
+			id?: string;
+			verified?: boolean;
+			vaultId?: string;
+		};
 		const pending = id ? pendingVerifications.get(id) : undefined;
 		let signInAgain = false;
 		if (id && pending) {
 			pendingVerifications.delete(id);
-			signInAgain = verified === true && pending.requestGone();
-			pending.settle({ verified: verified === true, keepWindow: signInAgain });
+			const verified = answer.verified === true && vaultId === pending.vaultId;
+			signInAgain = verified && pending.requestGone();
+			pending.settle({ verified, keepWindow: signInAgain });
 		}
 		return { ok: true, data: { signInAgain } };
 	}),
 );
 
-// Open the popup so a user gesture can unlock the vault, then wait until it is unlocked.
-async function ensureUnlocked(timeoutMs: number): Promise<boolean> {
-	if (!vaultLocked()) return true;
-	const unlockWindowId = await openUnlockView();
-	const ok = await waitForUnlock(timeoutMs);
+// Open the popup so a user gesture can unlock the vault (or any, when none is named), then wait
+// until it is unlocked.
+async function ensureUnlocked(timeoutMs: number, vaultId?: string): Promise<boolean> {
+	if (isUnlocked(vaultId)) return true;
+	const unlockWindowId = await openUnlockView(vaultId);
+	const ok = await waitForUnlock(timeoutMs, vaultId);
 	// Close the unlock window once we're in, so it doesn't sit on top of the page's corner
 	// prompt (the passkey picker / confirmation that runs next).
 	if (ok && unlockWindowId !== undefined) {
@@ -178,21 +260,39 @@ function cornerCeremonyForTab(tabId: number, requestGone: () => boolean): Ceremo
 	return async (req) => {
 		if (ceremonyInProgress) return { approved: false };
 		ceremonyInProgress = true;
+		// The site's request ends with the worker, and so would the answer to its card.
+		const settled = keepAwake();
 		try {
 			const deadline = Date.now() + CEREMONY_DEADLINE_MS;
 			const remaining = () => Math.max(0, deadline - Date.now());
 			// Snapshot the lock state up front so the ceremony's locked-branch UX (confirm card
 			// then unlock) is decided once, not re-read mid-flow.
-			const startedLocked = vaultLocked();
+			const startedLocked = !isUnlocked();
 			let dismissed = false;
+			let verifiedIn: string | undefined;
+			/** The vault an entry or new login is in; the open one when neither is named. */
+			const vaultAt: (where: { entryId?: string; vaultId?: string }) => string | undefined = ({
+				entryId,
+				vaultId,
+			}) => (entryId === undefined ? vaultId : refOf(entryId).vaultId) ?? openVaultIds()[0];
 			const host: CeremonyHost = {
 				isLocked: () => startedLocked,
-				ensureUnlocked: () => ensureUnlocked(remaining()),
-				unlockVerifies: await getPasskeyConfirmOncePerUnlock(),
-				verifyUser: () => verifyUser(req, remaining(), requestGone),
-				loadEntries: loadDecryptedEntries,
+				isOpen: vaultIsOpen,
+				severalOpen: () => openVaultIds().length > 1,
+				ensureUnlocked: async (vaultId) => {
+					const opened = await ensureUnlocked(remaining(), vaultId);
+					if (opened) verifiedIn = vaultId ?? openVaultIds()[0];
+					return opened;
+				},
+				unlockVerifies: (where) => getPasskeyConfirmOncePerUnlock(vaultAt(where)),
+				verifyUser: (where) => {
+					verifiedIn = vaultAt(where);
+					if (verifiedIn === undefined) throw new Error("vault locked");
+					return verifyUser(req, verifiedIn, remaining(), requestGone);
+				},
+				loadEntries,
 				showCard: async (opts) => {
-					const reply = await showCard(tabId, cardPayload(req, opts), remaining());
+					const reply = await showCard(tabId, await cardPayload(req, tabId, opts), remaining());
 					dismissed = !!reply.dismissed;
 					return reply;
 				},
@@ -201,11 +301,17 @@ function cornerCeremonyForTab(tabId: number, requestGone: () => boolean): Ceremo
 				? runCreateCeremony(req, host)
 				: runGetCeremony(req, host));
 			if (!decision.approved && dismissed) return { approved: false, passthrough: true };
-			if (decision.approved && decision.userVerified && requestGone()) {
-				retryGrant = { origin: req.origin, rpId: req.rpId, until: Date.now() + RETRY_GRANT_MS };
+			if (decision.approved && decision.userVerified && verifiedIn && requestGone()) {
+				retryGrant = {
+					origin: req.origin,
+					rpId: req.rpId,
+					vaultId: verifiedIn,
+					until: Date.now() + RETRY_GRANT_MS,
+				};
 			}
 			return decision;
 		} finally {
+			settled();
 			ceremonyInProgress = false;
 		}
 	};
@@ -224,8 +330,8 @@ export function depsForTab(
 ): PasskeyProxyDeps {
 	return {
 		crypto: { passkeyMakeCredential, passkeyGetAssertion, passkeyPrfEval },
-		loadEntries: loadDecryptedEntries,
-		savePlacement,
+		loadEntries,
+		savePlacement: savePlacementIn,
 		ceremony: cornerCeremonyForTab(tabId, requestGone),
 		sha256: sha256Base64,
 		now: () => Date.now(),
@@ -265,30 +371,36 @@ export function setProviderApplyHook(fn: ApplyHook): void {
 }
 
 on("PASSKEY_PROMPT_RESPONSE", async (message) => {
-	const { promptId, approved, choice } = (message.payload ?? {}) as PasskeyPromptResponse;
+	const { promptId, approved, choice, vaultId } = (message.payload ?? {}) as PasskeyPromptResponse;
 	const resolve = pendingPrompts.get(promptId);
 	if (resolve) {
 		pendingPrompts.delete(promptId);
-		resolve({ approved: !!approved, choice, dismissed: !approved });
+		// The answer comes from a page: the vault has to be one the card could have shown.
+		const listed = vaultId === undefined || (await listedVaultLabels()).has(vaultId);
+		if (listed) resolve({ approved: !!approved, choice, vaultId, dismissed: !approved });
+		else resolve({ approved: false });
 	}
 	return { ok: true, data: null };
 });
 
 // Settings toggle: persist happens in usePrefs; this applies it live. The flag gates
 // both deliveries; the hook does the Chrome-only attach/detach.
-on("PASSKEY_PROVIDER_SET_ENABLED", async (message) => {
-	const { enabled } = (message.payload ?? {}) as { enabled?: boolean };
-	const previous = providerEnabled;
-	providerEnabled = !!enabled;
-	flagSetExplicitly = true;
-	try {
-		await applyHook(!!enabled);
-	} catch (e) {
-		// Chrome's attach() can fail outright when another extension holds the proxy. Restore the
-		// old value rather than reordering the assignment, because Firefox's hook is a no-op and
-		// the flag alone is what gates its transport there.
-		providerEnabled = previous;
-		throw e;
-	}
-	return { ok: true, data: null };
-});
+on(
+	"PASSKEY_PROVIDER_SET_ENABLED",
+	extensionOnly(async (message) => {
+		const { enabled } = (message.payload ?? {}) as { enabled?: boolean };
+		const previous = providerEnabled;
+		providerEnabled = !!enabled;
+		flagSetExplicitly = true;
+		try {
+			await applyHook(!!enabled);
+		} catch (e) {
+			// Chrome's attach() can fail outright when another extension holds the proxy. Restore the
+			// old value rather than reordering the assignment, because Firefox's hook is a no-op and
+			// the flag alone is what gates its transport there.
+			providerEnabled = previous;
+			throw e;
+		}
+		return { ok: true, data: null };
+	}),
+);

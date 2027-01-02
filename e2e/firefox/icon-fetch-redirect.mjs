@@ -128,6 +128,7 @@ try {
 		await fill("Username or email", "alice@example.com");
 		await fill("Password", "s3cr3t-pw-01");
 		await click("/Save Login/i");
+		await click("/^Go back$/");
 		await waitFor(() => run(`${tile(name)} !== null`), `${name} in the list`);
 	};
 

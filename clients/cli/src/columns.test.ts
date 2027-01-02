@@ -10,6 +10,9 @@ describe("columns", () => {
 		expect(columns("নাম")).toBe(2);
 		expect(columns("Zoë")).toBe(3);
 		expect(columns("é")).toBe(1);
+		expect(columns("🌿⭐")).toBe(4);
+		// Two regional indicators draw one flag.
+		expect(columns("🇨🇦")).toBe(2);
 	});
 
 	it("pads to a width in cells", () => {

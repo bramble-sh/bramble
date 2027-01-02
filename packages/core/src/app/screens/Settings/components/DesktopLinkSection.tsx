@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { Monitor, MonitorOff } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { DesktopLinkStatus } from "../../../../adapters/desktop-link";
 import { usePlatform } from "../../../../context/PlatformContext";
 import { useVault } from "../../../../hooks/useVault";
@@ -7,11 +8,11 @@ import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
 import { formatDate } from "../../../../util/format-date";
 import { displayLabel } from "../../../../vault/vault-registry";
 import { SasDisplay } from "../../../components/SasDisplay";
+import { StateScreen } from "../../../components/StateScreen";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
 import { Modal } from "../../../components/ui/modal";
 import { PasswordField } from "../../../components/ui/password-field";
-import { cn } from "../../../components/ui/utils";
 import { useDesktopLink } from "../../../hooks/useDesktopLink";
 import { usePopOut } from "../../../hooks/usePopOut";
 import { CombineResult } from "./CombineResult";
@@ -154,82 +155,67 @@ export function DesktopLinkSection() {
 	const desktopName = link.summary?.name ?? t`the desktop app's vault`;
 	const error = link.error ?? refreshError;
 
-	const emojiConfirm = link.linking && (
-		<div className="space-y-3 text-center">
-			<p className="text-sm">
-				<Trans>Check these match your desktop app</Trans>
-			</p>
-			<SasDisplay digits={link.linking.sas.digits} emoji={link.linking.sas.emoji} large />
-			{link.awaitingApp ? (
-				<p className="text-sm text-muted-foreground">
-					<Trans>Waiting for the desktop app…</Trans>
-				</p>
-			) : (
-				<>
-					<p className="text-xs text-muted-foreground">
-						<Trans>
-							Confirm here and approve in the desktop app, only if both show the same symbols.
-						</Trans>
-					</p>
-					<div className="flex justify-center gap-2">
-						<Button
-							variant="secondary"
-							size="sm"
-							disabled={busy}
-							onClick={() => void link.answer(false)}
-						>
-							<Trans>They don't match</Trans>
-						</Button>
-						<Button size="sm" disabled={busy} onClick={() => void link.answer(true)}>
-							<Trans>They match</Trans>
-						</Button>
-					</div>
-				</>
+	const denied = !!status?.paired && status.permitted === false;
+	const centred = denied || !status?.paired;
+	const failure = (error || link.claimFailed) && (
+		<>
+			{error && <p className="text-xs text-destructive">{error}</p>}
+			{link.claimFailed && (
+				<Button
+					variant="secondary"
+					size="sm"
+					disabled={busy}
+					onClick={() => void link.retryClaim()}
+				>
+					<Trans>Try again</Trans>
+				</Button>
 			)}
-		</div>
+		</>
+	);
+	const linkScreen = (onLink: () => void, note: ReactNode) => (
+		<StateScreen
+			icon={Monitor}
+			title={<Trans>Link your desktop app</Trans>}
+			text={<Trans>Sync this vault with the Bramble app on this computer.</Trans>}
+			actions={
+				<Button variant="primary" disabled={busy} onClick={onLink}>
+					<Trans>Link</Trans>
+				</Button>
+			}
+		>
+			<p>{note}</p>
+			{failure}
+		</StateScreen>
 	);
 
-	const lead = (
-		<p className="text-sm">
-			<Trans>Sync this vault with the Bramble app on this computer.</Trans>
-		</p>
-	);
-	const dot = (ok: boolean) => (
-		<span
-			aria-hidden
-			className={cn("size-2 shrink-0 rounded-full", ok ? "bg-success" : "bg-warning")}
-		/>
-	);
+	// Until read, a linked browser would open on the offer to link it.
+	if (status === null && refreshError === null) return null;
 
 	return (
-		<div className="space-y-4 pt-4">
-			{status?.paired && status.permitted === false ? (
+		<div className={centred ? "flex flex-1 flex-col" : "space-y-4 pt-4"}>
+			{denied ? (
 				// Paired and unusable: the permission was taken away in the browser's own settings,
 				// which nothing in this UI would otherwise reveal. Only an explicit false, so a host
 				// that never reports it is never accused. The pairing keys are untouched, so this is
 				// one grant away from working and must not read as "disconnected".
-				<>
-					<div className="flex items-center gap-2 text-sm">
-						{dot(false)}
-						<span>{t`Permission needed`}</span>
-					</div>
-					<p className="text-xs text-muted-foreground">
-						{t`The desktop app is still linked, but this browser's permission to talk to it was turned off.`}
-					</p>
-					<Button
-						variant="primary"
-						size="sm"
-						disabled={busy}
-						onClick={() => void requestPermission()}
-					>
-						<Trans>Allow again</Trans>
-					</Button>
-				</>
+				<StateScreen
+					icon={MonitorOff}
+					warning
+					title={t`Permission needed`}
+					text={t`The desktop app is still linked, but this browser's permission to talk to it was turned off.`}
+					actions={
+						<Button variant="primary" disabled={busy} onClick={() => void requestPermission()}>
+							<Trans>Allow again</Trans>
+						</Button>
+					}
+				>
+					{failure}
+				</StateScreen>
 			) : status?.paired ? (
 				<>
 					<div className="space-y-1">
 						<div className="flex items-center gap-2 text-sm">
-							{dot(true)}
+							<span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
 							<span>{status.pairedAt ? t`Linked ${formatDate(status.pairedAt)}` : t`Linked`}</span>
 						</div>
 						{/* Says what the link IS: a browser-wide connection. Whether this particular vault
@@ -278,55 +264,56 @@ export function DesktopLinkSection() {
 			) : canPopOut ? (
 				// The toolbar popup closes when the user switches to the desktop app, so linking runs
 				// in a window of its own.
-				<>
-					{lead}
-					<Button variant="primary" size="sm" onClick={() => popOut()}>
-						<Trans>Link</Trans>
-					</Button>
-					<p className="text-xs text-muted-foreground">
-						<Trans>Linking continues in a window.</Trans>
-					</p>
-				</>
+				linkScreen(() => popOut(), <Trans>Linking continues in a window.</Trans>)
 			) : allowed === false ? (
 				// Declared but not held. Asked for here rather than at install, so the permission
 				// warning lands on people who actually use the desktop app instead of everyone.
-				<>
-					{lead}
-					<Button variant="primary" size="sm" onClick={() => void requestPermission()}>
-						<Trans>Link</Trans>
-					</Button>
-					<p className="text-xs text-muted-foreground">
-						<Trans>Your browser asks for permission first.</Trans>
-					</p>
-				</>
+				linkScreen(
+					() => void requestPermission(),
+					<Trans>Your browser asks for permission first.</Trans>,
+				)
 			) : link.linking ? (
-				emojiConfirm
+				<StateScreen
+					title={<Trans>Check these match your desktop app</Trans>}
+					content={
+						<SasDisplay digits={link.linking.sas.digits} emoji={link.linking.sas.emoji} large />
+					}
+					text={
+						link.awaitingApp ? (
+							<Trans>Waiting for the desktop app…</Trans>
+						) : (
+							<Trans>
+								Confirm here and approve in the desktop app, only if both show the same symbols.
+							</Trans>
+						)
+					}
+					busy={link.awaitingApp}
+					actions={
+						!link.awaitingApp && (
+							<>
+								<Button variant="secondary" disabled={busy} onClick={() => void link.answer(false)}>
+									<Trans>They don't match</Trans>
+								</Button>
+								<Button disabled={busy} onClick={() => void link.answer(true)}>
+									<Trans>They match</Trans>
+								</Button>
+							</>
+						)
+					}
+				>
+					{failure}
+				</StateScreen>
 			) : (
-				<>
-					{lead}
-					<Button variant="primary" size="sm" disabled={busy} onClick={() => void link.start()}>
-						<Trans>Link</Trans>
-					</Button>
-					<p className="text-xs text-muted-foreground">
-						<Trans>
-							In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then
-							press Link here.
-						</Trans>
-					</p>
-				</>
+				linkScreen(
+					() => void link.start(),
+					<Trans>
+						In the desktop app, open Settings → Sync → Browsers, choose Connect a browser, then
+						press Link here.
+					</Trans>,
+				)
 			)}
 
-			{error && <p className="text-xs text-destructive">{error}</p>}
-			{link.claimFailed && (
-				<Button
-					variant="secondary"
-					size="sm"
-					disabled={busy}
-					onClick={() => void link.retryClaim()}
-				>
-					<Trans>Try again</Trans>
-				</Button>
-			)}
+			{!centred && failure}
 			{link.combined && <CombineResult link={link} />}
 			<Modal open={link.copyingOver} onClose={() => {}} dismissable={false} className="max-w-sm">
 				<p className="p-5 text-sm text-muted-foreground">

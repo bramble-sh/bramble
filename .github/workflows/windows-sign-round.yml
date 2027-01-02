@@ -3,9 +3,10 @@ name: Windows sign round
 # sign-windows.yml, and checks each came back signed. Nothing is built here: the job that can obtain
 # the signing token runs no third-party code but the pinned login and signing actions.
 #
-# Runs in the `windows-signing` environment, which only main may deploy to, and Azure trusts a
-# GitHub OIDC token for exactly that environment of this repository (a federated credential). So a
-# branch or a fork can build, never sign. Azure's signtool plugin runs only on Windows.
+# Runs in the `windows-signing` environment, which only main may deploy to and where a person approves
+# each round, and Azure trusts a GitHub OIDC token for exactly that environment of this repository (a
+# federated credential). So a branch or a fork can build, never sign. Azure's signtool plugin runs
+# only on Windows.
 
 on:
   workflow_call:
@@ -35,15 +36,15 @@ jobs:
       id-token: write
     timeout-minutes: 30
     steps:
+      # Every action pinned to a commit: any step here can obtain the signing token.
       - name: Download the files
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.files }}
           path: signed
 
-      # Pinned to commits: these two hold the signing identity.
       - name: Azure login
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -116,7 +117,7 @@ jobs:
           }
 
       - name: Upload the signed files
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.signed }}
           path: signed/

@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { createContext, useContext } from "react";
 import { Button } from "../../../components/ui/button";
 
-/** Import drawn inside another screen (vault setup's "Restore or import" tab), under that
+/** Import drawn inside another screen (vault setup's "Restore or import"), under that
  * screen's own title: no page of its own, and no title of its own. */
 export const ImportEmbedded = createContext(false);
 

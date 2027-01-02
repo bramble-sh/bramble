@@ -95,6 +95,7 @@ vi.mock("../platform-api", () => ({
 }));
 
 vi.mock("./router", () => ({
+	extensionOnly: (fn: unknown) => fn,
 	on: (type: string, handler: (m: unknown) => Promise<unknown>) => h.handlers.set(type, handler),
 	// Resolved, or the proxy listeners would hang waiting on hydration.
 	whenReady: async () => {},

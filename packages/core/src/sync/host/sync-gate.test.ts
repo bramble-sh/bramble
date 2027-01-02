@@ -107,6 +107,16 @@ describe("the sync gate", () => {
 		expect(seen).toEqual([false]);
 	});
 
+	// The hosts follow the active vault, which may be the second one to open.
+	it("tells the hosts again when another vault opens, on the lease it has", async () => {
+		const { gate, lease, seen, setLocked } = setup();
+		gate.start();
+		await setLocked(false);
+		await setLocked(false);
+		expect(seen).toEqual([false, false]);
+		expect(lease.log).toEqual(["claim"]);
+	});
+
 	it("lets the lease go when stopped", async () => {
 		const { gate, lease, setLocked } = setup();
 		const stop = gate.start();

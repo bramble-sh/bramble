@@ -235,7 +235,8 @@ than proof. Two small additions:
 
 - `SyncConnectSection.tsx:683-686`: add "If your other device isn't showing symbols, reject." The
   case the SAS cannot catch is a user approving while nothing is on the other screen.
-- The label is chosen by the joiner, is an unbounded `z.string()`
+- (Settled 2026-12-29: the prompt, now "Does the other device show these?", no longer shows the
+  label.) The label is chosen by the joiner, is an unbounded `z.string()`
   (`packages/core/src/sync/roster.ts:19`), and is rendered straight into the prompt. Truncate it for
   display (around 40 characters, with an ellipsis) in the prompt and the device list. Do not cap it in
   the schema: roster entries are signed and merged across versions, and a new cap could reject

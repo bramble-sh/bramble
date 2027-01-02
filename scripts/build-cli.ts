@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compileEnv, copyBuildTree, SECRET_FILES } from "./build-tree.ts";
 import { CANONICAL_MACOS_CLI } from "./canonical-path.ts";
 import { dockerProblem } from "./docker-available.ts";
 import { cliLinuxBuildImage, LINUX_ARCHES, type LinuxArch } from "./linux-build-image.ts";
@@ -29,6 +30,8 @@ import { reproduciblePaths } from "./reproducible-paths.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CRATE = "clients/cli/src-rust";
 const OUT = join(ROOT, "dist-cli");
+/** The source as the container gets it. */
+const SOURCE = join(OUT, ".source");
 
 /** The newest glibc the Linux binary may ask for, as the desktop's packages: Ubuntu 22.04, Debian
  * 12, RHEL 9. See clients/cli/src-rust/glibc-floor.h. */
@@ -112,7 +115,7 @@ function buildLinux(arch: LinuxArch): void {
 			"--user",
 			`${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
 			"-v",
-			`${ROOT}:/src:ro`,
+			`${SOURCE}:/src:ro`,
 			"-v",
 			`${volumeFor(arch)}:/work`,
 			"-v",
@@ -180,15 +183,16 @@ function buildMacos(): void {
 	run("rsync", [
 		"-a",
 		"--delete",
-		...[".git", ".claude", "dist-*", ".env*", "*.age", "*.p8", "*.p12", "*.provisionprofile"]
-			.concat(["target", "fastlane"])
-			.flatMap((p) => ["--exclude", p]),
+		...[".git", ".claude", "dist-*", "target", "fastlane", "docs/private", ...SECRET_FILES].flatMap(
+			(p) => ["--exclude", p],
+		),
 		`${ROOT}/`,
 		`${CANONICAL_MACOS_CLI}/`,
 	]);
 	console.log(`compiling at ${CANONICAL_MACOS_CLI}, so the binary doesn't depend on this checkout`);
 	run(process.execPath, [join(CANONICAL_MACOS_CLI, "scripts/build-cli.ts"), "--macos"], {
 		cwd: CANONICAL_MACOS_CLI,
+		env: compileEnv(ROOT, process.env),
 	});
 	const out = join(OUT, "macos-universal");
 	rmSync(out, { recursive: true, force: true });
@@ -201,6 +205,8 @@ if (argv.includes("--macos")) buildMacos();
 if (argv.includes("--linux")) {
 	const issue = dockerProblem();
 	if (issue) fail(issue);
+	copyBuildTree(ROOT, SOURCE);
+	process.once("exit", () => rmSync(SOURCE, { recursive: true, force: true }));
 	const asked = LINUX_ARCHES.filter((a) => argv.includes(`--${a}`));
 	for (const arch of asked.length ? asked : LINUX_ARCHES) buildLinux(arch);
 }

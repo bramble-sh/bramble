@@ -13,15 +13,15 @@ import {
 	type PostResponse,
 	ReplacesBodySchema,
 } from "@vault/core/src/sync/mailbox/protocol.ts";
-import { and, asc, count, eq, gt, inArray, lte, ne, notExists, type SQL, sql } from "drizzle-orm";
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { and, asc, count, eq, gt, inArray, lte, ne, notExists, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import type { AppDeps, Db, Env } from "./app.ts";
+import type { AppDeps, Env } from "./app.ts";
 import { HttpError, param, query, signedJson } from "./auth.ts";
 import { messageKey } from "./bodies.ts";
 import { type Candidates, deleteUndelivered } from "./cleanup.ts";
 import { mailboxParam, requireMember } from "./mailboxes.ts";
+import { DELIVERY_BYTES, ROW_BYTES, withinQuota } from "./quota.ts";
 import {
 	blobDeliveries,
 	blobs,
@@ -38,36 +38,6 @@ import { declaredLength, storeUpload } from "./upload.ts";
 /** MAX_LIST message ids of 25 JSON bytes each, with room to spare. */
 const REPLACES_JSON_BYTES = 64 * 1024;
 const ACK_JSON_BYTES = 256 * 1024;
-
-/** What each stored message, blob and want costs against a quota beyond its body: rows aren't free. */
-export const ROW_BYTES = 4096;
-
-/** The bytes the mailboxes `which` picks hold: bodies, plus ROW_BYTES for every row. */
-export async function heldBytes(
-	db: Db,
-	which: (mailboxId: AnySQLiteColumn) => SQL,
-): Promise<number> {
-	const sized = sql<number>`coalesce(sum(size), 0) + count(*) * ${ROW_BYTES}`;
-	const m = await db.select({ total: sized }).from(messages).where(which(messages.mailboxId)).get();
-	const b = await db.select({ total: sized }).from(blobs).where(which(blobs.mailboxId)).get();
-	const w = await db
-		.select({ total: sql<number>`count(*) * ${ROW_BYTES}` })
-		.from(blobWants)
-		.where(which(blobWants.mailboxId))
-		.get();
-	return Number(m?.total ?? 0) + Number(b?.total ?? 0) + Number(w?.total ?? 0);
-}
-
-/** The bytes one mailbox holds: its pending messages, its blobs and its wants. */
-export const usedBytes = (db: Db, mailboxId: string): Promise<number> =>
-	heldBytes(db, (column) => eq(column, mailboxId));
-
-export async function checkQuota(deps: AppDeps, mailboxId: string, adding: number): Promise<void> {
-	const { usedBytes, quotaBytes } = await deps.entitlement.usage(mailboxId);
-	if (quotaBytes !== null && usedBytes + adding > quotaBytes) {
-		throw new HttpError(507, "quota_exceeded");
-	}
-}
 
 export function messageRoutes(deps: AppDeps) {
 	const { db } = deps;
@@ -98,12 +68,32 @@ export function messageRoutes(deps: AppDeps) {
 		return (await db.select({ n: count() }).from(members).where(where).get())?.n ?? 0;
 	}
 
+	/** How many of the targets have no delivery of `msgId` yet: the rows `deliver` would add. */
+	async function missing(mailboxId: string, msgId: string, where: ReturnType<typeof targets>) {
+		const delivered = db
+			.select({ one: sql`1` })
+			.from(deliveries)
+			.where(
+				and(
+					eq(deliveries.mailboxId, mailboxId),
+					eq(deliveries.messageId, msgId),
+					eq(deliveries.member, members.sigKey),
+				),
+			);
+		return countOf(and(where, notExists(delivered)));
+	}
+
 	/**
 	 * Deliver `msgId` to the targets as they are now, in one statement: a member removed or
 	 * deactivated while the body was being written is simply not matched. Running it again fills in
 	 * deliveries an earlier attempt never wrote and leaves the rest alone. Returns how many it is for.
 	 */
 	async function deliver(mailboxId: string, msgId: string, where: ReturnType<typeof targets>) {
+		// Null once the message is gone, which the insert refuses: never "stored" with nothing written.
+		const sentAt = db
+			.select({ at: messages.createdAt })
+			.from(messages)
+			.where(and(eq(messages.mailboxId, mailboxId), eq(messages.id, msgId)));
 		await db
 			.insert(deliveries)
 			.select(
@@ -112,6 +102,7 @@ export function messageRoutes(deps: AppDeps) {
 						mailboxId: sql<string>`${mailboxId}`.as("mailbox_id"),
 						messageId: sql<string>`${msgId}`.as("message_id"),
 						member: members.sigKey,
+						createdAt: sql<number>`(${sentAt})`.as("created_at"),
 					})
 					.from(members)
 					.where(where),
@@ -133,46 +124,48 @@ export function messageRoutes(deps: AppDeps) {
 		if (prior !== null) {
 			if (prior !== caller) throw new HttpError(409, "id_conflict");
 			// A repeat: the body is stored; make sure everyone it is for has a delivery.
-			return c.json({
-				stored: true,
-				recipients: await deliver(mailboxId, msgId, where),
-			} satisfies PostResponse);
+			const adding = (await missing(mailboxId, msgId, where)) * DELIVERY_BYTES;
+			const recipients = await withinQuota(deps, mailboxId, adding, () =>
+				deliver(mailboxId, msgId, where),
+			);
+			return c.json({ stored: true, recipients } satisfies PostResponse);
 		}
-		if ((await countOf(where)) === 0)
-			return c.json({ stored: false, recipients: 0 } satisfies PostResponse);
-		await checkQuota(deps, mailboxId, declared + ROW_BYTES);
-
-		// Body, then row, then deliveries: a crash leaves an orphan or an undelivered row the sweep
-		// removes, never a delivery without a body.
-		const key = messageKey(mailboxId, msgId);
-		const size = await storeUpload(
-			deps,
-			c,
-			key,
-			declared,
-			c.var.contentSha256,
-			new HttpError(401, "bad_signature"),
-		);
-		const now = deps.now();
-		await db
-			.insert(messages)
-			.values({
-				mailboxId,
-				id: msgId,
-				sender: caller,
-				size,
-				createdAt: now,
-				expiresAt: now + retentionDays * DAY_MS,
-			})
-			.onConflictDoNothing();
-		if ((await senderOf(mailboxId, msgId)) !== caller) throw new HttpError(409, "id_conflict");
-		const recipients = await deliver(mailboxId, msgId, where);
-		if (recipients === 0) {
-			// Everyone it was for left while it was being written.
-			await deleteUndelivered(deps, mailboxId, { messages: [msgId], blobs: [] });
-			return c.json({ stored: false, recipients: 0 } satisfies PostResponse);
-		}
-		return c.json({ stored: true, recipients } satisfies PostResponse);
+		const reached = await countOf(where);
+		if (reached === 0) return c.json({ stored: false, recipients: 0 } satisfies PostResponse);
+		const adding = declared + ROW_BYTES + reached * DELIVERY_BYTES;
+		const recipients = await withinQuota(deps, mailboxId, adding, async () => {
+			// Body, then row, then deliveries: a crash leaves an orphan or an undelivered row the sweep
+			// removes, never a delivery without a body.
+			const key = messageKey(mailboxId, msgId);
+			const size = await storeUpload(
+				deps,
+				c,
+				key,
+				declared,
+				c.var.contentSha256,
+				new HttpError(401, "bad_signature"),
+			);
+			const now = deps.now();
+			await db
+				.insert(messages)
+				.values({
+					mailboxId,
+					id: msgId,
+					sender: caller,
+					size,
+					createdAt: now,
+					expiresAt: now + retentionDays * DAY_MS,
+				})
+				.onConflictDoNothing();
+			if ((await senderOf(mailboxId, msgId)) !== caller) throw new HttpError(409, "id_conflict");
+			const recipients = await deliver(mailboxId, msgId, where);
+			if (recipients === 0) {
+				// Everyone it was for left while it was being written.
+				await deleteUndelivered(deps, mailboxId, { messages: [msgId], blobs: [] });
+			}
+			return recipients;
+		});
+		return c.json({ stored: recipients > 0, recipients } satisfies PostResponse);
 	});
 
 	r.post(
@@ -249,7 +242,7 @@ export function messageRoutes(deps: AppDeps) {
 				and(eq(messages.mailboxId, deliveries.mailboxId), eq(messages.id, deliveries.messageId)),
 			)
 			.where(and(eq(deliveries.mailboxId, mailboxId), eq(deliveries.member, caller)))
-			.orderBy(asc(messages.createdAt), asc(messages.id))
+			.orderBy(asc(deliveries.createdAt), asc(deliveries.messageId))
 			.limit(INBOX_PAGE + 1);
 		const markers = await db
 			.select({
@@ -274,7 +267,7 @@ export function messageRoutes(deps: AppDeps) {
 				and(eq(blobs.mailboxId, blobDeliveries.mailboxId), eq(blobs.hash, blobDeliveries.hash)),
 			)
 			.where(and(eq(blobDeliveries.mailboxId, mailboxId), eq(blobDeliveries.member, caller)))
-			.orderBy(asc(blobs.createdAt), asc(blobs.hash))
+			.orderBy(asc(blobDeliveries.createdAt), asc(blobDeliveries.hash))
 			.limit(INBOX_PAGE + 1);
 		// What other active members want and have no delivery for, held or not, and who wants it:
 		// the caller uploads any of these it has, to those of them its roster holds.

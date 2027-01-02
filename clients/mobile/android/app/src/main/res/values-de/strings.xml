@@ -2,6 +2,7 @@
 <resources>
     <string name="af_unlock_subtitle">Entsperren Sie Ihren Tresor, um fortzufahren</string>
     <string name="af_vault_switch">%1$s, einen anderen Tresor wählen</string>
+    <string name="af_unlock_named">%1$s entsperren</string>
     <string name="af_vault_label">Tresor: %1$s</string>
     <string name="af_unlock_biometrics">Mit Biometrie entsperren</string>
     <string name="af_master_password">Master-Passwort</string>
@@ -9,7 +10,7 @@
     <string name="af_biometric_prompt_title">Bramble entsperren</string>
     <string name="af_err_enter_password">Geben Sie Ihr Master-Passwort ein.</string>
     <string name="af_err_biometrics_changed">Biometrie wurde geändert. Verwenden Sie Ihr Master-Passwort.</string>
-    <string name="af_err_no_password">Dieser Tresor hat kein Master-Passwort.</string>
+    <string name="af_err_no_password">Dieser Tresor kann hier nicht nur mit einem Master-Passwort entsperrt werden. Verwenden Sie die biometrische Entsperrung, die Sie in Bramble aktivieren können.</string>
     <string name="af_err_incorrect_password">Falsches Master-Passwort</string>
     <string name="af_err_unlock_failed">Entsperren fehlgeschlagen</string>
     <string name="af_err_wait">Zu viele Versuche. Versuchen Sie es in %s erneut.</string>

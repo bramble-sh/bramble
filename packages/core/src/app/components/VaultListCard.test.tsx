@@ -125,6 +125,27 @@ describe("the vault's own file", () => {
 		expect(showing().update).toBe(false);
 	});
 
+	it("says what an unlock did to the unlock methods, and closes", () => {
+		const onClose = vi.fn();
+		render(
+			<I18nProvider i18n={i18n}>
+				<CardSlotProvider>
+					<VaultListCard
+						cards={{
+							...none,
+							slotChanges: { changes: ["out-of-date-removed", "moved-to-password"], onClose },
+						}}
+					/>
+				</CardSlotProvider>
+			</I18nProvider>,
+		);
+		expect(screen.getByText(/no longer opened this vault was removed/)).toBeTruthy();
+		expect(screen.getByText(/now take your current master password/)).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(screen.queryByText(/no longer opened/)).toBeNull();
+	});
+
 	it("says saves stopped, even after a card was closed, and offers only Lock", () => {
 		const onLock = vi.fn();
 		const view = render(

@@ -76,9 +76,9 @@ on the device holds the key-encryption key between unlocks. So it happens at an 
 3. It joins G2, publishes that it moved (a signed record in the G2 roster naming the rotation id),
    and the rotating device counts it ("3 of 4 devices have the new key").
 
-Security keys and biometrics are dropped on each device as it moves, as in a manual rotation, with
-the same removal records for keys that travel, and a moving device takes key records from the new
-key's payload only ([security-key-sync.md](security-key-sync.md)).
+Security keys and biometrics are dropped on each device as it moves, as in a manual rotation. The
+records of keys that travel say which vault key they open, so a moving device keeps those the new key
+opens, and every removal ([security-key-sync.md](security-key-sync.md)).
 
 ## While devices are on two keys
 

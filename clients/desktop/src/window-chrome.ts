@@ -10,7 +10,7 @@
 // platform.
 
 import { invoke } from "@tauri-apps/api/core";
-import { onVaultStateChange } from "./adapters/vault-session";
+import { setVaultOnScreen } from "./adapters/vault-session";
 
 const isMac = navigator.userAgent.includes("Macintosh");
 
@@ -71,14 +71,12 @@ const NOT_TEXT = new Set([
 	"submit",
 ]);
 
-/**
- * The lock screen stays at the default size and an open vault takes the size it was last left at
- * (src-tauri/src/window_bounds.rs).
- */
-export function sizeWindowToVault(): () => void {
-	return onVaultStateChange((locked) => {
-		void invoke("window_vault_shown", { shown: !locked }).catch(() => {});
-	});
+/** The vault the main window shows, null on a locked screen: input counts for it alone. The window
+ * takes that vault's size, and the lock screen's without one (src-tauri/src/window_bounds.rs). */
+export function showVaultOnScreen(vaultId: string | null): void {
+	setVaultOnScreen(vaultId);
+	void invoke("autolock_vault_on_screen", { vaultId }).catch(() => {});
+	void invoke("window_vault_shown", { shown: vaultId !== null }).catch(() => {});
 }
 
 /**

@@ -21,7 +21,10 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -95,7 +98,7 @@ pub(crate) const ACTIVE_VAULT_KEY: &str = "active-vault";
 pub(crate) const NOT_LINKED: &str = "not linked to the open vault";
 /// What a browser no vault here is linked to is told, so it can drop its link.
 pub(crate) const UNLINKED: &str = "not linked to this app";
-const VAULT_REGISTRY_KEY: &str = "vault.registry";
+pub(crate) const VAULT_REGISTRY_KEY: &str = "vault.registry";
 
 /// Both halves together, so the two can never drift apart across separate stores.
 #[derive(Clone, Serialize, Deserialize)]
@@ -114,28 +117,47 @@ pub const LINK_WINDOW_MS: u64 = 3 * 60 * 1000;
 
 /// An open Connect dialog: emoji links are accepted until it closes or expires, one at a time.
 struct LinkWindow {
+    /// Which dialog this is. A link keeps the one it came in under, so one that outlives its dialog
+    /// can neither reach the next one's screen nor free its place.
+    id: u64,
     expires_at: u64,
     in_flight: bool,
 }
 
 static LINK_WINDOW: Mutex<Option<LinkWindow>> = Mutex::new(None);
+static NEXT_WINDOW: AtomicU64 = AtomicU64::new(1);
 
 /// Open the dialog's window for an emoji link. Replaces any window already open.
 pub fn begin_link_window() {
     *LINK_WINDOW.lock().unwrap() = Some(LinkWindow {
+        id: NEXT_WINDOW.fetch_add(1, Ordering::Relaxed),
         expires_at: now_ms() + LINK_WINDOW_MS,
         in_flight: false,
     });
 }
 
-/// A link attempt ended before reaching the user's screen: free the window for the next one.
-pub fn end_link_attempt() {
-    if let Some(window) = LINK_WINDOW.lock().unwrap().as_mut() {
+/// Whether the dialog with this id is still open.
+pub fn link_window_open(id: u64) -> bool {
+    LINK_WINDOW
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|w| w.id == id)
+}
+
+/// A link attempt ended before reaching the user's screen: free its window for the next one.
+pub fn end_link_attempt(id: u64) {
+    if let Some(window) = LINK_WINDOW.lock().unwrap().as_mut().filter(|w| w.id == id) {
         window.in_flight = false;
     }
 }
 
-/// Close the window: the dialog went away, a link failed, or one succeeded.
+/// A link failed or succeeded: close the window it came in under.
+pub fn close_link_window(id: u64) {
+    LINK_WINDOW.lock().unwrap().take_if(|w| w.id == id);
+}
+
+/// The dialog went away: close whichever window is open.
 pub fn cancel_link_window() {
     *LINK_WINDOW.lock().unwrap() = None;
 }
@@ -388,11 +410,31 @@ pub fn public_key(root: &Path) -> Res<String> {
     Ok(identity(root)?.1)
 }
 
+/// The vault the window shows, as it last said. It decides whose browsers are served, and any program
+/// of the user's can write meta.json, so the file is read once: for a window that has said nothing yet.
+static SHOWN: Mutex<Option<Option<String>>> = Mutex::new(None);
+
+pub(crate) fn vault_shown(root: &Path) -> Res<Option<String>> {
+    let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(vault_id) = shown.as_ref() {
+        return Ok(vault_id.clone());
+    }
+    let recorded = storage::ops::get_meta(root, ACTIVE_VAULT_KEY)?
+        .and_then(|id| id.as_str().map(str::to_string));
+    *shown = Some(recorded.clone());
+    Ok(recorded)
+}
+
+/// The window shows this vault now, or none.
+pub(crate) fn show_vault(vault_id: Option<&str>) {
+    *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(vault_id.map(str::to_string));
+}
+
 /// The vault open in the app: the active one the webview recorded, else the only one there is.
 /// With several and none recorded there is no safe answer, so nobody is admitted. Before the
 /// registry existed the one vault had no id, which storage calls `DEFAULT_VAULT_ID`.
 pub(crate) fn open_vault_id(root: &Path) -> Res<Option<String>> {
-    if let Some(serde_json::Value::String(id)) = storage::ops::get_meta(root, ACTIVE_VAULT_KEY)? {
+    if let Some(id) = vault_shown(root)? {
         return Ok(Some(id));
     }
     Ok(match storage::ops::get_meta(root, VAULT_REGISTRY_KEY)? {
@@ -432,24 +474,73 @@ fn vault_peers(root: &Path, file: &PairingFile, vault_id: &str) -> Res<Vec<Paire
 
 /// The browsers linked to the vault open now. None when no vault is open.
 pub fn paired_peers(root: &Path) -> Res<Vec<PairedPeer>> {
-    let file = read_trusted(root)?;
     match open_vault_id(root)? {
-        Some(vault_id) => vault_peers(root, &file, &vault_id),
+        Some(vault_id) => peers_of(root, &vault_id),
         None => Ok(Vec::new()),
     }
 }
 
-/// Whether a browser may be served now: it is linked to the vault that is open, or its link to
-/// that vault is pending. Checked when it connects, on every frame it sends, and before anything
-/// is pushed to it, so a browser linked to one vault gets nothing while another is open.
+fn peers_of(root: &Path, vault_id: &str) -> Res<Vec<PairedPeer>> {
+    vault_peers(root, &read_trusted(root)?, vault_id)
+}
+
+/// Whether a browser may be served in full: it is linked to the vault on screen, locked or not, or
+/// its link to that vault is pending. Checked before anything of that vault's goes to it, sync and
+/// files included, so a browser linked to another one gets none of it.
 pub fn admitted(root: &Path, public_key: &str) -> bool {
-    pending_for_open_vault(root, public_key) || listed(root, public_key)
+    open_vault_id(root)
+        .ok()
+        .flatten()
+        .is_some_and(|vault| admitted_in(root, &vault, public_key))
+}
+
+/// The same for `vault_id`, for a caller that has read which vault is on screen and answers from it:
+/// asking again could be about another one.
+pub fn admitted_in(root: &Path, vault_id: &str, public_key: &str) -> bool {
+    pending_in(vault_id, public_key) || listed_in(root, vault_id, public_key)
+}
+
+/// What a browser may have now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Reach {
+    /// It is `admitted`.
+    OnScreen,
+    /// Its vault is open behind the one on screen. It says which page it is on, and takes a login
+    /// of that vault's picked for it in the quick-access panel. It asks for nothing and syncs
+    /// nothing: to the browser the app looks locked.
+    Behind,
+}
+
+/// Checked when a browser connects and on every frame it sends. None: it is refused.
+pub fn reach(root: &Path, public_key: &str) -> Option<Reach> {
+    if admitted(root, public_key) {
+        return Some(Reach::OnScreen);
+    }
+    linked_with_an_open_vault(root, public_key).then_some(Reach::Behind)
+}
+
+/// Whether a browser's pairing is complete with any vault that is open, on screen or not.
+fn linked_with_an_open_vault(root: &Path, public_key: &str) -> bool {
+    vault_crypto::open_vaults()
+        .iter()
+        .any(|vault| listed_in(root, vault, public_key))
+}
+
+/// Whether a login picked in the panel may go to this browser at all: its pairing is complete with
+/// the vault on screen or another open one.
+pub fn takes_fills(root: &Path, public_key: &str) -> bool {
+    listed(root, public_key) || linked_with_an_open_vault(root, public_key)
 }
 
 /// Whether a browser's pairing with the open vault is complete. A pending one is served for the
 /// claim and the copy only: no credential, no fill.
 pub fn listed(root: &Path, public_key: &str) -> bool {
     paired_peers(root).is_ok_and(|peers| peers.iter().any(|p| p.public_key == public_key))
+}
+
+/// Whether a browser is linked to `vault_id`, which need not be the one on screen.
+pub fn listed_in(root: &Path, vault_id: &str, public_key: &str) -> bool {
+    peers_of(root, vault_id).is_ok_and(|peers| peers.iter().any(|p| p.public_key == public_key))
 }
 
 /// How long a confirmed link waits for the browser to report its pairing complete.
@@ -473,13 +564,12 @@ fn pending_key(public_key: &str) -> bool {
     })
 }
 
-fn pending_for_open_vault(root: &Path, public_key: &str) -> bool {
-    let vault = PENDING.lock().ok().and_then(|p| {
-        p.as_ref()
-            .filter(|p| p.public_key == public_key && p.expires_at > now_ms())
-            .map(|p| p.vault_id.clone())
-    });
-    vault.is_some_and(|v| open_vault_id(root).ok().flatten() == Some(v))
+fn pending_in(vault_id: &str, public_key: &str) -> bool {
+    PENDING.lock().is_ok_and(|p| {
+        p.as_ref().is_some_and(|p| {
+            p.public_key == public_key && p.vault_id == vault_id && p.expires_at > now_ms()
+        })
+    })
 }
 
 /// List the pending link, now that the browser holds the vault. False when this browser's link
@@ -521,7 +611,7 @@ pub fn drop_pending() {
     }
 }
 
-/// What a browser that is not admitted is told: another vault is open (`NOT_LINKED`), or no vault
+/// What a browser that is refused is told: another vault is open (`NOT_LINKED`), or no vault
 /// here is linked to it (`UNLINKED`). Unsure means the former, so nothing drops a link by mistake.
 pub fn refusal(root: &Path, public_key: &str) -> &'static str {
     match linked_anywhere(root, public_key) {
@@ -608,22 +698,30 @@ pub fn pin_link(root: &Path, public_key: &str, vault_id: &str) -> Res<bool> {
 // protocol is testable end to end without it, which is where the security-critical logic wants
 // its tests anyway.
 
+/// An emoji link being made.
+pub struct LinkAttempt {
+    /// The Connect dialog it came in under.
+    pub window: u64,
+    /// What the browser calls itself.
+    pub label: String,
+}
+
 /// A handshake in flight, before it has earned a place in the allowlist.
 pub struct Handshake {
     pub session_id: u32,
-    /// Set only for an emoji link handshake: the label the browser gave itself.
-    link_label: Option<String>,
-    /// Set for a browser that is not admitted: what it is told once the handshake is done.
+    /// Set only for an emoji link handshake.
+    link: Option<LinkAttempt>,
+    /// Set for a browser that is refused: what it is told once the handshake is done.
     refused: Option<&'static str>,
 }
 
 impl Handshake {
-    /// The browser's label when this is an emoji link handshake.
-    pub fn link_label(&self) -> Option<&str> {
-        self.link_label.as_deref()
+    /// The link this handshake makes, when it is an emoji link's.
+    pub fn link(&self) -> Option<&LinkAttempt> {
+        self.link.as_ref()
     }
 
-    /// What a browser that is not admitted is told, sealed, once the handshake is done.
+    /// What a browser that is refused is told, sealed, once the handshake is done.
     pub fn refused(&self) -> Option<&'static str> {
         self.refused
     }
@@ -632,7 +730,7 @@ impl Handshake {
 /// Begin answering a connection from an established peer.
 pub fn accept_known(root: &Path, peer_public_key: &str) -> Res<Handshake> {
     let (priv_key, _) = identity(root)?;
-    if !admitted(root, peer_public_key) {
+    if reach(root, peer_public_key).is_none() {
         return Err(NOT_LINKED.into());
     }
     let session_id =
@@ -640,12 +738,12 @@ pub fn accept_known(root: &Path, peer_public_key: &str) -> Res<Handshake> {
             .map_err(|e| format!("start responder: {e:?}"))?;
     Ok(Handshake {
         session_id,
-        link_label: None,
+        link: None,
         refused: None,
     })
 }
 
-/// Answer a browser that is not admitted, so its refusal can be sealed. Only the app it paired
+/// Answer a browser that is refused, so its refusal can be sealed. Only the app it paired
 /// with can then tell it to drop its link, and a hello naming a key it does not hold fails the
 /// handshake and learns nothing.
 pub fn accept_refused(root: &Path, peer_public_key: &str) -> Res<Handshake> {
@@ -655,7 +753,7 @@ pub fn accept_refused(root: &Path, peer_public_key: &str) -> Res<Handshake> {
             .map_err(|e| format!("start responder: {e:?}"))?;
     Ok(Handshake {
         session_id,
-        link_label: None,
+        link: None,
         refused: Some(refusal(root, peer_public_key)),
     })
 }
@@ -663,7 +761,7 @@ pub fn accept_refused(root: &Path, peer_public_key: &str) -> Res<Handshake> {
 /// Begin answering an emoji link. Only inside an open Connect dialog, and one at a time, so
 /// nothing can put a prompt in front of the user that they did not open the dialog for.
 pub fn accept_link(root: &Path, label: &str) -> Res<Handshake> {
-    {
+    let window = {
         let mut window = LINK_WINDOW.lock().unwrap();
         let open = window
             .as_mut()
@@ -673,7 +771,8 @@ pub fn accept_link(root: &Path, label: &str) -> Res<Handshake> {
             return Err("a link is already in progress".into());
         }
         open.in_flight = true;
-    }
+        open.id
+    };
     let started = identity(root).and_then(|(priv_key, _)| {
         handshake::handshake_link_responder(priv_key)
             .map_err(|e| format!("start link responder: {e:?}"))
@@ -681,20 +780,22 @@ pub fn accept_link(root: &Path, label: &str) -> Res<Handshake> {
     match started {
         Ok(session_id) => Ok(Handshake {
             session_id,
-            link_label: Some(label.to_string()),
+            link: Some(LinkAttempt {
+                window,
+                label: label.to_string(),
+            }),
             refused: None,
         }),
         Err(e) => {
-            cancel_link_window();
+            close_link_window(window);
             Err(e)
         }
     }
 }
 
-/// Hold a browser both sides confirmed as pending, and close the window behind it. It is listed
-/// once it reports its pairing complete (`complete_link`).
+/// Hold a browser both sides confirmed as pending. It is listed once it reports its pairing
+/// complete (`complete_link`).
 pub fn finish_link(root: &Path, public_key: &str, label: &str) -> Res<()> {
-    cancel_link_window();
     let vault_id = open_vault_id(root)?.ok_or("no vault is open to link a browser to")?;
     *PENDING.lock().unwrap() = Some(PendingLink {
         public_key: public_key.to_string(),
@@ -748,11 +849,14 @@ pub fn close(hs: &Handshake) {
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 /// Shared with the socket tests, which drive this module over a real connection and would
-/// otherwise race it for the global session registry and the pending code.
+/// otherwise race it for the global session registry and the pending code. No vault is open: a test
+/// that failed may have left one.
 #[cfg(test)]
 pub(crate) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
     let guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    vault_crypto::lock();
     *TEST_STORE.lock().unwrap() = None;
+    *SHOWN.lock().unwrap() = None;
     drop_pending();
     guard
 }
@@ -773,6 +877,7 @@ mod tests {
         *TEST_STORE.lock().unwrap() = None;
         *CACHED.lock().unwrap() = None;
         *STORE_READS.lock().unwrap() = 0;
+        *SHOWN.lock().unwrap() = None;
         drop_pending();
         guard
     }
@@ -1036,7 +1141,7 @@ mod tests {
 
     /// Which vault is open, as the webview records it on unlock.
     fn open_vault(root: &Path, id: &str) {
-        crate::storage::ops::set_meta(root, "active-vault".into(), serde_json::json!(id)).unwrap();
+        crate::storage::set_meta(root, "active-vault".into(), serde_json::json!(id)).unwrap();
     }
 
     /// The vaults on this device and when each was made, as the webview's registry holds them.
@@ -1080,6 +1185,71 @@ mod tests {
         open_vault(d.path(), "vault-a");
         close(&accept_known(d.path(), &browser).unwrap());
         assert_eq!(paired_peers(d.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn which_vault_is_open_is_the_windows_word_and_not_the_files() {
+        let _g = setup();
+        let d = root();
+        register(d.path(), &[("vault-a", 1), ("vault-b", 1)]);
+        open_vault(d.path(), "vault-a");
+        let browser = link(d.path(), "chrome");
+        open_vault(d.path(), "vault-b");
+
+        // Another program changes the file, or empties it.
+        for file in [
+            serde_json::json!({ "active-vault": "vault-a" }),
+            serde_json::json!({ "vault.registry": { "vaults": [{ "id": "vault-a" }] } }),
+        ] {
+            fs::write(d.path().join("meta.json"), file.to_string()).unwrap();
+            assert_eq!(open_vault_id(d.path()).unwrap().as_deref(), Some("vault-b"));
+            assert!(!admitted(d.path(), &browser));
+            let read = crate::storage::get_meta(d.path(), "active-vault").unwrap();
+            assert_eq!(read, Some("vault-b".into()));
+        }
+
+        // The window closes that vault for good, or shows the other one.
+        crate::storage::remove_meta(d.path(), "active-vault").unwrap();
+        assert_ne!(open_vault_id(d.path()).unwrap().as_deref(), Some("vault-b"));
+        open_vault(d.path(), "vault-a");
+        assert!(admitted(d.path(), &browser));
+    }
+
+    #[test]
+    fn a_window_that_has_opened_no_vault_yet_goes_by_the_one_open_last_time() {
+        let _g = setup();
+        let d = root();
+        register(d.path(), &[("vault-a", 1), ("vault-b", 1)]);
+        crate::storage::ops::set_meta(d.path(), "active-vault".into(), "vault-b".into()).unwrap();
+        assert_eq!(open_vault_id(d.path()).unwrap().as_deref(), Some("vault-b"));
+    }
+
+    #[test]
+    fn a_browser_reaches_a_vault_open_behind_the_one_on_screen_while_it_is_open() {
+        let _g = setup();
+        let d = root();
+        crate::open_vaults::close_all();
+        register(d.path(), &[("vault-a", 1), ("vault-b", 1)]);
+        open_vault(d.path(), "vault-a");
+        let browser = link(d.path(), "chrome");
+        // Locked or not: a browser of the vault on screen is served, and told it is locked.
+        assert_eq!(reach(d.path(), &browser), Some(Reach::OnScreen));
+
+        open_vault(d.path(), "vault-b");
+        assert_eq!(reach(d.path(), &browser), None);
+        crate::open_vaults::testing::open("vault-b");
+        assert_eq!(reach(d.path(), &browser), None);
+
+        crate::open_vaults::testing::open("vault-a");
+        assert_eq!(reach(d.path(), &browser), Some(Reach::Behind));
+        assert!(takes_fills(d.path(), &browser));
+        assert!(!admitted(d.path(), &browser) && !listed(d.path(), &browser));
+        close(&accept_known(d.path(), &browser).unwrap());
+
+        crate::open_vaults::close(Some("vault-a"), false);
+        assert_eq!(reach(d.path(), &browser), None);
+        assert!(accept_known(d.path(), &browser).is_err());
+        crate::open_vaults::close_all();
     }
 
     #[test]
@@ -1331,7 +1501,7 @@ pub fn pairing_forget(app: AppHandle, public_key: String) -> Result<bool, String
     let root = data_dir(&app)?;
     let removed = forget_peer(&root, &public_key)?;
     // Its open connection goes now, so it learns at once rather than on its next frame.
-    crate::socket::vault_opened(&root);
+    crate::socket::recheck_browsers();
     Ok(removed)
 }
 
@@ -1344,14 +1514,18 @@ pub fn pairing_forget_in_vault(
 ) -> Result<bool, String> {
     let root = data_dir(&app)?;
     let removed = forget_peer_in(&root, &public_key, &vault_id)?;
-    crate::socket::vault_opened(&root);
+    crate::socket::recheck_browsers();
     Ok(removed)
 }
 
 /// Pin an old app-wide link to the vault open now (`pin_link`), once that browser has passed
 /// sync's check over the link.
 #[tauri::command]
-pub fn pairing_pin_link(app: AppHandle, public_key: String, vault_id: String) -> Result<bool, String> {
+pub fn pairing_pin_link(
+    app: AppHandle,
+    public_key: String,
+    vault_id: String,
+) -> Result<bool, String> {
     pin_link(&data_dir(&app)?, &public_key, &vault_id)
 }
 

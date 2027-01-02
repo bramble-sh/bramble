@@ -11,7 +11,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { BiometryType } from "../../../adapters/biometric";
-import type { OptionsScreen } from "../../../adapters/shell";
 import { useCan, usePlatform } from "../../../context/PlatformContext";
 import { usePrefs } from "../../../hooks/usePrefs";
 import { useSshAgentRequests } from "../../../hooks/useSshAgentRequests";
@@ -24,10 +23,12 @@ import { BiometryIcon } from "../../components/BiometryIcon";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { CryptoErrorText } from "../../components/CryptoErrorText";
 import { KeyStatusLine } from "../../components/KeyStatusLine";
+import { SecondFactorFields, useSecondFactor } from "../../components/SecondFactorFields";
 import { SshAgentRequestLine } from "../../components/SshAgentRequests";
 import { Button } from "../../components/ui/button";
-import { Kbd } from "../../components/ui/kbd";
+import { KeyHint, KeyHints } from "../../components/ui/kbd";
 import { PasswordField } from "../../components/ui/password-field";
+import { cn } from "../../components/ui/utils";
 import { VaultColorPicker } from "../../components/VaultColorPicker";
 import { pendingFirstColor, setPendingFirstColor } from "../../first-vault-color";
 import { usePopOut } from "../../hooks/usePopOut";
@@ -55,7 +56,8 @@ const AUTO_PROMPT_RETRY_MS = 400;
 // fprintd refuses a second claim while the lock screen or sudo holds the reader.
 const FINGER_BUSY_RETRY_MS = 1000;
 
-/** Vault unlock screen: master password, security key, and recovery-code paths. */
+/** Vault unlock screen: master password (with a second factor, where the vault asks for one),
+ * security key, and recovery-code paths. */
 
 // Errors are kept raw and rendered by CryptoErrorText, which can link to the issue tracker.
 const rawError = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -66,6 +68,7 @@ export function Auth() {
 		lockedByUser,
 		unlock,
 		hasPasswordSlot,
+		secondFactors,
 		hasWebauthnSlot,
 		webauthnKeys,
 		unlockWithWebauthnKey,
@@ -97,9 +100,7 @@ export function Auth() {
 	const { popOut, canPopOut } = usePopOut();
 	const { t } = useLingui();
 	const appName = shell.appName;
-	// A move waiting on this unlock lives in this window; a window of its own would leave it behind.
-	const { pending: transfer } = useVaultTransfer();
-	const onPopOut = canPopOut && transfer?.into !== activeId ? popOut : undefined;
+	const onPopOut = canPopOut ? popOut : undefined;
 
 	// OS biometry can be turned off while backgrounded; re-probe on foreground so the button
 	// reflects it. The same listener publishes visibility for the auto-prompt below.
@@ -124,6 +125,7 @@ export function Auth() {
 	}, [biometricSessionOnly, refreshBiometric]);
 
 	const [busy, setBusy] = useState(false);
+	const factor = useSecondFactor(secondFactors);
 	const [showRecovery, setShowRecovery] = useState(false);
 	const [recoveryCode, setRecoveryCode] = useState("");
 	const [recoveryError, setRecoveryError] = useState<string | null>(null);
@@ -154,11 +156,15 @@ export function Auth() {
 
 	const onSubmit = async ({ masterPassword }: FormValues) => {
 		if (keyMode) return unlockWithPin(masterPassword);
+		const taken = factor.take();
+		if (taken === undefined) return;
+		const given = unlockInWindow ? null : taken;
 		setBusy(true);
 		try {
-			await unlock(masterPassword);
+			await unlock(masterPassword, undefined, given ?? undefined);
 			rearm();
 		} catch (e) {
+			if (factor.takeError(e)) return;
 			// Keep the typed value; the inline field error is the failure signal.
 			// Do not resetField here: in RHF v7 it clears the error and makes failures silent.
 			setError("masterPassword", { message: rawError(e) }, { shouldFocus: true });
@@ -175,10 +181,10 @@ export function Auth() {
 		showTint(color);
 	};
 
-	const handleOpenSetup = async (screen?: OptionsScreen) => {
+	const handleOpenSetup = async () => {
 		setBusy(true);
 		try {
-			await shell.openSetup(screen);
+			await shell.openSetup();
 		} catch (e) {
 			setError("masterPassword", { message: rawError(e) });
 		} finally {
@@ -217,7 +223,10 @@ export function Auth() {
 	// show the unlock controls optimistically: the unlock click is itself a gesture,
 	// so it grants file access, reads, and unlocks in one go. We can't know which
 	// methods the vault has until it's read, so offer both password and security key.
-	const showPasswordForm = hasVault && !olderFile && (hasPasswordSlot || couldNotRead);
+	// The vault asks for more than its password, and nothing this app can ask for.
+	const factorUnusable = hasVault && !olderFile && factor.blocked;
+	const passwordWorks = hasPasswordSlot && !factorUnusable;
+	const canTypePassword = hasVault && !olderFile && (passwordWorks || couldNotRead);
 	// Hidden where it can't work (mobile): no PRF, so offering it would be a dead end even for
 	// a vault synced from a browser with a registered key. Declared up here because it doubles as
 	// the handoff's readiness gate: a resume before this is true would unlock against no active
@@ -225,14 +234,25 @@ export function Auth() {
 	const webauthnKeyAvailable =
 		hasVault && !olderFile && canWebauthnUnlock && (hasWebauthnSlot || couldNotRead);
 
+	const autoPromptedKeyRef = useRef(false);
 	// Resume an unlock the popup could not host (Firefox); no-op everywhere else.
 	const onResume = useCallback(
 		(intent: WebauthnHandoff) => {
-			if (intent.webauthn === "unlock") void runWebauthnUnlock();
+			if (intent.webauthn !== "unlock") return;
+			// "Unlock on open" would start a second request, which aborts this one (#443).
+			autoPromptedKeyRef.current = true;
+			void runWebauthnUnlock();
 		},
 		[runWebauthnUnlock],
 	);
-	const { mustHandOff, handOff } = useWebauthnHandoff(onResume, webauthnKeyAvailable);
+	const { mustHandOff, handOff, openWindow } = useWebauthnHandoff(onResume, webauthnKeyAvailable);
+	// The attached popup closes under a file picker, and in some browsers under a key's prompt.
+	const unlockInWindow =
+		canTypePassword &&
+		factor.shown &&
+		(mustHandOff || (canPopOut && factor.kind === "key-file" && !factor.choice));
+	// Whoever needs no second factor can go on right here.
+	const showPasswordForm = canTypePassword && (!unlockInWindow || factor.optional);
 
 	// The desktop on macOS and Linux takes the key's PIN in the same field as the master password:
 	// "Unlock with security key" turns one into the other, and a plugged-in key turns it on its own.
@@ -345,6 +365,9 @@ export function Auth() {
 	// Device-local biometric is the fast path when set up; the password/security-key/
 	// recovery methods stay as the fallback below it.
 	const showBiometric = hasVault && !olderFile && biometricEnabled && biometricAvailable;
+	const onlyRecovery =
+		recoveryAvailable && factorUnusable && !webauthnKeyAvailable && !showBiometric;
+	const recoveryOpen = recoveryAvailable && (showRecovery || onlyRecovery);
 	// Opt-in fast unlock: present the gate as soon as this screen is up, one attempt per mount
 	// (= per lock episode, since the guard bounces here on every lock). docs/auth-and-unlock.md.
 	const autoPromptedRef = useRef(false);
@@ -416,7 +439,7 @@ export function Auth() {
 	listenRef.current = { unlockWithBiometric, rearm };
 	// One scan at a time: a second Claim while one runs is refused by fprintd.
 	const scanningRef = useRef(false);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: scanRound restarts a scan that wound down
+	// biome-ignore lint/correctness/useExhaustiveDependencies: scanRound restarts a scan that wound down, activeId one for another vault
 	useEffect(() => {
 		if (!biometricSessionOnly || !showBiometric || !visible || !appActive) return;
 		if (scanningRef.current) return;
@@ -457,7 +480,7 @@ export function Auth() {
 		return () => {
 			live = false;
 		};
-	}, [biometricSessionOnly, showBiometric, visible, appActive, scanRound]);
+	}, [biometricSessionOnly, showBiometric, visible, appActive, scanRound, activeId]);
 	// The same opt-in, under the same rules, for the browser's Touch ID / Windows Hello passkey (#180).
 	const keyAutoOffered = platformKeyAutoOffered({
 		keyAvailable: webauthnKeyAvailable,
@@ -465,7 +488,6 @@ export function Auth() {
 		mustHandOff,
 		deviceGateOffered: showBiometric,
 	});
-	const autoPromptedKeyRef = useRef(false);
 	useEffect(() => {
 		const fire = shouldAutoPromptBiometric({
 			enabled: prefs.biometricAutoPrompt,
@@ -591,7 +613,7 @@ export function Auth() {
 									<Trans>Locked</Trans>
 								</p>
 							)}
-							<SshAgentRequestLine />
+							<SshAgentRequestLine unlocking={busy} />
 							<TransferLine />
 						</div>
 
@@ -619,26 +641,8 @@ export function Auth() {
 										className="text-sm"
 									>
 										<Plus className="w-4 h-4" />
-										{busy ? t`Opening…` : t`Create your vault`}
+										{busy ? t`Opening…` : t`Add a vault`}
 									</Button>
-									<div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1">
-										<Button
-											variant="text"
-											size="sm"
-											onClick={() => void handleOpenSetup("join")}
-											disabled={busy}
-										>
-											{t`Join from another device`}
-										</Button>
-										<Button
-											variant="text"
-											size="sm"
-											onClick={() => void handleOpenSetup("restore")}
-											disabled={busy}
-										>
-											{t`Restore or import`}
-										</Button>
-									</div>
 								</>
 							)}
 
@@ -662,9 +666,11 @@ export function Auth() {
 												) : undefined
 											}
 											{...register("masterPassword", {
-												required: keyMode
-													? t`Enter your security key's PIN.`
-													: t`Please enter your master password`,
+												required: !keyMode
+													? t`Please enter your master password`
+													: securityKeyPin?.pinOptional
+														? false
+														: t`Enter your security key's PIN.`,
 											})}
 										/>
 										{/* While the key works: what it needs. Before: plug it in, if it isn't. */}
@@ -672,6 +678,18 @@ export function Auth() {
 											<KeyStatusLine state={busy ? keyStatus : keyPresent ? null : "insert"} />
 										)}
 									</div>
+									{unlockInWindow && factor.error && (
+										<p role="alert" className="text-xs text-destructive">
+											{factor.error}
+										</p>
+									)}
+									{!keyMode && !unlockInWindow && (
+										<SecondFactorFields
+											input={factor}
+											busy={busy}
+											pickInWindow={canPopOut ? openWindow : undefined}
+										/>
+									)}
 									<Button
 										type="submit"
 										variant="primary"
@@ -685,6 +703,29 @@ export function Auth() {
 										{busy ? (keyMode ? t`Waiting for your key…` : t`Unlocking…`) : t`Unlock`}
 									</Button>
 								</form>
+							)}
+
+							{unlockInWindow && (
+								<Button
+									variant={showPasswordForm ? "secondary" : "primary"}
+									size="none"
+									fullWidth
+									onClick={openWindow}
+									className={cn("py-2 text-sm font-semibold", showPasswordForm && "mt-2.5")}
+								>
+									<ExternalLink className="w-4 h-4" />
+									<Trans>Unlock in a window</Trans>
+								</Button>
+							)}
+
+							{factorUnusable && (
+								<p className="text-center text-sm text-muted-foreground">
+									{hasPasswordSlot ? (
+										<Trans>This vault's second factor doesn't work in this app.</Trans>
+									) : (
+										<Trans>This vault needs a newer version of Bramble.</Trans>
+									)}
+								</p>
 							)}
 
 							{alternatives && (
@@ -773,7 +814,7 @@ export function Auth() {
 								</p>
 							)}
 
-							{recoveryAvailable && showRecovery && (
+							{recoveryOpen && (
 								<form onSubmit={handleRecovery} className="mt-5 space-y-3">
 									<p className="text-xs text-muted-foreground">
 										<Trans>Enter your emergency code. Older copies call it a recovery code.</Trans>
@@ -798,25 +839,27 @@ export function Auth() {
 									>
 										{busy ? t`Unlocking…` : t`Unlock`}
 									</Button>
-									<div className="flex justify-center">
-										<Button
-											variant="text"
-											size="none"
-											onClick={() => {
-												setShowRecovery(false);
-												setRecoveryCode("");
-												setRecoveryError(null);
-											}}
-											disabled={busy}
-											className="px-2 py-1 text-sm"
-										>
-											<Trans>Cancel</Trans>
-										</Button>
-									</div>
+									{!onlyRecovery && (
+										<div className="flex justify-center">
+											<Button
+												variant="text"
+												size="none"
+												onClick={() => {
+													setShowRecovery(false);
+													setRecoveryCode("");
+													setRecoveryError(null);
+												}}
+												disabled={busy}
+												className="px-2 py-1 text-sm"
+											>
+												<Trans>Cancel</Trans>
+											</Button>
+										</div>
+									)}
 								</form>
 							)}
 
-							{!firstRun && !(recoveryAvailable && showRecovery) && (
+							{!firstRun && !recoveryOpen && (
 								<div className="mt-5 flex flex-col items-center gap-1">
 									{recoveryAvailable && (
 										<Button
@@ -831,7 +874,7 @@ export function Auth() {
 											<Trans>Unlock with emergency code</Trans>
 										</Button>
 									)}
-									{/* One vault: making another starts here. With several, the vault picker does it. */}
+									{/* One vault: adding another starts here. With several, the vault picker does it. */}
 									{!couldNotRead && !multipleVaults && (
 										<Button
 											variant="text"
@@ -840,7 +883,7 @@ export function Auth() {
 											disabled={busy}
 											className="py-1 text-sm"
 										>
-											<Trans>Create another vault</Trans>
+											<Trans>Add a vault</Trans>
 										</Button>
 									)}
 								</div>
@@ -857,14 +900,11 @@ export function Auth() {
 						<Trans>Encrypted on your device</Trans>
 					</span>
 					{showPasswordForm && (
-						// Where there is a keyboard: Return unlocks.
-						<span
-							aria-hidden
-							className="ms-auto inline-flex items-center gap-1.5 pointer-coarse:hidden"
-						>
-							<Kbd>↵</Kbd>
-							<Trans>Unlock</Trans>
-						</span>
+						<KeyHints className="ms-auto">
+							<KeyHint keys={["↵"]}>
+								<Trans>Unlock</Trans>
+							</KeyHint>
+						</KeyHints>
 					)}
 				</footer>
 			)}

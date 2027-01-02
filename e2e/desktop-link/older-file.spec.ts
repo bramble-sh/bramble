@@ -5,7 +5,7 @@ import { DESKTOP_ENTRY, DESKTOP_PW, desk, expect, test } from "./fixtures";
 // The desktop keeps a mark of the vault's unlock methods outside its file (docs/vault-format.md,
 // "Older files"). Put the file from before a password change back, and the app refuses it until
 // the user chooses to open it anyway.
-test.use({ ownApp: true });
+test.use({ ownApp: "older-file" });
 
 const NEW_PW = "Desk-new-4Tq8-Hn2w-Zc6r";
 
@@ -34,7 +34,7 @@ test("a vault file from before a password change is refused until the user opens
 		await click(/^Update password$/);
 		await waitFor(() => /Master password updated/.test(text()), 25000);
 		await click(/^Go to vault$/);
-		await click(/^Lock vault$/);
+		await click(/^Lock (vault|all vaults)$/);
 		await waitFor(() => find(/^Unlock Vault$/));
 	`);
 	expect(readFileSync(file).equals(before)).toBe(false);

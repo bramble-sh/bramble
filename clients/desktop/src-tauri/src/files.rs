@@ -6,9 +6,9 @@
 //!   blobs/<vaultId>/.staging-<key>    one being sealed or received; never listed as a blob
 //!   blobs/<vaultId>/.landing-<hash>   one downloading from a mailbox, until its hash is checked
 //! and under the app cache dir:
-//!   open/<token>/<name>               a decrypted copy handed to another app; swept on lock
-//!   open/kdbx-<id>/attachment-<n>     a KeePass import's attachments, until sealed; swept too
-//!   open/kdbx-<id>/<name>.kdbx        a KeePass export, until saved where the user chose; swept
+//!   open/<vaultId>/<token>/<name>     a decrypted copy handed to another app; swept on lock
+//!   open/<vaultId>/kdbx-<id>/attachment-<n>  a KeePass import's attachments, until sealed; swept too
+//!   open/<vaultId>/kdbx-<id>/<name>.kdbx     a KeePass export, until saved where the user chose; swept
 //!
 //! An attachment's bytes never cross into the webview to be sealed or opened. A picked file is
 //! sealed from its path here, with the VEK this process holds, and a copy to open is decrypted
@@ -20,7 +20,10 @@
 //! As in storage.rs, `ops` takes its directories as parameters, so the part that can lose or
 //! leak a file is testable without a running app.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
+};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -89,6 +92,10 @@ pub(crate) mod ops {
     /// A blob arriving from a mailbox, until its hash is checked. See `Landing`.
     const LANDING: &str = ".landing-";
     const OPEN_DIR: &str = "open";
+    /// Not a vault id: `validate_vault_id` refuses the space.
+    const NO_VAULT: &str = "no vault";
+    /// Starts a KeePass folder's name. See `new_kdbx_dir`.
+    const KDBX_DIR: &str = "kdbx-";
     /// Mirrors `MAX_ATTACHMENT_BYTES` in packages/core/src/backup/archive.ts.
     pub const MAX_ATTACHMENT_BYTES: u64 = 90 * 1024 * 1024;
 
@@ -172,8 +179,12 @@ pub(crate) mod ops {
         meta_json: &str,
     ) -> CmdResult<SealedFileBlob> {
         let staging = staging_path(root, vault_id, token)?;
-        let sealed = match vault_crypto::seal_file(utf8(src)?, utf8(&staging)?, meta_json.to_owned())
-        {
+        let sealed = match vault_crypto::seal_file(
+            utf8(src)?,
+            utf8(&staging)?,
+            meta_json.to_owned(),
+            Some(vault_id.to_owned()),
+        ) {
             Ok(sealed) => sealed,
             Err(e) => {
                 let _ = fs::remove_file(&staging);
@@ -448,13 +459,37 @@ pub(crate) mod ops {
         }
     }
 
-    /// `<cache>/open/<token>`, created owner-only, among the decrypted copies the lock sweeps.
-    fn open_folder(cache: &Path, token: &str) -> CmdResult<PathBuf> {
-        validate_key(token)?;
+    /// A vault's own decrypted copies, `<cache>/open/<vault>`, which its lock sweeps. An import
+    /// that makes its vault has none yet.
+    fn copies_dir(cache: &Path, vault_id: Option<&str>) -> CmdResult<PathBuf> {
         let open = cache.join(OPEN_DIR);
-        io(fs::create_dir_all(&open), "create open dir")?;
-        restrict_dir(&open)?;
-        let dir = open.join(token);
+        match vault_id {
+            Some(vault_id) => {
+                validate_vault_id(vault_id)?;
+                Ok(open.join(vault_id))
+            }
+            None => Ok(open.join(NO_VAULT)),
+        }
+    }
+
+    /// `copies_dir`, created owner-only.
+    fn make_copies_dir(cache: &Path, vault_id: Option<&str>) -> CmdResult<PathBuf> {
+        let dir = copies_dir(cache, vault_id)?;
+        for dir in [cache.join(OPEN_DIR), dir.clone()] {
+            io(fs::create_dir_all(&dir), "create open dir")?;
+            restrict_dir(&dir)?;
+        }
+        Ok(dir)
+    }
+
+    /// `<cache>/open/<vault>/<token>`, created owner-only. Never a KeePass folder, whose files the
+    /// webview may read back, in any case: most file systems here ignore it.
+    fn open_folder(cache: &Path, vault_id: &str, token: &str) -> CmdResult<PathBuf> {
+        validate_key(token)?;
+        if token.to_ascii_lowercase().starts_with(KDBX_DIR) {
+            return Err("invalid key".into());
+        }
+        let dir = make_copies_dir(cache, Some(vault_id))?.join(token);
         io(fs::create_dir_all(&dir), "create open folder")?;
         restrict_dir(&dir)?;
         Ok(dir)
@@ -485,7 +520,7 @@ pub(crate) mod ops {
             let file = seal(root, vault_id, token, src, meta_json)?;
             return Ok(SealOutput { file, scrub: None });
         }
-        let dir = open_folder(cache, token)?;
+        let dir = open_folder(cache, vault_id, token)?;
         let clean = dir.join("plaintext");
         let outcome = vault_crypto::scrub::scrub_path(src, &clean);
         let sealed = if outcome == vault_crypto::scrub::Outcome::Scrubbed {
@@ -513,7 +548,7 @@ pub(crate) mod ops {
         if bytes.len() as u64 > MAX_ATTACHMENT_BYTES {
             return Err("the file is too large to attach".into());
         }
-        let dir = open_folder(cache, token)?;
+        let dir = open_folder(cache, vault_id, token)?;
         let src = dir.join("plaintext");
         let sealed = io(fs::write(&src, bytes), "write import file")
             .and_then(|_| restrict_file(&src))
@@ -522,7 +557,7 @@ pub(crate) mod ops {
         sealed
     }
 
-    /// Decrypt one attachment to `<cache>/open/<token>/<name>`, marked as downloaded, and return
+    /// Decrypt one attachment to `<cache>/open/<vault>/<token>/<name>`, marked as downloaded, and return
     /// that path.
     #[allow(clippy::too_many_arguments)]
     pub fn open_copy(
@@ -537,13 +572,14 @@ pub(crate) mod ops {
         nonce_prefix: &str,
     ) -> CmdResult<PathBuf> {
         let src = blob_path(root, vault_id, hash)?;
-        let dst = open_folder(cache, token)?.join(file_name_for(name));
+        let dst = open_folder(cache, vault_id, token)?.join(file_name_for(name));
         vault_crypto::open_file_to_path(
             wrapped_fek.to_owned(),
             fek_iv.to_owned(),
             nonce_prefix.to_owned(),
             utf8(&src)?,
             utf8(&dst)?,
+            Some(vault_id.to_owned()),
         )
         .map_err(|e| e.to_string())?;
         restrict_file(&dst)?;
@@ -656,21 +692,28 @@ pub(crate) mod ops {
 
     /// A fresh folder for one KeePass import's attachments or one export, among the decrypted
     /// copies, so the lock's sweep takes whatever an interrupted one leaves behind.
-    pub fn new_kdbx_dir(cache: &Path) -> CmdResult<PathBuf> {
+    pub fn new_kdbx_dir(cache: &Path, vault_id: Option<&str>) -> CmdResult<PathBuf> {
         let mut id = [0u8; 16];
         getrandom::fill(&mut id).map_err(|e| format!("KeePass folder id: {e}"))?;
         let name: String = id.iter().map(|b| format!("{b:02x}")).collect();
-        Ok(cache.join(OPEN_DIR).join(format!("kdbx-{name}")))
+        Ok(make_copies_dir(cache, vault_id)?.join(format!("{KDBX_DIR}{name}")))
     }
 
     /// Whether `dir` is a folder `new_kdbx_dir` could have made. The webview names these
     /// paths back, so nothing else may be read or deleted through them.
     fn is_kdbx_dir(cache: &Path, dir: &Path) -> bool {
-        dir.parent() == Some(cache.join(OPEN_DIR).as_path())
+        let among_copies = dir.parent().is_some_and(|copies| {
+            copies.parent() == Some(cache.join(OPEN_DIR).as_path())
+                && copies
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n == NO_VAULT || validate_vault_id(n).is_ok())
+        });
+        among_copies
             && dir
                 .file_name()
                 .and_then(|n| n.to_str())
-                .and_then(|n| n.strip_prefix("kdbx-"))
+                .and_then(|n| n.strip_prefix(KDBX_DIR))
                 .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
     }
 
@@ -693,7 +736,7 @@ pub(crate) mod ops {
     }
 
     /// Write a KeePass database holding `entries` and each of `files`, opened from this vault's
-    /// store, to `<cache>/open/kdbx-<id>/<name>`. Returns the file, its size and its folder.
+    /// store, to `<cache>/open/<vault>/kdbx-<id>/<name>`. Returns the file, its size and its folder.
     /// Whole or nothing: on failure the folder goes with whatever was written.
     pub fn save_kdbx(
         root: &Path,
@@ -718,14 +761,11 @@ pub(crate) mod ops {
                 })
             })
             .collect::<CmdResult<Vec<_>>>()?;
-        let open = cache.join(OPEN_DIR);
-        io(fs::create_dir_all(&open), "create open dir")?;
-        restrict_dir(&open)?;
-        let dir = new_kdbx_dir(cache)?;
+        let dir = new_kdbx_dir(cache, Some(vault_id))?;
         io(fs::create_dir(&dir), "create KeePass folder")?;
         restrict_dir(&dir)?;
         let out = dir.join(file_name_for(name));
-        let written = vault_crypto::save_to_path(entries, password, &files, &out)
+        let written = vault_crypto::save_to_path(Some(vault_id), entries, password, &files, &out)
             .and_then(|size| restrict_file(&out).map(|()| size));
         match written {
             Ok(size) => Ok((out, size, dir)),
@@ -761,11 +801,37 @@ pub(crate) mod ops {
         copied
     }
 
-    /// Delete every decrypted copy. There may be none.
-    pub fn sweep_opened(cache: &Path) -> CmdResult<()> {
-        match fs::remove_dir_all(cache.join(OPEN_DIR)) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            other => io(other, "sweep opened copies"),
+    /// Delete a vault's decrypted copies, or with none named every one. There may be none. What
+    /// the system won't delete, as Windows won't a file another app holds open, comes back.
+    pub fn sweep_opened(cache: &Path, vault_id: Option<&str>) -> CmdResult<Vec<PathBuf>> {
+        let dir = match vault_id {
+            Some(_) => copies_dir(cache, vault_id)?,
+            None => cache.join(OPEN_DIR),
+        };
+        let mut left = Vec::new();
+        delete_all(&dir, &mut left);
+        Ok(left)
+    }
+
+    /// Delete `path` with all that is in it, going on past what won't go, which is added to `left`.
+    pub fn delete_all(path: &Path, left: &mut Vec<PathBuf>) {
+        let before = left.len();
+        let is_dir = fs::symlink_metadata(path).is_ok_and(|m| m.is_dir());
+        if is_dir {
+            for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+                delete_all(&entry.path(), left);
+            }
+        }
+        if left.len() > before {
+            return;
+        }
+        let deleted = if is_dir {
+            fs::remove_dir(path)
+        } else {
+            fs::remove_file(path)
+        };
+        if not_found_ok(deleted, "").is_err() {
+            left.push(path.to_path_buf());
         }
     }
 }
@@ -878,24 +944,28 @@ pub async fn files_seal_bytes(
 #[tauri::command(async)]
 pub fn files_open_meta(
     window: tauri::Window,
+    vault_id: String,
     wrapped_fek: String,
     fek_iv: String,
     meta_blob: String,
     meta_iv: String,
 ) -> CmdResult<String> {
     main_only(&window)?;
-    vault_crypto::open_file_meta(wrapped_fek, fek_iv, meta_blob, meta_iv).map_err(|e| e.to_string())
+    vault_crypto::open_file_meta(wrapped_fek, fek_iv, meta_blob, meta_iv, Some(vault_id))
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
 pub fn files_reseal_meta(
     window: tauri::Window,
+    vault_id: String,
     wrapped_fek: String,
     fek_iv: String,
     meta_json: String,
 ) -> CmdResult<vault_crypto::MasterEncrypted> {
     main_only(&window)?;
-    vault_crypto::reseal_file_meta(wrapped_fek, fek_iv, meta_json).map_err(|e| e.to_string())
+    vault_crypto::reseal_file_meta(wrapped_fek, fek_iv, meta_json, Some(vault_id))
+        .map_err(|e| e.to_string())
 }
 
 /// What Open did with an attachment.
@@ -909,9 +979,8 @@ pub enum Presented {
 }
 
 /// Decrypt an attachment to a temporary copy, and open it with the OS default app or show it in
-/// its folder. The copy is deleted on lock, at startup and on quit (`files_sweep_opened`,
-/// `sweep_opened_on_quit`): the other app reads the file after this returns, so it cannot be
-/// deleted here.
+/// its folder. The copy is deleted on lock, at startup and on quit (`sweep`): the other app reads
+/// the file after this returns, so it cannot be deleted here.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 pub fn files_open(
@@ -945,9 +1014,12 @@ pub fn files_open(
 }
 
 /// Where a KeePass import unpacks its attachments. See `ops::new_kdbx_dir`.
-pub(crate) fn new_kdbx_dir(window: &tauri::Window) -> CmdResult<PathBuf> {
+pub(crate) fn new_kdbx_dir(
+    window: &tauri::Window,
+    vault_id: Option<&str>,
+) -> CmdResult<PathBuf> {
     main_only(window)?;
-    ops::new_kdbx_dir(&cache_dir(window.app_handle())?)
+    ops::new_kdbx_dir(&cache_dir(window.app_handle())?, vault_id)
 }
 
 /// Delete a KeePass import's unpacked attachments once they are sealed or the import is dropped,
@@ -1013,20 +1085,65 @@ pub fn files_export_kdbx(window: tauri::Window, src: String, target: String) -> 
     ops::export_kdbx(&cache, Path::new(&src), &dest)
 }
 
-/// Delete every decrypted copy and spend every path grant: at startup and on every lock.
+/// Delete every decrypted copy and spend every path grant, for a page that starts: an earlier one's
+/// import may have left some. A lock deletes a vault's without the page (`sweep`).
 #[tauri::command(async)]
 pub fn files_sweep_opened(window: tauri::Window) -> CmdResult<()> {
     main_only(&window)?;
     crate::path_grants::clear();
-    ops::sweep_opened(&cache_dir(window.app_handle())?)
+    sweep(None);
+    Ok(())
 }
 
-/// The same sweep on quit, which can come without a lock: the copies would otherwise stay on
-/// disk until the next launch.
-pub fn sweep_opened_on_quit(app: &AppHandle) {
-    if let Err(e) = cache_dir(app).and_then(|cache| ops::sweep_opened(&cache)) {
-        log::warn!("opened attachments not deleted on quit: {e}");
+/// Where the decrypted copies are, for a lock, which can come with no window to ask.
+static CACHE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// The copies a sweep couldn't delete, for `sweep_again`.
+static LEFT: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn held<T>(of: &'static Mutex<T>) -> MutexGuard<'static, T> {
+    of.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// At launch, before any window: the copies a crash left go now.
+pub fn start(app: &AppHandle) {
+    match cache_dir(app) {
+        Ok(cache) => {
+            *held(&CACHE) = Some(cache);
+            sweep(None);
+        }
+        Err(e) => log::warn!("opened attachments not deleted: {e}"),
     }
+}
+
+/// Delete a vault's decrypted copies, or with none named every one, whether or not another app
+/// still shows one: when it locks, at launch and on quit.
+pub fn sweep(vault_id: Option<&str>) {
+    let Some(cache) = held(&CACHE).clone() else {
+        return;
+    };
+    match ops::sweep_opened(&cache, vault_id) {
+        Ok(left) if left.is_empty() => {}
+        Ok(left) => {
+            log::warn!("{} opened attachments not deleted yet", left.len());
+            held(&LEFT).extend(left);
+        }
+        Err(e) => log::warn!("opened attachments not deleted: {e}"),
+    }
+}
+
+/// Try again to delete what a sweep couldn't, until the app that holds it lets go.
+pub fn sweep_again() {
+    let mut left = held(&LEFT);
+    for path in std::mem::take(&mut *left) {
+        ops::delete_all(&path, &mut left);
+    }
+}
+
+#[cfg(test)]
+pub fn set_cache(cache: Option<&Path>) {
+    *held(&CACHE) = cache.map(Path::to_path_buf);
+    held(&LEFT).clear();
 }
 
 #[tauri::command(async)]
@@ -1149,12 +1266,12 @@ mod tests {
     const OTHER: &str = "22222222-2222-4333-8444-555555555555";
     const HASH: &str = "abababababababababababababababababababababababababababababababab";
 
-    // The core holds one VEK for the process, and the socket tests lock and unlock it too, so
-    // these take the crate's shared lock for vault_crypto state rather than one of their own.
+    // The core's keys are the process's, and the socket tests lock and unlock too, so these take
+    // the crate's shared lock for vault_crypto state rather than one of their own.
     fn unlocked() -> std::sync::MutexGuard<'static, ()> {
         use base64::{engine::general_purpose::STANDARD as B64, Engine};
         let held = crate::pairing::test_lock();
-        vault_crypto::unlock_with_vek(B64.encode([0x5au8; 32])).unwrap();
+        vault_crypto::unlock_with_vek(B64.encode([0x5au8; 32]), Some(VAULT.into())).unwrap();
         held
     }
 
@@ -1368,7 +1485,7 @@ mod tests {
             assert!(fs::read_to_string(stream).unwrap().contains("ZoneId=3"));
         }
         assert!(!ops::opens_directly(&copy).unwrap());
-        ops::sweep_opened(cache.path()).unwrap();
+        ops::sweep_opened(cache.path(), Some(VAULT)).unwrap();
         vault_crypto::lock();
     }
 
@@ -1376,16 +1493,24 @@ mod tests {
     #[test]
     fn a_keepass_folder_is_discarded_and_nothing_else_is() {
         let cache = tempfile::tempdir().unwrap();
-        let ours = ops::new_kdbx_dir(cache.path()).unwrap();
+        let ours = ops::new_kdbx_dir(cache.path(), Some(VAULT)).unwrap();
         fs::create_dir_all(&ours).unwrap();
         fs::write(ours.join("attachment-0"), b"x").unwrap();
-        let elsewhere = cache.path().join("open").join("some-copy");
+        let copies = cache.path().join("open").join(VAULT);
+        let elsewhere = copies.join("some-copy");
         fs::create_dir_all(&elsewhere).unwrap();
 
         for bad in [
             cache.path().to_path_buf(),
             cache.path().join("open"),
+            copies.clone(),
             elsewhere.clone(),
+            cache.path().join("open").join(ours.file_name().unwrap()),
+            cache
+                .path()
+                .join("open")
+                .join("..")
+                .join(ours.file_name().unwrap()),
             ours.join(".."),
             cache.path().join("kdbx-00000000000000000000000000000000"),
         ] {
@@ -1402,7 +1527,132 @@ mod tests {
         // Gone already: still fine.
         ops::discard_kdbx_dir(cache.path(), &ours).unwrap();
         // And the lock's sweep would have taken it anyway: it lives among the decrypted copies.
-        assert_eq!(ours.parent(), Some(cache.path().join("open").as_path()));
+        assert_eq!(ours.parent(), Some(copies.as_path()));
+
+        // A setup import has no vault yet, and its folder goes the same way.
+        let setup = ops::new_kdbx_dir(cache.path(), None).unwrap();
+        fs::create_dir_all(&setup).unwrap();
+        ops::discard_kdbx_dir(cache.path(), &setup).unwrap();
+        assert!(!setup.exists());
+    }
+
+    // The webview names an opened file's folder, and names a KeePass one back to read from it.
+    #[test]
+    fn an_opened_file_never_lands_in_a_keepass_folder() {
+        let _vek = unlocked();
+        let dir = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let src = dir.path().join("a.txt");
+        fs::write(&src, b"plain").unwrap();
+        let sealed = ops::seal(dir.path(), VAULT, "tok-k", &src, r#"{"name":"a.txt","mime":""}"#)
+            .unwrap();
+        let open_as = |token: &str| {
+            ops::open_copy(
+                dir.path(), cache.path(), VAULT, &sealed.hash, token, "a.txt",
+                &sealed.wrapped_fek, &sealed.fek_iv, &sealed.nonce_prefix,
+            )
+        };
+        let id = "0".repeat(32);
+        // A file system that ignores case takes them all for the same folder.
+        for token in [format!("kdbx-{id}"), format!("KDBX-{id}"), format!("Kdbx-{id}")] {
+            assert!(open_as(&token).is_err(), "{token}");
+        }
+        assert!(!cache.path().join("open").join(VAULT).join(format!("kdbx-{id}")).exists());
+        let copy = open_as("0b9e6f0e-8c1d-4c53-9d0a-6a1f6f3a2b11").unwrap();
+        assert!(ops::read_kdbx(cache.path(), &copy, 0, 5).is_err());
+        ops::sweep_opened(cache.path(), Some(VAULT)).unwrap();
+        vault_crypto::lock();
+    }
+
+    #[test]
+    fn a_vaults_lock_takes_its_own_copies_and_leaves_another_vaults() {
+        let cache = tempfile::tempdir().unwrap();
+        let copy_in = |vault| {
+            let dir = ops::new_kdbx_dir(cache.path(), vault).unwrap();
+            fs::create_dir_all(&dir).unwrap();
+            dir
+        };
+        let (ours, theirs, setup) = (copy_in(Some(VAULT)), copy_in(Some(OTHER)), copy_in(None));
+        ops::sweep_opened(cache.path(), Some(VAULT)).unwrap();
+        assert!(!ours.exists() && theirs.exists() && setup.exists());
+        // Swept already: still fine. And a name that climbs sweeps nothing.
+        ops::sweep_opened(cache.path(), Some(VAULT)).unwrap();
+        assert!(ops::sweep_opened(cache.path(), Some("..")).is_err());
+        assert!(theirs.exists());
+        ops::sweep_opened(cache.path(), None).unwrap();
+        assert!(!theirs.exists() && !setup.exists());
+    }
+
+    // As Windows does with a file another app holds open: here its folder refuses.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_that_wont_go_leaves_the_others_no_less_deleted_and_goes_later() {
+        use std::os::unix::fs::PermissionsExt;
+        let _g = crate::pairing::test_lock();
+        let cache = tempfile::tempdir().unwrap();
+        super::set_cache(Some(cache.path()));
+        let copies = cache.path().join("open").join(VAULT);
+        let copy_in = |token: &str| {
+            let dir = copies.join(token);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("scan.pdf"), b"plain").unwrap();
+            dir.join("scan.pdf")
+        };
+        let all: Vec<_> = ["a", "b", "c"].map(copy_in).into();
+        let held = all[1].parent().unwrap();
+        fs::set_permissions(held, fs::Permissions::from_mode(0o500)).unwrap();
+        super::sweep(Some(VAULT));
+        assert_eq!(
+            all.iter().map(|c| c.exists()).collect::<Vec<_>>(),
+            [false, true, false]
+        );
+
+        // The vault is open again, with a copy of its own.
+        let since = copy_in("d");
+        super::sweep_again();
+        assert!(all[1].exists());
+        fs::set_permissions(held, fs::Permissions::from_mode(0o700)).unwrap();
+        super::sweep_again();
+        assert!(!all[1].exists() && since.exists());
+        super::set_cache(None);
+    }
+
+    // A link among the copies goes, and what it points at stays.
+    #[cfg(unix)]
+    #[test]
+    fn a_sweep_never_follows_a_link_out_of_the_copies() {
+        let cache = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let kept = elsewhere.path().join("mine.txt");
+        fs::write(&kept, b"mine").unwrap();
+        let copies = cache.path().join("open").join(VAULT);
+        fs::create_dir_all(&copies).unwrap();
+        std::os::unix::fs::symlink(elsewhere.path(), copies.join("link")).unwrap();
+        assert!(ops::sweep_opened(cache.path(), Some(VAULT)).unwrap().is_empty());
+        assert!(!copies.exists() && kept.exists());
+    }
+
+    // One vault's key must never open another's attachment, whatever the window asks for.
+    #[test]
+    fn a_copy_opens_only_with_its_own_vaults_key() {
+        let _vek = unlocked();
+        crate::open_vaults::testing::open(OTHER);
+        let dir = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let src = dir.path().join("note.txt");
+        fs::write(&src, b"mine").unwrap();
+        let sealed = ops::seal(dir.path(), VAULT, "tok-1", &src, "{}").unwrap();
+        let bytes = fs::read(dir.path().join("blobs").join(VAULT).join(&sealed.hash)).unwrap();
+        hold(dir.path(), OTHER, &sealed.hash, &bytes);
+        let open = |vault: &str| {
+            ops::open_copy(
+                dir.path(), cache.path(), vault, &sealed.hash, "open-1", "note.txt",
+                &sealed.wrapped_fek, &sealed.fek_iv, &sealed.nonce_prefix,
+            )
+        };
+        assert!(open(OTHER).is_err());
+        assert_eq!(fs::read(open(VAULT).unwrap()).unwrap(), b"mine");
+        vault_crypto::lock();
     }
 
     // Seal and open against the real core, with a VEK loaded, end to end on disk.
@@ -1434,10 +1684,10 @@ mod tests {
             &sealed.nonce_prefix,
         )
         .unwrap();
-        assert!(copy.ends_with("open/open-1/my scan.pdf"));
+        assert!(copy.ends_with(format!("open/{VAULT}/open-1/my scan.pdf")));
         assert_eq!(fs::read(&copy).unwrap(), content);
 
-        ops::sweep_opened(cache.path()).unwrap();
+        ops::sweep_opened(cache.path(), Some(VAULT)).unwrap();
         assert!(!copy.exists());
         vault_crypto::lock();
     }
@@ -1482,7 +1732,7 @@ mod tests {
         assert_eq!(out.scrub, Some("scrubbed"));
         assert_eq!(fs::read(&src).unwrap(), photo);
         assert_eq!(fs::metadata(&src).unwrap().modified().unwrap(), mtime);
-        assert!(!cache.path().join("open").join("tok-s").exists());
+        assert!(!cache.path().join("open").join(VAULT).join("tok-s").exists());
         let back = opened(dir.path(), cache.path(), &out.file, "open-s");
         assert_ne!(back, photo);
         assert!(!back.windows(4).any(|w| w == b"Exif"));
@@ -1492,7 +1742,7 @@ mod tests {
         fs::write(&not_a_dir, b"x").unwrap();
         let failed = ops::seal_picked(&not_a_dir, cache.path(), VAULT, "tok-f", &src, meta, true);
         assert!(failed.is_err());
-        assert!(!cache.path().join("open").join("tok-f").exists());
+        assert!(!cache.path().join("open").join(VAULT).join("tok-f").exists());
         vault_crypto::lock();
     }
 
@@ -1508,7 +1758,7 @@ mod tests {
         let cache = tempfile::tempdir().unwrap();
         let src = dir.path().join("photo.jpg");
         fs::write(&src, gps_photo()).unwrap();
-        let locked = cache.path().join("open").join("tok-c").join("locked");
+        let locked = cache.path().join("open").join(VAULT).join("tok-c").join("locked");
         fs::create_dir_all(&locked).unwrap();
         fs::write(locked.join("held"), b"x").unwrap();
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).unwrap();
@@ -1554,7 +1804,7 @@ mod tests {
         )
         .unwrap();
         assert!(ops::has(dir.path(), VAULT, &sealed.hash).unwrap());
-        assert!(!cache.path().join("open").join("tok-2").exists());
+        assert!(!cache.path().join("open").join(VAULT).join("tok-2").exists());
 
         let copy = ops::open_copy(
             dir.path(),
@@ -1582,7 +1832,7 @@ mod tests {
         assert!(
             ops::seal_bytes(dir.path(), cache.path(), VAULT, "tok-3", b"secret", meta).is_err()
         );
-        assert!(!cache.path().join("open").join("tok-3").exists());
+        assert!(!cache.path().join("open").join(VAULT).join("tok-3").exists());
         assert!(ops::list(dir.path(), VAULT).unwrap().is_empty());
     }
 
@@ -1628,7 +1878,7 @@ mod tests {
             &[file(sealed.size + 1)]
         )
         .is_err());
-        assert_eq!(fs::read_dir(cache.path().join("open")).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(cache.path().join("open").join(VAULT)).unwrap().count(), 0);
 
         let (path, size, folder) = ops::save_kdbx(
             dir.path(),

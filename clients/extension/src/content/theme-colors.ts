@@ -1,12 +1,13 @@
 import type { SharedColors } from "@core/app/palettes";
-import { api } from "./content-api";
 import type { MenuScheme } from "./menu-scheme";
+import { askPageSettings, followPageSetting } from "./page-settings";
 
 // The colours Bramble draws with (the vault's palette and tint) on the UI it draws over pages: the
 // fallback menu and the save card (docs/autofill.md, "The menu's look"). The menu picks the
 // palette's light or dark set from its field; the save card follows Settings > Appearance's Theme.
-// The popup leaves them in storage; the iframe menu and the card's username box read the same key
-// themselves (autofill-ui.ts, corner-field.ts).
+// The popup leaves them in storage, and the background hands them over (page-settings.ts); the
+// iframe menu and the card's username box are extension pages and read the same key themselves
+// (autofill-ui.ts, corner-field.ts).
 
 export const COLORS_KEY = "display.colors";
 
@@ -70,29 +71,18 @@ const repaint = () => {
 	}
 };
 
-/** Paint `box` now and keep it in step: the stored colours can arrive a moment after the first UI
- *  of a page, and the Theme setting or the OS scheme can change while it is open. */
+/** Paint `box` now and keep it in step: the colours can arrive a moment after the first UI of a
+ *  page, and the Theme setting or the OS scheme can change while it is open. */
 export function applyColors(box: HTMLElement, scheme?: MenuScheme): void {
-	painted.set(box, scheme);
-	paintColors(box, withScheme(shared, scheme));
-	if (watching) return;
-	watching = true;
-	window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", repaint);
-	// Never in the way of the menu: an extension reloaded under the page has no storage left.
-	try {
-		api.storage.local
-			.get(COLORS_KEY)
-			.then((stored) => {
-				shared = sharedColors(stored[COLORS_KEY]);
-				repaint();
-			})
-			.catch(() => {});
-		api.storage.onChanged.addListener((changes, area) => {
-			if (area !== "local" || !(COLORS_KEY in changes)) return;
-			shared = sharedColors(changes[COLORS_KEY]?.newValue);
+	if (!watching) {
+		watching = true;
+		window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", repaint);
+		askPageSettings();
+		followPageSetting(COLORS_KEY, (value) => {
+			shared = sharedColors(value);
 			repaint();
 		});
-	} catch {
-		// Bramble's own colours, then.
 	}
+	painted.set(box, scheme);
+	paintColors(box, withScheme(shared, scheme));
 }

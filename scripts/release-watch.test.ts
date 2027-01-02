@@ -9,6 +9,7 @@ import {
 	type Job,
 	jobChanges,
 	SIGN_JOB,
+	waitForRun,
 	watchDesktopRelease,
 } from "./release-watch.ts";
 
@@ -36,7 +37,7 @@ describe("approvalPrompt", () => {
 		assert.equal(approvalPrompt([job(SIGN_JOB, "completed", "success")], REQUESTS), null);
 	});
 
-	it("says nothing for the Azure job, which needs no approval", () => {
+	it("says nothing for the Azure job, which is approved on GitHub", () => {
 		assert.equal(approvalPrompt([job("Sign with Azure", "in_progress")], REQUESTS), null);
 	});
 
@@ -56,6 +57,12 @@ describe("jobChanges", () => {
 	it("says when a job is waiting on an approval", () => {
 		assert.deepEqual(jobChanges([job("Publish", "waiting")], new Map()), [
 			"  Publish: waiting for your approval",
+		]);
+	});
+
+	it("says where to approve it", () => {
+		assert.deepEqual(jobChanges([job("Publish", "waiting")], new Map(), "", "https://x/runs/1"), [
+			"  Publish: waiting for your approval in https://x/runs/1",
 		]);
 	});
 });
@@ -132,6 +139,30 @@ describe("watchDesktopRelease", () => {
 		assert.match(out, /Publish: waiting for your approval/);
 	});
 
+	it("links the signing run for each round that waits for an approval", () => {
+		const round = (name: string, status: string) => ({
+			status: "in_progress",
+			jobs: [job(name, status)],
+		});
+		const f = fakeGh({
+			release: [running, running, running, done],
+			signRuns: [{ databaseId: 7, createdAt: "2026-10-20T10:01:00Z" }],
+			sign: [
+				round("Sign the app / Sign", "waiting"),
+				round("Sign the app / Sign", "in_progress"),
+				round("Sign the uninstaller / Sign", "waiting"),
+			],
+		});
+		const waiting = watch(f).lines.filter((l) => l.startsWith("  windows: Sign"));
+
+		const url = "https://github.com/o/r/actions/runs/7";
+		assert.deepEqual(waiting, [
+			`  windows: Sign the app / Sign: waiting for your approval in ${url}`,
+			"  windows: Sign the app / Sign: in progress",
+			`  windows: Sign the uninstaller / Sign: waiting for your approval in ${url}`,
+		]);
+	});
+
 	it("does not look for a signing run when the release skips Windows", () => {
 		const f = fakeGh({ release: [running, done] });
 		watch(f, false);
@@ -178,5 +209,39 @@ describe("watchDesktopRelease", () => {
 		};
 
 		assert.equal(watch(f).conclusion, "success");
+	});
+});
+
+describe("waitForRun", () => {
+	const wait = (f: ReturnType<typeof fakeGh>) => {
+		const lines: string[] = [];
+		const conclusion = waitForRun(
+			{ repo: REPO, runId: "100", pollMs: 0 },
+			{ gh: f.gh, sleep: () => {}, log: (l) => lines.push(l) },
+		);
+		return { conclusion, lines };
+	};
+
+	it("waits through an approval until the run is over", () => {
+		const { conclusion, lines } = wait(fakeGh({ release: [running, running, done] }));
+
+		assert.equal(conclusion, "success");
+		assert.deepEqual(lines, [
+			"  Publish: waiting for your approval in https://github.com/o/r/actions/runs/100",
+			"  Publish: success",
+		]);
+	});
+
+	it("returns a run that was refused or failed as failed", () => {
+		const refused = { status: "completed", conclusion: "failure", jobs: [] };
+		assert.equal(wait(fakeGh({ release: [running, refused] })).conclusion, "failure");
+	});
+
+	it("rides out dropped connections, and gives up after ten in a row", () => {
+		assert.equal(wait(fakeGh({ release: [done], failReleaseViews: 9 })).conclusion, "success");
+		assert.throws(
+			() => wait(fakeGh({ release: [done], failReleaseViews: 10 })),
+			/connection reset/,
+		);
 	});
 });

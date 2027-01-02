@@ -6,6 +6,8 @@ import type { Page } from "@playwright/test";
 import { launchPeerBrowser, olderExtension } from "../extension/fixtures";
 import { optionsUrl, popupUrl, unlock } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -90,8 +92,8 @@ test("a copy of either browser's profile holds no sync private key", async ({ ex
 	const code = await invite(ext.page);
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(ext2.page, code);
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	await expect(ext2.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 		timeout: 90_000,
 	});
@@ -135,8 +137,8 @@ test("a browser that paired with plain keys seals them once it updates", async (
 		const code = await invite(inviter);
 		await ext.page.getByRole("button", { name: /Join a device/i }).click();
 		await enterCode(ext.page, code);
-		await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-		await inviter.getByRole("button", { name: /They match, approve/i }).click();
+		await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+		await inviter.getByRole("button", { name: APPROVE }).click();
 		await expect(ext.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 			timeout: 90_000,
 		});

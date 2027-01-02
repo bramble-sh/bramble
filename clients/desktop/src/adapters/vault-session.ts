@@ -1,60 +1,35 @@
-// The vault session lifecycle, kept separate from crypto operations.
-//
-// Three signals, mirroring mobile's:
-//  - onExternalLock: the vault was locked from outside the UI flow, so useVault drops decrypted
-//    state and bounces to the unlock screen.
-//  - onExternalUnlock: the shell loaded a vault's key from the macOS AutoFill extension, so useVault
-//    opens that vault.
-//  - onExternalChange: a sync merge wrote new entries out of band, so useVault reloads.
-//  - onVaultStateChange: lock and unlock transitions, which start and stop roster sync. While
-//    locked the VEK is gone from the Rust process, so a merge could not decrypt anything.
-//
-// The crypto adapter reports the transitions; nothing here reaches into it.
+// The vault session lifecycle, kept separate from crypto operations: the crypto adapter, Touch ID and
+// the shell's events report here, and the UI, sync, mailbox and files listen
+// (@core/vault/vault-session).
 
-const lockListeners = new Set<() => void>();
-const unlockListeners = new Set<(vaultId: string) => void>();
-const changeListeners = new Set<() => void>();
-const stateListeners = new Set<(locked: boolean) => void>();
+import { createVaultSession, keepOneOpen } from "@core/vault/vault-session";
+import { invoke } from "@tauri-apps/api/core";
 
-export function onExternalLock(cb: () => void): () => void {
-	lockListeners.add(cb);
-	return () => lockListeners.delete(cb);
-}
+const session = createVaultSession();
 
-export function onExternalUnlock(cb: (vaultId: string) => void): () => void {
-	unlockListeners.add(cb);
-	return () => unlockListeners.delete(cb);
-}
+export const {
+	onExternalLock,
+	onExternalUnlock,
+	onExternalChange,
+	onVaultStateChange,
+	onVaultClosed,
+	opened,
+	openedElsewhere,
+	closed,
+	changed,
+} = session;
 
-export function onExternalChange(cb: () => void): () => void {
-	changeListeners.add(cb);
-	return () => changeListeners.delete(cb);
-}
+/** With several open vaults turned off, opening one closes the rest. */
+export const startKeepingOneOpen = (): (() => void) =>
+	keepOneOpen(session, {
+		openVaults: () => invoke<string[]>("crypto_open_vaults"),
+		closeVault: (vaultId) => invoke("crypto_close_vault", { vaultId }),
+	});
 
-export function onVaultStateChange(cb: (locked: boolean) => void): () => void {
-	stateListeners.add(cb);
-	return () => stateListeners.delete(cb);
-}
+let onScreen: string | null = null;
 
-/** Reported by the crypto adapter after a successful unlock. */
-export function markUnlocked(): void {
-	for (const fn of stateListeners) fn(false);
-}
-
-/** Reported by the crypto adapter after a lock. */
-export function markLocked(): void {
-	for (const fn of stateListeners) fn(true);
-	for (const fn of lockListeners) fn();
-}
-
-/** The shell loaded `vaultId`'s key from AutoFill. */
-export function markUnlockedElsewhere(vaultId: string): void {
-	markUnlocked();
-	for (const fn of unlockListeners) fn(vaultId);
-}
-
-/** A sync merge wrote new entries out of band; tell the UI to reload rather than leaving it
- * showing a list the file no longer matches. */
-export function notifyExternalChange(): void {
-	for (const fn of changeListeners) fn();
+/** The open vault the main window shows, null on a locked screen. */
+export const vaultOnScreen = (): string | null => onScreen;
+export function setVaultOnScreen(vaultId: string | null): void {
+	onScreen = vaultId;
 }

@@ -70,9 +70,18 @@ describe("pendingAutofillSaves", () => {
 		at(4, "shop.test");
 		at(5, 7);
 		at(6, "evil:https://shop.test");
+		at(7, "android://AAbb==@com.shop.app");
 		const all = await pendingAutofillSaves();
-		expect(all.map((s) => s.url)).toEqual(["androidapp://com.shop.app", "", "", "", "", ""]);
-		expect(all.map((s) => s.name)).toEqual(Array(6).fill("Shop"));
+		expect(all.map((s) => s.url)).toEqual([
+			"androidapp://com.shop.app",
+			"",
+			"",
+			"",
+			"",
+			"",
+			"android://AAbb==@com.shop.app",
+		]);
+		expect(all.map((s) => s.name)).toEqual(Array(7).fill("Shop"));
 	});
 
 	// A capture an older build left, from before the update.
@@ -117,6 +126,25 @@ describe("pendingAutofillSaves", () => {
 		const all = await pendingAutofillSaves(now);
 		expect(all.map((s) => s.password)).toEqual(["new"]);
 		expect([...disk.keys()]).toEqual(["autofill_pending_saves/2-new.json"]);
+	});
+});
+
+describe("a captured app's website", () => {
+	const capture = (website: unknown) =>
+		JSON.stringify({ name: "Collie", url: "androidapp://im.collie.app", website, password: "pw" });
+
+	it("comes with the capture", async () => {
+		disk.set("autofill_pending_saves/1-a.json", capture("https://collie.im"));
+		expect((await pendingAutofillSaves())[0]).toMatchObject({
+			url: "androidapp://im.collie.app",
+			website: "https://collie.im",
+		});
+	});
+
+	it("is left out when it isn't an https address", async () => {
+		disk.set("autofill_pending_saves/1-a.json", capture("http://collie.im"));
+		disk.set("autofill_pending_saves/2-b.json", capture(7));
+		for (const s of await pendingAutofillSaves()) expect(s).not.toHaveProperty("website");
 	});
 });
 

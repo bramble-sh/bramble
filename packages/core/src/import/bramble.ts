@@ -8,9 +8,10 @@
 
 import type { CryptoAdapter, EncryptedPayload } from "../adapters/crypto";
 import { restoreAttachments } from "../backup/archive";
+import { type BackupKey, openBackupWith } from "../backup/open-with";
 import { type PickFailure, readPickedBackup } from "../backup/restore";
 import type { RandomAccessSource } from "../backup/zip";
-import { readPortableVaultFile, withoutId } from "../export/portable-vault";
+import { withoutId } from "../export/portable-vault";
 import type { EntryData } from "../hooks/useVault";
 import { decodeEntriesPayload, type FileRecord } from "../sync/entries-payload";
 import { liveFiles } from "../sync/vault-merge";
@@ -38,7 +39,7 @@ export class DamagedAttachmentError extends Error {
 export interface BrambleImportDeps {
 	/** `openVaultBackup` must be bound to the vault being imported into: the backup's file keys
 	 * are wrapped again under that vault's key. */
-	crypto: Pick<CryptoAdapter, "openPortableVault" | "openVaultBackup">;
+	crypto: Pick<CryptoAdapter, "openPortableVault" | "openVaultBackup" | "readKeyFile">;
 	/** Open an attachment's sealed name and type under that same vault's key. */
 	describe(record: FileRecord): Promise<FileMeta>;
 	/** The ids of the entries that vault shows. Ids belong to a vault and outlive every edit, so
@@ -46,20 +47,22 @@ export interface BrambleImportDeps {
 	held: ReadonlySet<string>;
 }
 
-/** The entries in a .bramble, and a backup's attachments, or null for a wrong password. */
+/** The entries in a .bramble, and a backup's attachments, or null when `key` doesn't open it. */
 export async function openBrambleFile(
 	deps: BrambleImportDeps,
 	source: RandomAccessSource,
-	password: string,
+	key: BackupKey,
 ): Promise<ImportResult | null> {
 	const read = await readPickedBackup(source);
 	if (!read.ok) throw new BrambleFileError(read.reason);
-	const file = readPortableVaultFile(read.picked.vault);
-	if (!file) throw new BrambleFileError("no-password");
-	if (!deps.crypto.openPortableVault) throw new Error("Opening a .bramble isn't available here.");
+	const { openPortableVault } = deps.crypto;
+	if (!openPortableVault) throw new Error("Opening a .bramble isn't available here.");
 	const magicVersion = verifierPrefix();
-	const json = await deps.crypto.openPortableVault({ file, password, magicVersion });
-	if (json === null) return null;
+	const got = await openBackupWith(deps.crypto, read.picked.blob, key, (file, password) =>
+		openPortableVault({ file, password, magicVersion }),
+	);
+	if (!got) return null;
+	const { opened: json, file, password } = got;
 
 	const { entries } = JSON.parse(json) as { entries?: unknown };
 	if (!Array.isArray(entries)) throw new BrambleFileError("damaged");

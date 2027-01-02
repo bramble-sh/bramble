@@ -11,7 +11,7 @@ const ImportShell = lazy(() =>
 );
 
 /**
- * Setup's "Restore or import" tab: one list, a Bramble backup first and every other app's export
+ * Setup's "Restore or import": one list, a Bramble backup first and every other app's export
  * after it. A backup restores as the vault it was, under its own master password; an export
  * becomes a new vault under one chosen here.
  */

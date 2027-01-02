@@ -25,6 +25,6 @@ enum PasskeyList {
 
 	/// The hosts a request's logins are matched against: the page's, else its passkey's relying party.
 	static func hosts(_ requested: [String], rpId: String) -> [String] {
-		requested.isEmpty ? [AutofillMatch.normalizeHost(rpId)] : requested
+		requested.isEmpty ? [hostOf(address: rpId)] : requested
 	}
 }

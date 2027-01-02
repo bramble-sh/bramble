@@ -2,13 +2,14 @@ import type { Page } from "@playwright/test";
 import {
 	addTapToUnlockKey,
 	addVirtualAuthenticator,
-	enableSecurityKeySync,
 	expectUnlocked,
 	lock,
 	openPopup,
 	popupUrl,
 } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
@@ -31,7 +32,7 @@ import {
 // the synced credential and the key signed for it. The unlock itself is a device check with one
 // real key (docs/security-key-sync.md, "Measure first").
 
-/** The Tap to unlock list on Settings > Security. */
+/** The list of keys on Settings > Security. */
 async function gotoTapToUnlock(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("button", { name: "Security", exact: true }).click();
@@ -50,15 +51,12 @@ test("a key added on one browser unlocks the other, and removing it removes it t
 	const code = await invite(ext.page);
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(ext2.page, code);
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	await expect(ext2.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 		timeout: 90_000,
 	});
 	await expectPaired(ext.page, 2);
-	// The flag ships off; the windows opened below read it on.
-	await enableSecurityKeySync(ext.page);
-	await enableSecurityKeySync(ext2.page);
 
 	// Added on the first browser, with a key it reaches over USB.
 	const first = await ext.context.newPage();

@@ -1,10 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { SshAgentRequest } from "../../adapters/ssh-agent";
+import { useFlag } from "../../hooks/useFlag";
 import { useSshAgentRequests } from "../../hooks/useSshAgentRequests";
 import { useVault, useVaultActions } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { displayLabel } from "../../vault/vault-registry";
+import { leaveVault } from "../entry-save";
 import { Button } from "./ui/button";
 import { Modal } from "./ui/modal";
 
@@ -54,19 +56,21 @@ export function requestLine(r: SshAgentRequest): ReactNode {
 export function SshAgentRequests() {
 	const { current, answer } = useSshAgentRequests();
 	const { isLocked } = useVault();
-	const { lock } = useVaultActions();
-	const { activeId, vaults, selectVault } = useVaultRegistry();
+	const { showVault, switchVault } = useVaultActions();
+	const { activeId, vaults } = useVaultRegistry();
+	const staysOpen = useFlag("severalVaults");
 	const { t } = useLingui();
 
-	// Once per request: picking another vault on the unlock screen is the user's choice.
+	// Once per request: picking another vault on the unlock screen is the user's choice. The other
+	// kinds are asked with a vault open, which a window just opened may still be loading.
 	const selectedFor = useRef<string | null>(null);
-	const wanted = current?.vaultId;
+	const wanted = current?.mode === "unlock" ? current.vaultId : undefined;
 	const requestId = current?.id;
 	useEffect(() => {
 		if (!isLocked || !wanted || !requestId || selectedFor.current === requestId) return;
 		selectedFor.current = requestId;
-		if (wanted !== activeId && vaults.some((v) => v.id === wanted)) selectVault(wanted);
-	}, [isLocked, wanted, requestId, activeId, vaults, selectVault]);
+		if (wanted !== activeId && vaults.some((v) => v.id === wanted)) void showVault(wanted);
+	}, [isLocked, wanted, requestId, activeId, vaults, showVault]);
 
 	if (!current || isLocked) return null;
 
@@ -94,17 +98,21 @@ export function SshAgentRequests() {
 		case "switch":
 			return card(
 				t`Open ${vaultName}?`,
-				<Trans>
-					{caller} wants to use <Name>{keyName}</Name> from <Name>{vaultName}</Name>.{" "}
-					<Name>{openVault}</Name> will lock.
-				</Trans>,
+				staysOpen ? (
+					<Trans>
+						{caller} wants to use <Name>{keyName}</Name> from <Name>{vaultName}</Name>.
+					</Trans>
+				) : (
+					<Trans>
+						{caller} wants to use <Name>{keyName}</Name> from <Name>{vaultName}</Name>.{" "}
+						<Name>{openVault}</Name> will lock.
+					</Trans>
+				),
 				t`Open ${vaultName}`,
 				() =>
-					void (async () => {
-						// Locked first: the app holds one vault's key at a time.
-						await lock();
-						if (current.vaultId) selectVault(current.vaultId);
-					})(),
+					void leaveVault(async () => {
+						if (current.vaultId) await switchVault(current.vaultId);
+					}),
 				t`Cancel`,
 			);
 		case "confirm":
@@ -131,13 +139,22 @@ export function SshAgentRequests() {
 }
 
 /** Above the unlock form: who asked for a key from this vault, and a way to say no. */
-export function SshAgentRequestLine() {
-	const { current, answer } = useSshAgentRequests();
+export function SshAgentRequestLine({ unlocking }: { unlocking: boolean }) {
+	const { current, answer, shown } = useSshAgentRequests();
 	const { isLocked } = useVault();
 	const { activeId } = useVaultRegistry();
 	const { t } = useLingui();
-	if (!current || !isLocked) return null;
-	if (current.vaultId && current.vaultId !== activeId) return null;
+	const here = isLocked && (!current?.vaultId || current.vaultId === activeId);
+	const id = (here && current?.id) || null;
+
+	// Unlocking allows the server this line names, so the agent hears which one it is. One that comes
+	// up with an unlock already running waits for that to end: nobody had read it.
+	useEffect(() => {
+		if (!unlocking) shown(id);
+	}, [unlocking, id, shown]);
+	useEffect(() => () => shown(null), [shown]);
+
+	if (!current || !here) return null;
 	return (
 		<div className="mt-3 flex items-center justify-center gap-2 text-sm">
 			<span className="text-muted-foreground">{requestLine(current)}</span>

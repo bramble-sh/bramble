@@ -36,7 +36,7 @@ export interface AliasProviderDescriptor {
 	/** Whether this provider authenticates with an API key at all. False hides the key field,
 	 * the link to create one, and the check button, because none of them mean anything. */
 	needsApiKey: boolean;
-	/** Whether to offer a base-URL field at all. Both current providers self-host. */
+	/** Whether to offer a base-URL field at all. Without one, `serverOf` ignores any address. */
 	selfHostable: boolean;
 	/** Where the user creates an API key. Ours, fixed, and never provider-supplied text. */
 	keyUrl: string;
@@ -123,6 +123,14 @@ export function describeProvider(id: AliasProviderId): AliasProviderDescriptor {
 	const found = ALIAS_PROVIDERS.find((p) => p.id === id);
 	if (!found) throw new Error(`unknown alias provider: ${id}`);
 	return found;
+}
+
+/** The server address to use for a provider. Undefined is the provider's own, the only one for a
+ * provider whose settings have no field to show another. */
+export function serverOf(id: AliasProviderId, baseUrl: string | undefined): string | undefined {
+	const { selfHostable, defaultBaseUrl } = describeProvider(id);
+	const own = baseUrl?.replace(/\/+$/, "") === defaultBaseUrl;
+	return selfHostable && !own ? baseUrl || undefined : undefined;
 }
 
 /** Which of a provider's required fields have no value yet, so the UI can say what is missing

@@ -79,7 +79,7 @@ try {
 		)
 	).context;
 	const text = () => firefox.evaluate(popout, "document.body.innerText");
-	await waitFor(async () => /Tap to unlock/.test(await text()), "Tap to unlock in the pop-out");
+	await waitFor(async () => /Additional unlock methods/i.test(await text()), "the Security tab in the pop-out");
 
 	await firefox.clickElement(popout, button("Add"));
 	await waitFor(() => firefox.evaluate(popout, `!!${button("Security key")}`), "Security key");

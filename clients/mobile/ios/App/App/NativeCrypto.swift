@@ -15,6 +15,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	public let pluginMethods: [CAPPluginMethod] = [
 		CAPPluginMethod(name: "isLocked", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "closeVault", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "openVaults", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "generateVek", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "unlockWithVek", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "exportVek", returnType: CAPPluginReturnPromise),
@@ -27,6 +29,11 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		CAPPluginMethod(name: "wrapVekWebauthn", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "unwrapVekWebauthn", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "verifyWebauthnSlot", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "twoFactorUnlock", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "twoFactorPasswordMatches", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "twoFactorRekey", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "twoFactorMake", returnType: CAPPluginReturnPromise),
+		CAPPluginMethod(name: "twoFactorKeyFile", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "encryptEntry", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "encryptEntries", returnType: CAPPluginReturnPromise),
 		CAPPluginMethod(name: "decryptEntry", returnType: CAPPluginReturnPromise),
@@ -100,6 +107,9 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		return v
 	}
 
+	// The vault whose key a call uses; nil is the one no open vault has (core-rust keys.rs).
+	private func vault(_ call: CAPPluginCall) -> String? { call.getString("vaultId") }
+
 	// magicVersion / file bytes cross the bridge as base64 (JSON has no byte arrays).
 	private func bytes(_ call: CAPPluginCall, _ key: String) -> Data? {
 		guard let s = call.getString(key), let d = Data(base64Encoded: s) else {
@@ -124,28 +134,36 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 
 	// --- VEK lifecycle ---
 
-	@objc func isLocked(_ call: CAPPluginCall) { call.resolve(["value": App.isLocked()]) }
+	@objc func isLocked(_ call: CAPPluginCall) { call.resolve(["value": App.isLocked(vault: vault(call))]) }
 
+	// Every vault.
 	@objc func lock(_ call: CAPPluginCall) {
 		App.lock()
 		call.resolve()
 	}
 
+	@objc func closeVault(_ call: CAPPluginCall) {
+		App.closeVault(vault: vault(call))
+		call.resolve()
+	}
+
+	@objc func openVaults(_ call: CAPPluginCall) { call.resolve(["values": App.openVaults()]) }
+
 	@objc func generateVek(_ call: CAPPluginCall) {
-		do { _ = try App.generateVek(); call.resolve() } catch { fail(call, error) }
+		do { _ = try App.generateVek(vault: vault(call)); call.resolve() } catch { fail(call, error) }
 	}
 
 	@objc func unlockWithVek(_ call: CAPPluginCall) {
 		guard let vek = str(call, "vekB64") else { return }
-		do { try App.unlockWithVek(vekB64: vek); call.resolve() } catch { fail(call, error) }
+		do { try App.unlockWithVek(vekB64: vek, vault: vault(call)); call.resolve() } catch { fail(call, error) }
 	}
 
 	@objc func exportVek(_ call: CAPPluginCall) {
-		do { call.resolve(["value": try App.exportVek()]) } catch { fail(call, error) }
+		do { call.resolve(["value": try App.exportVek(vault: vault(call))]) } catch { fail(call, error) }
 	}
 
 	@objc func rotateVek(_ call: CAPPluginCall) {
-		do { _ = try App.rotateVek(); call.resolve() } catch { fail(call, error) }
+		do { _ = try App.rotateVek(vault: vault(call)); call.resolve() } catch { fail(call, error) }
 	}
 
 	@objc func generateSalt(_ call: CAPPluginCall) {
@@ -162,7 +180,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let pw = str(call, "password"), let salt = str(call, "saltB64"),
 			let slot = str(call, "slotIdB64"), let mv = bytes(call, "magicVersionB64") else { return }
 		do {
-			let b = try App.wrapVekPassword(password: pw, saltB64: salt, slotIdB64: slot, magicVersion: mv)
+			let b = try App.wrapVekPassword(
+				password: pw, saltB64: salt, slotIdB64: slot, magicVersion: mv, vault: vault(call))
 			call.resolve(blobJs(b))
 		} catch { fail(call, error) }
 	}
@@ -175,7 +194,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		do {
 			let ok = try App.unwrapVekPassword(
 				password: pw, saltB64: salt, slotIdB64: slot, verifierB64: verifier,
-				wrapIvB64: wrapIv, wrappedVekB64: wrapped, magicVersion: mv)
+				wrapIvB64: wrapIv, wrappedVekB64: wrapped, magicVersion: mv, vault: vault(call))
 			call.resolve(["value": ok])
 		} catch { fail(call, error) }
 	}
@@ -197,7 +216,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let secret = str(call, "hmacSecretB64"), let slot = str(call, "slotIdB64"),
 			let mv = bytes(call, "magicVersionB64") else { return }
 		do {
-			let b = try App.wrapVekWebauthn(hmacSecretB64: secret, slotIdB64: slot, magicVersion: mv)
+			let b = try App.wrapVekWebauthn(
+				hmacSecretB64: secret, slotIdB64: slot, magicVersion: mv, vault: vault(call))
 			call.resolve(blobJs(b))
 		} catch { fail(call, error) }
 	}
@@ -209,7 +229,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		do {
 			let ok = try App.unwrapVekWebauthn(
 				hmacSecretB64: secret, slotIdB64: slot, verifierB64: verifier,
-				wrapIvB64: wrapIv, wrappedVekB64: wrapped, magicVersion: mv)
+				wrapIvB64: wrapIv, wrappedVekB64: wrapped, magicVersion: mv, vault: vault(call))
 			call.resolve(["value": ok])
 		} catch { fail(call, error) }
 	}
@@ -224,12 +244,75 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		} catch { fail(call, error) }
 	}
 
+	// --- slots that take the password and a second factor ---
+
+	@objc func twoFactorUnlock(_ call: CAPPluginCall) {
+		guard let pw = str(call, "password"), let payload = str(call, "payloadB64"),
+			let secret = str(call, "secretB64") else { return }
+		do {
+			let ok = try App.twoFactorUnlock(
+				password: pw, payloadB64: payload, secretB64: secret, vault: vault(call))
+			call.resolve(["value": ok])
+		} catch { fail(call, error) }
+	}
+
+	@objc func twoFactorPasswordMatches(_ call: CAPPluginCall) {
+		guard let pw = str(call, "password"), let payload = str(call, "payloadB64") else { return }
+		do {
+			// nil: this vault's key didn't seal the slot, so there's no telling.
+			let ok = try App.twoFactorPasswordMatches(password: pw, payloadB64: payload, vault: vault(call))
+			call.resolve(["value": ok ?? NSNull()])
+		} catch { fail(call, error) }
+	}
+
+	@objc func twoFactorRekey(_ call: CAPPluginCall) {
+		guard let pw = str(call, "password") else { return }
+		let items = call.getArray("payloadsB64") ?? []
+		let payloads = items.compactMap { $0 as? String }
+		guard payloads.count == items.count else {
+			call.reject("Malformed slot in twoFactorRekey")
+			return
+		}
+		do {
+			let made = try App.twoFactorRekey(password: pw, payloadsB64: payloads, vault: vault(call))
+			call.resolve(["values": made.map { slot -> Any in slot ?? NSNull() }])
+		} catch { fail(call, error) }
+	}
+
+	@objc func twoFactorMake(_ call: CAPPluginCall) {
+		guard let pw = str(call, "password") else { return }
+		let items = call.getArray("factors") ?? []
+		let factors = items.compactMap { item -> NewFactor? in
+			guard let f = item as? [String: Any],
+				let factor = (f["factor"] as? NSNumber)?.uint8Value,
+				let params = f["paramsB64"] as? String,
+				let secret = f["secretB64"] as? String
+			else { return nil }
+			return NewFactor(factor: factor, paramsB64: params, secretB64: secret)
+		}
+		guard factors.count == items.count else {
+			call.reject("Malformed factor in twoFactorMake")
+			return
+		}
+		do {
+			call.resolve(["values": try App.twoFactorMake(password: pw, factors: factors, vault: vault(call))])
+		} catch { fail(call, error) }
+	}
+
+	@objc func twoFactorKeyFile(_ call: CAPPluginCall) {
+		guard let text = str(call, "text") else { return }
+		do {
+			let k = try App.twoFactorKeyFile(text: text)
+			call.resolve(["found": k.found, "keyId": k.keyId, "secret": k.secret])
+		} catch { fail(call, error) }
+	}
+
 	// --- entry encryption ---
 
 	@objc func encryptEntry(_ call: CAPPluginCall) {
 		guard let json = str(call, "plaintextJson") else { return }
 		do {
-			let p = try App.encryptEntry(plaintextJson: json)
+			let p = try App.encryptEntry(plaintextJson: json, vault: vault(call))
 			call.resolve(["ciphertext": p.ciphertext, "iv": p.iv, "wrappedDek": p.wrappedDek, "dekIv": p.dekIv])
 		} catch { fail(call, error) }
 	}
@@ -243,7 +326,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 			return
 		}
 		do {
-			let values: [Any] = try App.encryptEntries(plaintextJsons: jsons).map {
+			let values: [Any] = try App.encryptEntries(plaintextJsons: jsons, vault: vault(call)).map {
 				["ciphertext": $0.ciphertext, "iv": $0.iv, "wrappedDek": $0.wrappedDek, "dekIv": $0.dekIv]
 			}
 			call.resolve(["values": values])
@@ -254,7 +337,9 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let ct = str(call, "ciphertext"), let iv = str(call, "iv"),
 			let wd = str(call, "wrappedDek"), let di = str(call, "dekIv") else { return }
 		do {
-			call.resolve(["value": try App.decryptEntry(ciphertext: ct, iv: iv, wrappedDek: wd, dekIv: di)])
+			let plain = try App.decryptEntry(
+				ciphertext: ct, iv: iv, wrappedDek: wd, dekIv: di, vault: vault(call))
+			call.resolve(["value": plain])
 		} catch { fail(call, error) }
 	}
 
@@ -280,7 +365,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		}
 		do {
 			// A failed entry is null, never a rejection of the whole vault.
-			let values: [Any] = try App.decryptEntries(payloads: payloads).map { $0 ?? NSNull() }
+			let values: [Any] = try App.decryptEntries(payloads: payloads, vault: vault(call))
+				.map { $0 ?? NSNull() }
 			call.resolve(["values": values])
 		} catch { fail(call, error) }
 	}
@@ -288,7 +374,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	@objc func encryptWithVek(_ call: CAPPluginCall) {
 		guard let pt = str(call, "plaintext") else { return }
 		do {
-			let p = try App.encryptWithVek(plaintext: pt)
+			let p = try App.encryptWithVek(plaintext: pt, vault: vault(call))
 			call.resolve(["iv": p.iv, "ciphertext": p.ciphertext])
 		} catch { fail(call, error) }
 	}
@@ -317,9 +403,16 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 			let wrappedVek = f["wrappedVek"] as? String, let entriesIv = f["entriesIv"] as? String,
 			let entriesCiphertext = f["entriesCiphertext"] as? String
 		else { return nil }
+		var twoFactor: TwoFactorOpen?
+		if let t = f["twoFactor"] as? JSObject {
+			guard let payload = t["payload"] as? String, let secret = t["secret"] as? String
+			else { return nil }
+			twoFactor = TwoFactorOpen(payload: payload, secret: secret)
+		}
 		return PortableVault(
 			slotId: slotId, salt: salt, verifier: verifier, wrapIv: wrapIv,
-			wrappedVek: wrappedVek, entriesIv: entriesIv, entriesCiphertext: entriesCiphertext)
+			wrappedVek: wrappedVek, entriesIv: entriesIv, entriesCiphertext: entriesCiphertext,
+			twoFactor: twoFactor)
 	}
 
 	@objc func openPortableVault(_ call: CAPPluginCall) {
@@ -360,7 +453,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 			// nil is a wrong password, a normal answer rather than an error.
 			guard
 				let opened = try App.openVaultBackup(
-					password: pw, file: file, magicVersion: mv, entries: entries, files: files)
+					password: pw, file: file, magicVersion: mv, entries: entries, files: files,
+					vault: vault(call))
 			else {
 				call.resolve(["value": NSNull()])
 				return
@@ -381,7 +475,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	@objc func decryptWithVek(_ call: CAPPluginCall) {
 		guard let iv = str(call, "ivB64"), let ct = str(call, "ciphertextB64") else { return }
 		do {
-			call.resolve(["value": try App.decryptWithVek(ivB64: iv, ciphertextB64: ct)])
+			call.resolve(["value": try App.decryptWithVek(ivB64: iv, ciphertextB64: ct, vault: vault(call))])
 		} catch { fail(call, error) }
 	}
 
@@ -390,21 +484,23 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 	@objc func mailboxId(_ call: CAPPluginCall) {
 		guard let g = str(call, "groupKeyB64") else { return }
 		do {
-			call.resolve(["value": try App.mailboxId(groupKeyB64: g)])
+			call.resolve(["value": try App.mailboxId(groupKeyB64: g, vault: vault(call))])
 		} catch { fail(call, error) }
 	}
 
 	@objc func mailboxSeal(_ call: CAPPluginCall) {
 		guard let g = str(call, "groupKeyB64"), let aad = str(call, "aad"), let pt = str(call, "plaintext") else { return }
 		do {
-			call.resolve(["value": try App.mailboxSeal(groupKeyB64: g, aad: aad, plaintext: pt)])
+			let sealed = try App.mailboxSeal(groupKeyB64: g, aad: aad, plaintext: pt, vault: vault(call))
+			call.resolve(["value": sealed])
 		} catch { fail(call, error) }
 	}
 
 	@objc func mailboxOpen(_ call: CAPPluginCall) {
 		guard let g = str(call, "groupKeyB64"), let aad = str(call, "aad"), let sealed = str(call, "sealedB64") else { return }
 		do {
-			call.resolve(["value": try App.mailboxOpen(groupKeyB64: g, aad: aad, sealedB64: sealed)])
+			let plain = try App.mailboxOpen(groupKeyB64: g, aad: aad, sealedB64: sealed, vault: vault(call))
+			call.resolve(["value": plain])
 		} catch { fail(call, error) }
 	}
 
@@ -458,7 +554,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let entries = str(call, "entriesJson"), let pw = str(call, "password"),
 			let files = str(call, "filesJson"), let out = str(call, "outPath") else { return }
 		do {
-			let size = try App.saveKdbx4(entriesJson: entries, password: pw, filesJson: files, outPath: out)
+			let size = try App.saveKdbx4(
+				entriesJson: entries, password: pw, filesJson: files, outPath: out, vault: vault(call))
 			call.resolve(["value": Int(size)])
 		} catch { fail(call, error) }
 	}
@@ -690,7 +787,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let src = str(call, "srcPath"), let dst = str(call, "dstPath"),
 			let metaJson = str(call, "metaJson") else { return }
 		do {
-			let b = try App.sealFile(srcPath: src, dstPath: dst, metaJson: metaJson)
+			let b = try App.sealFile(srcPath: src, dstPath: dst, metaJson: metaJson, vault: vault(call))
 			call.resolve([
 				"hash": b.hash,
 				// UInt64 -> JS number: a blob is bounded by the backup limit, far inside 2^53.
@@ -720,7 +817,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		guard let wrappedFek = str(call, "wrappedFekB64"), let fekIv = str(call, "fekIvB64"),
 			let metaJson = str(call, "metaJson") else { return }
 		do {
-			let m = try App.resealFileMeta(wrappedFekB64: wrappedFek, fekIvB64: fekIv, metaJson: metaJson)
+			let m = try App.resealFileMeta(
+				wrappedFekB64: wrappedFek, fekIvB64: fekIv, metaJson: metaJson, vault: vault(call))
 			call.resolve(["iv": m.iv, "ciphertext": m.ciphertext])
 		} catch { fail(call, error) }
 	}
@@ -731,7 +829,8 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		do {
 			call.resolve([
 				"value": try App.openFileMeta(
-					wrappedFekB64: wrappedFek, fekIvB64: fekIv, metaBlobB64: metaBlob, metaIvB64: metaIv)
+					wrappedFekB64: wrappedFek, fekIvB64: fekIv, metaBlobB64: metaBlob, metaIvB64: metaIv,
+					vault: vault(call))
 			])
 		} catch { fail(call, error) }
 	}
@@ -778,7 +877,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 		do {
 			let written = try App.openFileToPath(
 				wrappedFekB64: wrappedFek, fekIvB64: fekIv, noncePrefixB64: noncePrefix,
-				srcPath: src, dstPath: dst)
+				srcPath: src, dstPath: dst, vault: vault(call))
 			call.resolve(["value": Int(written)])
 		} catch { fail(call, error) }
 	}
@@ -794,7 +893,7 @@ public class NativeCryptoPlugin: CAPPlugin, CAPBridgedPlugin {
 			call.resolve([
 				"value": try App.openFileChunk(
 					wrappedFekB64: wrappedFek, fekIvB64: fekIv, noncePrefixB64: noncePrefix,
-					srcPath: src, index: UInt64(index))
+					srcPath: src, index: UInt64(index), vault: vault(call))
 			])
 		} catch { fail(call, error) }
 	}

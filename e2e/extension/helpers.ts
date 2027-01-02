@@ -40,7 +40,7 @@ export function onOrigin(url: string, origin: string): boolean {
 export const STRONG_PW = "Zx9-mQ2-vLp7-wK4-tR8";
 
 /**
- * Create the first vault through the full-tab options setup flow (which the popup's "Create your
+ * Create the first vault through the full-tab options setup flow (which the popup's "Add a
  * vault" opens). Leaves the vault created and unlocked. Pass through the recovery-code screen.
  */
 /** Where the browser's visibility check looks at Bramble's page UI: the picker frame's document, or
@@ -96,6 +96,38 @@ const NOTICE_MS = 2 * VOUCH_DELAY_MS;
 export async function extensionSees(target: VouchTarget, visible: boolean): Promise<void> {
 	await browserSees(target, visible);
 	await target.page().waitForTimeout(NOTICE_MS);
+}
+
+/** Hide everything on `page` under an opaque sheet that clicks pass through, as a page can. A
+ *  popover, so it goes over what is already in the browser's top layer, and it goes back over
+ *  whatever enters after it. Resolves to a way to take it off. */
+export async function coverPage(page: Page): Promise<() => Promise<void>> {
+	await page.evaluate(() => {
+		const sheet = document.createElement("div");
+		sheet.id = "sheet";
+		sheet.popover = "manual";
+		sheet.style.cssText =
+			"position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#fff;pointer-events:none";
+		document.documentElement.append(sheet);
+		const cover = () => {
+			if (!sheet.isConnected) return;
+			if (sheet.matches(":popover-open")) sheet.hidePopover();
+			sheet.showPopover();
+		};
+		document.addEventListener(
+			"beforetoggle",
+			(e) => {
+				if (e.target !== sheet) queueMicrotask(cover);
+			},
+			true,
+		);
+		const loop = () => {
+			cover();
+			if (sheet.isConnected) requestAnimationFrame(loop);
+		};
+		loop();
+	});
+	return () => page.evaluate(() => document.getElementById("sheet")?.remove());
 }
 
 /** The picker once it is on screen: its frame, or the shadow menu's host where the frame is
@@ -216,9 +248,24 @@ export async function waitOutPickerClickGuard(page: Page, picker?: VouchTarget):
 	await stillFor(await pickerHost(shown), EARLY_CLICK_MS);
 }
 
-export async function createVault(page: Page, extensionId: string, password = STRONG_PW) {
+/** The setup tab, on one of Add a vault's choices. A released build opens on the create form, with
+ * the other two beside it. */
+export async function openSetup(
+	page: Page,
+	extensionId: string,
+	choice: "Create a new vault" | "Join a device" | "Restore or import",
+): Promise<void> {
 	await page.goto(optionsUrl(extensionId));
-	await expect(page.locator("#root")).not.toBeEmpty();
+	// A choice's name goes on to say what it does.
+	const row = page.getByRole("button", { name: new RegExp(`^${choice}`) });
+	const create = choice === "Create a new vault";
+	const form = page.locator('input[type="password"]').first();
+	await expect(create ? row.or(form).first() : row).toBeVisible();
+	if (await row.isVisible()) await row.click();
+}
+
+export async function createVault(page: Page, extensionId: string, password = STRONG_PW) {
+	await openSetup(page, extensionId, "Create a new vault");
 	await page.locator('input[type="password"]').first().fill(password);
 	await page.locator('input[type="password"]').nth(1).fill(password);
 	await page.getByRole("button", { name: "Create vault" }).click();
@@ -226,7 +273,7 @@ export async function createVault(page: Page, extensionId: string, password = ST
 	await expect(page.getByRole("heading", { name: /Vault ready/i })).toBeVisible();
 }
 
-/** Hand a .bramble to the setup screen's "Restore or import" list, from its Bramble backup row. */
+/** Hand a .bramble to setup's "Restore or import" list, from its Bramble backup row. */
 export async function pickBackup(page: Page, file: string) {
 	await page
 		.locator("label")
@@ -252,15 +299,19 @@ export async function openPopup(
 	await expect(page.locator("#root")).not.toBeEmpty();
 }
 
+/** The header's Lock, which says so when it would lock several vaults. */
+export const lockButton = (page: Page) =>
+	page.getByRole("button", { name: /^Lock (vault|all vaults)$/ });
+
 /** True once the popup shows an unlocked vault (the header lock button is only present then). */
 export async function expectUnlocked(page: Page) {
-	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
+	await expect(lockButton(page)).toBeVisible();
 }
 
 /** Back out to the app's header (Lock, Settings) on an unlocked vault: an entry's screens draw
  * their own (back, its name, Edit), and a popup reopens on its last screen, which can be one. */
 export async function toAppHeader(page: Page) {
-	const header = page.getByRole("button", { name: "Lock vault", exact: true });
+	const header = lockButton(page);
 	const back = page.getByRole("button", { name: "Go back", exact: true });
 	for (let step = 0; step < 4; step++) {
 		await expect(header.or(back).first()).toBeVisible();
@@ -279,6 +330,12 @@ export async function toVaultList(page: Page) {
 	await expect(page.getByRole("button", { name: /Add New/i })).toBeVisible();
 }
 
+/** Wait for the entry form to finish saving, which opens the new entry, then go to the list. */
+export async function savedToList(page: Page) {
+	await expect(page.locator('form[data-form-type="other"]')).toHaveCount(0);
+	await toVaultList(page);
+}
+
 /** An entry's row in the list, by the entry's exact name: the button that opens it. The button is
  * named by all it shows (name, badge, username), so it is found by the name's own heading. */
 export function entryRow(page: Page, name: string): Locator {
@@ -290,19 +347,77 @@ export function entryRow(page: Page, name: string): Locator {
 export const attachmentRow = (page: Page, name: string) =>
 	page.locator("[data-attachment-row]").filter({ has: page.getByText(name, { exact: true }) });
 
+/** The name of the vault on screen, which opens the vault switcher. */
+export const vaultName = (page: Page) => page.getByTestId("active-vault-label");
+
+/** Lock one vault from its row in the header's menu, with others open. */
+export async function lockOne(page: Page, vault: string) {
+	await vaultName(page).click();
+	await page.getByRole("menuitem", { name: `Lock ${vault}`, exact: true }).click();
+}
+
+/** Two vaults, with the popup open on the second (creating it leaves it unlocked). */
+export async function twoVaults(context: BrowserContext, extensionId: string): Promise<Page> {
+	for (let i = 0; i < 2; i++) await createVault(await context.newPage(), extensionId);
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+	await expect(vaultName(popup)).toHaveText("Vault 2");
+	return popup;
+}
+
+/** A vault's row in the header's menu, which switches to it; an open one's Lock is beside it. */
+export const vaultItem = (page: Page, vault: RegExp) =>
+	page.getByRole("menuitem", { name: vault }).and(page.locator(":not([data-row-action])"));
+
+/** Switch to another vault from the header. */
+export async function pickVault(page: Page, vault: RegExp) {
+	await vaultName(page).click();
+	await vaultItem(page, vault).click();
+}
+
 /** Lock the unlocked popup via its header lock button; resolves on the unlock screen. */
 export async function lock(page: Page) {
 	await toAppHeader(page);
-	await page.getByRole("button", { name: "Lock vault", exact: true }).click();
+	await lockButton(page).click();
 	await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
 }
 
-/** Lock the way the idle timer does, by firing the background's auto-lock alarm. */
+/** The Auto-lock timeout of the vault on screen, in Settings. */
+export async function timeoutSetting(page: Page): Promise<Locator> {
+	await toAppHeader(page);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByRole("button", { name: "General", exact: true }).click();
+	return page.getByLabel("Timeout", { exact: true });
+}
+
+/** How many vaults the background holds open. */
+export async function openVaultCount(context: BrowserContext): Promise<number> {
+	const sw = await backgroundWorker(context);
+	return sw.evaluate(
+		async () =>
+			Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith("vault.vek:"))
+				.length,
+	);
+}
+
+/** Run out the auto-lock timer of the vault on screen, by firing its alarm. */
 export async function autoLock(context: BrowserContext, page: Page) {
 	const [sw] = context.serviceWorkers();
 	if (!sw) throw new Error("no extension service worker");
-	await sw.evaluate(() => chrome.alarms.create("vault:autolock", { when: Date.now() }));
+	await sw.evaluate(async () => {
+		const { "vault.activeId": id } = await chrome.storage.session.get("vault.activeId");
+		await chrome.alarms.create(`vault:autolock:${id}`, { when: Date.now() });
+	});
 	await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
+}
+
+/** Turn the master password off, in Settings > Security of a vault with a tap-to-unlock key. */
+export async function turnOffMasterPassword(page: Page, password = STRONG_PW) {
+	await page.getByRole("button", { name: /Require master password to unlock/i }).click();
+	await page.getByLabel("Master password", { exact: true }).fill(password);
+	await page.getByRole("button", { name: "Disable master password" }).click();
+	await expect(page.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
 }
 
 /** Unlock the locked popup with the master password. */
@@ -315,7 +430,7 @@ export async function unlock(page: Page, password = STRONG_PW) {
 /** Lock the popup and land on the vault picker. Locking keeps the vault selected, so it shows
  * that vault's unlock screen; follow "Choose a different vault" to reach the picker. */
 export async function lockToPicker(page: Page) {
-	await page.getByRole("button", { name: "Lock vault", exact: true }).click();
+	await lockButton(page).click();
 	const picker = page.getByRole("heading", { name: /Choose a vault/i });
 	const switchLink = page.getByRole("button", { name: /Choose a different vault/i });
 	await expect(picker.or(switchLink)).toBeVisible();
@@ -325,8 +440,8 @@ export async function lockToPicker(page: Page) {
 
 /** Pick a vault from the picker by its label, unlocking with the password if prompted. */
 export async function selectVault(page: Page, name: RegExp, password = STRONG_PW) {
-	await page.getByRole("button", { name }).click();
-	const lockBtn = page.getByRole("button", { name: "Lock vault", exact: true });
+	await page.getByTestId("vault-row").filter({ hasText: name }).click();
+	const lockBtn = lockButton(page);
 	const pw = page.locator('input[type="password"]').first();
 	// The app either opens the vault directly (its VEK is cached) or asks for the password.
 	await expect(lockBtn.or(pw)).toBeVisible();
@@ -335,6 +450,26 @@ export async function selectVault(page: Page, name: RegExp, password = STRONG_PW
 		await page.getByRole("button", { name: "Unlock Vault" }).click();
 	}
 	await expectUnlocked(page);
+}
+
+/** A breach service answer that lists none of a test's passwords. */
+export const NOT_IN_A_BREACH = "0018A45C4D1DEF81644B54AB7F969B88D65:10\r\n";
+
+/** Turn breach checks on and hold every one until the returned function runs: a login's save asks
+ *  about its password first, so meanwhile the save is running. */
+export async function holdBreachChecks(popup: Page): Promise<() => void> {
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	await popup.context().route("https://api.pwnedpasswords.com/range/*", async (route) => {
+		await answered;
+		const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+		await route.fulfill({ headers: cors, contentType: "text/plain", body: NOT_IN_A_BREACH });
+	});
+	await popup.evaluate(() => chrome.storage.local.set({ "pref.breachCheckEnabled": true }));
+	await popup.reload();
+	return answer;
 }
 
 /** Add the saved login the autofill specs match against (alice@example.com on example.com),
@@ -352,7 +487,28 @@ export async function seedExampleLogin(
 	await popup.getByLabel("Username or email", { exact: true }).fill("alice@example.com");
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText(name)).toBeVisible();
+}
+
+/** Add a login for `url` with its own username and password, through the unlocked popup. */
+export async function seedLogin(
+	popup: Page,
+	name: string,
+	username: string,
+	password: string,
+	url = "https://example.com",
+) {
+	await popup.getByRole("button", { name: /Add New/i }).click();
+	await popup.getByRole("button", { name: /Add a new login/i }).click();
+	await popup.getByLabel("Name", { exact: true }).fill(name);
+	await popup.getByRole("button", { name: /Add URL/i }).click();
+	await popup.getByLabel("Website URL", { exact: true }).fill(url);
+	await popup.getByLabel("Username or email", { exact: true }).fill(username);
+	await popup.getByLabel("Password", { exact: true }).fill(password);
+	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
+	await expect(entryRow(popup, name)).toBeVisible();
 }
 
 /**
@@ -398,6 +554,7 @@ export async function seedTotpLogin(popup: Page, name: string, key: string) {
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByLabel("Authenticator key (TOTP)", { exact: true }).fill(key);
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText(name)).toBeVisible();
 }
 
@@ -412,17 +569,30 @@ export async function seedExampleCard(popup: Page) {
 	await popup.getByLabel("Year (YY)", { exact: true }).fill("2030");
 	await popup.getByLabel("CVV", { exact: true }).fill("123");
 	await popup.getByRole("button", { name: /^Save/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Personal Visa")).toBeVisible();
 }
 
-/** Turn security keys that travel between devices on for this install (the securityKeySync flag
- *  ships off), from any extension page. Windows opened after this read it. */
-export async function enableSecurityKeySync(page: Page) {
-	await page.evaluate(async () => {
-		const key = "dev.flagOverrides";
-		const held = ((await chrome.storage.local.get(key))[key] ?? {}) as Record<string, boolean>;
-		await chrome.storage.local.set({ [key]: { ...held, securityKeySync: true } });
-	});
+/** Keep security keys on the device that added them for this install (the securityKeySync flag
+ *  ships on), from any extension page. Windows opened after this read it. */
+export const disableSecurityKeySync = (page: Page) => setFlag(page, "securityKeySync", false);
+
+/** Turn two-factor on the same way (the twoFactor flag ships off). */
+export const enableTwoFactor = (page: Page) => setFlag(page, "twoFactor", true);
+
+/** The same for several vaults open at once (the severalVaults flag ships off), for the whole browser. */
+export const enableSeveralVaults = async (context: BrowserContext) =>
+	setFlag(await backgroundWorker(context), "severalVaults", true);
+
+async function setFlag(where: Pick<Page, "evaluate">, flag: string, on: boolean) {
+	await where.evaluate(
+		async ([name, value]) => {
+			const key = "dev.flagOverrides";
+			const held = ((await chrome.storage.local.get(key))[key] ?? {}) as Record<string, boolean>;
+			await chrome.storage.local.set({ [key]: { ...held, [name]: value } });
+		},
+		[flag, on] as const,
+	);
 }
 
 /** Turn identities on for this install (the identityEntries flag is off until its flip) and reload
@@ -468,6 +638,7 @@ export async function seedIdentity(popup: Page, who: SeededIdentity) {
 		.getByLabel(who.country === "US" ? "ZIP code" : "Postal code", { exact: true })
 		.fill(who.postal);
 	await popup.getByRole("button", { name: /^Save/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText(who.name, { exact: true }).first()).toBeVisible();
 }
 
@@ -482,6 +653,7 @@ export async function seedSecondCard(popup: Page) {
 	await popup.getByLabel("Year (YY)", { exact: true }).fill("2032");
 	await popup.getByLabel("CVV", { exact: true }).fill("987");
 	await popup.getByRole("button", { name: /^Save/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Travel Mastercard")).toBeVisible();
 }
 
@@ -549,6 +721,13 @@ export async function markPartSize(
 		const { model } = await cdp.send("DOM.getBoxModel", { nodeId });
 		return { width: model.width, height: model.height };
 	});
+}
+
+/** Whether the mark drawn on `field` (a top-frame field) holds a node matching `selector`. */
+export async function markHas(page: Page, field: Locator, selector: string): Promise<boolean> {
+	const id = await markHostId(field);
+	if (!id) return false;
+	return withShadowNode(page, id, selector, async (_cdp, nodeId) => nodeId !== 0);
 }
 
 /** Send a real mouse click to the centre of the corner prompt's `selector`. */
@@ -785,7 +964,7 @@ export async function gotoSync(page: Page) {
 	await openSettings(page);
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
 	await page.getByRole("button", { name: /^Devices/ }).click();
-	await expect(page.getByRole("heading", { name: "Devices" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Devices", exact: true })).toBeVisible();
 }
 
 /** From an unlocked popup, open Settings -> Sync and one of its pages by its row's name. */
@@ -793,7 +972,7 @@ export async function gotoSyncPage(page: Page, name: "Devices" | "Mailbox" | "De
 	await openSettings(page);
 	await page.getByRole("button", { name: "Sync", exact: true }).click();
 	await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
-	await expect(page.getByRole("heading", { name })).toBeVisible();
+	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 }
 
 /** From an unlocked popup, open Settings and select the Backups panel. */
@@ -810,9 +989,34 @@ export async function backgroundWorker(context: BrowserContext): Promise<Worker>
 	return sw;
 }
 
+/** Stop the background worker, as the browser does when it goes idle: whatever it kept in memory is
+ *  gone, and the next event starts a new one. */
+export async function stopBackgroundWorker(page: Page): Promise<void> {
+	const worker = await backgroundWorker(page.context());
+	const cdp = await page.context().newCDPSession(page);
+	try {
+		const stopped = new Promise<void>((resolve) => {
+			let asked = false;
+			cdp.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+				for (const { versionId, scriptURL, runningStatus } of versions) {
+					if (scriptURL !== worker.url()) continue;
+					if (asked && runningStatus === "stopped") resolve();
+					if (asked || runningStatus !== "running") continue;
+					asked = true;
+					void cdp.send("ServiceWorker.stopWorker", { versionId });
+				}
+			});
+		});
+		await cdp.send("ServiceWorker.enable");
+		await stopped;
+	} finally {
+		await cdp.detach();
+	}
+}
+
 /** Runs `expression` in the extension's content script world of `page`'s top frame, through
  *  CDP: the page's own script can't see that world, and neither can Playwright's evaluate. */
-async function inContentScript<T>(page: Page, expression: string): Promise<T> {
+export async function inContentScript<T>(page: Page, expression: string): Promise<T> {
 	const cdp = await page.context().newCDPSession(page);
 	try {
 		const contexts: {
@@ -1029,7 +1233,8 @@ export async function addLogin(page: Page, name: string): Promise<void> {
 		.first()
 		.fill("hunter2-c0rrect-h0rse");
 	await page.getByRole("button", { name: /Save Login/i }).click();
-	await expect(page.getByText(name)).toBeVisible();
+	await savedToList(page);
+	await expect(entryRow(page, name)).toBeVisible();
 }
 
 /**

@@ -13,7 +13,7 @@ import {
 	gotoBackups,
 	lock,
 	openPopup,
-	optionsUrl,
+	openSetup,
 	pickBackup,
 	STRONG_PW,
 	selectVault,
@@ -110,7 +110,7 @@ test.describe("backing up after each save, on S3", () => {
 		await expect.poll(() => s3Keys(folder)).toHaveLength(1);
 
 		const restore = await context.newPage();
-		await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
+		await openSetup(restore, extensionId, "Restore or import");
 		await pickBackup(restore, file);
 		await restore.locator('input[type="password"]').first().fill(STRONG_PW);
 		await restore.getByRole("button", { name: /Restore vault/i }).click();

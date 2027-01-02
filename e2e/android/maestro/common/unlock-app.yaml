@@ -1,0 +1,11 @@
+# Starts the app again, on its lock screen, and unlocks it with PASSWORD. iOS has a step of its own:
+# only there does the keyboard come up by itself.
+appId: app.bramble.mobile
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Locked"
+    timeout: 60000
+- tapOn: "Master password"
+- inputText: ${PASSWORD}
+- pressKey: Enter

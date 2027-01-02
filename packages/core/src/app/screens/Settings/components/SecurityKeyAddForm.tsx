@@ -4,8 +4,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { KeyRound, Tag } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { SecurityKeyError } from "../../../../adapters/security-key";
-import { usePlatform } from "../../../../context/PlatformContext";
+import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { useVault } from "../../../../hooks/useVault";
+import type { VaultReauth } from "../../../../vault/reauth";
 import { KeyStatusLine } from "../../../components/KeyStatusLine";
 import { ReauthField } from "../../../components/ReauthField";
 import { Button } from "../../../components/ui/button";
@@ -30,16 +31,29 @@ const MIN_PIN_LENGTH = 4;
 export function SecurityKeyAddForm({
 	onDone,
 	onCancel,
+	add,
+	replaces,
 }: {
 	onDone: () => void;
 	onCancel: () => void;
+	/** What to add it to, when that isn't the vault's own unlock methods. Its form is for the
+	 * browsers too, which ask for the key's PIN themselves. */
+	add?: (
+		label: string,
+		auth: VaultReauth,
+		opts: { pin?: string; newPin?: string; signal: AbortSignal },
+	) => Promise<void>;
+	/** The key being added again, under its name. The caller removes the old one once this is in. */
+	replaces?: { slotIdB64: string; label: string } | null;
 }) {
 	const { registerWebauthnKey } = useVault();
 	const reauth = useReauth();
 	const { securityKeyPin: keyPin, securityKeyAddPrompts, target } = usePlatform();
+	// Only a browser has platform keys beside security keys (TapToUnlockSection).
+	const inBrowser = useCan("platformKeys");
 	const status = useKeyStatus(keyPin);
 	const { t } = useLingui();
-	const [label, setLabel] = useState("");
+	const [label, setLabel] = useState(replaces?.label ?? "");
 	const [pin, setPin] = useState("");
 	const [newPin, setNewPin] = useState("");
 	const [confirm, setConfirm] = useState("");
@@ -63,23 +77,25 @@ export function SecurityKeyAddForm({
 			if (newPin !== confirm) return setError(i18n._(msg`The PINs don't match.`));
 			opts = { newPin };
 		} else if (keyPin) {
-			if (!pin) return setError(i18n._(msg`Enter your security key's PIN.`));
-			opts = { pin };
+			if (!pin && !keyPin.pinOptional) {
+				return setError(i18n._(msg`Enter your security key's PIN.`));
+			}
+			opts = pin ? { pin } : {};
 		}
 		setError(null);
 		setNotice(null);
 		setBusy(true);
 		abort.current = new AbortController();
 		try {
-			await registerWebauthnKey(
-				label.trim() || i18n._(msg`Security key`),
-				"securityKey",
-				reauth.auth(),
-				{
-					...opts,
-					signal: abort.current.signal,
-				},
-			);
+			const named = label.trim() || i18n._(msg`Security key`);
+			const how = { ...opts, signal: abort.current.signal };
+			if (add) await add(named, reauth.auth(), how);
+			else {
+				await registerWebauthnKey(named, "securityKey", reauth.auth(), {
+					...how,
+					...(replaces ? { replaces: replaces.slotIdB64 } : {}),
+				});
+			}
 			onDone();
 		} catch (err) {
 			if (cancelled.current) return;
@@ -145,11 +161,6 @@ export function SecurityKeyAddForm({
 							<Trans>Touch your security key</Trans>
 						)}
 					</p>
-					{(status === "choose" || status === "touch" || status === "touch-again") && (
-						<p className="text-sm text-muted-foreground">
-							<Trans>Its light is blinking. Touch it to continue.</Trans>
-						</p>
-					)}
 					{(status === "touch" || status === "touch-again") && (
 						<p className="mt-2 text-xs text-muted-foreground">
 							{status === "touch" ? <Trans>Touch 1 of 2</Trans> : <Trans>Touch 2 of 2</Trans>}
@@ -182,7 +193,9 @@ export function SecurityKeyAddForm({
 						// iOS and Windows before webauthn.dll API 8 can't read the secret while they add the
 						// key, so they ask again for the read. From API 8 Windows reads it in the same dialog.
 						<p className="text-xs text-muted-foreground">
-							{target === "ios" ? (
+							{inBrowser ? (
+								<Trans>A security key needs two taps.</Trans>
+							) : target === "ios" ? (
 								<Trans>Your iPhone asks for your key's PIN and a tap, twice.</Trans>
 							) : securityKeyAddPrompts === 1 ? (
 								<Trans>Windows asks for your key's PIN in its own window.</Trans>

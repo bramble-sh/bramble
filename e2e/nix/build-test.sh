@@ -84,17 +84,16 @@ else
 	printf '  skipped: no ldd in this image\n'
 fi
 
-# The tray library is not one ldd could report either way: libappindicator-sys reaches for it with
-# dlopen(), so it is never a DT_NEEDED entry, and the only thing that makes it resolvable at
-# startup is the store path nix/package.nix puts on the binary's RUNPATH. That path is a plain
-# string in the binary, which is what this matches. Without it the app builds, installs, passes
+# ldd cannot report the tray library either way: libappindicator-sys opens it with dlopen(), so it
+# is never a DT_NEEDED entry. nix/package.nix writes its full store path into the crate instead,
+# and that string in the binary is what this matches. Without it the app builds, installs, passes
 # every check above, and then panics on launch, which is exactly how it shipped broken.
 say "the dlopen'd tray library"
-TRAY="$(grep -ao "/nix/store/[0-9a-z]\{32\}-libayatana-appindicator[0-9A-Za-z.+_-]*/lib" \
+TRAY="$(grep -ao "/nix/store/[0-9a-z]\{32\}-libayatana-appindicator[0-9A-Za-z.+_-]*/lib/libayatana-appindicator3\.so\.1" \
 	"$OUT/bin/.bramble-desktop-wrapped" | head -1 || true)"
-[ -n "$TRAY" ] || die "no libayatana-appindicator on the RUNPATH; the tray dlopen would fail at startup"
-[ -e "$TRAY/libayatana-appindicator3.so.1" ] || die "$TRAY holds no libayatana-appindicator3.so.1"
-ok "libayatana-appindicator3.so.1 via $TRAY"
+[ -n "$TRAY" ] || die "the binary does not name libayatana-appindicator3.so.1 by store path; the tray would fail at startup"
+[ -e "$TRAY" ] || die "$TRAY does not exist"
+ok "$TRAY"
 
 # Closure size is reported rather than asserted: a jump usually means a dependency crept in
 # through a wrapper, and nobody notices until someone downloads it. No awk in this image, hence

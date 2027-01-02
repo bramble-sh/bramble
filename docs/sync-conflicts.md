@@ -276,8 +276,13 @@ Every write records, inside the encrypted entry JSON (so older builds keep it; s
 
 - `partStamps: Record<part, Hlc>`: the stamp of the write that last changed each part. A write
   copies the previous stamps and restamps only the parts whose value it changed.
+  `order:urls` is the write that last moved a login's websites: more than removing some or adding
+  some at the end, so replacing one anywhere but last counts too. It names no field, so an edit by
+  a build before rules version 6 keeps it; that build's combines still order by the higher stamp.
 - `itemStamps: { urls?, tags?, passkeys?: Record<itemKey, Hlc> }`: the stamp of the write that
-  added each list item. A tag's key is case-folded without the device's locale (`tagKey`'s
+  added each list item, the latest when devices added it apart. Any other add that still stands is
+  in `partStamps`, named `added:["tags","work","<writer>"]`, one a writer, and like `order:urls`
+  older builds carry it (rules version 6). A tag's key is case-folded without the device's locale (`tagKey`'s
   locale-aware fold stays for display), since keys are compared across devices.
 - `partStampsAt: Hlc`: the version's own stamp at the time it wrote these. A version whose `hlc`
   differs was rewritten by a build that doesn't keep part stamps (Phase A or older), so all of
@@ -322,9 +327,12 @@ had changed. With the restriction, such a pair is a conflict instead. (A stamp's
   still lacks the value: then it cleared it (an older build's clear records no stamp).
 - **A list.** An item on both sides stays. An item only on X stays if its add stamp is **not**
   seen by Y (X added it concurrently), and goes if it is (Y saw it and removed it). Symmetric
-  for Y. A re-added item has a new add stamp, so it survives a concurrent removal of the old one.
-  Order: the higher-stamp version's order, then the other side's new items in its order. Two
-  items under one key (a duplicated URL) mean no combine.
+  for Y. An item two devices added apart carries both adds, and stays while one is unseen; before
+  rules version 6 only the later was kept, so a device that saw just that one could remove both.
+  A resolution keeps the adds every version it replaces knew. A re-added item has a new add stamp, so it survives a concurrent removal of the old one.
+  Order: the higher-stamp version's order, then the other side's new items in its order, except a
+  login's websites, whose order the user sets: a reorder the other side hasn't seen wins, the
+  later of two, never a conflict (rules version 6). Two items under one key (a duplicated URL) mean no combine.
 - **Stale stamps** (an older build's edit): every part counts as changed at its `hlc`, a stamp
   only its own claim covers, so the other side never sees it; it combines only where the values
   happen to be equal. Its list items carry no real add stamps, so an item only on the stale side

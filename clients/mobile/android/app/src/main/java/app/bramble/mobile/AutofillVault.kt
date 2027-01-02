@@ -14,11 +14,27 @@ class RegistryVault(val id: String, val label: String, val number: Int?, val col
 /** A vault and when it was last unlocked, in milliseconds. */
 class Opened(val vaultId: String, val at: Long)
 
+/** A vault with a live keep-unlocked session (KeepUnlockedStore), and when it was last used. */
+class LiveVault(val id: String?, val vekB64: String, val at: Long)
+
+/** A vault open for a request: its logins, and those for the page or app asking, closest first. */
+class OpenVault(
+    val id: String?,
+    val name: String,
+    val color: String?,
+    val logins: List<AutofillLogin>,
+    val matches: List<AutofillLogin>,
+)
+
 object AutofillVault {
     /** The vault unlocked last, in the app or on these screens, while the picker lists it; else the
      * app's active vault. */
     fun choose(listed: List<String>, active: String?, app: Opened?, screen: Opened?): String? =
         listOfNotNull(app, screen).filter { it.vaultId in listed }.maxByOrNull { it.at }?.vaultId ?: active
+
+    /** The open vaults as lists show them: `first`, then the one used last. */
+    fun inOrder(live: List<LiveVault>, first: String?): List<LiveVault> =
+        live.sortedWith(compareByDescending<LiveVault> { it.id == first }.thenByDescending { it.at })
 
     /** The vaults the picker lists: all but those combined into another, or all of them when that
      * leaves none (listedVaults in vault-registry.ts). */

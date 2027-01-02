@@ -22,6 +22,8 @@ env:
 - tapOn: "Password"
 - inputText: "hunter2-c0rrect-h0rse"
 - pressKey: Enter
+# The new item opens; back is the list.
+- tapOn: "Go back"
 - assertVisible: "1 item"
 
 - tapOn: "Add New"
@@ -39,6 +41,7 @@ env:
 - tapOn: "CVV"
 - inputText: "123"
 - tapOn: "Save Payment card"
+- tapOn: "Go back"
 - assertVisible: "2 items"
 
 - openLink: ${SITE}/note.html
@@ -63,8 +66,5 @@ env:
     visible: "4111111111111111"
     timeout: 10000
 
-- launchApp
-- tapOn: "Master password"
-- inputText: ${PASSWORD}
-- pressKey: Enter
+- runFlow: common/unlock-app.yaml
 - runFlow: common/delete-vault.yaml

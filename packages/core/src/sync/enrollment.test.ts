@@ -177,6 +177,12 @@ describe("enrollment bundle", () => {
 		expect(decodeEnrollmentBundle(encodeEnrollmentBundle(bundle))).toEqual(bundle);
 	});
 
+	// The desktop's shell finds the key there, and swaps it for a stand-in (held_key.rs).
+	it("begins with the key", () => {
+		const { vek, ...rest } = bundle;
+		expect(encodeEnrollmentBundle({ ...rest, vek })).toMatch(/^\{"vek":"dmVr",/);
+	});
+
 	it("rejects a malformed bundle", () => {
 		expect(() => decodeEnrollmentBundle(JSON.stringify({ vek: "v" }))).toThrow();
 	});

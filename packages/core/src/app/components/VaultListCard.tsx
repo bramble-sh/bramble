@@ -1,3 +1,4 @@
+import type { SlotChange } from "../../vault/two-factor";
 import type { AppUpdateNotice } from "../hooks/useAppUpdate";
 import { useCardSlot } from "../hooks/useCardSlot";
 import type { MailboxExpiry } from "../hooks/useMailboxExpiry";
@@ -9,7 +10,7 @@ import { MailboxExpiryCard } from "./MailboxExpiryCard";
 import { ReviewNudgeCard } from "./ReviewNudgeCard";
 import { SupportCard } from "./SupportCard";
 import { UpdateCard } from "./UpdateCard";
-import { OlderFileCard, RestoredCopyCard } from "./VaultFileCards";
+import { OlderFileCard, RestoredCopyCard, SlotChangesCard } from "./VaultFileCards";
 import { WaitingDeviceCard, type WaitingDeviceNotice } from "./WaitingDeviceCard";
 import { WhatsNewCard } from "./WhatsNewCard";
 
@@ -18,6 +19,8 @@ export interface VaultListCards {
 	olderFile?: { onLock(): void } | null;
 	/** A damaged vault file was replaced by the copy saved before it. */
 	restoredCopy?: { onClose(): void } | null;
+	/** Unlock methods an unlock changed on its own. */
+	slotChanges?: { changes: SlotChange[]; onClose(): void } | null;
 	appUpdate: AppUpdateNotice | null;
 	whatsNew: WhatsNewNotice | null | undefined;
 	mailboxExpiry: MailboxExpiry | null;
@@ -38,7 +41,7 @@ export interface VaultListCards {
  * wait to be acted on, which could otherwise hold it back for good. See docs/whats-new.md.
  *
  * Ahead of them all, the vault's own file: one older than the last saved here shows even after a
- * card was closed, as nothing is saved until it is dealt with; then a damaged one that was replaced.
+ * card was closed, as nothing is saved until it is dealt with; then a damaged one that was replaced, then its unlock methods.
  */
 export function VaultListCard({ cards }: { cards: VaultListCards }) {
 	const slot = useCardSlot();
@@ -51,8 +54,10 @@ export function VaultListCard({ cards }: { cards: VaultListCards }) {
 			slot.close();
 		};
 	const { appUpdate, whatsNew, mailboxExpiry, supportAsk, reviewNudge, defaultManager } = cards;
-	const { waitingDevice, restoredCopy } = cards;
+	const { waitingDevice, restoredCopy, slotChanges } = cards;
 	if (restoredCopy) return <RestoredCopyCard onClose={closing(restoredCopy.onClose)} />;
+	if (slotChanges)
+		return <SlotChangesCard changes={slotChanges.changes} onClose={closing(slotChanges.onClose)} />;
 	if (appUpdate)
 		return <UpdateCard update={{ ...appUpdate, onDismiss: closing(appUpdate.onDismiss) }} />;
 	// Ahead of the rest: a device is held back from syncing until this one can check it.

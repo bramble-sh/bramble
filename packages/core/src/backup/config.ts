@@ -1,6 +1,7 @@
 import { TRANSFER_INTERRUPTED } from "../adapters/http";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
-import type { AttachmentListCache, BackupBlocked } from "./archive";
+import { isPlainHttp } from "../util/url";
+import type { AttachmentListCache, BackupBlocked, ReadList } from "./archive";
 import type { SnapshotRecord } from "./orchestrator";
 import type { ProviderConfig } from "./types";
 
@@ -111,7 +112,9 @@ export function applySignIn(
 ): BackupTargetConfig[] {
 	const { provider, account, creds } = signIn;
 	if (list.some((t) => t.id === id)) {
-		return list.map((t) => (t.id === id ? { ...t, creds, account, lastError: undefined } : t));
+		return list.map((t) =>
+			t.id === id ? { ...clearBackoff(t), creds, account, lastError: undefined } : t,
+		);
 	}
 	return [
 		...list,
@@ -167,6 +170,7 @@ export function applyBackupOutcomes(
 					...(r.record && {
 						snapshots: r.record.snapshots,
 						olderSnapshots: r.record.olderSnapshots,
+						passwordOnly: r.record.passwordOnly,
 					}),
 					lastBackupAt: now,
 					lastVaultHash: r.hash,
@@ -208,6 +212,11 @@ export function credsOriginOf(t: CredsBinding): string | null {
 	} catch {
 		return null;
 	}
+}
+
+/** Whether what a target sends, its sign-in included, crosses the network unencrypted. */
+export function sendsInTheClear(t: CredsBinding): boolean {
+	return isPlainHttp(credsOriginOf(t) ?? "");
 }
 
 /**
@@ -376,8 +385,8 @@ export function keyVaultIdFor(cfg: BackupTargetConfig, vaultId: string): string 
  * `lastError` for a credential this vault cannot open, rather than the crypto error itself.
  *
  * A target carried over from the device-global era is in every vault's list, but its secret was
- * sealed under whichever vault entered it, so only that one can unwrap it. Stored as a code and
- * not a sentence: lastError is persisted, and a translated string would freeze the language it
+ * sealed under whichever vault entered it, so only that one can unwrap it. The same goes for a key
+ * change that couldn't seal it again (rekeyed-creds.ts). Stored as a code and not a sentence: lastError is persisted, and a translated string would freeze the language it
  * was written in. The panel renders it (see BackupSection).
  */
 export const FOREIGN_CREDS_ERROR = "backup/foreign-creds";
@@ -499,13 +508,17 @@ export function storedTagKey(store: {
 	};
 }
 
-/** What a list's tag covers: the vault, the exact bytes it was read from, and what it names. */
-function listTagged(
-	vaultId: string,
-	list: { vaultHash: string; hashes: string[] },
-): Uint8Array<ArrayBuffer> {
+/** What a list's tag covers: the vault, the exact bytes it was read from, what it names, and
+ * whether that vault's backups need a second factor. */
+function listTagged(vaultId: string, list: ReadList): Uint8Array<ArrayBuffer> {
 	return new TextEncoder().encode(
-		JSON.stringify(["bramble.attachment-list", vaultId, list.vaultHash, list.hashes]),
+		JSON.stringify([
+			"bramble.attachment-list",
+			vaultId,
+			list.vaultHash,
+			list.hashes,
+			...(list.twoFactor === undefined ? [] : [list.twoFactor]),
+		]),
 	);
 }
 
@@ -531,19 +544,22 @@ export function metaListCache(
 		get: async () => {
 			const k = await tagKey();
 			if (!k) return null;
-			const stored = await meta.getMeta<{ vaultHash?: unknown; hashes?: unknown; tag?: unknown }>(
-				key,
-			);
+			const stored = await meta.getMeta<Partial<Record<keyof ReadList | "tag", unknown>>>(key);
 			if (
 				!stored ||
 				typeof stored.vaultHash !== "string" ||
 				!Array.isArray(stored.hashes) ||
 				!stored.hashes.every((h) => typeof h === "string") ||
+				(stored.twoFactor !== undefined && typeof stored.twoFactor !== "boolean") ||
 				typeof stored.tag !== "string"
 			) {
 				return null;
 			}
-			const list = { vaultHash: stored.vaultHash, hashes: stored.hashes as string[] };
+			const list: ReadList = {
+				vaultHash: stored.vaultHash,
+				hashes: stored.hashes as string[],
+				...(stored.twoFactor === undefined ? {} : { twoFactor: stored.twoFactor }),
+			};
 			let tag: Uint8Array<ArrayBuffer>;
 			try {
 				tag = new Uint8Array(base64ToBytes(stored.tag));

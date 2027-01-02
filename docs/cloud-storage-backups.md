@@ -103,6 +103,17 @@ The vault blob itself needs no unlock: the at-rest `.bramble` bytes are readable
 while locked (`readVaultBlob` requires no VEK). Only the credentials gate on
 unlock.
 
+A change of the vault's key (Rotate secret, Pair again) seals them again under the new one
+([vault-key-rotation.md](vault-key-rotation.md)). Credentials the open vault's key doesn't open are a
+failure (`FOREIGN_CREDS_ERROR`): the card asks for them again. A locked vault's are only skipped.
+
+Credentials are sealed and saved in one turn of the vault's write lock, so none land under a key the
+vault has just left. A sign-in approved after a change of the key is refused, and asks to connect again.
+
+A vault's list of targets is written whole, by a run, an edit, a sign-in and a change of the key. Each
+goes through `changeTargets` (`backup/target-list.ts`): one at a time across windows, from the list as
+it is stored by then, never as a screen last read it.
+
 The consequence, stated plainly in the UI: effective frequency is capped by how
 often the user opens Bramble on the backup device. Headless-while-locked
 backups, where credentials sit under a device key instead of the VEK so the
@@ -325,16 +336,17 @@ which merges its entries and attachments into the open vault (Settings → Impor
 or the Bramble card in Import). See encrypted-import.md, "Importing a full backup".
 
 The decisions live in `core/backup/restore.ts` rather than in the screen, so they are
-tested: `readPickedBackup` classifies the file, and `commitRestore` runs once the password
-is verified, in a fixed order (record, vault, attachments, unlock) so the restored vault
+tested: `readPickedBackup` classifies the file, and `commitRestore` runs once the backup
+has opened, in a fixed order (record, vault, attachments, unlock) so the restored vault
 never opens with its files missing.
 
-The password is checked by opening the backup's vault (`checkBackupPassword`), which also
-counts the attachments its list names that the file does not carry. A backup made from a
-rewritten list, or a vault file restored on its own, comes through with those missing, and
-the finished screen says how many and that an older backup may have them, even when
-embedded in vault setup, which otherwise moves straight on. Where the vault won't open that
-way, only the password slot is checked and nothing is counted.
+A backup opens with the master password it had, or with its emergency code. Either is
+checked by opening the backup's vault (`checkBackupKey`), which also counts the
+attachments its list names that the file does not carry. A backup made from a rewritten
+list, or a vault file restored on its own, comes through with those missing, and the
+finished screen says how many and that an older backup may have them, even when embedded
+in vault setup, which otherwise moves straight on. Where the vault won't open that way,
+only the slot is checked and nothing is counted.
 
 ### Backups with attachments
 
@@ -439,7 +451,10 @@ fail an attachment, and the restore then says so; it cannot deliver wrong data.
   `background/host-http.ts`): each request is a job started with one message and polled
   with more, so no message waits on the upload, and each poll is an extension API call
   that keeps the worker alive meanwhile. Bodies cross as a Blob in the IndexedDB handoff
-  store. Exports are assembled into a Blob a chunk at a time and downloaded.
+  store. A job ends itself when the server doesn't: a minute for an answer, or ten and a
+  second per 64 KiB when it carries a staged body, the desktop's limits. Without that one
+  stalled request would hold up every later backup. Exports are assembled into a Blob a
+  chunk at a time and downloaded.
 - **Desktop.** Large bodies cross the IPC in raw chunks into a sink in the shell
   (`src-tauri/src/stream.rs`): a request whose body reads from a bounded channel, or an
   export written beside the chosen file and renamed into place only once it holds every
@@ -580,6 +595,15 @@ target's requests are built from `requestBase` (origin and path only, in
 types.ts), and the mobile transport hands the native side the WebView's own
 reading of every address and refuses one with a login in it; NativeHttp.swift
 refuses one too.
+
+**A plain `http://` address is asked about before it is saved** (`sendsInTheClear` in config.ts), in
+place of the form's Save: a WebDAV password goes out in every request, readable by anyone on the
+way, and an S3 request, though signed, can be read and changed. A NAS on a home network is the usual
+case, so it stays possible. This device itself (`localhost`, `127.0.0.0/8`, `::1`) isn't asked
+about. The form asks whenever a sign-in is typed for such an address, so a target saved before keeps
+backing up, and renaming it asks nothing. Nothing else sets an address: a vault file and an import
+carry no targets, and a combine moves ones this browser already used. No transport follows a
+redirect, so an `https://` server can't move a target to `http://`.
 
 Credentials sealed before this carry no address, and a copy of them kept from
 then (a profile backup, old LevelDB pages) could be put back beside any address.
@@ -1151,7 +1175,8 @@ One WebDAV client reaches the self-hosted and privacy ecosystem.
 | Provider | Notes |
 |---|---|
 | **Nextcloud / ownCloud** | self-hosted, the privacy crowd's default. Must-have. |
-| Fastmail, mailbox.org, Koofr | hosted WebDAV |
+| Fastmail | hosted WebDAV at `https://myfiles.fastmail.com`, the account's own files. `webdav.fastmail.com` opens one level above them (every folder shared with the account, its own under `username.domain.tld`), so a backup there fails with a 409 ([Fastmail's article](https://www.fastmail.com/help/articles/1500000277882)) |
+| mailbox.org, Koofr | hosted WebDAV |
 | pCloud | hosted WebDAV |
 | Filen, Internxt | WebDAV only through a **local** server run by their desktop app or CLI (verified November 2026). Both are end-to-end encrypted, so their servers cannot serve plain files; `local.webdav.filen.io` and `webdav.local.internxt.com` resolve to 127.0.0.1. Usable only on a computer running that app, never on mobile. **Filen verified 2026-11-20:** Filen Desktop's WebDAV (Basic auth, `http://127.0.0.1:<port>`) took a backup through the existing WebDAV adapter with no code change; restore not yet recorded. See [Filen through its local WebDAV](#filen-through-its-local-webdav). |
 

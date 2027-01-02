@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { popupUrl } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
@@ -85,8 +87,8 @@ test("a device with an older code is told so, and joins with the current one", a
 	await ext2.page.getByPlaceholder(/Type the 16-digit code/i).fill(current);
 	await ext2.page.getByLabel(/Master password/i).fill(PW);
 	await ext2.page.getByRole("button", { name: /Join vault/i }).click();
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	await expect(ext2.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
 		timeout: 90_000,
 	});
@@ -98,15 +100,15 @@ test("a device with an older code is told so, and joins with the current one", a
 test("over the relay, a device with an older code is told so too", async ({ ext, mobile }) => {
 	await withoutWebRTC(mobile.page);
 	const { old } = await oldAndCurrentCodes(ext);
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(mobile.page, old);
 	const knocked = await expectToldApart(ext.page, mobile.page);
 
 	// The code on screen now works, and it was the only knock the fresh invite heard.
 	await enterCode(mobile.page, await fullCode(ext.page));
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	await expect(mobile.page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 		timeout: 90_000,
 	});

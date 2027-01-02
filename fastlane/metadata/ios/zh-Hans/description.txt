@@ -18,3 +18,9 @@ Bramble 是一款本地优先的密码管理器。您的密码存放在设备上
 
 隐私
 Bramble 免费且开源（GPLv3），不含任何遥测。您无需账户，所有加密都在您的设备上进行，只有您的设备能读取您的保险库。Bramble 唯一自行发起的请求是每天检查更新，您可以在设置中关闭。
+
+订阅
+邮箱中转是可选的订阅服务，订阅期为 6 个月或 1 年，将自动续订，直到您取消为止。应用中的其他功能均免费。
+
+使用条款 (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+隐私政策: https://bramble.sh/privacy

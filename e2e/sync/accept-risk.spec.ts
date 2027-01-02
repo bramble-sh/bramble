@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { lock, unlock } from "../extension/helpers";
+import { lock, savedToList, unlock } from "../extension/helpers";
 import { editEntry, expectCombined, openEntry } from "./entry-edits";
 import { expect, PW, pairWithPhone, reopenMobile, test } from "./fixtures";
 
@@ -23,6 +23,7 @@ async function addWeakLogin(page: Page): Promise<void> {
 		.first()
 		.fill("letr0237");
 	await page.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(page);
 	await expect(page.getByText(NAME)).toBeVisible();
 }
 

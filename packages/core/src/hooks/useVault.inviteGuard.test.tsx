@@ -208,6 +208,20 @@ describe("inviting needs a master password", () => {
 		expect(setMeta).not.toHaveBeenCalled();
 	});
 
+	it("is refused where several people have one, before touching any sync state", async () => {
+		h.slots = [PASSWORD_SLOT, { ...PASSWORD_SLOT, slotId: new Uint8Array(16).fill(1) }];
+		const { platform, startEnrollInvite, setMeta } = makePlatform(CURRENT_PUB);
+		const actions = await mount(platform);
+		setMeta.mockClear();
+		await act(async () => {
+			await expect(
+				actions().inviteDevice("wss://relay.example", undefined, "master password"),
+			).rejects.toMatchObject({ reason: "several-people" });
+		});
+		expect(startEnrollInvite).not.toHaveBeenCalled();
+		expect(setMeta).not.toHaveBeenCalled();
+	});
+
 	it("is refused when the password was not re-entered", async () => {
 		const { platform, startEnrollInvite } = makePlatform(CURRENT_PUB);
 		const actions = await mount(platform);

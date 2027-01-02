@@ -15,6 +15,7 @@ use tauri::{
     AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder,
 };
 
+use crate::capture_menu;
 use crate::i18n;
 use crate::spotlight;
 
@@ -169,6 +170,8 @@ pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", i18n::t("tray.quit"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quick, &separator, &quit])?;
+    // Between the separator and Quit.
+    capture_menu::install(app, &menu, 3);
 
     let mut builder = TrayIconBuilder::with_id("main")
         // The product name, so nothing to translate; the items are i18n::t.
@@ -179,7 +182,7 @@ pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
             "quick" => spotlight::toggle(app),
             // The only route that actually exits, now that closing the window does not.
             "quit" => app.exit(0),
-            _ => {}
+            id => capture_menu::on_event(app, id),
         });
 
     // A template image: macOS ignores the colour and renders the alpha, so the icon inverts

@@ -1,4 +1,5 @@
 name: APT release
+run-name: APT and RPM ${{ inputs.release }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 # Publishes a release's .debs to the APT repository (apt.bramble.sh), the desktop app's (bramble) or
 # the command-line app's (bramble-cli): refills an aptly repo from the live one, adds the release,
@@ -9,8 +10,10 @@ name: APT release
 # - Called by desktop-release.yml and cli-release.yml once a release is published, and
 #   dispatchable by hand for a re-run (an APT step that failed is not a failed release) or a dry
 #   run.
+# - Takes only the .debs the release's build made, by the checksums (`debs`) its publish job hands
+#   over, which that run's summary shows for a run by hand.
 # - The `apt-release` environment gates the job. Its signing key and R2 credentials are released
-#   only after a required reviewer approves, and they are separate from desktop-release's so a
+#   only once it's approved, and they are separate from desktop-release's so a
 #   desktop signing run never holds the key every apt install trusts.
 # - Actions are pinned by commit and first-party only, for the same reason.
 
@@ -21,6 +24,10 @@ on:
         description: "Release tag whose .debs and .rpms to publish, e.g. 0.12.0-desktop or 0.1.0-cli"
         required: true
         type: string
+      debs:
+        description: "SHA-256 of each .deb, separated by spaces, from the summary of the release's run"
+        required: true
+        type: string
       dry_run:
         description: "Refill, sign and check the index, but upload nothing"
         required: false
@@ -29,6 +36,9 @@ on:
   workflow_call:
     inputs:
       release:
+        required: true
+        type: string
+      debs:
         required: true
         type: string
       dry_run:
@@ -78,6 +88,7 @@ jobs:
       - name: Refill, sign and publish
         env:
           RELEASE: ${{ inputs.release }}
+          DEBS: ${{ inputs.debs }}
           DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
           APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
@@ -93,7 +104,7 @@ jobs:
           APP1_KNOWN_HOSTS: ${{ secrets.APP1_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          flags=(--release "$RELEASE")
+          flags=(--release "$RELEASE" --debs "$DEBS")
           if [ "$DRY_RUN" = "true" ]; then flags+=(--dry-run); fi
           node scripts/publish-apt.ts "${flags[@]}"
 

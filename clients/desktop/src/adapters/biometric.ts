@@ -1,6 +1,6 @@
 import type { BiometricUnlock, BiometryType } from "@core/index";
 import { invoke } from "@tauri-apps/api/core";
-import { markUnlocked } from "./vault-session";
+import { opened } from "./vault-session";
 
 // Touch ID or Apple Watch, and Windows Hello, from src-tauri/src/biometric.rs. The gate holds the key
 // natively: arming reads the VEK from the Rust crypto session and unlocking installs it there, so
@@ -60,7 +60,7 @@ export const desktopBiometric: BiometricUnlock = {
 	async unlock(vaultId, allowPasscode) {
 		await call("biometric_unlock", { vaultId, allowPasscode });
 		// The key is loaded now, which unlockWithVek would otherwise have reported (./crypto.ts).
-		markUnlocked();
+		opened(vaultId);
 	},
 	disable: (vaultId) => call("biometric_disable", { vaultId }),
 };

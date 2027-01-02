@@ -173,7 +173,7 @@ the same phrase (see below). Before the gate, a lone "Security code" box on a
 
 ## OTP fields
 
-`otpInputs` runs a four-rung ladder, strongest first:
+`otpInputs` runs a five-rung ladder, strongest first:
 
 1. `autocomplete~="one-time-code"` tokens. Several matches means a segmented
    widget tagging every box, so all of them are returned.
@@ -187,12 +187,17 @@ the same phrase (see below). Before the gate, a lone "Security code" box on a
    consecutive single-character inputs in one row. A row is the boxes' parent, or
    further out when each box has wrappers of its own (`boxRow`). Nothing else on
    the web is shaped like that, and it needs no readable text.
-4. **Structural:** a lone digits-only field of code length (`maxlength` 4-8 plus
+4. **Structural:** a row of exactly six matching digit boxes that say nothing about
+   themselves (`bareDigitRow`): `pattern="\d*"`, and no name, id, label, token or
+   `maxlength`. A UniFi OS console's own sign-in is built this way, while ui.com
+   tags the same widget `one-time-code`. The boxes never claim to take one
+   character, so the row has to be side by side and alone in its parent.
+5. **Structural:** a lone digits-only field of code length (`maxlength` 4-8 plus
    `inputmode`/`type`/`pattern` evidence). The weakest rung, so it fires only
    when exactly one field qualifies; more than one and we'd be guessing which box
    the code belongs in.
 
-Rungs 3 and 4 exist because rung 2 only covers languages someone thought to add.
+Rungs 3 to 5 exist because rung 2 only covers languages someone thought to add.
 Issue #47 was reported as broken TOTP autofill on Microsoft and otto.de; a corpus
 of 17 realistic 2FA shapes found only 4 detected, and the misses were every
 localized phrasing of "verification code" plus every untagged segmented widget.
@@ -236,6 +241,13 @@ Chromium-based browser hands the `autocomplete` token over as the field's
 autofill hint, verbatim (`one-time-code`), and leaves it out of `htmlInfo`, so
 rung 1 has to be read from the hints there (#47). Gecko (Firefox, IronFox)
 opens no autofill session at all for a code-only page.
+
+`inputmode` and `pattern` don't come over either, so the bare digit row (rung 4)
+is found there by layout: exactly six text inputs on one line, the same size, no
+wider than tall, with no name, id or placeholder. They may share a label, since
+Chromium gives each box the text around the row. A code with one field per
+character is filled one character each; the whole code in every box left its
+first digit in all of them.
 
 Rung 1 is the strongest and also the most brittle, because it rests on a single
 attribute: anything that removes `one-time-code` from a box removes that box from

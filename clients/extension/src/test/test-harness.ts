@@ -55,7 +55,14 @@ export interface ChromeMockOptions {
 	deferSessionStorageChanges?: boolean;
 	/** Session reads wait on this, so a test can send while hydration is still in flight. */
 	holdSessionReads?: Promise<unknown>;
+	/** The extension's documents, by URL, as runtime.getContexts reports them (HarnessState.documents). */
+	documents?: ExtensionDocument[];
+	/** Change the mock before the background loads, e.g. to take an API away. */
+	beforeStart?: (chrome: any) => void;
 }
+
+/** A document by its URL, or with the tab it is in. */
+type ExtensionDocument = string | { documentUrl: string; tabId: number };
 
 export interface BackgroundHarness {
 	chrome: any;
@@ -150,6 +157,8 @@ interface HarnessState {
 	 * (the router dispatcher + the SYNC_STATUS console mirror); the harness must model that. */
 	messageListeners: Array<(...args: any[]) => any>;
 	pendingSessionStorageChanges: Array<Record<string, unknown>>;
+	/** Documents of the extension on screen, by URL. */
+	documents: ExtensionDocument[];
 }
 
 // Node's URL gives chrome-extension:// an opaque "null" origin, so use an https
@@ -202,6 +211,7 @@ export function defaultOffscreen(msg: AnyMsg): OffscreenResponse {
 		// to the boolean.
 		case "CRYPTO_UNWRAP_PASSWORD_SLOT":
 		case "CRYPTO_UNWRAP_WEBAUTHN_SLOT":
+		case "CRYPTO_UNWRAP_TWO_FACTOR_SLOT":
 			return { ok: true, data: { ok: true, vekB64: "VEK_EXPORTED" } };
 		case "CRYPTO_UNLOCK_WITH_VEK":
 			return { ok: true, data: null };
@@ -240,7 +250,7 @@ export function defaultOffscreen(msg: AnyMsg): OffscreenResponse {
 		case "CRYPTO_DECRYPT_INDEX":
 			return { ok: true, data: [] };
 		case "CLIPBOARD_CLEAR":
-			return { ok: true, data: null };
+			return { ok: true, data: true };
 		default:
 			return { ok: false, error: `unhandled offscreen type ${msg.type}` };
 	}
@@ -273,6 +283,7 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 		tabListeners: { updated: [], removed: [] },
 		messageListeners: [],
 		pendingSessionStorageChanges: [],
+		documents: opts.documents ?? [],
 	};
 	let hasDoc = false;
 	const offscreen = opts.offscreen ?? defaultOffscreen;
@@ -328,6 +339,13 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 			id: "testext",
 			getURL: (p: string) => `${EXT_ORIGIN}/${p}`,
 			getManifest: () => ({ name: "Bramble" }),
+			getContexts: vi.fn(async () => [
+				{ contextType: "BACKGROUND" },
+				...state.documents.map((shown) => ({
+					contextType: "TAB",
+					...(typeof shown === "string" ? { documentUrl: shown } : shown),
+				})),
+			]),
 			onMessage: {
 				// Chrome supports multiple onMessage listeners; keep them all (the mock used to keep
 				// only the last, so a second listener like the SYNC_STATUS mirror clobbered the router).
@@ -462,6 +480,7 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 export async function loadBackground(opts: ChromeMockOptions = {}): Promise<BackgroundHarness> {
 	vi.resetModules();
 	const { chrome, state } = makeChrome(opts);
+	opts.beforeStart?.(chrome);
 	vi.stubGlobal("chrome", chrome);
 	await import("../background/background");
 

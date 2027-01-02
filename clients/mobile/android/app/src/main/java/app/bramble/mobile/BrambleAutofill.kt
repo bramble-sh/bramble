@@ -17,22 +17,22 @@ object BrambleAutofill {
     const val BIOMETRIC_PREF_CT = "vek_ct"
     const val BIOMETRIC_PREF_IV = "vek_iv"
 
-    // Keep-unlocked session: a device-unlock-gated, time-limited VEK cache so fills within
-    // the window skip re-auth. The Android peer of the iOS Keychain session item.
+    // Keep-unlocked sessions: a device-unlock-gated, time-limited VEK cache per vault so fills
+    // within the window skip re-auth. The Android peer of the iOS Keychain session items. Each vault's
+    // key is at `<alias>:<vaultId>`.
     const val SESSION_KEY_ALIAS = "bramble.autofill.session"
     const val SESSION_PREFS = "autofill_session"
-    const val SESSION_PREF_CT = "vek_ct"
-    const val SESSION_PREF_IV = "vek_iv"
-    const val SESSION_PREF_AT = "vek_at"
-    const val SESSION_PREF_VAULT = "vek_vault"
 
     // The vault unlocked last and when, in milliseconds: in the app (written by AutofillBridgePlugin in
-    // the app's process) and on the autofill screens (written in :autofill). The screens open the
+    // the app's process) and on the autofill screens (written in :autofill). The screens start on the
     // later of the two (VaultReader.autofillVaultId). Two files, so neither process overwrites the other's.
     const val APP_OPENED_PREFS = "autofill_app_vault"
     const val SCREEN_OPENED_PREFS = "autofill_screen_vault"
     const val OPENED_VAULT = "vaultId"
     const val OPENED_AT = "at"
+
+    // In APP_OPENED_PREFS too: the app's `severalVaults` flag, false until the app has said.
+    const val SEVERAL_VAULTS = "severalVaults"
 
     // Capacitor storage: the encrypted VLT1 blob (Filesystem Directory.Data = getFilesDir)
     // and the metadata prefs (Preferences default group), both written by the webview. Every
@@ -48,7 +48,9 @@ object BrambleAutofill {
     const val PREF_ACTIVE_VAULT = "meta:active-vault"
     const val PREF_VAULT_REGISTRY = "meta:vault.registry"
 
-    // Preference keys (usePrefs.tsx), stored under a "meta:" prefix as JSON by storage.ts.
+    // Preference keys (usePrefs.tsx), stored under a "meta:" prefix as JSON by storage.ts. A vault may
+    // have an auto-lock timeout of its own, at `<key>:<vaultId>`, and has its own keyboard suggestions
+    // and 2FA code copying there (vaultSwitch).
     const val PREF_AUTOLOCK_MINUTES = "meta:pref.autoLockMinutes"
     const val PREF_AUTOFILL_QUICKTYPE = "meta:pref.autofillQuickType"
     const val PREF_OFFER_TO_SAVE = "meta:pref.offerToSave"
@@ -66,4 +68,20 @@ object BrambleAutofill {
     @Suppress("DEPRECATION")
     fun appPrefs(context: Context, name: String): SharedPreferences =
         context.getSharedPreferences(name, Context.MODE_MULTI_PROCESS)
+
+    /** `vaultId`'s own switch for `key`, or the device's from before until the app has given that to each
+     * vault (own-switches.ts). */
+    fun vaultSwitch(context: Context, key: String, vaultId: String?): Boolean {
+        val prefs = appPrefs(context, CAPACITOR_PREFS)
+        return ownSwitch(vaultId?.let { prefs.getString("$key:$it", null) }, prefs.getString(key, null))
+    }
+
+    /** From the two as stored, which is as JSON. */
+    internal fun ownSwitch(own: String?, device: String?): Boolean =
+        own?.trim()?.toBooleanStrictOrNull() ?: (device?.trim() == "true")
+
+    /** Whether several vaults may be open here at once. Off, opening one closes the last, and a list's
+     * vault menu changes which. */
+    fun severalVaults(context: Context): Boolean =
+        appPrefs(context, APP_OPENED_PREFS).getBoolean(SEVERAL_VAULTS, false)
 }

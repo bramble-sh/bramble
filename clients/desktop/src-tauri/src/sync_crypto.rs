@@ -13,6 +13,7 @@
 //!
 //! See docs/desktop-port.md.
 
+use crate::held_key;
 use vault_crypto::{handshake, nostr, pake, roster_sig, short_code_kem, CryptoError};
 
 type CmdResult<T> = Result<T, String>;
@@ -83,12 +84,17 @@ pub fn sync_handshake_read(
 
 #[tauri::command]
 pub fn sync_handshake_encrypt(session_id: u32, plaintext: String) -> CmdResult<String> {
-    map(handshake::handshake_encrypt(session_id, plaintext))
+    let mut sealed = held_key::seal(plaintext)?;
+    map(handshake::handshake_encrypt(
+        session_id,
+        std::mem::take(&mut *sealed),
+    ))
 }
 
 #[tauri::command]
 pub fn sync_handshake_decrypt(session_id: u32, ciphertext_b64: String) -> CmdResult<String> {
     map(handshake::handshake_decrypt(session_id, ciphertext_b64))
+        .map(|plaintext| held_key::open(session_id, plaintext))
 }
 
 #[tauri::command]
@@ -98,6 +104,7 @@ pub fn sync_handshake_remote_static(session_id: u32) -> CmdResult<String> {
 
 #[tauri::command]
 pub fn sync_handshake_close(session_id: u32) {
+    held_key::session_closed(session_id);
     handshake::handshake_close(session_id)
 }
 

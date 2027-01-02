@@ -5,7 +5,7 @@ import { act, renderHook } from "@testing-library/react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { aliasConfiguredHintKeyFor } from "../../aliases/config";
-import { backupTargetsKeyFor } from "../../backup/config";
+import { backupTargetsKeyFor, sealedSecrets } from "../../backup/config";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
 import { groupFingerprint } from "../../sync/former-groups";
 import { withSyncGroupLock } from "../../sync/group-lock";
@@ -77,7 +77,13 @@ const h = vi.hoisted(() => ({
 	/** Holds an import open, to look at the screen during it. */
 	importHold: null as Promise<void> | null,
 	/** What each removal of an empty vault was told. */
-	emptyRemovals: [] as { id: string; entries?: number; files?: number; blob?: Uint8Array }[],
+	emptyRemovals: [] as {
+		id: string;
+		entries?: number;
+		files?: number;
+		blob?: Uint8Array;
+		settings?: unknown;
+	}[],
 }));
 
 /** The open vault, re-rendering subscribers when a join switches it, as the provider does. */
@@ -137,8 +143,14 @@ vi.mock("../../hooks/useVault", async (importOriginal) => ({
 				if (h.settingWriteFails) throw new Error("disk full");
 				h.settings[at as string] = { ...h.settings[at as string], [key]: value };
 			},
-			deleteEmptyVault: async (id: string, entries?: number, files?: number, blob?: Uint8Array) => {
-				h.emptyRemovals.push({ id, entries, files, blob });
+			deleteEmptyVault: async (
+				id: string,
+				entries?: number,
+				files?: number,
+				blob?: Uint8Array,
+				settings?: unknown,
+			) => {
+				h.emptyRemovals.push({ id, entries, files, blob, settings });
 				h.steps.push(`deleteEmpty:${id}@${at}`);
 				return at !== id;
 			},
@@ -187,7 +199,7 @@ const platform = {
 	// Each vault's key opens only what it sealed, as a real one does.
 	crypto: {
 		withVault: (id: string) => ({
-			lock: async () => {
+			closeVault: async () => {
 				h.locked.push(id);
 			},
 			decryptWithVek: async (iv: string, ciphertext: string) => {
@@ -278,6 +290,12 @@ async function linkedFrom(from: "setup" | "settings" | "add") {
 	});
 	return result;
 }
+
+const DAV = "https://dav.example/";
+const LOGIN = sealedSecrets(
+	{ username: "me", password: "s3" },
+	{ provider: "webdav", serverUrl: DAV },
+);
 
 describe("useDesktopLink", () => {
 	it("takes the desktop's vault on a first run, under its own name, over the link", async () => {
@@ -490,7 +508,7 @@ describe("combining into the desktop's vault", () => {
 				() => {
 					h.summary = { name: "Home", empty: true, entries: 0, backupTargets: true };
 					h.meta.set(backupTargetsKeyFor("v1"), [
-						{ id: "t", creds: { iv: "v1", ciphertext: "{}" } },
+						{ id: "t", provider: "webdav", serverUrl: DAV, creds: { iv: "v1", ciphertext: LOGIN } },
 					]);
 				},
 			],
@@ -726,7 +744,9 @@ describe("combining into the desktop's vault", () => {
 		it("touches nothing when linking opens the vault that was already open", async () => {
 			oneFullVault();
 			h.settings = { v1: { "pref.aliasProvider": { provider: "addy", options: {} } } };
-			h.meta.set(backupTargetsKeyFor("v1"), [{ id: "t", creds: { iv: "v1", ciphertext: "{}" } }]);
+			h.meta.set(backupTargetsKeyFor("v1"), [
+				{ id: "t", provider: "webdav", serverUrl: DAV, creds: { iv: "v1", ciphertext: LOGIN } },
+			]);
 			h.joinOpens = "v1";
 			try {
 				const result = await combineAs();
@@ -855,7 +875,7 @@ describe("combining into the desktop's vault", () => {
 				path: "/mine",
 				frequency: "daily",
 				keep: 7,
-				creds: { iv: "v1", ciphertext: '{"password":"s3"}' },
+				creds: { iv: "v1", ciphertext: LOGIN },
 				lastBackupAt: 5,
 				lastVaultHash: "abc",
 				...extra,
@@ -952,7 +972,7 @@ describe("combining into the desktop's vault", () => {
 					withTarget();
 					const result = await combineAs();
 					const [moved] = targetsOf("new") ?? [];
-					expect(moved?.creds).toEqual({ iv: "new", ciphertext: '{"password":"s3"}' });
+					expect(moved?.creds).toEqual({ iv: "new", ciphertext: LOGIN });
 					expect(moved?.path).toBe("/mine");
 					expect(moved?.lastBackupAt).toBeUndefined();
 					expect(result.current.combined).toBeNull();
@@ -1045,6 +1065,40 @@ describe("combining into the desktop's vault", () => {
 						expect(result.current.combined?.copyFailed).toBe(true);
 					},
 				);
+			});
+
+			describe("the mailbox account", () => {
+				const ACCOUNT = "pref.mailboxAccount";
+
+				it("is not brought over, so the old vault stays listed, and that is said", async () => {
+					oneFullVault();
+					h.settings = { v1: { [ACCOUNT]: "1234" } };
+					const result = await combineAs();
+					expect(h.steps).not.toContain("writeSetting@new");
+					expect(h.steps).not.toContain("hide:v1@new");
+					expect(result.current.combined).toMatchObject({
+						hidden: false,
+						copyFailed: false,
+						leftBehind: { mailbox: true },
+					});
+				});
+
+				it("is not mentioned when the desktop's vault pays from the same one", async () => {
+					oneFullVault();
+					h.settings = { v1: { [ACCOUNT]: "1234" }, new: { [ACCOUNT]: "1234" } };
+					const result = await combineAs();
+					expect(h.steps).toContain("hide:v1@new");
+					expect(result.current.combined).toBeNull();
+				});
+
+				it("counts a mailbox server of the user's own the same way", async () => {
+					oneFullVault();
+					const server = { kind: "custom", url: "https://mail.example", token: "t".repeat(16) };
+					h.settings = { v1: { "pref.mailbox": server } };
+					const result = await combineAs();
+					expect(result.current.combined?.hidden).toBe(false);
+					expect(result.current.combined?.leftBehind.mailbox).toBe(true);
+				});
 			});
 
 			it("leave the old vault as it was", async () => {
@@ -1277,6 +1331,7 @@ describe("an empty browser vault", () => {
 		h.files = [];
 		h.meta.clear();
 		h.summary = { name: "Home", empty: false, entries: 380 };
+		h.settings = {};
 		h.steps = [];
 		h.joinFails = false;
 	}
@@ -1290,6 +1345,43 @@ describe("an empty browser vault", () => {
 			await result.current.accept("pw");
 		});
 		expect(h.steps).toEqual(["join", "deleteEmpty:v1@new"]);
+	});
+
+	// Taking the desktop's vault would remove it, and what it holds with it.
+	it("with a backup target combines, which brings the target along", async () => {
+		emptyBrowserVault();
+		h.summary = { name: "Home", empty: true, entries: 0 };
+		h.meta.set(backupTargetsKeyFor("v1"), [
+			{ id: "t1", provider: "webdav", serverUrl: DAV, creds: { iv: "v1", ciphertext: LOGIN } },
+		]);
+		const result = await linkedFrom("settings");
+		expect(result.current.outcome).toBe("combine");
+		await act(async () => {
+			await result.current.accept("pw");
+		});
+		expect(h.meta.get(backupTargetsKeyFor("new"))).toHaveLength(1);
+		expect(h.steps).not.toContain("deleteEmpty:v1@new");
+	});
+
+	it("with a mailbox account is not removed, and its settings go with the check", async () => {
+		emptyBrowserVault();
+		h.settings = { v1: { "pref.mailboxAccount": "1234" } };
+		const asked = await linkedFrom("settings");
+		expect(asked.current.outcome).toBe("ask");
+
+		// Added elsewhere after the outcome was decided: the outcome says take.
+		emptyBrowserVault();
+		h.emptyRemovals = [];
+		const result = await linkedFrom("settings");
+		expect(result.current.outcome).toBe("take");
+		h.settings = { v1: { "pref.mailboxAccount": "1234" } };
+		await act(async () => {
+			await result.current.accept("pw");
+		});
+		expect(h.emptyRemovals).toMatchObject([
+			{ id: "v1", settings: { "pref.mailboxAccount": { value: "1234" } } },
+		]);
+		h.settings = {};
 	});
 
 	it("is kept when the join fails, and the failure is shown", async () => {

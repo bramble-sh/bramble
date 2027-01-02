@@ -139,6 +139,9 @@ struct PasswordRulesTests {
 		check(PasswordGenerator.password(rules: noSymbols, settings: plain, alphanumeric: true).map(noSymbols.accepts) == true,
 			"letters and numbers where symbols aren't allowed")
 		check(rules("required: digit; maxlength: 0").maxLength == nil, "a zero maxlength is unset")
+		let wild = try! JSONDecoder().decode(
+			GeneratorSettings.self, from: Data(#"{"length":1e300,"words":-1e300}"#.utf8))
+		check(wild.length == 128 && wild.words == 3, "a stored length no Int holds is brought into range")
 
 		let short = rules("minlength: 30")
 		check(PasswordGenerator.password(rules: short, settings: plain, alphanumeric: false)?.count == 30, "the site's minimum")

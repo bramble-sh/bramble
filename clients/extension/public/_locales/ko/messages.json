@@ -39,6 +39,10 @@
 		"message": "비밀번호",
 		"description": "Field label in the save-login card."
 	},
+	"fieldVault": {
+		"message": "보관함",
+		"description": "Label beside the name of the vault a new login goes in."
+	},
 	"fieldAccount": {
 		"message": "계정",
 		"description": "Field label showing the account name in the update / passkey card."
@@ -163,9 +167,9 @@
 		"message": "이 페이지에서는 Tab 키와 Enter 키를 사용하세요.",
 		"description": "Shown on the save or passkey card when a click was refused because the browser could not confirm the card is fully visible (something on the page covers or filters it). Tabbing to a button and pressing Enter still works."
 	},
-	"pickerUseKeyboard": {
-		"message": "이 페이지에서 채우려면 ↓ 키와 Enter 키를 사용하세요.",
-		"description": "Shown in the autofill dropdown when a click was refused because the browser could not confirm the list is fully visible (something on the page covers or filters it). The arrow-key and Enter path still works."
+	"pickerCovered": {
+		"message": "페이지가 이 메뉴를 가렸습니다. 다시 시도해 주세요.",
+		"description": "Shown in the autofill dropdown when a click or Enter was refused because the browser could not confirm the list was fully visible (something on the page covered it). Trying again a moment later works once nothing covers it."
 	},
 	"aliasUse": {
 		"message": "새 이메일 별칭 사용",
@@ -230,6 +234,10 @@
 	"hintOtp": {
 		"message": "Saved one-time codes",
 		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"otpNoCode": {
+		"message": "이중 인증 코드 없음",
+		"description": "Shown beside a login's username in the list under a one-time-code field, when that login has no 2FA code saved."
 	},
 	"hintGeneratedPassword": {
 		"message": "A strong password is ready",

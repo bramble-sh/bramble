@@ -12,11 +12,12 @@ import { UNLOCK_RP_ID } from "@core/vault/reserved-rp";
 import {
 	setWebauthnBackend,
 	setWebauthnRpId,
+	stopAskingForKeys,
 	type WebauthnBackend,
 } from "@core/vault/webauthn-ceremony";
 import { armFilePickGrace } from "../auto-lock";
 import { mobileCrypto } from "./crypto";
-import { onVaultStateChange } from "./vault-session";
+import { onVaultClosed, onVaultStateChange, vaultOnScreen } from "./vault-session";
 
 // The phones' webviews have no WebAuthn for security keys, so core's key ceremonies run through
 // the native SecurityKey plugin: AuthenticationServices on iOS (ios/App/App/SecurityKeyPlugin.swift),
@@ -57,7 +58,7 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** iOS's sheet, and Android's USB permission prompt, take the app out of the foreground, which
- * locked the vault under "Immediately" and ended the request with it (#387). Only while unlocked:
+ * locked the vault under "Immediately" and ended the request with it (#387). Only while one is open:
  * a grace armed for an unlock would outlast it. */
 async function overTheApp<T>(run: () => Promise<T>): Promise<T> {
 	if (!(await mobileCrypto.isLocked())) armFilePickGrace();
@@ -72,6 +73,11 @@ export const mobileWebauthnBackend: WebauthnBackend = nativeWebauthnBackend(
 	"Bramble adds security keys only, with their PIN.",
 );
 
+const cancelRequest = (): Promise<void> => {
+	stopAskingForKeys();
+	return Native.cancel();
+};
+
 const mobileSecurityKeyPin: SecurityKeyPinAdapter = {
 	onStatus(cb) {
 		const handle = Native.addListener("status", cb);
@@ -83,7 +89,7 @@ const mobileSecurityKeyPin: SecurityKeyPinAdapter = {
 		Native.present()
 			.then((r) => r.value)
 			.catch(() => false),
-	cancel: () => Native.cancel(),
+	cancel: cancelRequest,
 };
 
 /**
@@ -104,8 +110,12 @@ export async function installSecurityKeys(): Promise<SecurityKeyPinAdapter | und
 	}
 	setWebauthnRpId(UNLOCK_RP_ID, { implicitUsable: false });
 	setWebauthnBackend(mobileWebauthnBackend);
+	const cancel = () => void cancelRequest().catch(() => {});
 	onVaultStateChange((locked) => {
-		if (locked) void Native.cancel().catch(() => {});
+		if (locked) cancel();
+	});
+	onVaultClosed((vaultId) => {
+		if (vaultId === vaultOnScreen()) cancel();
 	});
 	return support === "inline" ? mobileSecurityKeyPin : undefined;
 }

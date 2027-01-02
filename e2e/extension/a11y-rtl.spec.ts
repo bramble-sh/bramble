@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { axeViolations, OPEN_NEW_MENU } from "./a11y";
 import { expect, test } from "./fixtures";
-import { createVault, entryRow, optionsUrl, popupUrl } from "./helpers";
+import { createVault, entryRow, optionsUrl, popupUrl, savedToList } from "./helpers";
 import { layoutProblems } from "./text-size-walk";
 
 // WCAG 2.2 A and AA (axe) and the layout checks over the main screens in the right-to-left
@@ -88,6 +88,7 @@ async function addLogins(page: Page) {
 			.first()
 			.fill(password);
 		await page.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(page);
 		await expect(page.getByText(name, { exact: true })).toBeVisible();
 	}
 }
@@ -104,7 +105,14 @@ for (const locale of ["ar", "fa"] as const) {
 		const setup = await context.newPage();
 		await setup.goto(optionsUrl(extensionId));
 		await setLanguage(setup, locale);
-		await audit(setup, locale, "vault setup");
+		await audit(setup, locale, "add a vault");
+		for (const id of ["Create a new vault", "Join a device", "Restore or import"]) {
+			const choice = tr(locale, id);
+			await setup.getByRole("button", { name: new RegExp(`^${choice}`) }).click();
+			await expect(setup.getByRole("heading", { name: choice })).toBeVisible();
+			await audit(setup, locale, id);
+			await setup.getByRole("button", { name: tr(locale, "Back"), exact: true }).click();
+		}
 		await setLanguage(setup, null);
 		await createVault(setup, extensionId);
 

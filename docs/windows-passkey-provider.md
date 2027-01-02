@@ -343,13 +343,14 @@ Mirroring macOS, each enforced in the app, not in the plugin:
 5. Each end of the pipe checks the other, as strongly as the build allows (above).
 6. A new passkey is sealed under the open vault's key before it leaves the pipe server, as the
    macOS handoff is.
-7. The `bramble.sh` rule below.
+7. The unlock key rule below.
 
 ### Bramble answering its own unlock
 
 The macOS analysis applies unchanged in substance
 ([Blocker](macos-credential-provider.md#blocker-bramble-answering-its-own-unlock)). The browser
-extension's Windows Hello unlock is a platform passkey for `bramble.sh`
+extension's Windows Hello unlock is a platform passkey for `unlock.bramble.sh`, or `bramble.sh` if
+it was added before 2026-12-29
 (`packages/core/src/vault/webauthn-ceremony.ts`). Observed: with Bramble enabled, Windows
 preselected it for every passkey created in testing. So setting up that unlock would save the key into Bramble,
 and importing it from elsewhere could bring it in too.

@@ -26,7 +26,15 @@ enum Theme {
 	static let onPrimary = Color(light: Palette.light.onPrimary, dark: Palette.dark.onPrimary)
 	static let destructive = Color(light: Palette.light.destructive, dark: Palette.dark.destructive)
 	/// The open vault's tint, or Bramble's own: words that act. The glyph is in the text's colour.
-	static var ink: Color { Color(light: Tint.ink(sheetTint, dark: false), dark: Tint.ink(sheetTint, dark: true)) }
+	static var ink: Color { ink(sheetTint) }
+	static func ink(_ color: String?) -> Color {
+		Color(light: Tint.ink(color, dark: false), dark: Tint.ink(color, dark: true))
+	}
+	/// Behind the rows of a vault, in its colour, and the quiet text on it.
+	static func wash(_ color: String?) -> Color {
+		Color(light: Tint.wash(color, dark: false), dark: Tint.wash(color, dark: true))
+	}
+	static let mutedOnWash = Color(light: Tint.quiet(dark: false), dark: Tint.quiet(dark: true))
 
 	/// An entry's soft tile and its letters, by its name, as in the app's list.
 	static func tile(_ name: String) -> (fill: Color, ink: Color) {
@@ -39,20 +47,6 @@ enum Theme {
 /// The colour of the vault the sheet is showing (its copy's `vaultColor`), set before a sheet is
 /// built, as the app tints itself in the shown vault's colour. Nil is Bramble's own.
 var sheetTint: String?
-
-/// Settings' Text size in the desktop app (docs/display-accessibility.md), which writes it to the
-/// shared container: macOS has no text size of its own to follow. Read when a sheet is built.
-var appTextScale: CGFloat = 1
-
-/// The Text size the app left in `container`, or 1 for System, an unreadable file, or none.
-func readAppTextScale(in container: URL?) -> CGFloat {
-	guard let url = container?.appendingPathComponent("display.json"),
-		let data = try? Data(contentsOf: url),
-		let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-		let scale = json["textScale"] as? Double, scale > 0
-	else { return 1 }
-	return CGFloat(min(scale, 3.5))
-}
 
 extension Font {
 	/// Inter at `size` points at the default text size, times the app's Text size.
@@ -106,17 +100,17 @@ private struct Header: View {
 			HStack(spacing: 10) {
 				Glyph(size: 22)
 				Text(title).font(.heading(16)).foregroundColor(Theme.foreground)
-				if let vault {
+				if vault != nil || !others.isEmpty {
 					Text(verbatim: "·").font(.app(15)).foregroundColor(Theme.muted.opacity(0.5))
 					if others.isEmpty {
-						Text(vault).font(.app(14)).foregroundColor(Theme.muted).lineLimit(1)
+						Text(vault ?? "").font(.app(14)).foregroundColor(Theme.muted).lineLimit(1)
 					} else {
 						Menu {
 							ForEach(others, id: \.id) { other in
 								Button(other.name) { onSwitch(other.id) }
 							}
 						} label: {
-							Text(vault).font(.app(14)).lineLimit(1)
+							Text(vault ?? String(localized: "Choose a vault")).font(.app(14)).lineLimit(1)
 						}
 						.menuStyle(.borderlessButton)
 						.fixedSize()
@@ -206,6 +200,9 @@ private struct Row: View {
 	var tile: (fill: Color, ink: Color) = (Theme.fill, Theme.foreground)
 	let title: String
 	let subtitle: String
+	/// On a vault's tint, where the quiet text is a step darker.
+	var tinted = false
+	var divided = true
 	@State private var hovering = false
 	var body: some View {
 		HStack(spacing: 11) {
@@ -219,7 +216,7 @@ private struct Row: View {
 				Text(title).font(.app(14, weight: .semibold)).foregroundColor(Theme.foreground)
 					.lineLimit(appTextScale > 1.05 ? nil : 1)
 				if !subtitle.isEmpty {
-					Text(subtitle).font(.app(12)).foregroundColor(Theme.muted)
+					Text(subtitle).font(.app(12)).foregroundColor(tinted ? Theme.mutedOnWash : Theme.muted)
 						.lineLimit(appTextScale > 1.05 ? nil : 1)
 				}
 			}
@@ -231,7 +228,7 @@ private struct Row: View {
 		.overlay(alignment: .bottom) {
 			Rectangle().fill(Theme.border).frame(height: 1)
 				.padding(.leading, badgeSize + 19).padding(.trailing, 8)
-				.opacity(hovering ? 0 : 1)
+				.opacity(hovering || !divided ? 0 : 1)
 		}
 		.contentShape(Rectangle())
 		.onHover { inside in
@@ -398,100 +395,52 @@ struct UnlockView: View {
 // MARK: Logins
 
 struct LoginListView: View {
+	/// The open vault, beside the brand; none with several, whose names are over their logins.
 	let vault: String?
-	let matches: [Cred]
-	let all: [Cred]
+	let list: LoginList
 	let requestedHost: String?
 	let onSelect: (Cred) -> Void
 	let onCancel: () -> Void
 	let others: [(id: String, name: String)]
 	let onSwitch: (String) -> Void
-	/// The site's passkeys, above its logins, when a page's passkey request opened the sheet.
-	let passkeys: [Passkey]
 	let onPasskey: (Passkey) -> Void
-	/// Offered under logins the app supplied: its passkeys need an unlock here to be seen at all.
-	let onUsePasskey: (() -> Void)?
+	let onUsePasskey: () -> Void
 	@State private var showAll = false
 	@State private var query = ""
-	// Search text per login, lowercased once rather than on every keystroke.
-	private let haystacks: [String]
 	// Fixed when the sheet opens: the host sizes it once, so typing must not change its height.
 	private let listHeight: CGFloat
 
 	init(
-		vault: String?, matches: [Cred], all: [Cred], requestedHost: String?,
+		vault: String?, list: LoginList, requestedHost: String?,
 		onSelect: @escaping (Cred) -> Void, onCancel: @escaping () -> Void,
 		others: [(id: String, name: String)] = [], onSwitch: @escaping (String) -> Void = { _ in },
-		passkeys: [Passkey] = [], onPasskey: @escaping (Passkey) -> Void = { _ in },
-		onUsePasskey: (() -> Void)? = nil
+		onPasskey: @escaping (Passkey) -> Void = { _ in }, onUsePasskey: @escaping () -> Void = {}
 	) {
 		self.vault = vault
-		self.passkeys = passkeys
-		self.onPasskey = onPasskey
-		self.onUsePasskey = onUsePasskey
-		self.others = others
-		self.onSwitch = onSwitch
-		self.matches = matches
-		self.all = all
+		self.list = list
 		self.requestedHost = requestedHost
 		self.onSelect = onSelect
 		self.onCancel = onCancel
-		haystacks = all.map { "\($0.name) \($0.username) \($0.services.joined(separator: " "))".lowercased() }
-		// A section label, the rows shown, and the "show all" line when there is one; never so
-		// short that the rest of the vault is a cramped scroll once "show all" opens it.
-		let site = !matches.isEmpty || !passkeys.isEmpty
-		let rows = site ? matches.count + passkeys.count + (onUsePasskey == nil ? 0 : 1) : all.count
-		let more: CGFloat = site && matches.count < all.count ? 26 : 0
-		listHeight = min(max(28 + CGFloat(rows) * 54 + more + 14, all.count > 3 ? 320 : 0), 460)
-	}
-
-	private enum Item: Identifiable {
-		case label(String)
-		case passkey(Passkey)
-		case login(Cred)
-		case usePasskey
-		case showAll(Int)
-
-		var id: String {
-			switch self {
-			case .label(let text): return "label:\(text)"
-			case .passkey(let pk): return "passkey:\(pk.credentialId)"
-			case .login(let cred): return "login:\(cred.recordId)"
-			case .usePasskey: return "usePasskey"
-			case .showAll: return "showAll"
+		self.others = others
+		self.onSwitch = onSwitch
+		self.onPasskey = onPasskey
+		self.onUsePasskey = onUsePasskey
+		// Never so short that the rest of the vault is a cramped scroll once "show all" opens it.
+		let rows = list.rows().reduce(CGFloat(14)) { height, row in
+			switch row {
+			case .label: return height + 28
+			case .vault: return height + 40
+			case .showAll: return height + 26
+			case .entry, .usePasskey, .unlock: return height + 54
 			}
 		}
-	}
-
-	// Every search token must appear somewhere in the entry, as in the app and on iOS.
-	private var items: [Item] {
-		let tokens = query.lowercased().split(whereSeparator: { $0.isWhitespace })
-		if !tokens.isEmpty {
-			let found = zip(all, haystacks).filter { _, hay in tokens.allSatisfy { hay.contains($0) } }.map(\.0)
-			if found.isEmpty { return [.label(String(localized: "No logins matching \(query)"))] }
-			return [.label(String(localized: "Results (\(found.count))"))] + found.map(Item.login)
-		}
-		if matches.isEmpty && passkeys.isEmpty {
-			let title =
-				requestedHost.map { String(localized: "No matches for \($0)") }
-				?? String(localized: "Items (\(all.count))")
-			return [.label(title)] + all.map(Item.login)
-		}
-		var rows =
-			[Item.label(requestedHost.map { String(localized: "For \($0)") } ?? String(localized: "Matches"))]
-			+ passkeys.map(Item.passkey) + matches.map(Item.login) + (onUsePasskey == nil ? [] : [.usePasskey])
-		let matched = Set(matches.map(\.recordId))
-		let others = all.filter { !matched.contains($0.recordId) }
-		if !others.isEmpty {
-			rows += showAll ? [.label(String(localized: "All items"))] + others.map(Item.login) : [.showAll(others.count)]
-		}
-		return rows
+		listHeight = min(max(rows, list.count > 3 ? 320 : 0), 460)
 	}
 
 	var body: some View {
 		VStack(spacing: 0) {
 			Header(title: "Bramble", vault: vault, others: others, onSwitch: onSwitch, onCancel: onCancel)
-			if all.isEmpty {
+			if list.count == 0 {
 				Text("No logins saved yet. Add one in Bramble.")
 					.font(.app(12)).foregroundColor(Theme.muted).multilineTextAlignment(.center)
 					.padding(28)
@@ -499,7 +448,7 @@ struct LoginListView: View {
 				SearchField(placeholder: String(localized: "Search logins"), query: $query)
 				ScrollView {
 					LazyVStack(alignment: .leading, spacing: 0) {
-						ForEach(items) { item in itemView(item) }
+						ForEach(list.rows(query: query, showAll: showAll)) { row in rowView(row) }
 					}
 					.padding(.horizontal, 18).padding(.bottom, 14)
 				}
@@ -512,29 +461,45 @@ struct LoginListView: View {
 		.background(Theme.background)
 	}
 
+	private func words(_ label: LoginRow.Label) -> String {
+		switch label {
+		case .page: return requestedHost.map { String(localized: "For \($0)") } ?? String(localized: "Matches")
+		case .noMatches:
+			return requestedHost.map { String(localized: "No matches for \($0)") }
+				?? String(localized: "Items (\(list.count))")
+		case .rest: return String(localized: "All items")
+		case .results(let count): return String(localized: "Results (\(count))")
+		case .noResults: return String(localized: "No logins matching \(query)")
+		}
+	}
+
 	@ViewBuilder
-	private func itemView(_ item: Item) -> some View {
-		switch item {
-		case .label(let text):
-			Text(text).font(.app(12)).foregroundColor(Theme.muted)
-				.padding(.top, 10).padding(.bottom, 2).padding(.leading, 8)
-		case .passkey(let pk):
-			Button { onPasskey(pk) } label: { PasskeyRow(passkey: pk) }.buttonStyle(.plain)
+	private func rowView(_ row: LoginRow) -> some View {
+		switch row {
+		case .label(let label):
+			Text(words(label)).font(.app(12)).foregroundColor(Theme.muted)
+				.padding(.top, 10).padding(.bottom, list.vaults.count > 1 ? 6 : 2).padding(.leading, 8)
 		case .usePasskey:
-			Button { onUsePasskey?() } label: {
+			Button(action: onUsePasskey) {
 				Row(
 					badge: AnyView(Image(systemName: "person.badge.key.fill").font(.app(13))),
 					title: String(localized: "Use a passkey"), subtitle: "")
 			}
 			.buttonStyle(.plain)
-		case .login(let cred):
-			Button { onSelect(cred) } label: {
-				Row(
-					badge: AnyView(Text(initials(cred.name)).font(.app(11, weight: .semibold))),
-					tile: Theme.tile(cred.name),
-					title: cred.name, subtitle: cred.username)
-			}
-			.buttonStyle(.plain)
+		case .vault(let at, _):
+			let vault = list.vaults[at]
+			Text(vault.name).font(.app(12, weight: .semibold)).foregroundColor(Theme.ink(vault.color))
+				.lineLimit(1)
+				.padding(.horizontal, 8).padding(.top, 5).padding(.bottom, 4)
+				.accessibilityAddTraits(.isHeader)
+				.modifier(VaultWash(color: vault.color, first: true))
+		case .entry(let item, nil, _):
+			entry(item)
+		case .entry(let item, .some(let at), let last):
+			entry(item, tinted: true, divided: !last)
+				.modifier(VaultWash(color: list.vaults[at].color, last: last))
+		case .unlock:
+			EmptyView()  // The iOS sheet's: here the closed vaults are in the header's menu.
 		case .showAll(let count):
 			Button { showAll = true } label: {
 				Text("Show all items (\(count) more)").font(.app(13, weight: .medium))
@@ -543,6 +508,43 @@ struct LoginListView: View {
 			.buttonStyle(.plain)
 			.hoverable()
 		}
+	}
+
+	@ViewBuilder
+	private func entry(_ item: LoginRow.Entry, tinted: Bool = false, divided: Bool = true) -> some View {
+		switch item {
+		case .passkey(let pk):
+			Button { onPasskey(pk) } label: { PasskeyRow(passkey: pk, tinted: tinted, divided: divided) }
+				.buttonStyle(.plain)
+		case .login(let cred):
+			Button { onSelect(cred) } label: {
+				Row(
+					badge: AnyView(Text(initials(cred.name)).font(.app(11, weight: .semibold))),
+					tile: Theme.tile(cred.name),
+					title: cred.name, subtitle: cred.username, tinted: tinted, divided: divided)
+			}
+			.buttonStyle(.plain)
+		}
+	}
+}
+
+/// A vault's name and rows on its tint, drawn a row at a time as one panel, so a long list stays lazy.
+private struct VaultWash: ViewModifier {
+	let color: String?
+	var first = false
+	var last = false
+
+	func body(content: Content) -> some View {
+		let (top, bottom): (CGFloat, CGFloat) = (first ? 14 : 0, last ? 14 : 0)
+		content
+			.padding(.horizontal, 4).padding(.top, first ? 4 : 0).padding(.bottom, last ? 4 : 0)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.background(
+				Theme.wash(color),
+				in: UnevenRoundedRectangle(
+					topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom,
+					topTrailingRadius: top, style: .continuous))
+			.padding(.bottom, last ? 6 : 0)
 	}
 }
 
@@ -573,10 +575,13 @@ private struct SearchField: View {
 /// A passkey as the picker and the login list show it: who it signs in, and where.
 private struct PasskeyRow: View {
 	let passkey: Passkey
+	var tinted = false
+	var divided = true
 	var body: some View {
 		Row(
 			badge: AnyView(Image(systemName: "person.badge.key.fill").font(.app(13))),
-			title: passkey.userName.isEmpty ? passkey.rpId : passkey.userName, subtitle: passkey.rpId)
+			title: passkey.userName.isEmpty ? passkey.rpId : passkey.userName, subtitle: passkey.rpId,
+			tinted: tinted, divided: divided)
 	}
 }
 

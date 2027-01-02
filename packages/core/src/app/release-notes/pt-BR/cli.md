@@ -1,10 +1,12 @@
 ---
-version: 0.3.0
+version: 0.4.0
 ---
 
-Agora um cofre pode ser bloqueado um tempo definido depois que você o desbloqueia, mesmo enquanto estiver em uso.
+O horário da última sincronização está correto quando você usa a caixa de correio.
 
-- bramble config max-unlock 480 o bloqueia 8 horas após o desbloqueio. Ele vem desativado por padrão.
-- bramble import lê a exportação do NordPass.
-- O que você salva aqui também é enviado com “Fazer backup após cada salvamento”, definido no aplicativo de desktop.
-- Atualizações de segurança nas bibliotecas nas quais ele se baseia.
+- O horário da última sincronização agora considera a caixa de correio, e não apenas as sincronizações diretas entre dispositivos.
+- Desativar e reativar a caixa de correio não perde mais as alterações feitas nesse meio tempo.
+- Corrigimos um caso em que a remoção de um dispositivo não chegava aos seus outros dispositivos.
+- Mover sua caixa de correio do seu próprio servidor para o do Bramble não trava mais.
+- Corrigimos um caso em que um dispositivo esperava até uma hora por alterações depois de você mover sua caixa de correio para outro servidor.
+- bramble config password-echo define o que você vê enquanto digita uma senha, ou não mostra nada.

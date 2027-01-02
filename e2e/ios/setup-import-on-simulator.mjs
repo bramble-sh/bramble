@@ -30,19 +30,12 @@ const text = () => call("text");
 const shows = (re) => async () => re.test(await text());
 
 try {
-	// First run offers it on the welcome screen; with a vault, it is a tab of adding one.
-	await until("a first screen", async () =>
-		(await call("has", "^Restore or import$")) ||
-		(await call("has", "^Lock vault$")) ||
-		(await call("has", "Choose a different vault|Create (new|another) vault")),
-	);
-	if (!(await call("has", "^Restore or import$"))) {
-		if (await call("has", "^Lock vault$")) await call("click", "^Lock vault$");
-		await until("the vault picker", async () => call("has", "Choose a different vault|Create (new|another) vault"));
-		if (await call("has", "Choose a different vault")) await call("click", "Choose a different vault");
-		await clickWhenThere("^Create (new|another) vault");
-	}
-	await clickWhenThere("^Restore or import$");
+	await until("a first screen", () => call("has", "^Lock vault$|Choose a different vault|^Add a vault$"));
+	if (await call("has", "^Lock vault$")) await call("click", "^Lock vault$");
+	await until("the vault picker", () => call("has", "Choose a different vault|^Add a vault$"));
+	if (await call("has", "Choose a different vault")) await call("click", "Choose a different vault");
+	await clickWhenThere("^Add a vault$");
+	await clickWhenThere("^Restore or import");
 
 	// The list of apps loads with the import screen, a moment after the tab.
 	const proton = `[...document.querySelectorAll("label")].find((l) => l.querySelector("p")?.textContent === "Proton Pass")`;

@@ -12,7 +12,17 @@ export function isBreachCheckDue(breach: { checkedAt: number } | undefined, now:
 	return now - breach.checkedAt > BREACH_RECHECK_MS;
 }
 
-/** True if `password`'s SHA-1 appears in the HIBP range API (k-anonymity). Throws on network failure. */
+/** The hash endings in a range answer that are in a breach; padding lines count zero. Throws for
+ * anything else a server, or a network's sign-in page, answers with. */
+function breachedEndings(body: string): Set<string> {
+	const lines = body.split("\n").map((l) => l.trim());
+	const list = lines.filter((l) => l !== "").map((l) => /^([0-9A-F]{35}):(\d+)$/i.exec(l));
+	if (list.length === 0 || list.includes(null)) throw new Error("not a range list");
+	return new Set(list.flatMap((m) => (m && Number(m[2]) > 0 ? [String(m[1]).toUpperCase()] : [])));
+}
+
+/** True if `password`'s SHA-1 appears in the HIBP range API (k-anonymity). Throws on network failure
+ * and on an answer that isn't one. */
 async function isPasswordLeaked(password: string) {
 	if (typeof password !== "string") throw new Error("Password must be a string");
 
@@ -33,8 +43,8 @@ async function isPasswordLeaked(password: string) {
 			signal: abort.signal,
 		});
 		if (!response.ok) throw new Error(`HIBP answered ${response.status}`);
-		const data = await response.text();
-		return data.includes(hashedPasswordString.substring(5).toUpperCase());
+		const endings = breachedEndings(await response.text());
+		return endings.has(hashedPasswordString.substring(5).toUpperCase());
 	} finally {
 		clearTimeout(timer);
 	}

@@ -24,7 +24,7 @@ export interface InviteLink {
 }
 
 export interface EnrollmentHostDeps {
-	crypto: { exportVek(): Promise<string> };
+	crypto: { exportVek(vaultId: string | undefined): Promise<string> };
 	/** The sync primitives; resolved when needed, as mobile loads them (native or WASM). */
 	syncCrypto(): (EnrollWasm & CourierWasm) | Promise<EnrollWasm & CourierWasm>;
 	/** This device's Noise static keypair for a vault (desktop and mobile keep one for all). */
@@ -33,6 +33,8 @@ export interface EnrollmentHostDeps {
 	/** Drop this device's sync keys, for a reset. */
 	clearSyncIdentity(): Promise<void>;
 	onVaultStateChange(cb: (locked: boolean) => void): () => void;
+	/** One vault closed while others stay open, for an app that keeps several open. */
+	onVaultClosed?(cb: (vaultId: string) => void): () => void;
 	bus: Pick<SyncBus, "report" | "emit">;
 	/** The roster host's side of it. */
 	roster: {
@@ -116,6 +118,8 @@ export function createEnrollmentHost(deps: EnrollmentHostDeps) {
 	/** Where this device's invite stands: waiting for a device (or for the user's answer), or
 	 * sending a vault the user let go. Null while no invite is open. */
 	let invite: "waiting" | "sending" | null = null;
+	/** The vault that invite is for. */
+	let inviteVaultId: string | undefined;
 
 	/**
 	 * The approval the host is parked on. Held here rather than in a component because the joiner
@@ -154,12 +158,11 @@ export function createEnrollmentHost(deps: EnrollmentHostDeps) {
 		// whichever vault they switched to before the joiner arrived.
 		const vaultId = await roster.syncTargetVaultId();
 		const { privateKey, publicKey } = await deps.deviceKeypair(vaultId);
-		// Captured now, while the user is demonstrably in the vault they are sharing. The VEK is
-		// process-global and an invite stays open as long as the code is on screen, so reading it
-		// at send time would ship whichever vault they had switched to by then, handing the joiner
-		// something it could never open.
-		const vekB64 = await deps.crypto.exportVek();
+		// Captured now, while the user is demonstrably in the vault they are sharing: an invite stays
+		// open as long as the code is on screen, and the vault may be closed by then.
+		const vekB64 = await deps.crypto.exportVek(vaultId);
 		const mine = ++enrollGen;
+		inviteVaultId = vaultId;
 
 		session?.stop();
 		// A new invite supersedes any prompt left over from the last one.
@@ -216,7 +219,7 @@ export function createEnrollmentHost(deps: EnrollmentHostDeps) {
 				shortCode: overLink ? undefined : opts.shortCode,
 				onShortCodeWrongTry: (triesLeft) => emit({ kind: "short-code-wrong-try", triesLeft }),
 				onShortCodeWithdrawn: () => emit({ kind: "short-code-withdrawn" }),
-				onShortCodeEnded: () => emit({ kind: "short-code-ended" }),
+				onShortCodeEnded: (claimed) => emit({ kind: "short-code-ended", claimed }),
 				// Write the roster here FIRST, before the vault goes and before the UI hears. The UI
 				// does the same write, so ordering the two makes its read see this one rather than
 				// racing it.
@@ -325,13 +328,24 @@ export function createEnrollmentHost(deps: EnrollmentHostDeps) {
 	 * finishes sending. Call once at boot; returns an unsubscribe.
 	 */
 	function endInviteOnLock(): () => void {
-		return deps.onVaultStateChange((locked) => {
-			if (!locked || invite !== "waiting") return;
+		const end = () => {
+			if (invite !== "waiting") return;
 			if (!pendingApproval) return closeInvite("invite closed: the vault locked");
 			invite = null;
 			settleApproval(false);
 			report("invite closed: the vault locked");
-		});
+		};
+		const offs = [
+			deps.onVaultStateChange((locked) => {
+				if (locked) end();
+			}),
+			deps.onVaultClosed?.((vaultId) => {
+				if (vaultId === inviteVaultId) end();
+			}),
+		];
+		return () => {
+			for (const off of offs) off?.();
+		};
 	}
 
 	/** Full teardown: enrollment and the ongoing roster session both. */

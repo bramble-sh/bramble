@@ -50,6 +50,8 @@ fn write_text_size(dir: &std::path::Path, scale: Option<f64>) -> Result<(), Stri
     let path = dir.join("display.json");
     match scale {
         Some(scale) => {
+            // The app's own range: `clampScale` in core's display.ts.
+            let scale = DisplaySettings::new(scale).text_scale.clamp(0.75, 3.5);
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             std::fs::write(&path, serde_json::json!({ "textScale": scale }).to_string())
                 .map_err(|e| e.to_string())
@@ -246,6 +248,27 @@ mod tests {
         assert!(!file.exists());
         // Already System: nothing to remove, and nothing wrong.
         write_text_size(dir.path(), None).unwrap();
+    }
+
+    #[test]
+    fn a_size_the_app_does_not_offer_is_left_as_the_nearest_one_that_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        for (asked, left) in [
+            (0.85, "0.85"),
+            (3.1, "3.1"),
+            (0.001, "0.75"),
+            (1e300, "3.5"),
+            (0.0, "1.0"),
+            (-2.0, "1.0"),
+            (f64::INFINITY, "1.0"),
+        ] {
+            write_text_size(dir.path(), Some(asked)).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("display.json")).unwrap(),
+                format!(r#"{{"textScale":{left}}}"#),
+                "{asked}"
+            );
+        }
     }
 
     #[cfg(target_os = "linux")]

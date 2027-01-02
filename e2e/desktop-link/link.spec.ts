@@ -545,6 +545,24 @@ test.describe("the alias provider and backup targets of a vault combined in", ()
 		});
 	};
 
+	/** From Settings' tabs. The old vault's key is gone: a snapshot stamped with this vault, sent with
+	 * the password the target was given, means it was sealed under the new one. */
+	const expectBacksUpTheOpenVault = async (
+		ext: Browser,
+		popup: Page,
+		dav: Awaited<ReturnType<typeof fakeWebDav>>,
+	) => {
+		await popup.getByRole("button", { name: "Backups", exact: true }).click();
+		await popup.getByRole("button", { name: "Back up now" }).click();
+		const stamp = `-v${(await openVaultId(ext))?.replace(/-/g, "").slice(0, 8)}.bramble`;
+		await expect
+			.poll(() => dav.snapshots().filter((name) => name.endsWith(stamp)).length, {
+				timeout: 30_000,
+			})
+			.toBeGreaterThan(0);
+		expect(dav.auths()).toEqual([basicAuth(USER, SECRET)]);
+	};
+
 	test("settings: both come across to a desktop vault with neither, and the backup runs on the new key", async ({
 		ext,
 	}) => {
@@ -571,17 +589,7 @@ test.describe("the alias provider and backup targets of a vault combined in", ()
 			await popup.getByRole("button", { name: "Aliases", exact: true }).click();
 			await expect(popup.getByLabel("Your domain")).toHaveValue("mine.example");
 
-			// The old vault's key is gone. A snapshot stamped with this vault, sent with the password
-			// the target was given, means it was sealed under the new one.
-			await popup.getByRole("button", { name: "Backups", exact: true }).click();
-			await popup.getByRole("button", { name: "Back up now" }).click();
-			const stamp = `-v${(await openVaultId(ext))?.replace(/-/g, "").slice(0, 8)}.bramble`;
-			await expect
-				.poll(() => dav.snapshots().filter((name) => name.endsWith(stamp)).length, {
-					timeout: 30_000,
-				})
-				.toBeGreaterThan(0);
-			expect(dav.auths()).toEqual([basicAuth(USER, SECRET)]);
+			await expectBacksUpTheOpenVault(ext, popup, dav);
 
 			// The provider is a synced setting, so it reached the desktop over the link.
 			await expect.poll(() => desktopAliasDomain(), { timeout: 30_000 }).toBe("mine.example");
@@ -590,6 +598,37 @@ test.describe("the alias provider and backup targets of a vault combined in", ()
 		}
 		await desktopOpenVault("Vault 1");
 	});
+
+	// It used to count as empty: the desktop's vault took its place, and the target went with it.
+	for (const { desktopHas, ask } of [
+		{ desktopHas: "nothing", ask: false },
+		{ desktopHas: "a login", ask: true },
+	]) {
+		test(`settings: a vault holding only a backup target combines into one holding ${desktopHas}, and the target comes along`, async ({
+			ext,
+		}) => {
+			const dav = await fakeWebDav();
+			try {
+				await desktopCreateAnotherVault(`Holds ${desktopHas}`);
+				await desktopUseLocalRelay();
+				if (ask) await desktopAddLogin("Desktop only");
+				await createVault(ext.page, ext.extensionId, BROWSER_PW);
+				const popup = await ext.popup();
+				await addWebDavTarget(popup, { url: dav.url, user: USER, password: SECRET });
+
+				await linkAndCombine(popup, { ask });
+
+				await expectOldVaultHidden(ext);
+				await expect(popup.getByRole("dialog")).toHaveCount(0);
+				// The link leaves Settings on its Desktop app page, which hides the tabs.
+				await popup.getByRole("button", { name: "Go back" }).click();
+				await expectBacksUpTheOpenVault(ext, popup, dav);
+			} finally {
+				await dav.close();
+			}
+			await desktopOpenVault("Vault 1");
+		});
+	}
 
 	test("settings: neither comes across to a desktop vault with its own, and the dialog says so", async ({
 		ext,

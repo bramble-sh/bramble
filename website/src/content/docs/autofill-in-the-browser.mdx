@@ -54,10 +54,12 @@ keywords:
   - 2FA shortcut
   - Ctrl+Shift+L
   - Cmd+Shift+L
+  - several logins for one site
+  - fill the next login
   - New login
   - Bramble icon
   - icon in the field
-updatedDate: 2026-12-19
+updatedDate: 2026-12-29
 ---
 
 The Bramble browser extension fills logins, 2FA codes and payment cards on web pages. Nothing goes into a page until you pick an entry.
@@ -74,7 +76,7 @@ The Bramble browser extension fills logins, 2FA codes and payment cards on web p
 
 ## Fill with a keyboard shortcut
 
-Click in a sign-in field and press **Ctrl+Shift+L** (**Cmd+Shift+L** on a Mac). Bramble fills the first login saved for this site, or the first whose username starts with what you've typed.
+Click in a sign-in field and press **Ctrl+Shift+L** (**Cmd+Shift+L** on a Mac). Bramble fills the first login saved for this site, or the first whose username starts with what you've typed.<Since commit="c557aac9" on="chromium firefox"> Press it again to fill the next login saved for this site. After the last one, it starts over. If the site asks for the password or a 2FA code on a later page, press it there too, and Bramble uses the login it just filled.</Since>
 
 - It works even with **Autofill on web pages** off.
 - In a 2FA code field, it fills the current code instead.
@@ -83,7 +85,7 @@ Click in a sign-in field and press **Ctrl+Shift+L** (**Cmd+Shift+L** on a Mac). 
 
 ## Fill a 2FA code
 
-Click the code field on a site's 2FA page. Bramble lists this site's logins that have an **Authenticator key (TOTP)**. Pick one to fill the current code.
+Click the code field on a site's 2FA page. <Until commit="fef43330" on="chromium firefox">Bramble lists this site's logins that have an **Authenticator key (TOTP)**. Pick one to fill the current code.</Until><Since commit="fef43330" on="chromium firefox">Bramble lists this site's logins, the ones with an **Authenticator key (TOTP)** first. Pick one to fill the current code. A login without a key says **No 2FA code**: pick it to open it in Bramble, where you can add one.</Since>
 
 This works on single code boxes and on forms with one box per digit. You can also press the [keyboard shortcut](#fill-with-a-keyboard-shortcut) in the code field.
 
@@ -93,11 +95,11 @@ Click a card field at checkout. Bramble lists all your cards, on any site.
 
 - Bramble offers cards when it sees two of card number, expiry and security code together, or a field the site marks as a card field.
 - Some checkouts put each box in its own frame. After you fill one box, the card you used is marked **Used here** at the top of the list in the next box.
-- Bramble never fills a card field the page hides.
+- Bramble doesn't fill a card field the page hides, but it can't always tell when a page has moved one out of sight.
 
 ## Custom fields
 
-When you fill a login or card, its **Custom fields** go into page fields with a matching name, such as "Postal code". Bramble never puts a custom field into a password or email field. A login's **Login ID** goes in the username box instead of its username, and recovery codes are never filled. See [Custom fields](/docs/custom-fields).
+When you fill a login or card, its **Custom fields** go into page fields with a matching name<Since commit="b82f4e2a" on="chromium firefox">, unless they're hidden or off the page</Since>, such as "Postal code". Bramble never puts a custom field into a password or email field. A login's **Login ID** goes in the username box instead of its username, and recovery codes are never filled. See [Custom fields](/docs/custom-fields).
 
 ## Create a password on a sign-up form
 

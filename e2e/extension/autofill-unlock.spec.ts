@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createVault, lock, openPopup, unlock } from "./helpers";
+import { createVault, lock, openPopup, savedToList, unlock } from "./helpers";
 
 // Regression for issue #20: with a locked vault, focusing a login field shows the on-page "Vault
 // locked" picker. Unlocking (via the toolbar/pop-out) moves focus off the page, and the picker used
@@ -37,6 +37,7 @@ test("the on-page picker refreshes after unlock, without refocusing (#20)", asyn
 	await popup.getByLabel("Username or email", { exact: true }).fill("alice@example.com");
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Example Login")).toBeVisible();
 	await lock(popup);
 

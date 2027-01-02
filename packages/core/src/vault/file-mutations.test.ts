@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ATTACHMENT_BYTES } from "../backup/archive";
 import { liveFiles } from "../sync/vault-merge";
-import { emptyEntries as empty, loginEntry as login } from "../test/vault-fixtures";
-import { harness as entryHarness } from "./entry-mutations.harness";
+import { emptyEntries as empty, fileRecord, loginEntry as login } from "../test/vault-fixtures";
+import {
+	changeKey,
+	harness as entryHarness,
+	fileOpens,
+	twoWindows,
+	type VaultDisk,
+} from "./entry-mutations.harness";
 import {
 	AttachmentEntryGoneError,
 	createFileMutations,
@@ -532,6 +538,119 @@ describe("importing entries with their files", () => {
 			h.entries.importMany(empty(), [login("x")], [{ sealed, entryId: "not-in-the-vault" }]),
 		).rejects.toBeInstanceOf(AttachmentEntryGoneError);
 		expect(h.writes()).toBe(0);
+	});
+});
+
+// Rotate secret and Pair again wrap each attachment's key again under the vault's new key. One
+// sealed, or read, before that is still under the old one when its save gets its turn.
+describe("attachments and a change of the vault's key", () => {
+	/** A window's attachments, each record naming the vault key its own key is wrapped under. */
+	function filesOf(w: ReturnType<typeof twoWindows>["first"], disk: VaultDisk) {
+		const sealer = fakeSealer();
+		const opened = (f: { wrappedFek: string }) => {
+			if (!fileOpens(disk)(f)) throw new Error("wrong key");
+		};
+		const during: { save: (() => Promise<void>) | null } = { save: null };
+		const beforeSave = async () => {
+			const run = during.save;
+			during.save = null;
+			await run?.();
+		};
+		const files = createFileMutations({
+			sealer: {
+				seal: async (...args) => {
+					const { file, scrub } = await sealer.seal(...args);
+					const sealed = { ...file, wrappedFek: `${disk.key}:${file.wrappedFek}` };
+					await beforeSave();
+					return { file: sealed, scrub };
+				},
+				resealMeta: async (record, meta) => {
+					opened(record);
+					const resealed = await sealer.resealMeta(record, meta);
+					await beforeSave();
+					return resealed;
+				},
+				describe: async (record) => {
+					opened(record);
+					return record.id === "f1" ? { name: "old.pdf", mime: "x/y" } : sealer.describe(record);
+				},
+			},
+			persist: w.mutations.persist,
+			clock: async () => w.clock,
+		});
+		return { files, during, sealer };
+	}
+
+	/** Two windows on a vault with an attachment, and what the second read before the change. */
+	async function vault() {
+		const { first, second, disk } = twoWindows();
+		const { entries } = await first.mutations.add(await first.load(), login("Mail"));
+		const entryId = entries[0]?.id as string;
+		await first.mutations.writeEntriesBlob({
+			...(await first.mutations.readEntriesPayload()),
+			files: [fileRecord({ id: "f1", entryId, wrappedFek: "ct:f1" })],
+		});
+		return {
+			second,
+			disk,
+			entryId,
+			held: await second.load(),
+			...filesOf(second, disk),
+			stored: async () => (await second.mutations.readEntriesPayload()).files ?? [],
+		};
+	}
+	const pdf = { source: bytes("scan"), name: "scan.pdf", mime: "x/y" };
+
+	it("doesn't save a file sealed before it, which the new key would never open", async () => {
+		const v = await vault();
+		v.during.save = () => changeKey(v.disk);
+		await expect(v.files.attach(v.held, { ...pdf, entryId: v.entryId })).rejects.toThrow("busy");
+		expect((await v.stored()).map((f) => f.id)).toEqual(["f1"]);
+
+		// Attached again, it is sealed under the key there is now.
+		await v.files.attach(v.held, { ...pdf, entryId: v.entryId });
+		expect(await v.stored()).toHaveLength(2);
+		expect((await v.stored()).every(fileOpens(v.disk))).toBe(true);
+	});
+
+	it("saves one sealed after it, from a copy read before", async () => {
+		const v = await vault();
+		await changeKey(v.disk);
+		const { entries } = await v.files.attach(v.held, { ...pdf, entryId: v.entryId });
+		expect(await v.stored()).toHaveLength(2);
+		expect((await v.stored()).every(fileOpens(v.disk))).toBe(true);
+		expect(entries.manifest?.files).toEqual(await v.stored());
+	});
+
+	it("keeps a renamed file opening", async () => {
+		const v = await vault();
+		v.during.save = () => changeKey(v.disk);
+		await v.files.rename(v.held, "f1", "new.pdf");
+		const [file] = await v.stored();
+		expect(file?.metaBlob).toBe("mb2-new.pdf");
+		expect(fileOpens(v.disk)(file!)).toBe(true);
+	});
+
+	it("keeps the others opening when one is removed", async () => {
+		const v = await vault();
+		const { entries: held } = await v.files.attach(v.held, { ...pdf, entryId: v.entryId });
+		await changeKey(v.disk);
+		await v.files.detach(held, "f1");
+		expect(await v.stored()).toHaveLength(1);
+		expect((await v.stored()).every(fileOpens(v.disk))).toBe(true);
+	});
+
+	it("refuses an import whose files were sealed before it, whole", async () => {
+		const v = await vault();
+		const { file } = await sealAttachment(v.sealer, pdf);
+		const sealed = { ...file, wrappedFek: `ct:${file.wrappedFek}` };
+		await changeKey(v.disk);
+		await expect(
+			v.second.mutations.importMany(v.held, [login("new")], [{ sealed, item: 0 }]),
+		).rejects.toThrow("busy");
+		const now = await v.second.load();
+		expect(now.entries.map((e) => e.name)).toEqual(["Mail"]);
+		expect(now.manifest?.files?.map((f) => f.id)).toEqual(["f1"]);
 	});
 });
 

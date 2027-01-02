@@ -5,6 +5,8 @@ import type { Page } from "@playwright/test";
 import { lock, popupUrl, unlock } from "../extension/helpers";
 import { editEntry, openEntry } from "./entry-edits";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -69,8 +71,8 @@ async function pairWithAFile(ext: ExtPeer, ext2: ExtPeer): Promise<[Page, Page]>
 
 	await ext2.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(ext2.page, code);
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 
 	const b = await popup(ext2);
 	await expect(b.getByText(NAME)).toBeVisible({ timeout: 90_000 });

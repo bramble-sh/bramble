@@ -121,6 +121,7 @@ vi.mock("./lifecycle", () => ({
 	// synchronously so existing DOM assertions stay focused on picker policy.
 	safeRequest: (m: { type?: string }) => {
 		safeRequest(m);
+		if (m.type === "PAGE_SETTINGS") return Promise.resolve(pageSettings);
 		if (m.type === "GENERATE_PASSWORD") return Promise.resolve(generateResponse);
 		if (m.type === "ALIAS_CREATE") return Promise.resolve(aliasResponse);
 		if (m.type === "AUTOFILL_REVALIDATE_SUBMIT") {
@@ -151,7 +152,11 @@ vi.mock("./corner-prompt", () => ({
 	queryCornerPrompt: vi.fn(),
 }));
 let frameIsLegible = true;
-vi.mock("./legibility", () => ({ hostIsTrustworthy: () => frameIsLegible, EARLY_CLICK_MS: 500 }));
+vi.mock("./legibility", () => ({
+	hostIsTrustworthy: () => frameIsLegible,
+	isLegible: () => true,
+	EARLY_CLICK_MS: 500,
+}));
 const noteGeneratedPassword = vi.fn();
 vi.mock("./capture", () => ({
 	maybeCommitCapture: vi.fn(),
@@ -163,10 +168,15 @@ const fillTextField = vi.fn(() => true);
 // alias path's decision to refresh a capture the suggestion already stashed.
 let lastFilledPassword: string | null = null;
 const fillPasswordFields = vi.fn(() => true);
-const fillForm = vi.fn((): { filled: boolean; passwordField: HTMLInputElement | null } => ({
-	filled: true,
-	passwordField: null,
-}));
+const fillForm = vi.fn(
+	(
+		_username?: string,
+		_password?: string,
+	): { filled: boolean; passwordField: HTMLInputElement | null } => ({
+		filled: true,
+		passwordField: null,
+	}),
+);
 const submitFromField = vi.fn();
 vi.mock("./fill", () => ({
 	fillCard: vi.fn(),
@@ -197,13 +207,9 @@ vi.mock("./identity-fill", () => ({
 	endIdentityFillPass: () => endIdentityFillPass(),
 }));
 
-/** Local storage as the content script sees it: an identity has reached this device. */
+/** What the background answers PAGE_SETTINGS with: an identity has reached this device. */
 const SEEN = "pref.identityAutofillSeen";
-type StorageListener = (changes: Record<string, { newValue?: unknown }>, area: string) => void;
-const storageListeners: StorageListener[] = [];
-function storageChanged(key: string, newValue: unknown): void {
-	for (const listener of storageListeners) listener({ [key]: { newValue } }, "local");
-}
+const pageSettings = { ok: true, data: { [SEEN]: true } };
 
 type MessageListener = (
 	message: unknown,
@@ -224,10 +230,6 @@ let onMessage: MessageListener | null = null;
 		sendMessage: vi.fn(),
 		getURL: (p: string) => p,
 	},
-	storage: {
-		local: { get: async (key: string) => (key === SEEN ? { [SEEN]: true } : {}) },
-		onChanged: { addListener: (fn: StorageListener) => storageListeners.push(fn) },
-	},
 	i18n: { getMessage: (key: string) => key },
 };
 
@@ -244,6 +246,7 @@ document.addEventListener = ((
 			type === "input" ||
 			type === "keydown" ||
 			type === "focusin" ||
+			type === "pointerover" ||
 			type === "click") &&
 		typeof listener === "function"
 	) {
@@ -261,7 +264,7 @@ const askedLiveAtLoad = safeRequest.mock.calls.some(
 );
 
 function dispatchTrustedInteraction(
-	type: "pointerdown" | "mousedown" | "input" | "keydown" | "focusin" | "click",
+	type: "pointerdown" | "mousedown" | "input" | "keydown" | "focusin" | "pointerover" | "click",
 	target: HTMLElement,
 	init?: {
 		inputType?: string;
@@ -504,6 +507,35 @@ describe("content: refresh the picker on unlock (issue #20)", () => {
 		});
 		expect(showMatches).toHaveBeenCalled();
 		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(user);
+	});
+
+	it("draws no row of a vault that closed while the user was in no field", () => {
+		const user = document.getElementById("user") as HTMLInputElement;
+		const sam = { id: "f1", name: "Example", secondary: "sam@example.com" };
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({
+			type: "AUTOFILL_MATCHES",
+			payload: result({
+				logins: [
+					{ id: "v1/p1", name: "Example", secondary: "ama@example.com", vault: 0 },
+					{ ...sam, id: "v2/f1", vault: 1 },
+				],
+				vaults: [{ name: "Personal" }, { name: "Family" }],
+			}),
+		});
+		user.blur();
+		pickerState.host = null;
+		pickerState.anchor = null;
+		pendingQueryResponses.length = 0;
+
+		// One vault's timer runs out; the other is still open.
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		showMatches.mockClear();
+		user.focus();
+		expect(showMatches).not.toHaveBeenCalled();
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [sam] }) });
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([sam]);
 	});
 
 	it("does not resurrect matches on lock when the field is unfocused (hides stale UI)", () => {
@@ -2280,6 +2312,22 @@ describe("content: the site's last-used login leads the list", () => {
 		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([WORK, PERSONAL]);
 		expect(showMatches.mock.calls.at(-1)?.[2]).not.toHaveProperty("carriedId");
 	});
+
+	it("leads its own vault's rows, and no other's, with several open", () => {
+		const vaults = [{ name: "Home" }, { name: "Work", color: "sky" }];
+		const home = { ...WORK, id: "a/home", vault: 0 };
+		const first = { ...WORK, id: "b/first", vault: 1 };
+		const last = { ...PERSONAL, id: "b/last", vault: 1 };
+		document.getElementById("user")?.focus();
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ logins: [home, first, last], vaults, carriedLoginId: "b/last" }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([home, last, first]);
+		expect(showMatches.mock.calls.at(-1)?.[2]).toEqual(
+			expect.objectContaining({ carriedId: "b/last", vaults }),
+		);
+	});
 });
 
 describe("content: the fill shortcut picks the login for the typed username", () => {
@@ -2400,6 +2448,28 @@ describe("content: the rendered match list is capped", () => {
 		expect(call?.[0]).toHaveLength(50);
 		expect(call?.[2]).toEqual(expect.objectContaining({ more: true }));
 	});
+
+	it("shares them between the open vaults, and one with few leaves its room to the other", () => {
+		document.getElementById("user")?.focus();
+		const rows = (vault: number, count: number) =>
+			Array.from({ length: count }, (_, i) => ({
+				id: `${vault}/login-${i}`,
+				name: `Account ${i}`,
+				secondary: `user${i}@example.com`,
+				vault,
+			}));
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({
+				logins: [...rows(0, 60), ...rows(1, 2)],
+				vaults: [{ name: "Home" }, { name: "Work" }],
+			}),
+		});
+
+		const call = showMatches.mock.calls.at(-1);
+		expect(call?.[0]).toEqual([...rows(0, 48), ...rows(1, 2)]);
+		expect(call?.[2]).toEqual(expect.objectContaining({ more: true }));
+	});
 });
 
 describe("content: a code widget whose boxes have wrappers of their own", () => {
@@ -2416,7 +2486,7 @@ describe("content: a code widget whose boxes have wrappers of their own", () => 
 		invalidatePageFields();
 	});
 
-	it("offers the code on any box", () => {
+	it("offers the code on any box, and keeps out of the way of one typed by hand", () => {
 		for (const id of ["d0", "d3"]) {
 			showMatches.mockClear();
 			(document.getElementById(id) as HTMLInputElement).focus();
@@ -2424,6 +2494,14 @@ describe("content: a code widget whose boxes have wrappers of their own", () => 
 			pendingQueryResponses.pop()?.({ ok: true, data: result({ otps: [CODE] }) });
 			expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([CODE]);
 		}
+		const second = { ...CODE, id: "2" };
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ otps: [CODE, second] }) });
+		const box = document.getElementById("d3") as HTMLInputElement;
+		expect(pickerState.anchor).toBe(box);
+		box.value = "4";
+		dispatchTrustedInteraction("input", box);
+		expect(pickerState.host).toBeNull();
 	});
 });
 
@@ -2515,6 +2593,223 @@ describe("content: the fill shortcut", () => {
 		expect(
 			safeRequest.mock.calls.some(([m]) => (m as { type?: string }).type === "AUTOFILL_SELECT"),
 		).toBe(false);
+	});
+});
+
+describe("content: the fill shortcut, pressed again (#426)", () => {
+	const ALICE = { id: "a", name: "Alice", secondary: "alice@example.com" };
+	const BOB = { id: "b", name: "Bob", secondary: "bob@example.com" };
+	const CAROL = { id: "c", name: "Carol", secondary: "carol@example.com" };
+	const LOGINS = [ALICE, BOB, CAROL];
+	const USER = `<input id="user" type="email" name="email" autocomplete="username" />`;
+	const PASS = `<input id="pass" type="password" name="password" autocomplete="current-password" />`;
+
+	const box = (id: string) => document.getElementById(id) as HTMLInputElement | null;
+	const SOON = { interval: 1 };
+	const passwordOf = (id: string) => `pw-${id}`;
+
+	function show(html: string): void {
+		document.body.innerHTML = `<form>${html}</form>`;
+		invalidatePageFields();
+	}
+
+	const answerSelect = (login: { id: string; secondary: string }, otpOnly = false) =>
+		replySelect({
+			ok: true,
+			data: {
+				payload: { kind: "login", username: login.secondary, password: passwordOf(login.id) },
+				isAuto: false,
+				otpOnly,
+				sessionGeneration: 0,
+			},
+		});
+
+	/** The fills the page has asked for since the last press. */
+	const asked = () =>
+		safeRequest.mock.calls
+			.map(([m]) => m as { type?: string; payload: { entryId: string; otpOnly?: boolean } })
+			.filter((m) => m.type === "AUTOFILL_SELECT");
+
+	/** Presses the shortcut and answers as the background does. Returns the login it filled. */
+	async function press(
+		logins: Array<{ id: string; name: string; secondary: string; autofillEnabled?: boolean }>,
+		over: { otps?: (typeof ALICE)[]; carriedLoginId?: string; shortcutLoginId?: string } = {},
+	): Promise<string | undefined> {
+		pendingQueryResponses.length = 0;
+		safeRequest.mockClear();
+		send({ type: "AUTOFILL_SHORTCUT" });
+		await vi.waitFor(() => expect(pendingQueryResponses).toHaveLength(1), SOON);
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins, ...over }) });
+		await vi.waitFor(() => expect(pendingSelectResponses).toHaveLength(1), SOON);
+		const select = asked().at(-1);
+		const login = [...logins, ...(over.otps ?? [])].find((l) => l.id === select?.payload.entryId);
+		if (login) answerSelect(login, select?.payload.otpOnly);
+		return login?.id;
+	}
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		lastFilledPassword = null;
+		vi.spyOn(document, "hasFocus").mockReturnValue(true);
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+			DOMRect.fromRect({ width: 200, height: 24 }),
+		);
+		fillForm.mockImplementation((username = "", password = "") => {
+			const [user, pass] = [box("user"), box("pass")];
+			if (user) user.value = username;
+			if (pass) {
+				pass.value = password;
+				lastFilledPassword = password;
+			}
+			return { filled: true, passwordField: pass };
+		});
+		show(USER + PASS);
+	});
+
+	afterEach(() => {
+		fillForm.mockReset();
+		fillForm.mockReturnValue({ filled: true, passwordField: null });
+		lastFilledPassword = null;
+		vi.restoreAllMocks();
+	});
+
+	it("fills each login in turn and comes round to the first", async () => {
+		const filled: Array<string | undefined> = [];
+		// The background names the login last used here, as it does after every fill.
+		for (let i = 0; i < 5; i++) {
+			filled.push(await press(LOGINS, filled.length ? { carriedLoginId: filled.at(-1) } : {}));
+		}
+		expect(filled).toEqual(["a", "b", "c", "a", "b"]);
+	});
+
+	it("takes a quick second press as the next login, though the first fill is still out", async () => {
+		pendingQueryResponses.length = 0;
+		safeRequest.mockClear();
+		send({ type: "AUTOFILL_SHORTCUT" });
+		send({ type: "AUTOFILL_SHORTCUT" });
+		await vi.waitFor(() => expect(pendingQueryResponses).toHaveLength(2), SOON);
+		for (const answer of pendingQueryResponses.splice(0)) {
+			answer({ ok: true, data: result({ logins: LOGINS }) });
+		}
+		await vi.waitFor(() => expect(pendingSelectResponses).toHaveLength(2), SOON);
+		expect(asked().map((m) => m.payload.entryId)).toEqual(["a", "b"]);
+		// Only the later one is still wanted.
+		answerSelect(BOB);
+		answerSelect(ALICE);
+		expect(box("user")?.value).toBe(BOB.secondary);
+		expect(await press(LOGINS)).toBe("c");
+	});
+
+	it("goes on from the login the typed username chose", async () => {
+		box("user")!.value = "bo";
+		expect(await press(LOGINS)).toBe("b");
+		expect(await press(LOGINS)).toBe("c");
+		expect(await press(LOGINS)).toBe("a");
+	});
+
+	it("goes by what is typed again once either field was changed", async () => {
+		expect(await press(LOGINS)).toBe("a");
+		box("user")!.value = "car";
+		expect(await press(LOGINS)).toBe("c");
+		box("pass")!.value = "typed over";
+		expect(await press(LOGINS)).toBe("c");
+	});
+
+	it("starts over on a form the page emptied", async () => {
+		await press(LOGINS);
+		expect(await press(LOGINS)).toBe("b");
+		show(USER + PASS);
+		expect(await press(LOGINS)).toBe("a");
+	});
+
+	it("fills a site's only login again", async () => {
+		expect(await press([ALICE])).toBe("a");
+		expect(await press([ALICE])).toBe("a");
+	});
+
+	it("passes over a login whose own autofill is off", async () => {
+		const logins = [ALICE, { ...BOB, autofillEnabled: false }, CAROL];
+		expect(await press(logins)).toBe("a");
+		expect(await press(logins)).toBe("c");
+		expect(await press(logins)).toBe("a");
+	});
+
+	it("reaches both logins that share a username", async () => {
+		const logins = [ALICE, { ...BOB, secondary: ALICE.secondary }, CAROL];
+		expect(await press(logins)).toBe("a");
+		expect(await press(logins)).toBe("b");
+		expect(await press(logins)).toBe("c");
+	});
+
+	it("starts over when the login it filled is gone", async () => {
+		expect(await press(LOGINS)).toBe("a");
+		expect(await press([BOB, CAROL])).toBe("b");
+	});
+
+	it("starts over after a pick from the list", async () => {
+		const twin = { ...BOB, secondary: ALICE.secondary };
+		const logins = [ALICE, twin, CAROL];
+		expect(await press(logins)).toBe("a");
+		pickerState.anchor = box("user");
+		pickCb?.("b", false);
+		answerSelect(twin);
+		expect(box("pass")?.value).toBe(passwordOf("b"));
+		expect(await press(logins)).toBe("a");
+	});
+
+	it("starts over after a fill from the desktop app", async () => {
+		expect(await press(LOGINS)).toBe("a");
+		send({ type: "DESKTOP_FILL", payload: { username: ALICE.secondary, password: "desktop" } });
+		expect(await press(LOGINS)).toBe("a");
+	});
+
+	it("takes turns on a page that asks only for the username", async () => {
+		show(USER);
+		expect(await press(LOGINS)).toBe("a");
+		expect(await press(LOGINS)).toBe("b");
+		expect(await press(LOGINS)).toBe("c");
+	});
+
+	it("takes turns on a page that asks only for the password", async () => {
+		show(PASS);
+		expect(await press(LOGINS)).toBe("a");
+		expect(await press(LOGINS)).toBe("b");
+	});
+
+	it("keeps to the login of the username step on a password step", async () => {
+		show(PASS);
+		expect(await press(LOGINS, { shortcutLoginId: "b" })).toBe("b");
+		expect(await press(LOGINS, { shortcutLoginId: "b" })).toBe("c");
+	});
+
+	it("keeps to the account a password step names in a username it hides", async () => {
+		show(USER + PASS);
+		expect(await press(LOGINS)).toBe("a");
+		expect(await press(LOGINS)).toBe("b");
+		box("user")!.style.display = "none";
+		expect(await press(LOGINS, { shortcutLoginId: "b" })).toBe("b");
+	});
+
+	it("takes no account from an empty box a password step hides", async () => {
+		show(`<input id="trap" type="text" name="website" style="display: none" />${PASS}`);
+		expect(await press(LOGINS, { shortcutLoginId: "b" })).toBe("b");
+	});
+
+	it("goes by the username field, not the last fill, on a new form that has one", async () => {
+		expect(await press(LOGINS, { shortcutLoginId: "b" })).toBe("a");
+	});
+
+	it("fills the code of the login it signed in with, and that one again", async () => {
+		show(`<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" />`);
+		box("code")?.focus();
+		expect(await press([], { otps: LOGINS })).toBe("a");
+		expect(await press([], { otps: LOGINS, shortcutLoginId: "b" })).toBe("b");
+		expect(await press([], { otps: LOGINS, shortcutLoginId: "b" })).toBe("b");
+		// The login it signed in with has no code here: the first that has one, as before.
+		expect(await press([], { otps: [CAROL], shortcutLoginId: "b" })).toBe("c");
+		const without = LOGINS.map((login) => ({ ...login, noCode: true }));
+		expect(await press([], { otps: [...without, CAROL], shortcutLoginId: "b" })).toBe("c");
 	});
 });
 
@@ -2929,11 +3224,125 @@ describe("content: icon mode marks every field with something to offer", () => {
 		expect(third.hasAttribute("aria-haspopup")).toBe(false);
 	});
 
+	it("keeps the marks while it asks again after a vault closed, and opens on the answer", () => {
+		answer({ logins });
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		const user = field("user");
+		user.focus();
+		showMatches.mockClear();
+		dispatchTrustedInteraction("keydown", user, { key: "ArrowDown", altKey: true });
+		expect(user.getAttribute("aria-haspopup")).toBe("listbox");
+		expect(showMatches).not.toHaveBeenCalled();
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ trigger: "icon", logins: [logins[1]] }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([logins[1]]);
+	});
+
 	it("takes every mark down when the mode changes", () => {
 		answer({ logins });
 		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "shortcut" } });
 		expect(field("user").hasAttribute("aria-haspopup")).toBe(false);
 		expect(field("pass").hasAttribute("aria-haspopup")).toBe(false);
+	});
+});
+
+// A page sees the marks and when the menu opens, so neither may depend on which logins have a code.
+describe("content: a code box on a site whose login has no code", () => {
+	const GITHUB = { id: "1", name: "GitHub", secondary: "alice@example.com" };
+	const code = () => document.getElementById("code") as HTMLInputElement;
+	const sent = (type: string) =>
+		[...safeSendMessage.mock.calls, ...safeRequest.mock.calls]
+			.map(([m]) => m as { type?: string; payload?: { reason?: string; entryId?: string } })
+			.filter((m) => m.type === type);
+	function answer(otps: { id: string; name: string; secondary: string; noCode?: true }[]): void {
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ trigger: "icon", otps }) });
+	}
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		showMatches.mockClear();
+		safeSendMessage.mockClear();
+		safeRequest.mockClear();
+		document.body.innerHTML = `<form>
+			<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" />
+		</form>`;
+		invalidatePageFields();
+	});
+
+	afterEach(() => {
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	it("marks it all the same, says so in the menu, and opens the login on a pick", () => {
+		answer([{ ...GITHUB, noCode: true }]);
+		expect(code().getAttribute("aria-haspopup")).toBe("listbox");
+		code().focus();
+		dispatchTrustedInteraction("keydown", code(), { key: "ArrowDown", altKey: true });
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([
+			{ ...GITHUB, noCode: true, secondary: "otpNoCode · alice@example.com" },
+		]);
+
+		pickCb?.("1", true);
+		expect(sent("AUTOFILL_SELECT")).toEqual([]);
+		expect(sent("POPOUT_OPEN").map((m) => m.payload)).toEqual([{ reason: "entry", entryId: "1" }]);
+	});
+
+	it("still fills the code of a login that has one", () => {
+		answer([GITHUB, { ...GITHUB, id: "2", noCode: true }]);
+		code().focus();
+		dispatchTrustedInteraction("keydown", code(), { key: "ArrowDown", altKey: true });
+		pickCb?.("1", true);
+		expect(sent("AUTOFILL_SELECT").map((m) => m.payload?.entryId)).toEqual(["1"]);
+		expect(sent("POPOUT_OPEN")).toEqual([]);
+	});
+});
+
+// The hint is shown once per install, so what a page's script can do alone must not use it up.
+describe("content: the one-time hint", () => {
+	const logins = [{ id: "1", name: "GitHub", secondary: "alice@example.com" }];
+	const user = () => document.getElementById("user") as HTMLInputElement;
+	const seen = () =>
+		safeSendMessage.mock.calls.filter(
+			([m]) => (m as { type?: string }).type === "AUTOFILL_HINT_SEEN",
+		).length;
+	let hint: ReturnType<typeof vi.spyOn>;
+
+	beforeEach(() => {
+		safeSendMessage.mockClear();
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `<form>
+			<input id="user" name="username" autocomplete="username" />
+			<input id="pass" type="password" name="password" autocomplete="current-password" />
+		</form>`;
+		invalidatePageFields();
+		// jsdom lays nothing out, so the real mark is never drawn.
+		hint = vi.spyOn(affordance, "hint").mockReturnValue(true);
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ trigger: "icon", logins, hint: true }),
+		});
+	});
+
+	afterEach(() => {
+		hint.mockRestore();
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	it("ignores a pointer event the page made up, is drawn once, and is not seen for that", () => {
+		user().dispatchEvent(new MouseEvent("pointerover", { bubbles: true, composed: true }));
+		expect(hint).not.toHaveBeenCalled();
+
+		dispatchTrustedInteraction("pointerover", user());
+		dispatchTrustedInteraction("pointerover", user());
+		expect(hint).toHaveBeenCalledTimes(1);
+		expect(seen()).toBe(0);
 	});
 });
 
@@ -3222,13 +3631,14 @@ describe("content: identities", () => {
 		vi.spyOn(document, "hasFocus").mockReturnValue(true);
 	});
 
-	/** The page comes back from the back-forward cache, asks, and gets one identity. */
+	/** The page comes back from the back-forward cache, asks, and gets one identity: its menu opens
+	 *  on the name box. */
 	function answered(): void {
 		const show = new Event("pageshow");
 		Object.defineProperty(show, "persisted", { value: true });
 		window.dispatchEvent(show);
 		send({ type: "AUTOFILL_MATCHES", payload: result({ identities: [JANE] }) });
-		pickerState.anchor = $("n");
+		dispatchTrustedInteraction("focusin", $("n"));
 	}
 
 	it("asks for identities on a page with a contact form", () => {
@@ -3243,7 +3653,7 @@ describe("content: identities", () => {
 			'<form><label for="n">Name</label><input id="n"><label for="a">Address</label><input id="a">' +
 			'<label for="c">City</label><input id="c"><label for="z">Postal code</label><input id="z"></form>';
 		invalidatePageFields();
-		storageChanged(SEEN, undefined);
+		send({ type: "PAGE_SETTINGS", payload: {} });
 		try {
 			safeRequest.mockClear();
 			const show = new Event("pageshow");
@@ -3253,7 +3663,7 @@ describe("content: identities", () => {
 				expect.objectContaining({ type: "AUTOFILL_QUERY" }),
 			);
 		} finally {
-			storageChanged(SEEN, true);
+			send({ type: "PAGE_SETTINGS", payload: { [SEEN]: true } });
 		}
 		expect(safeRequest).toHaveBeenCalledWith(
 			expect.objectContaining({ type: "AUTOFILL_QUERY", hasIdentity: true }),
@@ -3304,7 +3714,7 @@ describe("content: identities", () => {
 		answered();
 		dispatchTrustedInteraction("input", $("e"));
 		// Typing in an identity box opens its menu there; the person goes back to the name to pick.
-		pickerState.anchor = $("n");
+		dispatchTrustedInteraction("focusin", $("n"));
 		pickCb?.("id1", false);
 		replySelect(reply({ kind: "identity", values: VALUES }));
 		expect(fillIdentity).toHaveBeenCalledTimes(1);
@@ -3469,6 +3879,65 @@ describe("content: the identity menu, its marks and the chip", () => {
 			$("n"),
 			expect.objectContaining({ fills: "Fills name, email, phone and address" }),
 		);
+	});
+
+	/** Open the menu on the name box of a form that asks for a name, an email and a phone number. */
+	function openContact(): void {
+		document.body.innerHTML =
+			"<form>" +
+			field("n", "Name", 'autocomplete="name"') +
+			field("e", "Email", 'type="email"') +
+			field("p", "Phone", 'autocomplete="tel"') +
+			"</form>";
+		invalidatePageFields();
+		$("n").focus();
+		answer({ identities: [JANE], trigger: "focus" });
+		dispatchTrustedInteraction("focusin", $("n"));
+	}
+	const lastLine = () =>
+		(showMatches.mock.calls.at(-1)?.[2] as { fills?: string } | undefined)?.fills;
+	const sent = () =>
+		safeRequest.mock.calls
+			.map(([m]) => m as { type: string; payload?: { slots?: string[] } })
+			.filter((m) => m.type === "AUTOFILL_SELECT")
+			.map((m) => m.payload?.slots);
+
+	it("sends only the kinds of detail the menu named, whatever the form asks for by the pick", () => {
+		openContact();
+		expect(lastLine()).toBe("Fills name, email and phone");
+		$("p").setAttribute("autocomplete", "bday");
+		pickCb?.("id1", false);
+		expect(sent()).toEqual([["name.full", "email"]]);
+	});
+
+	it("names no more in an open menu than it did when it opened, and all of it the next time", () => {
+		openContact();
+		document
+			.querySelector("form")
+			?.insertAdjacentHTML(
+				"beforeend",
+				field("a", "Address", 'autocomplete="street-address"') +
+					field("c", "City", 'autocomplete="address-level2"'),
+			);
+		invalidatePageFields();
+		answer({ identities: [JANE, ALEX], trigger: "focus" });
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([JANE, ALEX]);
+		expect(lastLine()).toBe("Fills name, email and phone");
+		pickCb?.("id1", false);
+		expect(sent()).toEqual([["name.full", "email", "phone"]]);
+		// The pick closed that menu. The next one reads the form afresh.
+		dispatchTrustedInteraction("focusin", $("n"));
+		expect(lastLine()).toBe("Fills name, email, phone and address");
+	});
+
+	it("sends nothing when the form asks for none of what the menu named", () => {
+		openContact();
+		$("n").setAttribute("autocomplete", "street-address");
+		$("e").type = "text";
+		$("e").setAttribute("autocomplete", "address-level2");
+		$("p").setAttribute("autocomplete", "postal-code");
+		pickCb?.("id1", false);
+		expect(sent()).toEqual([]);
 	});
 
 	it("doesn't open again on a section a pick filled", async () => {
@@ -3715,5 +4184,45 @@ describe("content: the identity menu, its marks and the chip", () => {
 				__shadowRootForTest($("f"))?.querySelector(".pick-detail")?.getAttribute("data-tp-text"),
 			).toBe("Province not filled"),
 		);
+	});
+});
+
+describe("content: re-queries on SPA route changes", () => {
+	const LOGIN_A = { id: "a", name: "Route A", secondary: "alice" };
+	const LOGIN_B = { id: "b", name: "Route B", secondary: "bob" };
+	const originalHref = window.location.href;
+
+	afterEach(() => {
+		window.history.replaceState({}, "", originalHref);
+	});
+
+	it("re-queries instead of showing stale logins after location.href changes", () => {
+		showMatches.mockClear();
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `<form><input id="u" name="username" /><input id="p" type="password" /></form>`;
+		invalidatePageFields();
+		const user = document.getElementById("u") as HTMLInputElement;
+		window.history.replaceState({}, "", "/login-a");
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ logins: [LOGIN_A], trigger: "icon" }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([LOGIN_A]);
+
+		showMatches.mockClear();
+		pendingQueryResponses.length = 0;
+		removePicker();
+		window.history.pushState({}, "", "/login-b");
+		dispatchTrustedInteraction("keydown", user, { key: "ArrowDown", altKey: true });
+		expect(pendingQueryResponses).toHaveLength(1);
+		expect(showMatches).not.toHaveBeenCalled();
+
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ logins: [LOGIN_B], trigger: "icon" }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([LOGIN_B]);
 	});
 });

@@ -14,17 +14,19 @@ import { dropdownMore } from "./html/dropdown-more";
 import { dropdownNewLogin } from "./html/dropdown-new-login";
 import { dropdownStyles } from "./html/dropdown-styles";
 import { dropdownSuggest } from "./html/dropdown-suggest";
+import { rowsByVault } from "./html/dropdown-vault";
 import { t, uiDir } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
 import type { MenuScheme } from "./menu-scheme";
+import { keepOnTop, type OnTop } from "./on-top";
 import { centeredLeft, flipsAbove, HIT_TEST_MS, maxMenuHeight, pickerWidth } from "./placement";
 import { styleShadow } from "./shadow-style";
 import { applyTextScale, currentTextScale, textScaleIn, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
-import type { MatchSummary } from "./types";
-import { type VisibilityVouch, vouchVisibility } from "./visibility-vouch";
+import { lower, NO_BACKDROP, placeHost } from "./top-layer";
+import type { MatchSummary, VaultLabel } from "./types";
 
 // The autofill picker: an extension-origin iframe (primary) with a closed-shadow COEP fallback,
 // behind one facade for positioning, keyboard navigation and the clickjacking guard.
@@ -55,6 +57,8 @@ type SuggestOpt = { password: string };
 
 /** Row options threaded to whichever renderer is active. */
 type RowOpts = {
+	// The vaults the rows are grouped under, when more than one is open.
+	vaults?: VaultLabel[];
 	otpOnly?: boolean;
 	suggest?: SuggestOpt;
 	alias?: AliasRowState;
@@ -101,7 +105,9 @@ function renderKey(matches: MatchSummary[], opts?: RowOpts): string {
 	const n = opts?.newLogin ? "n:1\0" : "";
 	const f = opts?.fills ? `f:${opts.fills}\0` : "";
 	const i = opts?.identity ? "i:1\0" : "";
+	const v = opts?.vaults ? `v:${JSON.stringify(opts.vaults)}\0` : "";
 	return (
+		v +
 		a +
 		c +
 		m +
@@ -356,6 +362,7 @@ function startPositionTracking(): void {
 		const rect = anchorField.getBoundingClientRect();
 		// The field's mark takes the same rect, so the menu and the mark move together.
 		affordance.reposition(anchorField, rect);
+		if (!exiting && !scrollHidden && onTop?.keep()) postToUi({ type: "UI_RAISED" });
 		if (Number.isNaN(lastHitTest) || ts - lastHitTest >= HIT_TEST_MS) {
 			lastHitTest = ts;
 			anchorUnreachable = !anchorIsReachable(anchorField, rect);
@@ -409,12 +416,19 @@ function stopPositionTracking(): void {
 	scrollHidden = false;
 }
 
+/** Keeps the visible menu, whichever renderer drew it, over the page. */
+let onTop: OnTop | null = null;
+
+function leaveTop(): void {
+	onTop?.stop();
+	onTop = null;
+}
+
 // --- Shadow dropdown (COEP fallback renderer) ---
 
 const DROPDOWN_ID = "bramble-autofill-dropdown";
 
 let dropdownEl: HTMLElement | null = null;
-let dropdownVouch: VisibilityVouch | null = null;
 // The shadow renderer's root and keyboard highlight. The iframe keeps its own state in the UI
 // document; the COEP fallback has to provide the same arrow/Enter/Escape path here.
 let dropdownShadow: ShadowRoot | null = null;
@@ -434,9 +448,8 @@ function removeDropdown(): void {
 	if (dropdownEl) {
 		dropdownEl.remove();
 		dropdownEl = null;
+		leaveTop();
 	}
-	dropdownVouch?.stop();
-	dropdownVouch = null;
 	dropdownShadow = null;
 	shadowHighlight = -1;
 	shadowOtpOnly = false;
@@ -488,8 +501,9 @@ function mountDropdown(
 	shadowOtpOnly = opts?.otpOnly === true;
 
 	dropdownEl = root;
-	document.body.appendChild(dropdownEl);
-	dropdownVouch = vouchVisibility(root);
+	placeHost(dropdownEl, field, "absolute");
+	onTop = keepOnTop(root);
+	onTop.drawn();
 	positionDropdown(field);
 	startPositionTracking();
 	return shadow;
@@ -518,15 +532,15 @@ function buildDropdown(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	// The alias row leads a list of its own; under entries (a sign-up's identities) it follows.
 	if (opts?.alias && matches.length === 0) parts.push(dropdownAlias(opts.alias));
 	if (opts?.suggest) parts.push(dropdownSuggest(opts.suggest.password));
-	for (const m of matches) {
-		parts.push(
+	parts.push(
+		...rowsByVault(matches, opts?.vaults, (m) =>
 			dropdownItem({
 				...m,
 				carried: m.id === opts?.carriedId,
 				compact: opts?.compact === true,
 			}),
-		);
-	}
+		),
+	);
 	if (opts?.alias && matches.length > 0) parts.push(dropdownAlias(opts.alias));
 	if (opts?.more) parts.push(dropdownMore());
 	if (opts?.newLogin) parts.push(dropdownNewLogin());
@@ -555,31 +569,33 @@ function buildDropdown(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 		if (target?.closest("[data-tp-open-entry]")) {
 			e.preventDefault();
 			const row = target.closest<HTMLElement>("[data-entry-id]");
-			if (row?.dataset.entryId && pickAllowed(dropdownEl, true)) {
-				openEntryCb?.(row.dataset.entryId);
-			}
+			const entryId = row?.dataset.entryId;
+			if (entryId) ifAllowed(dropdownEl, true, () => openEntryCb?.(entryId));
 			return;
 		}
 		const item = target?.closest<HTMLElement>("[data-entry-id]");
 		if (item?.dataset.entryId) {
 			e.preventDefault();
-			if (pickAllowed(dropdownEl, true)) pickCb?.(item.dataset.entryId, opts?.otpOnly === true);
+			const { entryId } = item.dataset;
+			ifAllowed(dropdownEl, true, () => pickCb?.(entryId, opts?.otpOnly === true));
 			return;
 		}
 		if (target?.closest("[data-tp-suggest]")) {
 			e.preventDefault();
-			if (pickAllowed(dropdownEl, true)) onSuggestedCb?.();
+			ifAllowed(dropdownEl, true, () => onSuggestedCb?.());
 			return;
 		}
 		if (target?.closest("[data-tp-alias]")) {
 			e.preventDefault();
-			if (pickAllowed(dropdownEl, true)) aliasCb?.();
+			ifAllowed(dropdownEl, true, () => aliasCb?.());
 			return;
 		}
 		if (target?.closest("[data-tp-new-login]")) {
 			e.preventDefault();
-			removeDropdown();
-			newLoginCb?.();
+			ifAllowed(dropdownEl, true, () => {
+				removeDropdown();
+				newLoginCb?.();
+			});
 			return;
 		}
 	});
@@ -607,10 +623,12 @@ function buildLockedDropdown(field: HTMLInputElement, scheme?: MenuScheme): void
 		const item = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-tp-popout]");
 		if (!item) return;
 		e.preventDefault();
-		// Capture the anchor before removeDropdown() clears it, so the caller can re-surface here.
-		const field = anchorField;
-		removeDropdown();
-		unlockCb?.(field);
+		ifAllowed(dropdownEl, true, () => {
+			// Capture the anchor before removeDropdown() clears it, so the caller can re-surface here.
+			const field = anchorField;
+			removeDropdown();
+			unlockCb?.(field);
+		});
 	});
 }
 
@@ -636,6 +654,7 @@ type IframeRender =
 	| {
 			kind: "matches";
 			matches: MatchSummary[];
+			vaults?: VaultLabel[];
 			otpOnly: boolean;
 			suggest?: SuggestOpt;
 			alias?: AliasRowState;
@@ -692,24 +711,25 @@ let iframeRenderedIds = new Set<string>();
  * page the first open used to sit in the `probe` state for seconds; the menu only appeared on the
  * second click, after the UI had connected. The host stays hidden until a render shows it.
  */
-function preloadUi(): void {
+function preloadUi(field: HTMLInputElement): void {
 	if (uiMode === "shadow" || !AUTOFILL_UI_URL) return;
 	if (iframeHostEl && iframeHostEl.style.display !== "none") return;
-	ensureIframeHost();
+	ensureIframeHost(field, false);
 	if (!iframeHostEl) return;
-	iframeHostEl.style.display = "none";
 	armReadinessTimeout();
 }
 
 /** Hide the iframe host (kept alive for reuse). */
 function hideIframe(): void {
 	affordance.setExpanded(null);
+	if (!dropdownEl) leaveTop();
 	// The UI dedupes height reports; clear its last value so the next open reports its height
 	// again. Without this, a dismissed menu reopened at the same height never reports it, and the
 	// host can come back at zero height with the rows rendered but invisible.
 	postToUi({ type: "UI_HIDDEN" });
 	if (iframeHostEl) {
 		iframeHostEl.style.display = "none";
+		lower(iframeHostEl, "absolute");
 		// Drop a mid-scroll hide with it: the next show starts a fresh tracking loop,
 		// whose baseline is "not hidden", so nothing would ever clear it again.
 		iframeHostEl.style.visibility = "";
@@ -729,6 +749,7 @@ function destroyIframeHost(): void {
 	if (iframeHostEl) {
 		iframeHostEl.remove();
 		iframeHostEl = null;
+		if (!dropdownEl) leaveTop();
 	}
 	iframeShadow = null;
 	iframeEl = null;
@@ -742,14 +763,32 @@ function destroyIframeHost(): void {
 	setAnchorField(null);
 }
 
-/** Create the iframe host (closed-shadow wrapper around the extension-origin iframe), or un-hide it if it exists. */
-function ensureIframeHost(): void {
+/** Create the iframe host (closed-shadow wrapper around the extension-origin iframe) where `field`
+ *  can show it, or move it there. `show` un-hides it, in the top layer. */
+function ensureIframeHost(field: HTMLInputElement, show = true): void {
 	if (!AUTOFILL_UI_URL) return;
 	watchTextScale();
+	const over = show ? "absolute" : null;
 	if (iframeHostEl) {
+		const hidden = iframeHostEl.style.display === "none";
+		// The move reloaded the frame: it connects again and takes a fresh render.
+		const moved = placeHost(iframeHostEl, field, over);
+		if (moved) {
+			iframeReady = false;
+			closeUiPort();
+			iframeMatchesKey = "";
+			iframeHasHighlight = false;
+			iframeHighlightId = null;
+			markPickerMoved();
+		}
 		if (iframeShadow) textScaleIn(iframeShadow);
-		if (iframeHostEl.style.display === "none") markPickerMoved();
+		if (!show) return;
+		if (hidden) markPickerMoved();
 		iframeHostEl.style.display = "block";
+		if (hidden || moved) {
+			leaveTop();
+			onTop = keepOnTop(iframeHostEl);
+		}
 		return;
 	}
 	const host = document.createElement("div");
@@ -769,7 +808,10 @@ function ensureIframeHost(): void {
 	frame.style.cssText =
 		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark; border-radius: 20px; box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.06);";
 	shadow.appendChild(frame);
-	document.body.appendChild(host);
+	styleShadow(shadow, NO_BACKDROP);
+	if (!show) host.style.display = "none";
+	placeHost(host, field, over);
+	if (show) onTop = keepOnTop(host);
 	iframeShadow = shadow;
 	textScaleIn(shadow);
 	iframeHostEl = host;
@@ -804,6 +846,7 @@ function flushPendingRender(): void {
 		postToUi({
 			type: "RENDER_MATCHES",
 			matches: render.matches,
+			vaults: render.vaults,
 			otpOnly: render.otpOnly,
 			suggest: render.suggest,
 			alias: render.alias,
@@ -841,6 +884,7 @@ function armReadinessTimeout(): void {
 		if (field && render) {
 			if (render.kind === "matches")
 				buildDropdown(render.matches, field, {
+					vaults: render.vaults,
 					otpOnly: render.otpOnly,
 					// Carried over, or falling back to the shadow renderer silently drops whichever
 					// extra row was on offer: the suggestion as well as the alias.
@@ -860,7 +904,7 @@ function armReadinessTimeout(): void {
 
 function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 	const wasVisible = !!iframeHostEl && iframeHostEl.style.display !== "none";
-	ensureIframeHost();
+	ensureIframeHost(field);
 	if (!wasVisible) pickerHeight = 0;
 	if (!iframeHostEl) return;
 	setAnchorField(field, render.kind === "matches" && render.identity === true);
@@ -877,6 +921,7 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 	const key =
 		render.kind === "matches"
 			? renderKey(render.matches, {
+					vaults: render.vaults,
 					suggest: render.suggest,
 					alias: render.alias,
 					carriedId: render.carriedId,
@@ -895,29 +940,32 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 	else armReadinessTimeout();
 }
 
-/** Gate for anything that fills: a click must also have waited out EARLY_CLICK_MS. */
-function pickAllowed(host: HTMLElement | null, pointer: unknown): boolean {
-	if (pointer === true && clickIsEarly()) return false;
-	if (!host || !hostIsTrustworthy(host)) return false;
-	// The frame renderer vouches for its own clicks (autofill-ui.ts); the shadow one is vouched here.
-	if (pointer === true && host === dropdownEl && dropdownVouch) {
-		if (dropdownVouch.justVisible()) return false;
-		if (!dropdownVouch.visible()) {
-			showKeyboardHint();
-			return false;
-		}
+/** Run `act`, a row's action, if the user can see the menu they picked from: a click must also have
+ *  waited out EARLY_CLICK_MS, and Enter waits for the browser's first report on a new menu. */
+function ifAllowed(host: HTMLElement | null, pointer: unknown, act: () => void): void {
+	if (!host || !onTop || !hostIsTrustworthy(host)) return;
+	const picked = (ok: boolean): void => (ok ? act() : showCoveredHint());
+	if (pointer === true) {
+		if (!clickIsEarly() && !onTop.justVisible()) picked(onTop.visible());
+		return;
 	}
-	return true;
+	const menu = onTop;
+	const rows = iframeMatchesKey + openMatchesKey;
+	menu.forKey((ok) => {
+		// The menu can close or change under a key that had to wait.
+		if (onTop === menu && rows === iframeMatchesKey + openMatchesKey) picked(ok);
+	});
 }
 
-/** Under a refused click, say how to fill from the keyboard instead. */
-function showKeyboardHint(): void {
+/** Under a pick refused because the page covered the menu, say so. */
+function showCoveredHint(): void {
+	postToUi({ type: "UI_REFUSED" });
 	const list = dropdownShadow?.querySelector(".tp-dropdown");
 	if (!list || list.querySelector(".tp-hint")) return;
 	const hint = document.createElement("div");
 	hint.className = "tp-hint";
 	hint.setAttribute("role", "status");
-	hint.textContent = t("pickerUseKeyboard");
+	hint.textContent = t("pickerCovered");
 	list.append(hint);
 	if (anchorField) positionDropdown(anchorField);
 }
@@ -998,6 +1046,7 @@ function showMatchesUi(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	iframeShow(field, {
 		kind: "matches",
 		matches,
+		vaults: opts?.vaults,
 		otpOnly: opts?.otpOnly === true,
 		suggest: opts?.suggest,
 		alias: opts?.alias,
@@ -1047,11 +1096,11 @@ function onUiMessage(e: MessageEvent): void {
 		| { type: "UI_CONNECTED" }
 		| { type: "UI_RESIZE"; height?: number }
 		| { type: "UI_PICK"; entryId?: string; otpOnly?: boolean; pointer?: boolean }
-		| { type: "UI_POPOUT" }
+		| { type: "UI_POPOUT"; pointer?: boolean }
 		| { type: "UI_USE_SUGGESTED"; pointer?: boolean }
 		| { type: "UI_REGENERATE" }
 		| { type: "UI_USE_ALIAS"; pointer?: boolean }
-		| { type: "UI_NEW_LOGIN" }
+		| { type: "UI_NEW_LOGIN"; pointer?: boolean }
 		| { type: "UI_OPEN_ENTRY"; entryId?: string; pointer?: boolean }
 		| { type: "UI_HIGHLIGHT"; active?: boolean; entryId?: string; label?: string }
 		| { type: "UI_POINTER"; x?: number; y?: number }
@@ -1071,6 +1120,7 @@ function onUiMessage(e: MessageEvent): void {
 				const most = 400 * currentTextScale();
 				pickerHeight = Math.max(0, Math.min(most, Number(msg.height) || 0));
 				iframeEl.style.height = `${pickerHeight}px`;
+				if (pickerHeight > 0) onTop?.drawn();
 				// The height is what tells us whether the menu fits below the field. Re-place it now
 				// that the real height is known (the first placement ran while the iframe was 0 tall).
 				repositionActive();
@@ -1089,25 +1139,23 @@ function onUiMessage(e: MessageEvent): void {
 			if (typeof msg.label === "string" && msg.label) affordance.announce(msg.label);
 			break;
 		case "UI_PICK":
-			if (
-				typeof msg.entryId === "string" &&
-				iframeRenderedIds.has(msg.entryId) &&
-				pickAllowed(iframeHostEl, msg.pointer)
-			) {
-				pickCb?.(msg.entryId, !!msg.otpOnly);
+			if (typeof msg.entryId === "string" && iframeRenderedIds.has(msg.entryId)) {
+				const { entryId, otpOnly } = msg;
+				ifAllowed(iframeHostEl, msg.pointer, () => pickCb?.(entryId, !!otpOnly));
 			}
 			break;
-		case "UI_POPOUT": {
-			// Capture the anchor before hideIframe() clears it, so the caller can re-surface here.
-			const field = anchorField;
-			hideIframe();
-			unlockCb?.(field);
+		case "UI_POPOUT":
+			ifAllowed(iframeHostEl, msg.pointer, () => {
+				// Capture the anchor before hideIframe() clears it, so the caller can re-surface here.
+				const field = anchorField;
+				hideIframe();
+				unlockCb?.(field);
+			});
 			break;
-		}
 		case "UI_USE_SUGGESTED":
 			// Using the suggestion fills the page field, so it needs the same
 			// anti-clickjacking gate as a secret pick.
-			if (pickAllowed(iframeHostEl, msg.pointer)) onSuggestedCb?.();
+			ifAllowed(iframeHostEl, msg.pointer, () => onSuggestedCb?.());
 			break;
 		case "UI_REGENERATE":
 			regenerateCb?.();
@@ -1115,21 +1163,20 @@ function onUiMessage(e: MessageEvent): void {
 		case "UI_USE_ALIAS":
 			// Creating an alias spends the user's allowance and fills the page field, so it takes
 			// the same anti-clickjacking gate as a secret pick.
-			if (pickAllowed(iframeHostEl, msg.pointer)) aliasCb?.();
+			ifAllowed(iframeHostEl, msg.pointer, () => aliasCb?.());
 			break;
 		case "UI_NEW_LOGIN":
-			hideIframe();
-			newLoginCb?.();
+			ifAllowed(iframeHostEl, msg.pointer, () => {
+				hideIframe();
+				newLoginCb?.();
+			});
 			break;
 		case "UI_OPEN_ENTRY":
 			// Opening the entry detail is not a fill, but it is still a user action on a row the page
 			// could try to clickjack; use the same visibility gate and only an id we rendered.
-			if (
-				typeof msg.entryId === "string" &&
-				iframeRenderedIds.has(msg.entryId) &&
-				pickAllowed(iframeHostEl, msg.pointer)
-			) {
-				openEntryCb?.(msg.entryId);
+			if (typeof msg.entryId === "string" && iframeRenderedIds.has(msg.entryId)) {
+				const { entryId } = msg;
+				ifAllowed(iframeHostEl, msg.pointer, () => openEntryCb?.(entryId));
 			}
 			break;
 	}
@@ -1155,28 +1202,20 @@ function setShadowHighlight(index: number): void {
 }
 
 function activateShadowRow(row: HTMLElement): void {
+	const { entryId, tpSuggest, tpAlias, tpPopout } = row.dataset;
 	// The shadow dropdown lives in the page's DOM, so a page can hide it (COEP forces this
 	// renderer). A keyboard pick takes the same on-screen gate as a click: otherwise ArrowDown,
 	// Enter fills from a menu the user cannot see.
-	if (!pickAllowed(dropdownEl, false)) return;
-	const entryId = row.dataset.entryId;
-	if (entryId) {
-		pickCb?.(entryId, shadowOtpOnly);
-		return;
-	}
-	if (row.dataset.tpSuggest) {
-		onSuggestedCb?.();
-		return;
-	}
-	if (row.dataset.tpAlias) {
-		aliasCb?.();
-		return;
-	}
-	if (row.dataset.tpPopout) {
-		const field = anchorField;
-		removeActiveUi();
-		unlockCb?.(field);
-	}
+	ifAllowed(dropdownEl, false, () => {
+		if (entryId) pickCb?.(entryId, shadowOtpOnly);
+		else if (tpSuggest) onSuggestedCb?.();
+		else if (tpAlias) aliasCb?.();
+		else if (tpPopout) {
+			const field = anchorField;
+			removeActiveUi();
+			unlockCb?.(field);
+		}
+	});
 }
 
 function handleShadowKey(e: KeyboardEvent): boolean {
@@ -1242,8 +1281,9 @@ function handleIframeKey(e: KeyboardEvent): boolean {
 		if ((e.ctrlKey || e.metaKey) && iframeHighlightId) {
 			// Same trust gate as the click path: the id is one we rendered, and the menu must be on
 			// screen. A keyboard press has no pointer coordinates, so no pointer evidence is sent.
-			if (iframeRenderedIds.has(iframeHighlightId) && pickAllowed(iframeHostEl, false)) {
-				openEntryCb?.(iframeHighlightId);
+			const entryId = iframeHighlightId;
+			if (iframeRenderedIds.has(entryId)) {
+				ifAllowed(iframeHostEl, false, () => openEntryCb?.(entryId));
 			}
 			return true;
 		}

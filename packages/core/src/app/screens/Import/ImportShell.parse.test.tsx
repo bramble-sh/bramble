@@ -51,11 +51,14 @@ vi.mock("../../../hooks/useVaultRegistry", () => ({
 }));
 
 const setupFinished = vi.fn();
+const openKdbx = vi.fn(async (_input: unknown) => {
+	throw new Error("KDBX_WRONG_CREDENTIAL");
+});
 const platform = {
 	target: "chromium",
 	shell: { appName: "Bramble", setupFinished },
 	storage: { getMeta: async () => undefined },
-	crypto: {},
+	crypto: { openKdbx },
 } as unknown as Platform;
 
 beforeAll(() => {
@@ -65,6 +68,7 @@ beforeAll(() => {
 beforeEach(() => {
 	parseOffThread.mockReset();
 	setupFinished.mockReset();
+	openKdbx.mockClear();
 	vault.isLocked = false;
 	vault.entries = [];
 	vault.importEntries = vi.fn(async () => []);
@@ -125,6 +129,48 @@ it("refuses a file over 200 MB without reading it", async () => {
 		await screen.findByText("This file is too large to import (201.0 MB; max 200 MB)."),
 	).toBeTruthy();
 	expect(parseOffThread).not.toHaveBeenCalled();
+});
+
+/** Opens a .kdbx with a password and this key file, up to its Open button. */
+async function openWithKeyFile(keyFile: File) {
+	const view = renderShell();
+	const row = [...view.container.querySelectorAll("label")].find((l) =>
+		l.textContent?.includes(".kdbx"),
+	);
+	fireEvent.change(row?.querySelector("input[type=file]") as HTMLInputElement, {
+		target: { files: [new File(["db"], "vault.kdbx")] },
+	});
+	fireEvent.change(await screen.findByLabelText("KeePass master password"), {
+		target: { value: "pw" },
+	});
+	fireEvent.change(view.container.querySelector("input[type=file]") as HTMLInputElement, {
+		target: { files: [keyFile] },
+	});
+	await act(async () => void fireEvent.click(screen.getByText("Open database")));
+}
+
+// KeePass takes any file as a key file, a photo or a song as well as one it made.
+it("opens a KeePass database with a key file of any kind, byte for byte", async () => {
+	const bytes = Uint8Array.from({ length: 70_000 }, (_, i) => (i * 31) & 0xff);
+	const photo = new File([bytes], "holiday.jpg");
+	Object.defineProperty(photo, "size", { value: 60 * 1024 * 1024 });
+	await openWithKeyFile(photo);
+	expect(openKdbx).toHaveBeenCalledTimes(1);
+	expect(openKdbx.mock.calls[0]?.[0]).toEqual({
+		file: new TextEncoder().encode("db"),
+		password: "pw",
+		keyfile: bytes,
+	});
+});
+
+it("refuses a key file over 200 MB without reading it", async () => {
+	const film = new File(["film"], "film.mov");
+	Object.defineProperty(film, "size", { value: 201 * 1024 * 1024 });
+	const read = vi.spyOn(film, "arrayBuffer");
+	await openWithKeyFile(film);
+	expect(screen.getByText("This key file is too large (201.0 MB; max 200 MB).")).toBeTruthy();
+	expect(read).not.toHaveBeenCalled();
+	expect(openKdbx).not.toHaveBeenCalled();
 });
 
 it("shows a parser's refusal as it is", async () => {

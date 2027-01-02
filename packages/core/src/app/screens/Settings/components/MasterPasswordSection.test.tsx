@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
 import type { Target } from "../../../../flags";
+import { ReauthFailedError } from "../../../../vault/reauth";
+import { markCodeUnlock, wasCodeUnlock } from "../../../code-unlock-mark";
 import { MasterPasswordSection } from "./MasterPasswordSection";
 
 // Someone who unlocked with the recovery code has usually forgotten the master password, so the
@@ -25,6 +27,8 @@ const h = vi.hoisted(() => ({
 	webauthnKeys: [] as object[],
 	inSyncGroup: false,
 	hasPasswordSlot: true,
+	/** What each attempt to turn the password off was handed as proof. */
+	disabledWith: [] as object[],
 }));
 
 vi.mock("../../../hooks/useWebauthnHandoff", () => ({
@@ -50,7 +54,12 @@ vi.mock("../../../../hooks/useVault", () => ({
 			return { othersOnOldPassword: h.othersOnOldPassword };
 		},
 		setMasterPassword: async () => {},
-		disableMasterPassword: async () => {},
+		disableMasterPassword: async (auth: { password: string }) => {
+			h.disabledWith.push(auth);
+			if (auth.password !== "old-password") {
+				throw new ReauthFailedError("Incorrect master password");
+			}
+		},
 	}),
 }));
 
@@ -100,6 +109,7 @@ beforeEach(() => {
 	h.webauthnKeys = [];
 	h.inSyncGroup = false;
 	h.hasPasswordSlot = true;
+	h.disabledWith = [];
 });
 
 afterEach(cleanup);
@@ -136,6 +146,16 @@ describe("MasterPasswordSection after a recovery-code unlock", () => {
 		h.highlight = "master-password";
 		mount();
 		expect(screen.getByText(/you unlocked with your emergency code/i)).toBeTruthy();
+	});
+
+	it("is asked once: the next app to open doesn't ask again", () => {
+		markCodeUnlock("v1");
+		mount();
+		expect(wasCodeUnlock("v1")).toBe(true);
+		cleanup();
+		h.highlight = "master-password";
+		mount();
+		expect(wasCodeUnlock("v1")).toBe(false);
 	});
 });
 
@@ -253,6 +273,43 @@ describe("the new master password's rules", () => {
 });
 
 // Pairing requires a master password, and a synced vault can pair again at any time.
+describe("turning the master password off", () => {
+	const open = () => {
+		h.webauthnKeys = [{ credentialIdB64: "a" }];
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: "Require master password to unlock" }));
+	};
+	const confirm = () =>
+		screen.getByRole("button", { name: "Disable master password" }) as HTMLButtonElement;
+	const type = (value: string) =>
+		fireEvent.change(screen.getByLabelText("Master password"), { target: { value } });
+
+	it("asks for it first", async () => {
+		open();
+		expect(confirm().disabled).toBe(true);
+		type("old-password");
+		fireEvent.click(confirm());
+		await waitFor(() => expect(screen.queryByText("Disable master password?")).toBeNull());
+		expect(h.disabledWith).toEqual([{ password: "old-password" }]);
+	});
+
+	it("says so when it is wrong, and keeps the dialog open", async () => {
+		open();
+		type("guess");
+		fireEvent.click(confirm());
+		expect(await screen.findByText("Incorrect master password")).toBeTruthy();
+		expect(screen.getByText("Disable master password?")).toBeTruthy();
+	});
+
+	it("forgets what was typed when it is cancelled", () => {
+		open();
+		type("old-password");
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		fireEvent.click(screen.getByRole("button", { name: "Require master password to unlock" }));
+		expect((screen.getByLabelText("Master password") as HTMLInputElement).value).toBe("");
+	});
+});
+
 describe("turning the master password off on a synced vault", () => {
 	const toggle = () =>
 		screen.getByRole("button", { name: "Require master password to unlock" }) as HTMLButtonElement;
@@ -299,8 +356,8 @@ describe("turning the master password off when Bramble Desktop holds the only ke
 });
 
 // The desktop's AutoFill extension unlocks a vault on its own with the password slot, so a key
-// there is an extra way in, never the only one. Mobile has no Tap to unlock at all. A switch that
-// can only ever be on is noise, and the old hint pointed at a section those apps do not have.
+// there is an extra way in, never the only one. A switch that can only
+// ever be on is noise, and so is a hint about turning it off.
 describe("where key-only unlock is off", () => {
 	const toggle = () => screen.queryByRole("button", { name: "Require master password to unlock" });
 
@@ -312,10 +369,10 @@ describe("where key-only unlock is off", () => {
 		expect(screen.queryByText(/before you can turn off the master password/)).toBeNull();
 	});
 
-	it("does not point at Tap to unlock on a phone", () => {
+	it("does not say how to turn it off on a phone", () => {
 		mount("android");
 		expect(toggle()).toBeNull();
-		expect(screen.queryByText(/Add a key under Tap to unlock/)).toBeNull();
+		expect(screen.queryByText(/before you can turn off the master password/)).toBeNull();
 	});
 
 	it("still lets a vault without a master password get one back", () => {

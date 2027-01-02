@@ -7,6 +7,12 @@ import type { IdentityFillValues } from "@core/identity/fill-values";
 import type { AutofillDensity } from "@core/util/autofill-density";
 import type { AutofillTrigger } from "@core/util/autofill-trigger";
 
+/** A vault's name and colour over its rows. */
+export interface VaultLabel {
+	name: string;
+	color?: string;
+}
+
 export interface MatchSummary {
 	id: string;
 	name: string;
@@ -16,6 +22,10 @@ export interface MatchSummary {
 	autoSubmit?: boolean;
 	// The built-in icon, for the iframe menu only (docs/entry-icons.md).
 	icon?: SiteIconVars;
+	// With more than one vault open, the row's vault: a place in the result's `vaults`.
+	vault?: number;
+	// In `otps`, a login with no TOTP key: listed, with nothing to fill.
+	noCode?: true;
 }
 
 export interface CustomFieldData {
@@ -34,13 +44,20 @@ export interface QueryResult {
 	// The login last filled on this site, shown first and marked. Always an id `logins` already
 	// carries; absent from an older background or when there is no carry.
 	carriedLoginId?: string;
-	// Hostname-matched logins with a TOTP key (offered on a one-time-code field).
+	// The login the fill shortcut last filled in this tab, for a sign-in's next step. Always an id
+	// this response already carries; absent from an older background.
+	shortcutLoginId?: string;
+	// Hostname-matched logins, for a one-time-code field: the ones with a TOTP key first, the rest
+	// marked `noCode`.
 	otps: MatchSummary[];
 	// Every identity, the one last used on this site first, when the page asked and the vault is
 	// unlocked. Absent otherwise and from an older background.
 	identities?: MatchSummary[];
 	// The identity last filled on this site, when it is one of `identities`.
 	carriedIdentityId?: string;
+	// The open vaults, in the order their rows come, when there is more than one. Absent from an
+	// older background.
+	vaults?: VaultLabel[];
 	locked: boolean;
 	// The user turned page autofill off: show nothing and stop querying.
 	disabled?: boolean;
@@ -61,7 +78,7 @@ export interface QueryResult {
 	// The in-page list's row layout. Absent from an older background, where the content script
 	// falls back to the comfortable rows.
 	density?: AutofillDensity;
-	// Show the one-time "what is this mark?" hint. Absent once it has been shown.
+	// Show the one-time "what is this mark?" hint. Absent once it has been seen.
 	hint?: boolean;
 }
 
@@ -125,4 +142,4 @@ export type AutofillSubmitRevalidationResponse =
 	| { ok: false; error: string };
 
 // Type-only, so it is erased from the build and the content script stays a flat bundle.
-export type { CornerPromptPayload } from "@core/adapters/autofill";
+export type { CornerPromptPayload, PromptLogin, PromptVault } from "@core/adapters/autofill";

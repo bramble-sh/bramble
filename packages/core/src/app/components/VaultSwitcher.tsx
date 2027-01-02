@@ -1,12 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { usePlatform } from "../../context/PlatformContext";
 import { useVaultActions } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { displayLabel } from "../../vault/vault-registry";
+import { leaveVault } from "../entry-save";
 import { DropdownMenu, DropdownMenuItem } from "./ui/dropdown-menu";
 import { useToast } from "./ui/toast";
-import { avatarClass, initials, useVaultSyncLines } from "./VaultChoiceList";
+import { cn } from "./ui/utils";
+import {
+	avatarClass,
+	initials,
+	LOCK_ROOM,
+	LockVaultButton,
+	useOpenVaults,
+	useVaultSyncLines,
+} from "./VaultChoiceList";
 
 /** The open vault's name in the header, as a menu of every vault. See docs/multiple-vaults.md. */
 export function VaultSwitcher({ className }: { className?: string }) {
@@ -15,6 +24,7 @@ export function VaultSwitcher({ className }: { className?: string }) {
 	const { shell } = usePlatform();
 	const toast = useToast();
 	const syncLine = useVaultSyncLines();
+	const open = useOpenVaults();
 	const { t } = useLingui();
 	const activeIndex = vaults.findIndex((v) => v.id === activeId);
 	if (activeIndex < 0) return null;
@@ -40,34 +50,47 @@ export function VaultSwitcher({ className }: { className?: string }) {
 				</span>
 			}
 		>
-			{vaults.map((v, i) => (
-				<DropdownMenuItem
-					key={v.id}
-					current={v.id === activeId}
-					className="py-1.5"
-					icon={
-						<span
-							aria-hidden
-							className={`icon-sized flex-none w-[30px] h-[30px] rounded-full text-[0.62rem] font-semibold flex items-center justify-center ${avatarClass(v.color)}`}
+			{vaults.map((v, i) => {
+				const current = v.id === activeId;
+				// With one open, the header's Lock is this button.
+				const locks = open.size > 1 && open.has(v.id);
+				return (
+					<div key={v.id} className="relative rounded-lg transition-colors hover:bg-muted">
+						<DropdownMenuItem
+							current={current}
+							className={cn("py-1.5 hover:bg-transparent", locks && LOCK_ROOM)}
+							icon={
+								<span
+									aria-hidden
+									className={`icon-sized flex-none w-[30px] h-[30px] rounded-full text-[0.62rem] font-semibold flex items-center justify-center ${current ? "text-success" : avatarClass(v.color)}`}
+								>
+									{current ? (
+										<Check className="w-5 h-5" strokeWidth={3.5} />
+									) : (
+										initials(displayLabel(v, i))
+									)}
+								</span>
+							}
+							onSelect={() => {
+								if (current) return;
+								leaveVault(() => switchVault(v.id)).catch(() =>
+									toast.show({ message: t`Couldn't switch vaults.`, variant: "error" }),
+								);
+							}}
 						>
-							{initials(displayLabel(v, i))}
-						</span>
-					}
-					onSelect={() => {
-						if (v.id === activeId) return;
-						switchVault(v.id).catch(() =>
-							toast.show({ message: t`Couldn't switch vaults.`, variant: "error" }),
-						);
-					}}
-				>
-					<span className="min-w-0 flex-1">
-						<span className="block font-semibold leading-tight truncate">{displayLabel(v, i)}</span>
-						<span className="block text-xs leading-tight text-muted-foreground truncate">
-							{syncLine(v.id)}
-						</span>
-					</span>
-				</DropdownMenuItem>
-			))}
+							<span className="min-w-0 flex-1">
+								<span className="block font-semibold leading-tight truncate">
+									{displayLabel(v, i)}
+								</span>
+								<span className="block text-xs leading-tight text-muted-foreground truncate">
+									{syncLine(v.id)}
+								</span>
+							</span>
+						</DropdownMenuItem>
+						{locks && <LockVaultButton id={v.id} label={displayLabel(v, i)} role="menuitem" />}
+					</div>
+				);
+			})}
 			<div aria-hidden className="mx-2 my-1 h-px bg-border" />
 			<DropdownMenuItem
 				icon={

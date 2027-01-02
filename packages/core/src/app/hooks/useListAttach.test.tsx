@@ -9,6 +9,8 @@ import { useListAttach } from "./useListAttach";
 const h = vi.hoisted(() => ({
 	toasts: [] as { message: string; variant?: string }[],
 	outcome: "kept-encrypted" as string | null,
+	pickError: null as unknown,
+	attachError: null as unknown,
 }));
 
 vi.mock("../../hooks/usePrefs", () => ({
@@ -18,12 +20,18 @@ vi.mock("../../hooks/useVault", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../hooks/useVault")>()),
 	useVaultState: () => ({ canAttachFiles: true, canPickFiles: true }),
 	useVaultActions: () => ({
-		attachFile: async () => h.outcome,
-		pickFile: async () => ({
-			source: { kind: "path", path: "/tmp/statement.pdf" },
-			name: "statement.pdf",
-			mime: "application/pdf",
-		}),
+		attachFile: async () => {
+			if (h.attachError) throw h.attachError;
+			return h.outcome;
+		},
+		pickFile: async () => {
+			if (h.pickError) throw h.pickError;
+			return {
+				source: { kind: "path", path: "/tmp/statement.pdf" },
+				name: "statement.pdf",
+				mime: "application/pdf",
+			};
+		},
 	}),
 }));
 vi.mock("../hooks/usePopOut", () => ({
@@ -47,6 +55,8 @@ beforeAll(() => {
 afterEach(() => {
 	cleanup();
 	h.toasts = [];
+	h.pickError = null;
+	h.attachError = null;
 });
 
 function Probe() {
@@ -58,17 +68,30 @@ function Probe() {
 	);
 }
 
+function attachOne() {
+	const platform = { target: "desktop", shell: {} } as unknown as Platform;
+	const view = render(
+		<I18nProvider i18n={i18n}>
+			<PlatformProvider platform={platform}>
+				<Probe />
+			</PlatformProvider>
+		</I18nProvider>,
+	);
+	view.getByRole("button").click();
+}
+
 describe("attaching from the list's menu", () => {
-	it("list attach adds an info toast for kept", async () => {
-		const platform = { target: "desktop", shell: {} } as unknown as Platform;
-		const view = render(
-			<I18nProvider i18n={i18n}>
-				<PlatformProvider platform={platform}>
-					<Probe />
-				</PlatformProvider>
-			</I18nProvider>,
+	// The desktop's shell rejects with a plain string.
+	it.each(["pickError", "attachError"] as const)("says why on a %s", async (step) => {
+		h[step] = "the disk is full";
+		attachOne();
+		await waitFor(() =>
+			expect(h.toasts).toContainEqual({ message: "the disk is full", variant: "error" }),
 		);
-		view.getByRole("button").click();
+	});
+
+	it("list attach adds an info toast for kept", async () => {
+		attachOne();
 		await waitFor(() => expect(h.toasts.map((t) => t.message)).toContain("Attached statement.pdf"));
 		const kept = h.toasts.find((t) => t.message === "Metadata kept: the file is encrypted.");
 		expect(kept?.variant).toBe("info");

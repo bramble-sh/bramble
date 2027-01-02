@@ -1,13 +1,25 @@
 import type { Page } from "@playwright/test";
 import { axeViolations } from "./a11y";
 import { expect, test } from "./fixtures";
-import { entryRow, lock, openExampleLogin, POPUP_SIZE, rowTile, unlock } from "./helpers";
+import {
+	entryRow,
+	expectUnlocked,
+	lock,
+	openExampleLogin,
+	openPopup,
+	POPUP_SIZE,
+	rowTile,
+	seedExampleLogin,
+	unlock,
+} from "./helpers";
 
 // Picking an entry's icon yourself (docs/entry-icons.md, "Picking an icon yourself"), through the
 // real extension: the pick is saved on the entry, survives a lock, and shows in the list.
 
 const SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#0a7"/></svg>';
+
+const LOGO = { name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(SVG) };
 
 /** Edit the open entry, set its icon in the picker with `choose`, and save. */
 async function setIcon(
@@ -83,11 +95,7 @@ test("uploads an image, keeps it through a lock, and goes back to automatic", as
 	await setIcon(popup, async (dialog) => {
 		expect(await axeViolations(popup)).toEqual([]);
 		// An SVG with no size of its own: it is drawn, and only the pixels are kept.
-		await dialog.getByLabel("Drop an image here, or choose one").setInputFiles({
-			name: "logo.svg",
-			mimeType: "image/svg+xml",
-			buffer: Buffer.from(SVG),
-		});
+		await dialog.getByLabel("Drop an image here, or choose one").setInputFiles(LOGO);
 		// Shown, and said aloud: the focus is still on the box.
 		await expect(dialog.getByText("Your image", { exact: true }).first()).toBeVisible();
 		await expect(dialog.getByRole("status")).toHaveText("Your image");
@@ -126,6 +134,43 @@ test("takes an image dropped on the box", async ({ context, extensionId }) => {
 	});
 	await toList(popup);
 	expect(await rowTile(popup)).toBe("image data:image/webp;base64");
+});
+
+test("gives an entry an image another one already has, in the popup too", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await openExampleLogin(context, extensionId, { detached: true });
+	await setIcon(popup, async (dialog) => {
+		await dialog.getByRole("button", { name: "In this vault" }).click();
+		await expect(dialog.getByText("No images in this vault yet.")).toBeVisible();
+		await dialog.getByRole("button", { name: "Upload" }).click();
+		await dialog.getByLabel("Drop an image here, or choose one").setInputFiles(LOGO);
+		await expect(dialog.getByText("Your image", { exact: true }).first()).toBeVisible();
+	});
+	await toList(popup);
+	await seedExampleLogin(popup, "https://example.org", "Second Login");
+
+	// The attached popup can't take an upload, but it can take this.
+	await popup.setViewportSize(POPUP_SIZE);
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+	await entryRow(popup, "Second Login").click();
+	await setIcon(popup, async (dialog) => {
+		await dialog.getByRole("button", { name: "In this vault" }).click();
+		const search = dialog.getByLabel("Search by entry name");
+		await search.fill("second");
+		await expect(dialog.getByText("No icon in this vault matches.")).toBeVisible();
+		await search.fill("example");
+		await dialog.getByRole("radio", { name: "Example Login", exact: true }).click();
+		await expect(dialog.getByRole("radio")).toHaveAttribute("aria-checked", "true");
+		await expect(dialog.getByRole("button", { name: "Set" })).toBeInViewport({ ratio: 1 });
+		expect(await axeViolations(popup)).toEqual([]);
+	});
+	await toList(popup);
+	const src = (name: string) => entryRow(popup, name).locator("img").getAttribute("src");
+	expect(await src("Second Login")).toMatch(/^data:image\/webp;base64,/);
+	expect(await src("Second Login")).toBe(await src("Example Login"));
 });
 
 test("says so when a file isn't an image", async ({ context, extensionId }) => {

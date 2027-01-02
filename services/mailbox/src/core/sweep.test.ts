@@ -119,6 +119,17 @@ describe("sweep", () => {
 		expect((await sweep(server.deps)).orphans).toBe(1);
 	});
 
+	it("has the store drop what a crash left half-written, past the same age", async () => {
+		const { server } = await pair();
+		const asked: number[] = [];
+		server.deps.bodies.dropPartial = async (before) => {
+			asked.push(before);
+			return 2;
+		};
+		expect((await sweep(server.deps)).orphans).toBe(2);
+		expect(asked).toEqual([server.clock.now - HOUR_MS]);
+	});
+
 	it("a run stops at its query budget, and the next carries on", async () => {
 		const { server, a, b, id } = await pair();
 		for (let i = 0; i < 5; i++) await postMessage(a, id, { to: [b] });

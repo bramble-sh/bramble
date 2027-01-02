@@ -16,6 +16,13 @@ interface MatchSummary {
 	secondary: string;
 	// The built-in icon's custom properties (core's SiteIconVars), checked by siteIconStyle.
 	icon?: Record<string, unknown>;
+	// With more than one vault open, the row's vault: a place in the render's `vaults`.
+	vault?: number;
+}
+
+interface VaultLabel {
+	name: string;
+	color?: string;
 }
 
 /** Twin of content/html/dropdown-alias.ts's type. Declared here rather than imported, like
@@ -26,6 +33,8 @@ type Inbound =
 	| {
 			type: "RENDER_MATCHES";
 			matches: MatchSummary[];
+			// The vaults the rows are grouped under, when more than one is open.
+			vaults?: VaultLabel[];
 			otpOnly?: boolean;
 			suggest?: { password: string };
 			alias?: AliasRowState;
@@ -60,6 +69,10 @@ type Inbound =
 	  }
 	| { type: "UI_MAX_HEIGHT"; maxHeight?: number }
 	| { type: "UI_HIDDEN" }
+	// The menu went back over something that had covered it.
+	| { type: "UI_RAISED" }
+	// The content script refused a pick, as the page had covered the menu.
+	| { type: "UI_REFUSED" }
 	| { type: "UI_KEY"; key: string; open?: boolean };
 
 // Page origin (from the iframe src): READY is pinned to it, and only the content script's
@@ -253,15 +266,28 @@ const STYLE = `
 				--tp-field-border: oklch(58% 0.0192 255);
 				--tp-ink: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h));
 			}
-			.tp-list.tp-tint-berry { --tp-tint-h: 325; --tp-tint-c: 0.07; --tp-tint-l: 78%; }
-			.tp-list.tp-tint-leaf { --tp-tint-h: 135; --tp-tint-c: 0.09; --tp-tint-l: 82%; }
-			.tp-list.tp-tint-sky { --tp-tint-h: 235; --tp-tint-c: 0.065; --tp-tint-l: 85%; }
-			.tp-list.tp-tint-honey { --tp-tint-h: 85; --tp-tint-c: 0.12; --tp-tint-l: 85%; }
-			.tp-list.tp-tint-rust { --tp-tint-h: 50; --tp-tint-c: 0.12; --tp-tint-l: 83%; }
-			.tp-list.tp-tint-teal { --tp-tint-h: 180; --tp-tint-c: 0.07; --tp-tint-l: 87%; }
-			.tp-list.tp-tint-rose { --tp-tint-h: 350; --tp-tint-c: 0.11; --tp-tint-l: 82%; }
-			.tp-list.tp-tint-slate { --tp-tint-h: 240; --tp-tint-c: 0.035; --tp-tint-l: 82%; }
-			.tp-list.tp-tint-mono { --tp-ink: var(--tp-foreground); }
+			/* A vault named over a page's rows or on a card, in its own tint whatever the shown vault's. */
+			.tp-tinted {
+				--tp-tint-h: 12;
+				--tp-tint-c: 0.075;
+				--tp-tint-l: 82%;
+				--tp-ink: oklch(43% calc(var(--tp-tint-c) * 1.45) var(--tp-tint-h));
+				--tp-wash: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h) / 0.34);
+			}
+			.tp-dark .tp-tinted {
+				--tp-ink: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h));
+				--tp-wash: oklch(var(--tp-tint-l) var(--tp-tint-c) var(--tp-tint-h) / 0.14);
+			}
+			:is(.tp-list, .tp-tinted).tp-tint-berry { --tp-tint-h: 325; --tp-tint-c: 0.07; --tp-tint-l: 78%; }
+			:is(.tp-list, .tp-tinted).tp-tint-leaf { --tp-tint-h: 135; --tp-tint-c: 0.09; --tp-tint-l: 82%; }
+			:is(.tp-list, .tp-tinted).tp-tint-sky { --tp-tint-h: 235; --tp-tint-c: 0.065; --tp-tint-l: 85%; }
+			:is(.tp-list, .tp-tinted).tp-tint-honey { --tp-tint-h: 85; --tp-tint-c: 0.12; --tp-tint-l: 85%; }
+			:is(.tp-list, .tp-tinted).tp-tint-rust { --tp-tint-h: 50; --tp-tint-c: 0.12; --tp-tint-l: 83%; }
+			:is(.tp-list, .tp-tinted).tp-tint-teal { --tp-tint-h: 180; --tp-tint-c: 0.07; --tp-tint-l: 87%; }
+			:is(.tp-list, .tp-tinted).tp-tint-rose { --tp-tint-h: 350; --tp-tint-c: 0.11; --tp-tint-l: 82%; }
+			:is(.tp-list, .tp-tinted).tp-tint-slate { --tp-tint-h: 240; --tp-tint-c: 0.035; --tp-tint-l: 82%; }
+			:is(.tp-list, .tp-tinted).tp-tint-mono { --tp-ink: var(--tp-foreground); }
+			.tp-tinted.tp-tint-mono { --tp-wash: var(--tp-fill); }
 			.tp-list {
 				container-type: inline-size;
 				background: var(--tp-surface);
@@ -659,6 +685,36 @@ ${iconTones()}
 			.tp-item-compact + .tp-item-compact {
 				margin-top: 2px;
 			}
+			/* One vault's rows once several are open: its name over them, and a wash of its colour. */
+			.tp-vault {
+				padding: 4px;
+				border-radius: 14px;
+				background: var(--tp-wash);
+			}
+			.tp-vault + * {
+				margin-top: 6px;
+			}
+			.tp-vault + .tp-new-login {
+				margin-top: 13px;
+			}
+			.tp-vault-name {
+				padding: 5px 8px 4px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-weight: 600;
+				line-height: 1.3;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				unicode-bidi: plaintext;
+				color: var(--tp-ink);
+			}
+			.tp-vault .tp-item {
+				border-radius: 11px;
+			}
+			/* The quiet text is made for the menu's own background: a step darker, it reads on the wash. */
+			.tp-vault :is(.tp-user, .tp-badge, .tp-open) {
+				color: color-mix(in oklab, var(--tp-foreground) 40%, var(--tp-muted));
+			}
 			@media (forced-colors: active) {
 				.tp-list {
 					background: Canvas;
@@ -666,6 +722,7 @@ ${iconTones()}
 					box-shadow: none;
 				}
 				.tp-item { color: CanvasText; }
+				.tp-vault { background: Canvas; border: 1px solid CanvasText; }
 				.tp-item.tp-active { outline: 2px solid Highlight; outline-offset: -2px; }
 				.tp-avatar { border: 1px solid CanvasText; }
 				.tp-badge {
@@ -737,6 +794,32 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 			<div class="tp-trail">${nest(badge, open)}</div>
 		</div>
 	`;
+}
+
+/** One vault's rows under its name, in its colour. Twin of content/html/dropdown-vault.ts. */
+function vaultGroup({ name, color }: VaultLabel, rows: string[]): string {
+	const tint = color && /^[a-z]+$/.test(color) ? ` tp-tint-${color}` : "";
+	return html`
+		<div class="tp-vault tp-tinted${tint}" role="group" aria-label="${name}">
+			<div class="tp-vault-name" aria-hidden="true">${name}</div>
+			${nest(...rows)}
+		</div>
+	`;
+}
+
+/** Each match drawn by `row`, grouped by vault when there is more than one open. */
+function rowsByVault(
+	matches: MatchSummary[],
+	vaults: VaultLabel[] | undefined,
+	row: (match: MatchSummary) => string,
+): string[] {
+	if (!vaults) return matches.map(row);
+	const groups = new Map<number | undefined, string[]>();
+	for (const m of matches) groups.set(m.vault, [...(groups.get(m.vault) ?? []), row(m)]);
+	return [...groups].map(([at, rows]) => {
+		const vault = at === undefined ? undefined : vaults[at];
+		return vault ? vaultGroup(vault, rows) : rows.join("");
+	});
 }
 
 // Extension i18n: browser locale with en default_locale fallback. Kept inline (not a
@@ -1086,40 +1169,79 @@ function reportHeight(): void {
 // Chromium can vouch that this frame is unobscured and unfiltered on screen (IntersectionObserver
 // v2), which catches a pointer-events: none decoy over us that no hit test sees. Clicks wait for
 // it, relayed or not, and for EARLY_CLICK_MS after it, so a decoy lifted just before a click
-// doesn't count; keys don't. Engines without it (Firefox) leave clicks to the content script.
+// doesn't count. Relayed, so does Enter; the content script times it otherwise (on-top.ts). Engines
+// without it (Firefox) leave both to the content script.
 const TRACKS_VISIBILITY =
 	typeof IntersectionObserver !== "undefined" &&
 	"trackVisibility" in IntersectionObserver.prototype;
 let vouchedVisible = false;
 let vouchedSince = Number.NEGATIVE_INFINITY;
-if (TRACKS_VISIBILITY) {
-	new IntersectionObserver(
-		(entries) => {
-			const last = entries[entries.length - 1] as IntersectionObserverEntry & {
-				isVisible?: boolean;
-			};
-			const visible = last?.isVisible === true;
-			if (visible && !vouchedVisible) vouchedSince = performance.now();
-			vouchedVisible = visible;
-		},
-		{ threshold: [0], trackVisibility: true, delay: 100 } as IntersectionObserverInit,
-	).observe(document.body);
+/** When the menu's first rows were drawn. */
+let drawnAt: number | null = null;
+const sight = TRACKS_VISIBILITY
+	? new IntersectionObserver(
+			(entries) => {
+				const last = entries[entries.length - 1] as IntersectionObserverEntry & {
+					isVisible?: boolean;
+				};
+				const visible = last?.isVisible === true;
+				if (visible && !vouchedVisible) vouchedSince = performance.now();
+				vouchedVisible = visible;
+			},
+			{ threshold: [0], trackVisibility: true, delay: 100 } as IntersectionObserverInit,
+		)
+	: null;
+
+/** Ask the browser afresh. Its report goes stale when our host is raised while on screen. The old
+ *  answer goes with it: relayed, the page can ask for this too, and over and over. */
+function lookAgain(): void {
+	vouchedVisible = false;
+	sight?.disconnect();
+	sight?.observe(document.body);
+}
+lookAgain();
+
+/** Under a pick refused because the page covered the menu, say so. */
+function showCoveredHint(): void {
+	const list = document.body.querySelector(".tp-list");
+	if (!list || list.querySelector(".tp-hint")) return;
+	list.insertAdjacentHTML(
+		"beforeend",
+		html`<div class="tp-hint" role="status">${t("pickerCovered")}</div>`,
+	);
+	reportHeight();
 }
 
-/** Whether a click may fill; when it may not, say how to fill from the keyboard instead. */
+/** Whether a click may act on the row under it. */
 function clickAllowed(): boolean {
 	if (RELAYED && performance.now() - settledAt < EARLY_CLICK_MS) return false;
 	if (!TRACKS_VISIBILITY) return true;
 	if (vouchedVisible) return performance.now() - vouchedSince >= EARLY_CLICK_MS;
-	const list = document.body.querySelector(".tp-list");
-	if (list && !list.querySelector(".tp-hint")) {
-		list.insertAdjacentHTML(
-			"beforeend",
-			html`<div class="tp-hint" role="status">${t("pickerUseKeyboard")}</div>`,
-		);
-		reportHeight();
-	}
+	showCoveredHint();
 	return false;
+}
+
+/** Run `act` if Enter may act on row `i`. No content script checks a relayed pick, so this does:
+ *  the rules are on-top.ts's. */
+function ifKeyAllowed(i: number, act: () => void): void {
+	// Without a top layer to put the menu in, a page's filter hides it from the browser's check, and
+	// the keyboard is the way to fill there.
+	if (!RELAYED || !TRACKS_VISIBILITY || !("popover" in HTMLElement.prototype)) {
+		act();
+		return;
+	}
+	const drawn = drawnAt ?? 0;
+	const shown = rows;
+	const ask = (): void => {
+		if (rows !== shown || highlight !== i) return;
+		const now = performance.now();
+		const seen = vouchedVisible;
+		if (seen && (vouchedSince - drawn < EARLY_CLICK_MS || now - vouchedSince >= EARLY_CLICK_MS)) {
+			act();
+		} else if (!seen && now - drawn < EARLY_CLICK_MS) requestAnimationFrame(ask);
+		else showCoveredHint();
+	};
+	ask();
 }
 
 /** Move the keyboard highlight and tell the parent whether a row is selected (gates Enter-to-pick). */
@@ -1135,11 +1257,13 @@ function setHighlight(index: number): void {
 	// The parent keeps focus in the page field (typing filters), so the active row is announced
 	// through its live region. The id lets Ctrl/Cmd+Enter reach the row's secondary action.
 	const active = rows[highlight] ?? null;
+	const vault = active?.closest(".tp-vault")?.getAttribute("aria-label");
+	const label = [vault, active?.textContent?.trim()].filter(Boolean).join(", ");
 	post({
 		type: "UI_HIGHLIGHT",
 		active: highlight >= 0,
 		entryId: active?.dataset.entryId,
-		label: active?.textContent?.trim() || undefined,
+		label: label || undefined,
 	});
 }
 
@@ -1185,7 +1309,7 @@ document.addEventListener("mousedown", (e) => {
 		}
 		return;
 	}
-	// Anything that fills is marked as a click, so the content script can time it.
+	// Anything that acts is marked as a click, so the content script can time it.
 	const item = target?.closest<HTMLElement>("[data-entry-id]");
 	if (item?.dataset.entryId) {
 		e.preventDefault();
@@ -1206,12 +1330,12 @@ document.addEventListener("mousedown", (e) => {
 	}
 	if (target?.closest("[data-tp-new-login]")) {
 		e.preventDefault();
-		post({ type: "UI_NEW_LOGIN" });
+		if (clickAllowed()) post({ type: "UI_NEW_LOGIN", pointer: true });
 		return;
 	}
 	if (target?.closest("[data-tp-popout]")) {
 		e.preventDefault();
-		post({ type: "UI_POPOUT" });
+		if (clickAllowed()) post({ type: "UI_POPOUT", pointer: true });
 	}
 });
 
@@ -1221,6 +1345,7 @@ window.addEventListener("message", (e) => {
 	// click guard and the gap cap limits the list; neither can fill anything.
 	if (RELAYED && e.source === window.parent) {
 		if (data?.type === "UI_MOVED") settledAt = performance.now();
+		else if (data?.type === "UI_RAISED") lookAgain();
 		else if (data?.type === "UI_MAX_HEIGHT") handleInbound(data as Inbound);
 		return;
 	}
@@ -1247,6 +1372,12 @@ const isFlag = (v: unknown): boolean => typeof v === "boolean";
 const isSize = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
 const isScheme = (v: unknown): v is MenuScheme => v === "light" || v === "dark";
 
+const isVaultList = (v: unknown): v is VaultLabel[] =>
+	Array.isArray(v) &&
+	v.every((label: Record<string, unknown> | null) => {
+		return !!label && isText(label.name) && absentOr(label.color, isText);
+	});
+
 /** A render has exactly the shape the content script sends, field by field. Whoever holds the port
  *  is treated as untrusted plumbing (a page can win it), so anything else is not drawn at all. */
 function wellFormed(msg: Inbound): boolean {
@@ -1271,9 +1402,11 @@ function wellFormed(msg: Inbound): boolean {
 				isText(r.id) &&
 				absentOr(r.name, isText) &&
 				absentOr(r.secondary, isText) &&
-				absentOr(r.icon, (icon) => siteIconStyle(icon) !== null)
+				absentOr(r.icon, (icon) => siteIconStyle(icon) !== null) &&
+				absentOr(r.vault, isSize)
 			);
 		}) &&
+		absentOr(m.vaults, isVaultList) &&
 		absentOr(m.otpOnly, isFlag) &&
 		absentOr(m.compact, isFlag) &&
 		absentOr(m.more, isFlag) &&
@@ -1311,16 +1444,19 @@ function handleInbound(msg: Inbound | undefined): void {
 				rows.push({ kind: "suggest" });
 				body.push(suggestRow(msg.suggest.password));
 			}
-			for (const m of msg.matches) {
-				rows.push({ kind: "match", id: m.id });
-				body.push(matchRow(m, m.id === msg.carriedId, msg.compact === true));
-			}
+			for (const m of msg.matches) rows.push({ kind: "match", id: m.id });
+			body.push(
+				...rowsByVault(msg.matches, msg.vaults ?? undefined, (m) =>
+					matchRow(m, m.id === msg.carriedId, msg.compact === true),
+				),
+			);
 			if (alias && msg.matches.length > 0) pushAlias(alias);
 			if (msg.more) body.push(moreRow());
 			if (msg.newLogin) body.push(newLoginRow());
 			if (msg.fills) body.push(fillsRow(msg.fills));
 			render(body.join(""), msg.animate === true, msg.above === true, msg.maxHeight, msg.scheme);
 			settledAt = performance.now();
+			drawnAt ??= settledAt;
 			post({ type: "UI_HIGHLIGHT", active: false });
 			break;
 		}
@@ -1329,6 +1465,7 @@ function handleInbound(msg: Inbound | undefined): void {
 			highlight = -1;
 			render(lockedRow(), msg.animate === true, msg.above === true, msg.maxHeight, msg.scheme);
 			settledAt = performance.now();
+			drawnAt ??= settledAt;
 			post({ type: "UI_HIGHLIGHT", active: false });
 			break;
 		case "UI_MAX_HEIGHT": {
@@ -1347,17 +1484,26 @@ function handleInbound(msg: Inbound | undefined): void {
 			// again, even when the list happens to be the same height as before.
 			lastReportedHeight = -1;
 			break;
+		case "UI_RAISED":
+			lookAgain();
+			break;
+		case "UI_REFUSED":
+			showCoveredHint();
+			break;
 		case "UI_KEY":
 			if (msg.key === "ArrowDown") moveHighlight(1);
 			else if (msg.key === "ArrowUp") moveHighlight(-1);
 			else if (msg.key === "Enter" && highlight >= 0) {
-				const row = rows[highlight];
-				// Ctrl/Cmd+Enter is the row's secondary action: open the entry, never fill it.
-				if (msg.open === true && row?.kind === "match") {
-					post({ type: "UI_OPEN_ENTRY", entryId: row.id });
-				} else {
-					activate(highlight);
-				}
+				const i = highlight;
+				const row = rows[i];
+				ifKeyAllowed(i, () => {
+					// Ctrl/Cmd+Enter is the row's secondary action: open the entry, never fill it.
+					if (msg.open === true && row?.kind === "match") {
+						post({ type: "UI_OPEN_ENTRY", entryId: row.id });
+					} else {
+						activate(i);
+					}
+				});
 			}
 			break;
 	}

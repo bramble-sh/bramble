@@ -261,7 +261,7 @@ section, and of twin forms the one on screen is taken ([field-detection.md](fiel
 ### When a section is an identity form
 
 Until an identity has reached this device's autofill index (`pref.identityAutofillSeen`), a page
-whose only fillable fields are identity fields asks the background nothing; it asks the moment one
+whose only fillable fields are identity fields asks for no matches; it asks the moment one
 arrives. A section is offered when its rendered fields have:
 
 - two different address slots (street, city, region, postal code, country), or
@@ -311,10 +311,15 @@ writes them, because only the page knows each field's limits and options.
 
 ### Which fields are written
 
-- **Visible and real**: `isRendered`, a box at least 8 by 8 CSS pixels, and placed on the page
-  rather than parked outside it (`isOffscreen`, today private to `signup-detect.ts`). A 1-pixel box,
-  a zero-size one and one at `left: -9999px` are skipped. This is what stops a form from showing a
-  name box while collecting the address through boxes nobody sees.
+- **Visible and real**: a box at least 10 by 10 CSS pixels that a person sees or gets to by scrolling
+  down, on the page or in a panel (`isInReach`), with nothing of the page's drawn over it (`isCovered`;
+  both in [autofill.md](autofill.md), "Boxes nobody can see"). A 1-pixel box, one beside the page on
+  either side, one in a collapsed panel and one under a clip or a cover are skipped. This is what
+  stops a form from showing a name box while collecting the address through boxes nobody sees. It
+  goes by layout, not by how a box is painted, so what bounds a pick is still the menu's last line.
+- **What was in plain view when the person picked stays writable**: a checkout may put a sheet over
+  the whole form while it works out shipping for the new country. A box that arrives under such a
+  sheet is written once it lifts, until the second pass ends.
 - **One exception**: a `select` that a dropdown widget has hidden and drawn its own control over
   (the select is visually hidden, `tabindex="-1"` or `aria-hidden`, and a rendered `role=combobox`
   or the widget's container sits beside it, the Select2 and Chosen pattern). The widget follows the
@@ -448,7 +453,11 @@ identity has nothing for don't count.
   there is no address). The identity last used on this site comes first, marked "Used here", then
   the rest by name.
 - **A last line says what the site will get**: "Fills name, email, phone and address", built from
-  the section's slots before the pick, so a form that asks for more than it seems to says so.
+  the section's slots before the pick, so a form that asks for more than it seems to says so. The
+  pick is held to it: the content script remembers the kinds of detail the line named and asks for
+  the slots of those kinds only, whatever the form has become by then. While the menu stays open the
+  line can lose a kind but never gain one, so what the person read is still the most they send. The
+  next menu reads the form afresh.
 - **Focus mode** opens the menu on an identity field while the field is empty and the section hasn't
   been filled in this visit, so tabbing through a long form doesn't reopen it at every box.
 - **Keyboard.** `Alt+ArrowDown` opens it and Enter on a highlighted row fills, as for logins.
@@ -474,14 +483,14 @@ turns them off.
 
 Identities are offered on every site, as cards are, so they get the card's defenses
 ([autofill.md](autofill.md), "Threat model"): a pick has to be a trusted gesture in the
-extension-origin frame, arriving over the private channel, on a menu `pickIsTrustworthy` can see,
-after the early-click wait, with the browser vouching for the menu's visibility where it can. On top
-of those:
+extension-origin frame, arriving over the private channel, on a menu kept on top of the page that the
+user can see, after the early-click wait for a click. On top of those:
 
 - **Only visible fields are filled** (above). The hidden-field trick is aimed at exactly this kind
   of fill.
 - **Only what the section asks for leaves the background.** `AUTOFILL_SELECT` for an identity names
-  the section's slots, and the background returns those values and no others. A form that asks for
+  the section's slots, those of the kinds the menu's last line named, and the background returns those
+  values and no others. A form that asks for
   a name and an email never gets the birthday or the address into the page's process, not even into
   the content script's world. Fields that appear after the pick are fetched with its pick token,
   within the kinds of detail the menu named (see "Order, re-renders and the second pass").

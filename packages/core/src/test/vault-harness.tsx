@@ -6,6 +6,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { type Platform, PlatformProvider } from "../context/PlatformContext";
 import { useBackup } from "../hooks/useBackup";
 import { useVault, useVaultActions, VaultProvider } from "../hooks/useVault";
@@ -29,7 +30,11 @@ export function mountVaultActions(platform: Platform): () => ReturnType<typeof u
  * As above, plus a getter for the vault registry, for a test that has to switch the active vault
  * (per-vault state cached inside the provider only shows its seams when a switch happens under it).
  */
-export function mountVault(platform: Platform): {
+export function mountVault(
+	platform: Platform,
+	/** Rendered beside it, under the same providers. */
+	beside?: ReactNode,
+): {
 	actions: () => ReturnType<typeof useVaultActions>;
 	registry: () => ReturnType<typeof useVaultRegistry>;
 	state: () => ReturnType<typeof useVault>;
@@ -49,6 +54,7 @@ export function mountVault(platform: Platform): {
 				<VaultRegistryProvider>
 					<VaultProvider>
 						<Consumer />
+						{beside}
 					</VaultProvider>
 				</VaultRegistryProvider>
 			</PlatformProvider>
@@ -80,12 +86,15 @@ export function mountBackup(platform: Platform): { current: ReturnType<typeof us
 		seen.current = useBackup();
 		return null;
 	}
+	if (!i18n.locale) i18n.loadAndActivate({ locale: "en", messages: {} });
 	render(
-		<PlatformProvider platform={platform}>
-			<VaultRegistryProvider>
-				<Probe />
-			</VaultRegistryProvider>
-		</PlatformProvider>,
+		<I18nProvider i18n={i18n}>
+			<PlatformProvider platform={platform}>
+				<VaultRegistryProvider>
+					<Probe />
+				</VaultRegistryProvider>
+			</PlatformProvider>
+		</I18nProvider>,
 	);
 	return seen;
 }

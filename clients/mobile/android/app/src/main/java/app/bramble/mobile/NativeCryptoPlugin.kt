@@ -48,6 +48,9 @@ class NativeCryptoPlugin : Plugin() {
         return v
     }
 
+    // The vault whose key a call uses; null is the one no open vault has (core-rust keys.rs).
+    private fun vault(call: PluginCall): String? = call.getString("vaultId")
+
     // magicVersion / file bytes cross the bridge as base64 (JSON has no byte arrays).
     private fun bytes(call: PluginCall, key: String): ByteArray? {
         val s = call.getString(key)
@@ -77,9 +80,10 @@ class NativeCryptoPlugin : Plugin() {
 
     @PluginMethod
     fun isLocked(call: PluginCall) {
-        call.resolve(JSObject().put("value", uniffi.vault_crypto.isLocked()))
+        call.resolve(JSObject().put("value", uniffi.vault_crypto.isLocked(vault(call))))
     }
 
+    // Every vault.
     @PluginMethod
     fun lock(call: PluginCall) {
         uniffi.vault_crypto.lock()
@@ -87,8 +91,21 @@ class NativeCryptoPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun closeVault(call: PluginCall) {
+        uniffi.vault_crypto.closeVault(vault(call))
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun openVaults(call: PluginCall) {
+        val values = JSArray()
+        for (id in uniffi.vault_crypto.openVaults()) values.put(id)
+        call.resolve(JSObject().put("values", values))
+    }
+
+    @PluginMethod
     fun generateVek(call: PluginCall) = call.runCrypto {
-        uniffi.vault_crypto.generateVek()
+        uniffi.vault_crypto.generateVek(vault(call))
         call.resolve()
     }
 
@@ -96,19 +113,19 @@ class NativeCryptoPlugin : Plugin() {
     fun unlockWithVek(call: PluginCall) {
         val vek = str(call, "vekB64") ?: return
         call.runCrypto {
-            uniffi.vault_crypto.unlockWithVek(vek)
+            uniffi.vault_crypto.unlockWithVek(vek, vault(call))
             call.resolve()
         }
     }
 
     @PluginMethod
     fun exportVek(call: PluginCall) = call.runCrypto {
-        call.resolve(JSObject().put("value", uniffi.vault_crypto.exportVek()))
+        call.resolve(JSObject().put("value", uniffi.vault_crypto.exportVek(vault(call))))
     }
 
     @PluginMethod
     fun rotateVek(call: PluginCall) = call.runCrypto {
-        uniffi.vault_crypto.rotateVek()
+        uniffi.vault_crypto.rotateVek(vault(call))
         call.resolve()
     }
 
@@ -130,7 +147,9 @@ class NativeCryptoPlugin : Plugin() {
         val salt = str(call, "saltB64") ?: return
         val slot = str(call, "slotIdB64") ?: return
         val mv = bytes(call, "magicVersionB64") ?: return
-        call.runCrypto { call.resolve(blobJs(uniffi.vault_crypto.wrapVekPassword(pw, salt, slot, mv))) }
+        call.runCrypto {
+            call.resolve(blobJs(uniffi.vault_crypto.wrapVekPassword(pw, salt, slot, mv, vault(call))))
+        }
     }
 
     @PluginMethod
@@ -143,15 +162,22 @@ class NativeCryptoPlugin : Plugin() {
         val wrapped = str(call, "wrappedVekB64") ?: return
         val mv = bytes(call, "magicVersionB64") ?: return
         call.runCrypto {
-            // Counted with the providers' tries.
-            val tried = UnlockAttempts.attempt(context) {
-                uniffi.vault_crypto.unwrapVekPassword(pw, salt, slot, verifier, wrapIv, wrapped, mv)
+            tryUnlock(call) {
+                uniffi.vault_crypto.unwrapVekPassword(
+                    pw, salt, slot, verifier, wrapIv, wrapped, mv, vault(call),
+                )
             }
-            when (tried) {
-                is UnlockAttempts.Try.Wait ->
-                    call.reject("Too many tries", "UNLOCK_WAIT", JSObject().put("waitMs", tried.ms))
-                is UnlockAttempts.Try.Done -> call.resolve(JSObject().put("value", tried.ok))
-            }
+        }
+    }
+
+    // Counted with the providers' tries. `sameTry`: another person's slot, for the password the last
+    // call counted.
+    private fun tryUnlock(call: PluginCall, unlock: () -> Boolean) {
+        val sameTry = call.getBoolean("sameTry", false) == true
+        when (val tried = UnlockAttempts.attempt(context, sameTry, unlock)) {
+            is UnlockAttempts.Try.Wait ->
+                call.reject("Too many tries", "UNLOCK_WAIT", JSObject().put("waitMs", tried.ms))
+            is UnlockAttempts.Try.Done -> call.resolve(JSObject().put("value", tried.ok))
         }
     }
 
@@ -175,7 +201,9 @@ class NativeCryptoPlugin : Plugin() {
         val secret = str(call, "hmacSecretB64") ?: return
         val slot = str(call, "slotIdB64") ?: return
         val mv = bytes(call, "magicVersionB64") ?: return
-        call.runCrypto { call.resolve(blobJs(uniffi.vault_crypto.wrapVekWebauthn(secret, slot, mv))) }
+        call.runCrypto {
+            call.resolve(blobJs(uniffi.vault_crypto.wrapVekWebauthn(secret, slot, mv, vault(call))))
+        }
     }
 
     @PluginMethod
@@ -187,7 +215,10 @@ class NativeCryptoPlugin : Plugin() {
         val wrapped = str(call, "wrappedVekB64") ?: return
         val mv = bytes(call, "magicVersionB64") ?: return
         call.runCrypto {
-            val ok = uniffi.vault_crypto.unwrapVekWebauthn(secret, slot, verifier, wrapIv, wrapped, mv)
+            val ok =
+                uniffi.vault_crypto.unwrapVekWebauthn(
+                    secret, slot, verifier, wrapIv, wrapped, mv, vault(call),
+                )
             call.resolve(JSObject().put("value", ok))
         }
     }
@@ -204,13 +235,89 @@ class NativeCryptoPlugin : Plugin() {
         }
     }
 
+    // --- slots that take the password and a second factor ---
+
+    @PluginMethod
+    fun twoFactorUnlock(call: PluginCall) {
+        val pw = str(call, "password") ?: return
+        val payload = str(call, "payloadB64") ?: return
+        val secret = str(call, "secretB64") ?: return
+        call.runCrypto {
+            tryUnlock(call) { uniffi.vault_crypto.twoFactorUnlock(pw, payload, secret, vault(call)) }
+        }
+    }
+
+    @PluginMethod
+    fun twoFactorPasswordMatches(call: PluginCall) {
+        val pw = str(call, "password") ?: return
+        val payload = str(call, "payloadB64") ?: return
+        call.runCrypto {
+            // null: this vault's key didn't seal the slot, so there's no telling.
+            val ok = uniffi.vault_crypto.twoFactorPasswordMatches(pw, payload, vault(call))
+            call.resolve(JSObject().put("value", ok ?: JSONObject.NULL))
+        }
+    }
+
+    @PluginMethod
+    fun twoFactorRekey(call: PluginCall) {
+        val pw = str(call, "password") ?: return
+        val payloads = call.getArray("payloadsB64")
+        if (payloads == null) {
+            call.reject("Missing payloadsB64")
+            return
+        }
+        call.runCrypto {
+            val slots = (0 until payloads.length()).map { payloads.getString(it) }
+            val values = JSArray()
+            for (made in uniffi.vault_crypto.twoFactorRekey(pw, slots, vault(call))) {
+                values.put(made ?: JSONObject.NULL)
+            }
+            call.resolve(JSObject().put("values", values))
+        }
+    }
+
+    @PluginMethod
+    fun twoFactorMake(call: PluginCall) {
+        val pw = str(call, "password") ?: return
+        val items = call.getArray("factors")
+        if (items == null) {
+            call.reject("Missing factors")
+            return
+        }
+        call.runCrypto {
+            val factors =
+                (0 until items.length()).map {
+                    val f = items.getJSONObject(it)
+                    uniffi.vault_crypto.NewFactor(
+                        f.getInt("factor").toUByte(),
+                        f.getString("paramsB64"),
+                        f.getString("secretB64"),
+                    )
+                }
+            val values = JSArray()
+            for (made in uniffi.vault_crypto.twoFactorMake(pw, factors, vault(call))) values.put(made)
+            call.resolve(JSObject().put("values", values))
+        }
+    }
+
+    @PluginMethod
+    fun twoFactorKeyFile(call: PluginCall) {
+        val text = str(call, "text") ?: return
+        call.runCrypto {
+            val k = uniffi.vault_crypto.twoFactorKeyFile(text)
+            call.resolve(
+                JSObject().put("found", k.found).put("keyId", k.keyId).put("secret", k.secret),
+            )
+        }
+    }
+
     // --- entry encryption ---
 
     @PluginMethod
     fun encryptEntry(call: PluginCall) {
         val json = str(call, "plaintextJson") ?: return
         call.runCrypto {
-            val p = uniffi.vault_crypto.encryptEntry(json)
+            val p = uniffi.vault_crypto.encryptEntry(json, vault(call))
             call.resolve(
                 JSObject()
                     .put("ciphertext", p.ciphertext)
@@ -228,7 +335,8 @@ class NativeCryptoPlugin : Plugin() {
         val wd = str(call, "wrappedDek") ?: return
         val di = str(call, "dekIv") ?: return
         call.runCrypto {
-            call.resolve(JSObject().put("value", uniffi.vault_crypto.decryptEntry(ct, iv, wd, di)))
+            val plain = uniffi.vault_crypto.decryptEntry(ct, iv, wd, di, vault(call))
+            call.resolve(JSObject().put("value", plain))
         }
     }
 
@@ -257,7 +365,9 @@ class NativeCryptoPlugin : Plugin() {
             val payloads = encryptedPayloads(entries)
             val values = JSArray()
             // A failed entry is null, never a rejection of the whole vault.
-            for (v in uniffi.vault_crypto.decryptEntries(payloads)) values.put(v ?: JSONObject.NULL)
+            for (v in uniffi.vault_crypto.decryptEntries(payloads, vault(call))) {
+                values.put(v ?: JSONObject.NULL)
+            }
             call.resolve(JSObject().put("values", values))
         }
     }
@@ -274,7 +384,7 @@ class NativeCryptoPlugin : Plugin() {
         call.runCrypto {
             val jsons = (0 until plaintexts.length()).map { plaintexts.getString(it) }
             val values = JSArray()
-            for (p in uniffi.vault_crypto.encryptEntries(jsons)) {
+            for (p in uniffi.vault_crypto.encryptEntries(jsons, vault(call))) {
                 values.put(
                     JSObject()
                         .put("ciphertext", p.ciphertext)
@@ -291,7 +401,7 @@ class NativeCryptoPlugin : Plugin() {
     fun encryptWithVek(call: PluginCall) {
         val pt = str(call, "plaintext") ?: return
         call.runCrypto {
-            val p = uniffi.vault_crypto.encryptWithVek(pt)
+            val p = uniffi.vault_crypto.encryptWithVek(pt, vault(call))
             call.resolve(JSObject().put("iv", p.iv).put("ciphertext", p.ciphertext))
         }
     }
@@ -348,7 +458,9 @@ class NativeCryptoPlugin : Plugin() {
             }
             // null is a wrong password, a normal answer rather than an error.
             val opened =
-                uniffi.vault_crypto.openVaultBackup(pw, file, mv, encryptedPayloads(entries), keys)
+                uniffi.vault_crypto.openVaultBackup(
+                    pw, file, mv, encryptedPayloads(entries), keys, vault(call),
+                )
             if (opened == null) {
                 call.resolve(JSObject().put("value", JSONObject.NULL))
                 return@runCrypto
@@ -386,6 +498,12 @@ class NativeCryptoPlugin : Plugin() {
                 wrappedVek = field("wrappedVek"),
                 entriesIv = field("entriesIv"),
                 entriesCiphertext = field("entriesCiphertext"),
+                twoFactor = f.getJSObject("twoFactor")?.let {
+                    uniffi.vault_crypto.TwoFactorOpen(
+                        payload = requireNotNull(it.getString("payload")) { "payload" },
+                        secret = requireNotNull(it.getString("secret")) { "secret" },
+                    )
+                },
             )
         } catch (e: IllegalArgumentException) {
             call.reject("portable vault file is malformed")
@@ -398,7 +516,7 @@ class NativeCryptoPlugin : Plugin() {
         val iv = str(call, "ivB64") ?: return
         val ct = str(call, "ciphertextB64") ?: return
         call.runCrypto {
-            call.resolve(JSObject().put("value", uniffi.vault_crypto.decryptWithVek(iv, ct)))
+            call.resolve(JSObject().put("value", uniffi.vault_crypto.decryptWithVek(iv, ct, vault(call))))
         }
     }
 
@@ -408,7 +526,7 @@ class NativeCryptoPlugin : Plugin() {
     fun mailboxId(call: PluginCall) {
         val g = str(call, "groupKeyB64") ?: return
         call.runCrypto {
-            call.resolve(JSObject().put("value", uniffi.vault_crypto.mailboxId(g)))
+            call.resolve(JSObject().put("value", uniffi.vault_crypto.mailboxId(g, vault(call))))
         }
     }
 
@@ -418,7 +536,8 @@ class NativeCryptoPlugin : Plugin() {
         val aad = str(call, "aad") ?: return
         val pt = str(call, "plaintext") ?: return
         call.runCrypto {
-            call.resolve(JSObject().put("value", uniffi.vault_crypto.mailboxSeal(g, aad, pt)))
+            val sealed = uniffi.vault_crypto.mailboxSeal(g, aad, pt, vault(call))
+            call.resolve(JSObject().put("value", sealed))
         }
     }
 
@@ -428,7 +547,8 @@ class NativeCryptoPlugin : Plugin() {
         val aad = str(call, "aad") ?: return
         val sealed = str(call, "sealedB64") ?: return
         call.runCrypto {
-            call.resolve(JSObject().put("value", uniffi.vault_crypto.mailboxOpen(g, aad, sealed)))
+            val plain = uniffi.vault_crypto.mailboxOpen(g, aad, sealed, vault(call))
+            call.resolve(JSObject().put("value", plain))
         }
     }
 
@@ -501,7 +621,7 @@ class NativeCryptoPlugin : Plugin() {
         val files = str(call, "filesJson") ?: return
         val out = str(call, "outPath") ?: return
         call.runCrypto {
-            val size = uniffi.vault_crypto.saveKdbx4(entries, pw, files, out)
+            val size = uniffi.vault_crypto.saveKdbx4(entries, pw, files, out, vault(call))
             call.resolve(JSObject().put("value", size.toLong()))
         }
     }
@@ -778,7 +898,7 @@ class NativeCryptoPlugin : Plugin() {
         val dst = str(call, "dstPath") ?: return
         val metaJson = str(call, "metaJson") ?: return
         call.runCrypto {
-            val b = uniffi.vault_crypto.sealFile(src, dst, metaJson)
+            val b = uniffi.vault_crypto.sealFile(src, dst, metaJson, vault(call))
             call.resolve(
                 JSObject()
                     .put("hash", b.hash)
@@ -820,7 +940,9 @@ class NativeCryptoPlugin : Plugin() {
             call.resolve(
                 JSObject().put(
                     "value",
-                    uniffi.vault_crypto.openFileMeta(wrappedFek, fekIv, metaBlob, metaIv)
+                    uniffi.vault_crypto.openFileMeta(
+                        wrappedFek, fekIv, metaBlob, metaIv, vault(call),
+                    )
                 )
             )
         }
@@ -832,7 +954,7 @@ class NativeCryptoPlugin : Plugin() {
         val fekIv = str(call, "fekIvB64") ?: return
         val metaJson = str(call, "metaJson") ?: return
         call.runCrypto {
-            val m = uniffi.vault_crypto.resealFileMeta(wrappedFek, fekIv, metaJson)
+            val m = uniffi.vault_crypto.resealFileMeta(wrappedFek, fekIv, metaJson, vault(call))
             call.resolve(JSObject().put("iv", m.iv).put("ciphertext", m.ciphertext))
         }
     }
@@ -885,7 +1007,9 @@ class NativeCryptoPlugin : Plugin() {
         val dst = str(call, "dstPath") ?: return
         call.runCrypto {
             val written =
-                uniffi.vault_crypto.openFileToPath(wrappedFek, fekIv, noncePrefix, src, dst)
+                uniffi.vault_crypto.openFileToPath(
+                    wrappedFek, fekIv, noncePrefix, src, dst, vault(call),
+                )
             call.resolve(JSObject().put("value", written.toLong()))
         }
     }
@@ -906,7 +1030,7 @@ class NativeCryptoPlugin : Plugin() {
                 JSObject().put(
                     "value",
                     uniffi.vault_crypto.openFileChunk(
-                        wrappedFek, fekIv, noncePrefix, src, index.toULong()
+                        wrappedFek, fekIv, noncePrefix, src, index.toULong(), vault(call),
                     )
                 )
             )

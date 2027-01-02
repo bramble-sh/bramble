@@ -114,6 +114,20 @@ enum Tint {
 		let p = color.flatMap { pastels[$0] } ?? oldRose
 		return dark ? .oklch(p.l, p.c, p.h) : .oklch(0.43, p.c * 1.45, p.h)
 	}
+
+	/// The tint behind a vault's rows, as the browser's autofill menu lays it (autofill-ui.ts). A
+	/// vault in black and white gets the grey.
+	static func wash(_ color: String?, dark: Bool) -> RGBA {
+		if color == "mono" { return dark ? Palette.dark.fill : Palette.light.fill }
+		let p = color.flatMap { pastels[$0] } ?? oldRose
+		return .oklch(p.l, p.c, p.h, alpha: dark ? 0.14 : 0.34)
+	}
+
+	/// The quiet text on a wash, where the palette's own is too pale: the menu's mix, two parts the
+	/// text's colour to three of the muted one.
+	static func quiet(dark: Bool) -> RGBA {
+		dark ? .oklch(0.844, 0.01344, 255) : .oklch(0.396, 0.01728, 255)
+	}
 }
 
 /// An entry's tile: one of 64 soft colours (16 hues, four tones) picked by a hash of its name,

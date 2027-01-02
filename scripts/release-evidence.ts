@@ -89,6 +89,9 @@ export async function waitForCi(
 		deps.log(
 			`${asked.slice(0, 8)} only raises version numbers; CI on ${sha.slice(0, 8)} vouches for it`,
 		);
+	const byHand =
+		"Run it on main from the Actions tab (gh workflow run ci.yml --ref main) " +
+		"and dispatch the release again once it passes.";
 	const start = deps.now();
 	let said = "";
 	for (;;) {
@@ -101,12 +104,13 @@ export async function waitForCi(
 		const waited = deps.now() - start;
 
 		if (!run) {
-			if (waited >= noRunMs)
-				throw new Error(
-					`CI never ran on ${sha.slice(0, 8)}. Run it on main from the Actions tab ` +
-						"(gh workflow run ci.yml --ref main) and dispatch the release again once it passes.",
-				);
+			if (waited >= noRunMs) throw new Error(`CI never ran on ${sha.slice(0, 8)}. ${byHand}`);
 		} else if (run.status === "completed") {
+			// ci.yml goes by the commit's title and committer; testedCommit also reads what it changed.
+			if (run.conclusion === "skipped")
+				throw new Error(
+					`CI skipped ${sha.slice(0, 8)} as a version bump, but it changes more than that. ${byHand}`,
+				);
 			if (run.conclusion !== "success")
 				throw new Error(
 					`CI ended ${run.conclusion} on ${sha.slice(0, 8)}: ${run.html_url}\n` +
@@ -142,9 +146,10 @@ export function securityCommits(log: string, target: string): SecurityCommit[] {
 	for (const chunk of log.split("\0").slice(1)) {
 		const [head = "", ...rest] = chunk.split("\n");
 		const [sha = "", subject = ""] = head.split("\t");
+		const changed = rest.filter(Boolean);
 		// Version bumps: the manifests they touch are on the list for what other commits do to them.
-		if (/^chore\(release\)/.test(subject)) continue;
-		const files = securityFiles(rest.filter(Boolean), target);
+		if (/^chore\(release\)/.test(subject) && changed.every(isReleaseFile)) continue;
+		const files = securityFiles(changed, target);
 		if (files.length) out.push({ sha, subject, files });
 	}
 	return out;

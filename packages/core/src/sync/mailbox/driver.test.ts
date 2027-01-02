@@ -13,6 +13,7 @@ function setup(
 		status?: string;
 		account?: string;
 		hosted?: boolean;
+		caughtUp?: boolean;
 	} = {},
 ) {
 	const state = {
@@ -28,6 +29,7 @@ function setup(
 		sync: vi.fn(async () => over.status ?? "synced"),
 		switchOff: vi.fn(async () => {}),
 	};
+	const lastSynced: [string, number][] = [];
 	const members = [{ sigKey: "K", status: "active", lastCheckedDay: 20_000 }];
 	const api = {
 		members: vi.fn(async () => ({ members })),
@@ -46,6 +48,7 @@ function setup(
 							calls.push(`sync:${server.url}`);
 							return sync.sync();
 						},
+						caughtUp: () => over.caughtUp ?? false,
 						switchOff: () => sync.switchOff(),
 					},
 					api,
@@ -58,12 +61,15 @@ function setup(
 			statuses.push([vaultId, record.status]);
 			records.push(record);
 		},
+		writeLastSynced: async (vaultId, at) => {
+			lastSynced.push([vaultId, at]);
+		},
 		alarms,
 		keepAlive: (run) => run(),
 		now: () => clock.now,
 		hosted: over.hosted ?? false,
 	};
-	return { deps, state, sync, api, statuses, records, clock, alarms, members, calls };
+	return { deps, state, sync, api, statuses, records, lastSynced, clock, alarms, members, calls };
 }
 
 afterEach(() => {
@@ -76,6 +82,25 @@ describe("the mailbox driver", () => {
 		createMailboxDriver(s.deps).retarget("v1");
 		await vi.waitFor(() => expect(s.statuses).toEqual([["v1", "synced"]]));
 		expect(s.deps.build).toHaveBeenCalledWith("v1", { url: CUSTOM.url }, expect.any(Function));
+	});
+
+	it("a round that leaves the vault caught up is when it last synced (#446)", async () => {
+		const s = setup({ caughtUp: true });
+		const driver = createMailboxDriver(s.deps);
+		driver.retarget("v1");
+		await vi.waitFor(() => expect(s.statuses).toEqual([["v1", "synced"]]));
+		expect(s.lastSynced).toEqual([["v1", 1000]]);
+		expect(s.records[0]?.at).toBe(1000);
+	});
+
+	it("a round that doesn't, or doesn't run, leaves the last sync as it was", async () => {
+		const s = setup({ caughtUp: false });
+		createMailboxDriver(s.deps).retarget("v1");
+		await vi.waitFor(() => expect(s.statuses).toEqual([["v1", "synced"]]));
+		const off = setup({ caughtUp: true, off: true });
+		createMailboxDriver(off.deps).retarget("v1");
+		await vi.waitFor(() => expect(off.statuses).toEqual([["v1", "off"]]));
+		expect([...s.lastSynced, ...off.lastSynced]).toEqual([]);
 	});
 
 	it("records off and builds nothing when the group has no mailbox", async () => {

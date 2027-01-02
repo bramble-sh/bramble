@@ -4,12 +4,13 @@ import {
 	addVirtualAuthenticator,
 	backgroundWorker,
 	createVault,
-	enableSecurityKeySync,
+	disableSecurityKeySync,
 	expectUnlocked,
 	gotoSync,
 	lock,
 	openPopup,
 	STRONG_PW,
+	turnOffMasterPassword,
 } from "./helpers";
 
 // Tap to unlock (github issue #67), driven through the real Settings and unlock UI against a CDP
@@ -34,6 +35,63 @@ test("register a platform key, then unlock with it instead of the password", asy
 
 	await addTapToUnlockKey(popup, "This device", "Test Touch ID");
 	await expect(popup.getByText("Test Touch ID")).toBeVisible();
+
+	await lock(popup);
+	await popup.getByRole("button", { name: /Tap to unlock/i }).click();
+	await expectUnlocked(popup);
+});
+
+test("a key from before keys had an rpID of their own still unlocks, and is added again", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	// The key an older version added: the same ceremony, under bramble.sh.
+	await popup.addInitScript(() => {
+		const create = navigator.credentials.create.bind(navigator.credentials);
+		navigator.credentials.create = (options) => {
+			const rp = options?.publicKey?.rp;
+			if (rp && sessionStorage.getItem("older-version")) rp.id = "bramble.sh";
+			return create(options);
+		};
+	});
+	await addVirtualAuthenticator(popup, { hasPrf: true });
+	await openPopup(popup, extensionId, { detached: true });
+	await expectUnlocked(popup);
+	await popup.evaluate(() => sessionStorage.setItem("older-version", "1"));
+	await addTapToUnlockKey(popup, "This device", "Laptop");
+	await expect(popup.getByText("Laptop")).toBeVisible();
+	const rpIds = () =>
+		popup.evaluate(async () => {
+			const { "pref.securityKeyLabels": labels } =
+				await chrome.storage.local.get("pref.securityKeyLabels");
+			return Object.values(labels as Record<string, { rpId?: string }>).map((l) => l.rpId);
+		});
+	await popup.evaluate(async () => {
+		sessionStorage.removeItem("older-version");
+		const pref = "pref.securityKeyLabels";
+		const labels = (await chrome.storage.local.get(pref))[pref] as Record<string, object>;
+		const older = Object.entries(labels).map(([id, l]) => [id, { ...l, rpId: "bramble.sh" }]);
+		await chrome.storage.local.set({ [pref]: Object.fromEntries(older) });
+	});
+
+	await popup.reload();
+	await lock(popup);
+	await popup.getByRole("button", { name: /Tap to unlock/i }).click();
+	await expectUnlocked(popup);
+
+	await popup.getByRole("button", { name: "Settings" }).click();
+	await popup.getByRole("button", { name: "Security", exact: true }).click();
+	await popup.getByRole("button", { name: "Add again" }).click();
+	const dialog = popup.getByRole("dialog");
+	await dialog.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
+	await dialog.getByRole("button", { name: "This device", exact: true }).click();
+	await expect.poll(rpIds).toEqual(["unlock.bramble.sh"]);
+	await expect(popup.getByText(/^Older key\./)).toHaveCount(0);
+	await expect(popup.getByRole("button", { name: "Remove Laptop" })).toHaveCount(1);
 
 	await lock(popup);
 	await popup.getByRole("button", { name: /Tap to unlock/i }).click();
@@ -66,12 +124,12 @@ for (const travels of [false, true]) {
 		extensionId,
 	}) => {
 		// With securityKeySync on, security keys move from Chrome's implicit extension-id rpID to
-		// bramble.sh, where every other device asks, so their slots can travel; off, they stay where
+		// the shared one, where every other device asks, so their slots can travel; off, they stay where
 		// they were (docs/security-key-sync.md). The label records the rpID where there is one, and
 		// whether a roaming authenticator answered.
 		const setup = await context.newPage();
 		await createVault(setup, extensionId);
-		if (travels) await enableSecurityKeySync(setup);
+		if (!travels) await disableSecurityKeySync(setup);
 
 		const popup = await context.newPage();
 		await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
@@ -88,7 +146,7 @@ for (const travels of [false, true]) {
 		)) as Record<string, { rpId?: string; roaming?: boolean }>;
 		const [label] = Object.values(labels);
 		expect(label?.roaming).toBe(true);
-		expect(label?.rpId).toBe(travels ? "bramble.sh" : undefined);
+		expect(label?.rpId).toBe(travels ? "unlock.bramble.sh" : undefined);
 
 		await lock(popup);
 		await popup.getByRole("button", { name: /Tap to unlock/i }).click();
@@ -241,9 +299,7 @@ test("a key-only vault can confirm a sensitive action with its platform key", as
 
 	await addTapToUnlockKey(popup, "This device", "Only key");
 	await expect(popup.getByText("Only key")).toBeVisible();
-	await popup.getByRole("button", { name: /Require master password to unlock/i }).click();
-	await popup.getByRole("button", { name: "Disable master password" }).click();
-	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+	await turnOffMasterPassword(popup);
 
 	await popup.getByRole("button", { name: "Reset", exact: true }).click();
 	await expect(popup.getByRole("heading", { name: "Your new emergency code" })).toBeVisible();
@@ -266,9 +322,7 @@ test("a key-only vault is asked for a master password before it can add a device
 
 	await addTapToUnlockKey(popup, "This device", "Only key");
 	await expect(popup.getByText("Only key")).toBeVisible();
-	await popup.getByRole("button", { name: /Require master password to unlock/i }).click();
-	await popup.getByRole("button", { name: "Disable master password" }).click();
-	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+	await turnOffMasterPassword(popup);
 
 	await popup.getByRole("button", { name: "Sync", exact: true }).click();
 	await popup.getByRole("button", { name: /^Devices/ }).click();
@@ -319,9 +373,7 @@ test("a synced vault keeps its master password until this device leaves sync", a
 	await popup.getByRole("button", { name: "Go back" }).click();
 	await popup.getByRole("button", { name: "Security", exact: true }).click();
 	await expect(toggle).toBeEnabled();
-	await toggle.click();
-	await popup.getByRole("button", { name: "Disable master password" }).click();
-	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+	await turnOffMasterPassword(popup);
 });
 
 // A new key is a new way in, so a popup left unlocked must not be enough to add a stranger's.
@@ -370,9 +422,7 @@ test("a key-only vault asks for a tap of a key it has before adding one", async 
 
 	await addTapToUnlockKey(popup, "This device", "Only key");
 	await expect(popup.getByText("Only key")).toBeVisible();
-	await popup.getByRole("button", { name: /Require master password to unlock/i }).click();
-	await popup.getByRole("button", { name: "Disable master password" }).click();
-	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+	await turnOffMasterPassword(popup);
 
 	await popup.evaluate(() => {
 		const get = navigator.credentials.get.bind(navigator.credentials);
@@ -411,9 +461,7 @@ test("a key-only vault asks for a tap of a key it has before a master password i
 	await addTapToUnlockKey(popup, "This device", "Only key");
 	await expect(popup.getByText("Only key")).toBeVisible();
 	const toggle = popup.getByRole("button", { name: /Require master password to unlock/i });
-	await toggle.click();
-	await popup.getByRole("button", { name: "Disable master password" }).click();
-	await expect(popup.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+	await turnOffMasterPassword(popup);
 
 	await popup.evaluate(() => {
 		const get = navigator.credentials.get.bind(navigator.credentials);

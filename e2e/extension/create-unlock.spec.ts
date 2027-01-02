@@ -1,5 +1,15 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { backgroundWorker, createVault, expectUnlocked, lock, openPopup, unlock } from "./helpers";
+import {
+	backgroundWorker,
+	createVault,
+	expectUnlocked,
+	lock,
+	openPopup,
+	optionsUrl,
+	savedToList,
+	unlock,
+} from "./helpers";
 
 // Increment 3: the common path through the real UI - create a vault, then lock and unlock it.
 test("create a vault, then lock and unlock it", async ({ context, extensionId }) => {
@@ -25,6 +35,74 @@ test("create a vault, then lock and unlock it", async ({ context, extensionId })
 	await expect(popup.getByTestId("active-vault-label")).toHaveText("Vault 1");
 });
 
+// The colour is picked before there is a vault, in another page than the one that creates it.
+test("the first vault takes the color picked on the welcome screen", async ({
+	context,
+	extensionId,
+}) => {
+	const tint = (page: Page) => page.evaluate(() => document.documentElement.dataset.tint);
+	const welcome = await context.newPage();
+	await openPopup(welcome, extensionId);
+	await expect(welcome.getByRole("heading", { name: /^Welcome to/ })).toBeVisible();
+	await welcome.getByRole("radio", { name: "Teal" }).click();
+	await expect.poll(() => tint(welcome)).toBe("teal");
+
+	const opened = context.waitForEvent("page");
+	await welcome.getByRole("button", { name: "Add a vault", exact: true }).click();
+	const setup = await opened;
+	await expect(setup.getByRole("button", { name: /^Create a new vault/ })).toBeVisible();
+	await expect.poll(() => tint(setup)).toBe("teal");
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	await openPopup(popup, extensionId);
+	await expectUnlocked(popup);
+	await expect.poll(() => tint(popup)).toBe("teal");
+	// The vault's own now, not what was left over from the welcome screen.
+	await expect
+		.poll(() => popup.evaluate(() => localStorage.getItem("vault-first-color")))
+		.toBeNull();
+	await lock(popup);
+	await expect.poll(() => tint(popup)).toBe("teal");
+});
+
+/** The space above the setup screen's title and under its last button. */
+const space = (page: Page) =>
+	page.evaluate(() => {
+		const title = document.querySelector("h1")?.getBoundingClientRect().top ?? 0;
+		const buttons = [...document.querySelectorAll("button")];
+		const end = Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom));
+		return { above: title, under: window.innerHeight - end };
+	});
+
+test("setup's screens sit in the middle of the tab, and stay put while a password is typed", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	const back = setup.getByRole("button", { name: "Back" });
+	const offCenter = async () => {
+		const { above, under } = await space(setup);
+		return Math.abs(above - under);
+	};
+	await setup.goto(optionsUrl(extensionId));
+	await expect(setup.getByRole("button", { name: /^Join a device/ })).toBeVisible();
+	await expect.poll(offCenter).toBeLessThan(20);
+	await setup.getByRole("button", { name: /^Join a device/ }).click();
+	await expect(setup.getByRole("button", { name: "Join vault" })).toBeVisible();
+	await expect.poll(offCenter).toBeLessThan(20);
+	await back.click();
+	await setup.getByRole("button", { name: /^Create a new vault/ }).click();
+	await expect(setup.getByRole("button", { name: "Create vault" })).toBeVisible();
+	await expect.poll(offCenter).toBeLessThan(20);
+
+	const field = setup.getByLabel("Master password", { exact: true });
+	const before = await field.boundingBox();
+	await field.fill("password1");
+	await expect(setup.getByText(/^This password is weak/)).toBeVisible();
+	expect((await field.boundingBox())?.y).toBe(before?.y);
+});
+
 // The whole vault is rewritten from memory on every change, and a reopened popup has nothing in
 // memory yet. A named vault's name used to be published right then, and its entries were gone.
 test("a named vault keeps its entries when the popup reopens on it", async ({
@@ -41,6 +119,7 @@ test("a named vault keeps its entries when the popup reopens on it", async ({
 	await popup.getByLabel(/Username or email/i).fill("me@example.com");
 	await popup.locator('input[type="password"]').first().fill("Keep-me-pw-123");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 	await expect(popup.getByText("Keep me")).toBeVisible();
 	await popup.getByRole("button", { name: "Settings" }).click();
 	await popup.getByRole("button", { name: "General", exact: true }).click();
@@ -141,6 +220,7 @@ test("a detached pop-out still floats the current site to the top", async ({
 		await popup.getByLabel("Username or email", { exact: true }).fill("user@example.com");
 		await popup.getByLabel("Password", { exact: true }).fill("pw-123456");
 		await popup.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(popup);
 		await expect(popup.getByText(name)).toBeVisible();
 	};
 	// "Zebra" sorts last under Name A-Z, so it can only lead by matching the current tab.
@@ -202,6 +282,7 @@ test("an open row menu is not covered by the rows below it", async ({ context, e
 		await popup.getByLabel("Username or email", { exact: true }).fill("u@e.com");
 		await popup.getByLabel("Password", { exact: true }).fill("pw-123456");
 		await popup.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(popup);
 		await expect(popup.getByText(name)).toBeVisible();
 	}
 

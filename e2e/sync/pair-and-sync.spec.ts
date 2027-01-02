@@ -1,13 +1,14 @@
 import type { Page } from "@playwright/test";
-import { popupUrl, toVaultList } from "../extension/helpers";
+import { popupUrl, savedToList, toVaultList } from "../extension/helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	createVault,
 	enterCode,
 	expect,
 	expectPaired,
 	gotoSync,
 	invite,
-	shortCodeField,
 	test,
 	useLocalRelay,
 } from "./fixtures";
@@ -33,6 +34,7 @@ async function addLogin(page: Page, name: string): Promise<void> {
 		.first()
 		.fill("hunter2-c0rrect-h0rse");
 	await page.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(page);
 	await expect(page.getByText(name)).toBeVisible();
 }
 
@@ -101,8 +103,7 @@ test("the extension and the mobile app pair over a real relay and share a vault"
 	await expect(ext.page.getByText(/Waiting for a device to join/i).first()).toBeVisible();
 
 	// --- joiner: the mobile app, with no vault of its own ---
-	// Setup opens on "Create new vault"; the join flow is a sibling tab.
-	await mobile.page.getByRole("button", { name: /Create your vault/i }).click();
+	await mobile.page.getByRole("button", { name: "Add a vault", exact: true }).click();
 	await mobile.page.getByRole("button", { name: /Join a device/i }).click();
 	await enterCode(mobile.page, code);
 
@@ -112,16 +113,15 @@ test("the extension and the mobile app pair over a real relay and share a vault"
 	// in the field, and unit tests can't catch it (each side would agree with itself).
 	const joinerSas = mobile.page.locator(".font-mono.tabular-nums");
 	await expect(joinerSas).toBeVisible({ timeout: 90_000 });
-	const approvalDialog = ext.page.getByText(/Is this your device\?/i);
+	const approvalDialog = ext.page.getByText(APPROVE_QUESTION);
 	await expect(approvalDialog).toBeVisible({ timeout: 90_000 });
 	const inviterSas = ext.page.locator(".font-mono.tabular-nums");
 	await expect(inviterSas).toHaveText(/^\d{4} \d{4} \d{4}$/);
 	expect(await inviterSas.textContent()).toBe(await joinerSas.textContent());
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	// Answering spends the invite, so the code comes off screen. Approving used to leave the QR up
 	// while the transfer ran behind it, which reads as "still waiting" and invites a second scan.
-	await expect(ext.page.locator("textarea[readonly]")).toBeHidden();
-	await expect(shortCodeField(ext.page)).toBeHidden();
+	await expect(ext.page.getByRole("dialog")).toBeHidden();
 
 	// --- both sides observe the pairing ---
 	// The joiner ends up in an unlocked vault it did not create.

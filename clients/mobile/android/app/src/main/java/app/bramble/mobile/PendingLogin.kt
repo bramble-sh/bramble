@@ -6,17 +6,26 @@ import org.json.JSONObject
 // A login made with "New login" in the autofill picker, VEK-encrypted for the app to save; the
 // provider never writes the vault. Its password is already on the sign-up form, so the app only
 // removes a record once the login is in the vault, and the picker offers it until then
-// (VaultReader.readLogins). The caller MUST have the VEK loaded. See EncryptedHandoff.
+// (VaultReader.readLogins). The caller MUST have its vault open. See EncryptedHandoff.
 object PendingLogin {
     const val FILE = "autofill_pending_logins.json"
 
-    fun write(context: Context, name: String, url: String, username: String, password: String) {
+    fun write(
+        context: Context,
+        vaultId: String?,
+        name: String,
+        url: String,
+        website: String?,
+        username: String,
+        password: String,
+    ) {
         val json = JSONObject()
             .put("name", name)
             .put("url", url)
+            .put("website", website) // null: left out
             .put("username", username)
             .put("password", password)
-        EncryptedHandoff.append(context, FILE, json.toString())
+        EncryptedHandoff.append(context, FILE, json.toString(), vaultId)
     }
 }
 
@@ -30,6 +39,9 @@ internal fun withPending(logins: List<AutofillLogin>, pending: List<AutofillLogi
     return out
 }
 
-private fun holdsSite(saved: AutofillLogin, p: AutofillLogin): Boolean =
-    (p.hostnames.isEmpty() && p.apps.isEmpty()) ||
-        saved.hostnames.any { it in p.hostnames } || saved.apps.any { it in p.apps }
+// An app's login is the app's: one saved only for its website still leaves the app to be linked.
+private fun holdsSite(saved: AutofillLogin, p: AutofillLogin): Boolean = when {
+    p.apps.isNotEmpty() -> saved.apps.any { it in p.apps }
+    p.hostnames.isNotEmpty() -> saved.hostnames.any { it in p.hostnames }
+    else -> true
+}

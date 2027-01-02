@@ -61,8 +61,9 @@ export interface PairingAdapter {
 	beginLinkWindow?(): Promise<void>;
 	/** The dialog closed: refuse any link in progress and drop the invite. */
 	cancelLinkWindow?(): Promise<void>;
-	/** This screen's answer to the emoji comparison. */
-	answerLink?(approved: boolean): Promise<void>;
+	/** This screen's answer to the emoji comparison. `sasHashB64` is the one they were shown for:
+	 * an answer meant for another link counts for nothing. */
+	answerLink?(approved: boolean, sasHashB64: string): Promise<void>;
 	/** A browser finished the link handshake and waits on both answers. Returns an unsubscribe. */
 	onLinkPending?(cb: (pending: { sasHashB64: string; label: string }) => void): () => void;
 	/** A link settled, either way. Returns an unsubscribe. */

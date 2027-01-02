@@ -7,6 +7,7 @@
 // on the upload, and each poll is an extension API call, which keeps the worker alive meanwhile.
 // Bodies travel as a Blob in the IndexedDB handoff store (files/idb.ts), never as a message.
 
+import { MAX_BLOB_BYTES } from "@core/sync/mailbox/protocol";
 import { base64ToBytes, bytesToBase64 } from "@core/util/bytes";
 import { idbBlobStore, readHandoff } from "./files/idb";
 
@@ -31,20 +32,36 @@ const jobs = new Map<string, HttpJobState>();
 /** How long a finished job's result is kept for a poll that has not come yet. */
 const RESULT_TTL_MS = 5 * 60_000;
 
+// The desktop's limits (net.rs). Without them one server that takes a request and says nothing
+// would hold up every later backup.
+const ANSWER_MS = 60_000;
+const TRANSFER_MS = 10 * 60_000;
+const transferMs = (bytes: number) => TRANSFER_MS + (bytes / (64 * 1024)) * 1000;
+
 export async function startHttpJob(req: HttpJobRequest): Promise<string> {
 	let body: BodyInit | undefined;
+	let answerWithin = ANSWER_MS;
 	if (req.body && "inline" in req.body) body = base64ToBytes(req.body.inline) as BodyInit;
 	if (req.body && "handoff" in req.body) {
 		const blob = await readHandoff(req.body.handoff);
 		if (!blob) throw new Error("the request body is no longer staged");
 		body = blob;
+		answerWithin = transferMs(blob.size);
 	}
 	const id = globalThis.crypto.randomUUID();
 	jobs.set(id, { done: false });
+	const abort = new AbortController();
+	let timer: ReturnType<typeof setTimeout>;
+	const endIn = (ms: number) => {
+		clearTimeout(timer);
+		timer = setTimeout(() => abort.abort(new Error("the server took too long to answer")), ms);
+	};
 	const finish = (state: HttpJobState) => {
+		clearTimeout(timer);
 		jobs.set(id, state);
 		setTimeout(() => jobs.delete(id), RESULT_TTL_MS);
 	};
+	endIn(answerWithin);
 	// The same rules as every transport: no ambient cookies, no redirects followed.
 	fetch(req.url, {
 		method: req.method,
@@ -52,8 +69,10 @@ export async function startHttpJob(req: HttpJobRequest): Promise<string> {
 		body,
 		credentials: "omit",
 		redirect: "manual",
+		signal: abort.signal,
 	})
 		.then(async (res) => {
+			endIn(transferMs(req.sink ? MAX_BLOB_BYTES : 0));
 			const bytes = new Uint8Array(await res.arrayBuffer());
 			// Lower-cased by Headers. A provider's upload session URL comes back in Location.
 			const headers = Object.fromEntries(res.headers);

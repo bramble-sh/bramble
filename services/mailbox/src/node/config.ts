@@ -2,7 +2,28 @@
 // listens, and the message names the variable, never its value (one of them is a secret).
 
 import { readFileSync } from "node:fs";
+import { BlockList, isIP } from "node:net";
 import { z } from "zod";
+import { plainAddress } from "../hosted/address.ts";
+
+/** Whether an address is one of `list`'s addresses or networks (`10.0.0.0/8`); null if any entry is
+ * neither. */
+function addressList(list: string): ((ip: string) => boolean) | null {
+	const listed = new BlockList();
+	for (const entry of list.split(",")) {
+		const [ip = "", bits, ...rest] = entry.trim().split("/");
+		const version = isIP(ip);
+		const widest = version === 4 ? 32 : 128;
+		const prefix = bits === undefined ? widest : /^\d+$/.test(bits) ? Number(bits) : -1;
+		if (version === 0 || rest.length > 0 || prefix < 0 || prefix > widest) return null;
+		listed.addSubnet(ip, prefix, version === 4 ? "ipv4" : "ipv6");
+	}
+	return (address) => {
+		const ip = plainAddress(address);
+		const version = isIP(ip);
+		return version !== 0 && listed.check(ip, version === 4 ? "ipv4" : "ipv6");
+	};
+}
 
 export const ConfigSchema = z.object({
 	PORT: z.coerce.number().int().min(0).max(65535).default(7401),
@@ -28,13 +49,23 @@ export const ConfigSchema = z.object({
 		.regex(/^[A-Za-z0-9_-]{32,}$/)
 		.optional(),
 	ACCOUNTS_PORT: z.coerce.number().int().min(0).max(65535).default(7402),
-	/** The address the accounts API listens on: every interface unless set, e.g. to the address on
-	 * the network only billing shares. */
-	ACCOUNTS_HOST: z.string().min(1).optional(),
+	/** The address the accounts API listens on: this machine alone unless set, e.g. to the address
+	 * on the network only billing shares. */
+	ACCOUNTS_HOST: z.string().min(1).default("127.0.0.1"),
 	ACCOUNT_QUOTA_BYTES: z.coerce.number().int().positive().default(1_000_000_000),
 	ACCOUNT_MAX_MAILBOXES: z.coerce.number().int().positive().default(20),
 	/** The header the reverse proxy names the requester's address in. */
 	ADDRESS_HEADER: z.string().min(1).default("x-forwarded-for"),
+	/** Who may name it: the proxy's address or network, comma-separated. By default this machine and
+	 * private networks, where a proxy sits; anyone else is limited as their own socket's address. */
+	TRUST_PROXY: z
+		.string()
+		.default("127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7")
+		.transform((list, ctx) => {
+			const trusts = addressList(list);
+			if (!trusts) ctx.addIssue("not addresses");
+			return trusts ?? z.NEVER;
+		}),
 });
 
 /** Secrets that can also come from a file, `<NAME>_FILE`, so they stay out of the environment. */
@@ -52,10 +83,11 @@ export interface Config {
 		accountKey: string;
 		accountsToken: string;
 		accountsPort: number;
-		accountsHost: string | undefined;
+		accountsHost: string;
 		quotaBytes: number;
 		maxMailboxes: number;
 		addressHeader: string;
+		trustsProxy: (address: string) => boolean;
 	} | null;
 }
 
@@ -133,6 +165,7 @@ export function parseConfig(
 						quotaBytes: c.ACCOUNT_QUOTA_BYTES,
 						maxMailboxes: c.ACCOUNT_MAX_MAILBOXES,
 						addressHeader: c.ADDRESS_HEADER,
+						trustsProxy: c.TRUST_PROXY,
 					}
 				: null,
 	};

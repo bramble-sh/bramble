@@ -21,6 +21,20 @@ struct AutofillThemeTests {
 		check(zip(got, ref).allSatisfy { abs($0 - $1) <= 1 }, "\(what): \(got) vs \(ref)", line: line)
 	}
 
+	static func over(_ top: RGBA, _ page: RGBA) -> RGBA {
+		let mix = { (t: Double, p: Double) in t * top.a + p * (1 - top.a) }
+		return RGBA(r: mix(top.r, page.r), g: mix(top.g, page.g), b: mix(top.b, page.b))
+	}
+
+	/// WCAG's contrast ratio.
+	static func contrast(_ a: RGBA, _ b: RGBA) -> Double {
+		let light = [a, b].map { c in
+			let l = [c.r, c.g, c.b].map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+			return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05
+		}
+		return light.max()! / light.min()!
+	}
+
 	static func main() {
 		near(Palette.light.foreground, [20, 25, 31], "light foreground")
 		near(Palette.light.muted, [98, 106, 116], "light muted text")
@@ -35,6 +49,19 @@ struct AutofillThemeTests {
 		check(Tint.ink("sky", dark: false) != Tint.ink(dark: false), "a vault's colour tints")
 		near(Tint.ink("mono", dark: false), [20, 25, 31], "black and white is the text colour on light")
 		near(Tint.ink("mono", dark: true), [243, 245, 248], "and on dark")
+		check(Tint.wash("mono", dark: true) == Palette.dark.fill, "and its rows are on the grey")
+
+		// A vault's name and the quiet text read on its rows' tint, whichever colour it has.
+		for dark in [false, true] {
+			let page = dark ? Palette.dark.background : Palette.light.background
+			for color in [nil, "berry", "leaf", "sky", "honey", "rust", "teal", "rose", "slate", "mono"] {
+				let wash = over(Tint.wash(color, dark: dark), page)
+				for (text, what) in [(Tint.ink(color, dark: dark), "name"), (Tint.quiet(dark: dark), "quiet text")] {
+					let ratio = contrast(text, wash)
+					check(ratio >= 4.5, "\(what) on \(color ?? "no colour"), dark \(dark): \(ratio)")
+				}
+			}
+		}
 
 		// The app's own picks for these names.
 		let picks: [(String, Int)] = [

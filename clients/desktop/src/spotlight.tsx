@@ -6,12 +6,12 @@ import { EntryTile } from "@core/app/components/EntryTile";
 import { followDisplay } from "@core/app/display";
 import { showLastTint } from "@core/app/tint";
 import { cardSite } from "@core/entry-icons/builtin";
+import { vaultColorClass } from "@core/vault/vault-colors";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { ArrowDown, ArrowUp, CornerDownLeft, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { reportActivity } from "./auto-lock";
+import { reportActivity } from "./activity";
 import "./styles/index.css";
 import "./styles/spotlight.css";
 
@@ -90,6 +90,8 @@ function Hint({
 
 /** Metadata only. A result never carries a secret; acting on one asks for that separately. */
 interface Match {
+	/** The open vault it's in. */
+	vaultId: string;
 	id: string;
 	name: string;
 	secondary: string;
@@ -101,21 +103,124 @@ interface Match {
 	brand?: string;
 }
 
+/** A vault the results are grouped under. */
+interface VaultLabel {
+	id: string;
+	name: string;
+	color?: string;
+}
+
+interface Results {
+	/** In the order they are shown, each vault's together. */
+	matches: Match[];
+	/** The vaults they are in, in that order, when more than one is open. */
+	vaults?: VaultLabel[];
+}
+
+const entryOf = ({ vaultId, id }: Match) => ({ vaultId, id });
+
 /** The site whose built-in icon a result shows: a login's own, or a card's network's. */
 const resultSite = (match: Match) =>
 	match.site ?? (match.brand ? cardSite({ brand: match.brand, number: "" }) : undefined);
 
-/** The shell sends this each time the panel opens (src-tauri/src/spotlight.rs). */
-const SHOWN_EVENT = "spotlight://shown";
+/** The shell dispatches this on the page each time the panel opens (src-tauri/src/spotlight.rs).
+ * Not one of Tauri's events: a window allowed to listen to those gets all of them. */
+const SHOWN_EVENT = "bramble:panel-shown";
 
 /** Enough to fill the panel without turning it into a vault browser. */
 const MAX_RESULTS = 8;
+
+/** One result. Hovering highlights it, so pointer and keyboard drive the same selection rather
+ * than each having their own idea of what is current. The highlighted row is the app's open entry:
+ * a fill, and a bar in the tint. */
+function ResultRow({
+	match,
+	selected,
+	onPoint,
+}: {
+	match: Match;
+	selected: boolean;
+	onPoint: () => void;
+}) {
+	const row = useRef<HTMLButtonElement>(null);
+	// Several vaults' rows and names can be taller than the list.
+	useEffect(() => {
+		if (selected) row.current?.scrollIntoView({ block: "nearest" });
+	}, [selected]);
+	return (
+		<li>
+			<button
+				ref={row}
+				type="button"
+				onMouseMove={onPoint}
+				className={`relative w-full flex items-center gap-3 rounded-lg px-3 py-1.5 text-left ${
+					selected
+						? "bg-white/10 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-tint-ink"
+						: ""
+				}`}
+			>
+				<EntryTile
+					name={match.name}
+					site={resultSite(match)}
+					className="flex-none size-7 rounded-full flex items-center justify-center text-[0.62rem] font-semibold"
+				>
+					{match.name.slice(0, 2).toUpperCase()}
+				</EntryTile>
+				<span className="min-w-0 flex items-baseline gap-3">
+					<span className="text-sm font-semibold truncate">{match.name}</span>
+					<span className="text-xs text-foreground/70 truncate">{match.secondary}</span>
+				</span>
+			</button>
+		</li>
+	);
+}
+
+/** The results. With more than one vault open each vault's are together, under its name and on a
+ * wash of its colour. */
+function ResultList({
+	results: { matches, vaults },
+	selected,
+	onSelect,
+}: {
+	results: Results;
+	selected: number;
+	onSelect: (index: number) => void;
+}) {
+	const rows = (of: Match[]) =>
+		of.map((match) => {
+			const at = matches.indexOf(match);
+			return (
+				<ResultRow
+					key={`${match.vaultId} ${match.id}`}
+					match={match}
+					selected={at === selected}
+					onPoint={() => onSelect(at)}
+				/>
+			);
+		});
+	return (
+		<ul className={`max-h-80 overflow-y-auto ${vaults ? "space-y-1.5" : ""}`}>
+			{vaults
+				? vaults.map(({ id, name, color }) => (
+						<li key={id} className={`rounded-xl p-1 ${vaultColorClass(color).wash}`}>
+							<p className="px-3 pt-1 pb-0.5 text-xs font-semibold text-tint-ink truncate">
+								{name}
+							</p>
+							<ul aria-label={name}>{rows(matches.filter((m) => m.vaultId === id))}</ul>
+						</li>
+					))
+				: rows(matches)}
+		</ul>
+	);
+}
+
+const NOTHING: Results = { matches: [] };
 
 function Spotlight() {
 	const input = useRef<HTMLInputElement>(null);
 	const panel = useRef<HTMLDivElement>(null);
 	const [query, setQuery] = useState("");
-	const [results, setResults] = useState<Match[]>([]);
+	const [results, setResults] = useState<Results>(NOTHING);
 	const [selected, setSelected] = useState(0);
 	/** The page a fill would land on, as the browser last reported it. */
 	const [target, setTarget] = useState<string | null>(null);
@@ -125,7 +230,7 @@ function Spotlight() {
 	/** The current results, for the key handler. It is bound once, so reading state directly
 	 * would close over whatever was on screen when the window opened. */
 	const latest = useRef<Match[]>([]);
-	latest.current = results;
+	latest.current = results.matches;
 	/** The highlighted index, for the same reason. */
 	const selectedRef = useRef(0);
 	selectedRef.current = selected;
@@ -136,20 +241,20 @@ function Spotlight() {
 	// Using the panel is using the vault, so it holds off the auto-lock.
 	useEffect(() => reportActivity(), []);
 
-	// Search on every keystroke. The index lives in the Rust process and is metadata only, so
-	// this is a lookup over a few hundred rows rather than anything the vault has to unlock.
+	// Search on every keystroke, in every open vault. The index lives in the Rust process and is
+	// metadata only, so this is a lookup over a few hundred rows rather than an unlock.
 	useEffect(() => {
 		let cancelled = false;
-		void invoke<Match[]>("spotlight_search", { query, limit: MAX_RESULTS })
-			.then((hits) => {
+		void invoke<Results>("spotlight_search", { query, limit: MAX_RESULTS })
+			.then((found) => {
 				if (cancelled) return;
-				setResults(hits);
+				setResults(found);
 				// Back to the top on every new search: the old highlight belonged to a list that
 				// no longer exists, and leaving it would act on whatever happened to slide under it.
 				setSelected(0);
 			})
 			.catch(() => {
-				if (!cancelled) setResults([]);
+				if (!cancelled) setResults(NOTHING);
 			});
 		return () => {
 			cancelled = true;
@@ -183,12 +288,12 @@ function Spotlight() {
 					// there may be no browser at all, so this is what keeps Enter from sometimes
 					// doing nothing. The secret never comes back here; the shell reads it from its
 					// own index and writes the clipboard itself.
-					const copied = await invoke("spotlight_copy_password", { id: match.id })
+					const copied = await invoke("spotlight_copy_password", entryOf(match))
 						.then(() => true)
 						.catch(() => false);
 					// The reason matters here, not just the failure: a mismatched page is a
 					// different thing from no browser at all.
-					const filled = await invoke("spotlight_request_fill", { id: match.id })
+					const filled = await invoke("spotlight_request_fill", entryOf(match))
 						.then(() => true as const)
 						.catch((e) => {
 							const message = typeof e === "string" ? e : String(e);
@@ -220,7 +325,7 @@ function Spotlight() {
 				const match = latest.current[selectedRef.current];
 				if (!match?.hasTotp) return;
 				// Made and copied by the shell, so the key never reaches this window.
-				void invoke("spotlight_copy_totp", { id: match.id })
+				void invoke("spotlight_copy_totp", entryOf(match))
 					.then(() => invoke("spotlight_hide"))
 					.catch(() => setOutcome("Could not copy: is the vault still unlocked?"));
 				return;
@@ -230,7 +335,8 @@ function Spotlight() {
 				const match = latest.current[selectedRef.current];
 				// The same key applied to whatever is in focus: an entry if one is highlighted,
 				// otherwise the app itself.
-				void invoke(match ? "spotlight_open_entry" : "spotlight_open_main", { id: match?.id });
+				if (match) void invoke("spotlight_open_entry", entryOf(match));
+				else void invoke("spotlight_open_main");
 			}
 		};
 		window.addEventListener("keydown", onKey);
@@ -256,20 +362,22 @@ function Spotlight() {
 		};
 		// The window can turn key after the opening was announced; the field takes focus then too.
 		const onFocus = () => input.current?.focus();
-		const stop = listen(SHOWN_EVENT, onShown);
+		window.addEventListener(SHOWN_EVENT, onShown);
 		window.addEventListener("focus", onFocus);
 		onShown();
 		return () => {
-			void stop.then((off) => off());
+			window.removeEventListener(SHOWN_EVENT, onShown);
 			window.removeEventListener("focus", onFocus);
 		};
 	}, []);
 
-	const current = results[selected];
+	const current = results.matches[selected];
 
 	return (
-		<div ref={panel} className={`text-foreground${PANEL_SURFACE}`}>
-			<div className="flex items-center gap-5 px-5 h-16">
+		// No taller than the window may get (MAX_HEIGHT in spotlight.rs): the results give up their
+		// room first, so the hints under them stay in sight at any text size.
+		<div ref={panel} className={`flex flex-col max-h-[560px] text-foreground${PANEL_SURFACE}`}>
+			<div className="flex shrink-0 items-center gap-5 px-5 h-16">
 				<Search className="w-5 h-5 shrink-0 text-foreground/40" aria-hidden />
 				<input
 					ref={input}
@@ -294,53 +402,24 @@ function Spotlight() {
 			    look past, and on a transparent window it is worse than dead: it is a pane of
 			    blur over whatever they were reading. */}
 			{query.length > 0 && (
-				<div className="border-t border-white/10 p-2">
-					{results.length === 0 ? (
+				<div className="flex min-h-0 flex-col border-t border-white/10 p-2">
+					{results.matches.length === 0 ? (
 						<p className="px-3 py-3 text-sm text-foreground/70">No matches</p>
 					) : (
-						<ul className="max-h-80 overflow-y-auto">
-							{results.map((match, i) => (
-								<li key={match.id}>
-									{/* Hovering highlights, so pointer and keyboard drive the same selection
-									    rather than each having their own idea of what is current. The
-									    highlighted row is the app's open entry: a fill, and a bar in the tint. */}
-									<button
-										type="button"
-										onMouseMove={() => setSelected(i)}
-										className={`relative w-full flex items-center gap-3 rounded-lg px-3 py-1.5 text-left ${
-											i === selected
-												? "bg-white/10 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-tint-ink"
-												: ""
-										}`}
-									>
-										<EntryTile
-											name={match.name}
-											site={resultSite(match)}
-											className="flex-none size-7 rounded-full flex items-center justify-center text-[0.62rem] font-semibold"
-										>
-											{match.name.slice(0, 2).toUpperCase()}
-										</EntryTile>
-										<span className="min-w-0 flex items-baseline gap-3">
-											<span className="text-sm font-semibold truncate">{match.name}</span>
-											<span className="text-xs text-foreground/70 truncate">{match.secondary}</span>
-										</span>
-									</button>
-								</li>
-							))}
-						</ul>
+						<ResultList results={results} selected={selected} onSelect={setSelected} />
 					)}
 				</div>
 			)}
 			{/* What the last Enter did, above the hints rather than among them, on one line. */}
 			{outcome && (
-				<p className="border-t border-white/10 px-5 py-2 text-xs text-foreground/70 truncate">
+				<p className="shrink-0 border-t border-white/10 px-5 py-2 text-xs text-foreground/70 truncate">
 					{outcome}
 				</p>
 			)}
 			{/* What you can do from here, on its own rule. Always visible: the panel opens with an
 			    empty field and no results, which is exactly when someone needs telling what it can
 			    do, and a hint that appears only after you have already worked it out is no hint. */}
-			<div className="border-t border-white/10 px-5 h-11 flex items-center gap-4 whitespace-nowrap text-[0.7rem] select-none">
+			<div className="shrink-0 border-t border-white/10 px-5 h-11 flex items-center gap-4 whitespace-nowrap text-[0.7rem] select-none">
 				<Hint
 					keys={
 						<>

@@ -38,7 +38,7 @@ keywords:
   - Could not create an alias
   - Addy needs a domain before it can create an alias.
   - Check the key first, to load the choices this provider needs.
-updatedDate: 2026-12-05
+updatedDate: 2026-12-29
 ---
 
 Bramble can make a new email address for each site you sign up to, using an alias service you already have. Bramble only asks your provider for the address. Your mail never goes through Bramble.
@@ -67,7 +67,7 @@ Your connection syncs to every device in the vault's sync group, and the key is 
 - **Fastmail:** under Connected apps & API tokens, create a token with only Masked Email ticked, so it can't read your mail. Name it Bramble: Fastmail shows the name on every address it makes.<Since commit="03833040"> **Description** is optional: **The login's name** names each address after its login, so it's easy to find in Fastmail.</Since>
 - **DuckDuckGo:** there's no API key page. Choose **Open Email Protection settings**, open the Autofill tab and your browser's developer tools, then click Generate Private Duck Address. Copy the token after `authorization: Bearer` in the Network tab. **Check key** can't test this token. Creating your first alias is what shows it works. DuckDuckGo doesn't offer an official key, so this may stop working without notice.
 - **Your own domain:** enter **Your domain**, like `example.com`. Bramble can't test it, so check the spelling: a wrong domain gives addresses that go nowhere. **Alias style** picks words, characters or **Site name**, which makes `github@example.com` for GitHub. A site name shows anyone who sees the address where you used it, and a second address for the same site gets a number.
-- **Self-hosted Addy.io or SimpleLogin:** open **Advanced** and enter your **Server URL**.
+- **Self-hosted Addy.io or SimpleLogin:** open **Advanced** and enter your **Server URL**. Use an `https://` address if you can: with `http://`, anyone on the network can read your API key.
 
 ## Create an alias when you save a login
 

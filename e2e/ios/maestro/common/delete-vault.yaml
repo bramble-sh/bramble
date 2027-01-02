@@ -9,4 +9,4 @@ appId: app.bramble.mobile
 - tapOn: "Delete this vault"
 - inputText: ${PASSWORD}
 - pressKey: Enter
-- assertVisible: "Create your vault"
+- assertVisible: "Welcome to Bramble"

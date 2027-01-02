@@ -90,7 +90,7 @@ pnpm run release chromium 1.0.0 --local     # from this Mac: one YubiKey touch f
 ```
 
 **From GitHub**, the default route, through `.github/workflows/chrome-release.yml`. A build
-job with no secrets runs the gate, bumps the manifest and bundles; a publish job, approved in the
+job with no secrets bumps the manifest and bundles; a publish job, approved in the
 `chrome-release` environment, packs and signs the `.crx`, submits it to the store and publishes the
 GitHub release. It follows the Firefox route:
 
@@ -231,7 +231,7 @@ pnpm run release firefox 1.0.0 --local     # from this Mac: a YubiKey touch to d
 ```
 
 **From GitHub**, the default route, through `.github/workflows/firefox-release.yml`. A
-build job with no secrets runs the gate, bumps the version, bundles and lints; a publish job,
+build job with no secrets bumps the version, bundles and lints; a publish job,
 approved in the `firefox-release` environment, submits and publishes. It follows the Android
 workflow with two differences, both because Mozilla holds the signing key and what needs guarding is
 the version, which an upload consumes for good:
@@ -350,7 +350,7 @@ pnpm run release android 1.1.0 --local     # from this Mac: a YubiKey touch to d
 ```
 
 **From GitHub**, which is the default route. It dispatches
-`.github/workflows/android-release.yml` and returns. A *build* job with no secrets runs the gate,
+`.github/workflows/android-release.yml` and returns. A *build* job with no secrets
 bumps the version and builds an unsigned APK; a *publish* job, which waits for your approval in the
 `android-release` environment, signs it with the keystore held there, commits the bump through
 GitHub's API (so the commit is verified with no key on the runner, and lands only onto the commit
@@ -500,11 +500,11 @@ gh workflow run ios-testflight.yml --ref 1.2.0-build214000000-ios -f metadata_on
 ```
 
 **What approving actually approves.** The job targets the `ios-release` environment, so it parks
-until a required reviewer approves it, and environment secrets are injected only afterwards:
-nothing is decrypted while it waits. That approval is what replaces the YubiKey touch, and it is a
-weaker claim. A touch authorizes specific bytes; an approval authorizes a job whose behaviour is
+until it's approved with a security key ([ci-releases.md](ci-releases.md#what-was-decided)), and
+environment secrets are injected only afterwards: nothing is decrypted while it waits. It is a weaker
+claim than signing on the key. That authorizes specific bytes; an approval authorizes a job whose behaviour is
 whatever the workflow file says at the ref being built. Read the ref before approving, and keep
-that workflow's actions pinned by commit, which is why it alone in this repo does not use tags.
+that workflow's actions pinned by commit, as in every workflow here that holds a credential.
 
 **Credentials live in two different places on purpose.** The App Store Connect key is a GitHub
 environment secret. The signing identity is not: it lives in a private *certificates* repository
@@ -552,8 +552,8 @@ second, Developer-role key for the runner rather than handing it this one.
    printf '<you>:github_pat_...' | base64 | tr -d '\n'
    ```
 
-4. **The environment.** Repository settings -> Environments -> `ios-release`, add yourself as a
-   required reviewer, then add these as *environment* secrets (not repository secrets, so no other
+4. **The environment.** Repository settings -> Environments -> `ios-release`, turn on
+   Bramble Gatekeeper's rule, then add these as *environment* secrets (not repository secrets, so no other
    workflow can read them):
 
    | Secret | What |
@@ -852,13 +852,13 @@ pnpm run release desktop 0.9.0                  # from GitHub: dispatch, approve
 pnpm run release desktop 0.9.0 --dry-run       # everything short of publishing, Windows excepted
 pnpm run release desktop 0.9.0 --skip=windows  # cut the release without a platform (or several)
 pnpm run release desktop 0.9.0 --local         # from this Mac: every build here, a touch for the key
-gh workflow run apt-release.yml -f release=0.9.0-desktop  # re-run the APT step on its own (below)
+gh run rerun <run id> --failed                  # finish a release whose APT step failed (below)
 ```
 
 **From GitHub**, the default route, through `.github/workflows/desktop-release.yml`. One release
 covers three operating systems, so it has more parts than the others:
 
-1. **Bump.** A job with no secrets runs the gate, commits the version through GitHub's API, and
+1. **Bump.** A job with no signing key commits the version through GitHub's API and
    dispatches `sign-windows.yml`. The commit comes first because that workflow builds the Windows
    installer on a runner of its own, and a runner can only build a commit it can fetch.
 2. **Linux**, in the same Debian container as the local route, natively on amd64 and arm64 runners.
@@ -867,12 +867,17 @@ covers three operating systems, so it has more parts than the others:
 3. **macOS** compiles both slices with no secrets and hands over the binaries. Compiling runs every
    crate's build script, so it stays away from the keys; on macOS the signing happens while
    bundling, which is what makes the split possible (`build-macos.ts --compile-only`).
-4. **Windows**, in `sign-windows.yml`, builds the installer and signs it and the files inside it,
-   about 40 minutes in.
-   Through Azure (the default) there is no approval of its own. Through SignPath it waits for your
-   approval in SignPath: the terminal that dispatched the release says so the moment the sign job
-   starts, with your signing-requests page, and SignPath emails the link. You have five hours.
-5. **Publish**, on macOS, waits for your approval **in the `desktop-release` environment**. It is the
+4. **Windows**, in `sign-windows.yml`, builds the installer and signs it and the files inside it, in
+   about 20 minutes plus your approvals. Through Azure (the default) each of its three signing
+   rounds waits for you **in the `windows-signing` environment**, one after another; the terminal
+   that dispatched the release links the run each time. Through SignPath there is one approval in
+   `signpath-signing`, then one in SignPath: the terminal says so the moment the sign job starts,
+   with your signing-requests page, and SignPath emails the link. You have five hours for that one.
+5. **Publish**, on macOS, waits for your approval **in the `desktop-release` environment**. Give it
+   last: once approved it holds the Mac until Windows is signed, for six hours at most, and only
+   then bundles, signs and publishes. If the wait runs out nothing was published; finish the Windows
+   run and re-run this job. An approval itself can wait for days (GitHub gives up after 30), but the
+   macOS and Linux builds are kept for seven. It is the
    only job the updater key ever reaches, and it runs first-party actions only. It bundles,
    codesigns and notarizes macOS from the handed-over binaries (`--bundle-only`), re-signs the
    AppImages and the Authenticode-signed installer with the real key,
@@ -902,11 +907,18 @@ release dispatched from the Actions tab rather than from here.
 **The APT and RPM repositories follow in their own job.** Once the release is published,
 `desktop-release.yml` calls `apt-release.yml`, which waits for its own approval in `apt-release`,
 then signs both indexes with the standby key and publishes them. A failure there leaves the release
-complete; re-run it with `gh workflow run apt-release.yml -f release=<tag>`. Until it runs, users
-who installed from either repository do not see the release.
+complete; re-run that job, or run the command in the run's summary. The command names each `.deb` by
+its checksum, since the job takes only the files the release's build made. Until it runs, users who
+installed from either repository do not see the release.
 
 **The RPMs are signed before publish, with the same key**, in a job of their own under `apt-release`,
 which is one more approval. See [apt-releases.md](apt-releases.md#rpms).
+
+**A published release can't be changed.** The repository has GitHub's immutable releases on, so
+once a release is out, its files and its tag are fixed, and that version number is used up even if
+the release is deleted. Every target uploads to a draft, checks it, then publishes. If a run fails
+before that, delete the draft and the tag and release the same version again; after it, fix
+forward with the next version.
 
 **From this Mac** (`--local`), the fallback: every build here, the Linux one in containers, Windows
 still through GitHub and its signer, and APT publishing at the end, all as before.
@@ -966,9 +978,9 @@ anyone can rebuild the installer ([reproducible-builds.md](reproducible-builds.m
 nothing; sign jobs never check out the repository and so run none of its code. Sign jobs run in the
 `windows-signing` environment, which only `main` may deploy to, and log in to Azure with a GitHub
 OIDC token: Azure trusts a token for exactly that environment of this repository, so **no Azure
-secret is stored anywhere**. A branch or a fork can build, never sign. There is no approval wait:
-the certificates are short-lived (3 days) and every signature is timestamped, so a signature stays
-valid after its certificate expires.
+secret is stored anywhere**. A branch or a fork can build, never sign, and each of the three
+signing rounds waits for a person to approve it. The certificates are short-lived (3 days) and every
+signature is timestamped, so a signature stays valid after its certificate expires.
 
 **The files inside the installer are signed too**, since Smart App Control judges each one: the
 app, the proxy, the NSIS plugins and the uninstaller. Tauri would sign them while bundling, which
@@ -980,15 +992,16 @@ only the NSIS plugins on its own list, and the uninstaller packs others (`LangDL
 the handoff too.
 
 1. **Build**, collecting every file Tauri would sign. **Sign** them.
-2. **Rebuild**, swapping the signed copies in, matched by their bytes with the signature off. The
-   uninstaller packs the signed plugins, so it is new; collect it. **Sign** it.
-3. **Build** again with everything signed swapped in, failing on any file with no signed copy,
+2. **Pack** the app and proxy that build compiled (`--compiled`), swapping the signed copies in,
+   matched by their bytes with the signature off. The uninstaller packs the signed plugins, so it is
+   new; collect it. **Sign** it.
+3. **Pack** them again with everything signed swapped in, failing on any file with no signed copy,
    since that build differs from the one that was signed. **Sign** the installer.
 
-Three builds make it about 40 minutes. Every sign job asks Windows (`Get-AuthenticodeSignature`)
-and fails on no signature, no timestamp, or a status other than `Valid`; the last one also unpacks
-the installer with 7-Zip and checks every file inside. A silently unsigned file looks identical
-until Windows refuses it.
+Only the first step compiles. Every sign job asks Windows (`Get-AuthenticodeSignature`) and fails on
+no signature, no timestamp, or a status other than `Valid`; the last one also unpacks the installer
+with 7-Zip and checks every file inside. A silently unsigned file looks identical until Windows
+refuses it.
 
 ```sh
 gh workflow run sign-windows.yml -f version=<current desktop version>   # outside a release
@@ -1034,7 +1047,8 @@ for *the updater*, and only the second is the root of trust for updates.
    Without the role, signing fails at "Submitting digest for signing" with `403 (Forbidden)`, after
    a login that succeeded.
 7. GitHub: create the `windows-signing` environment with **Deployment branches: Selected → `main`**
-   and no reviewers, then the repository variables (variables, not secrets; none is sensitive):
+   and **Bramble Gatekeeper**'s rule on, then the repository variables (variables, not secrets;
+   none is sensitive):
 
    ```sh
    gh variable set AZURE_CLIENT_ID --body <app's client id>
@@ -1051,7 +1065,7 @@ for *the updater*, and only the second is the root of trust for updates.
 
 Kept ready beside Azure: `gh variable set WINDOWS_SIGNER --body signpath` makes `sign-windows.yml`
 run its `sign-signpath` job instead of `sign-azure`, and the release preflight then checks
-SignPath's secret and variables instead of Azure's. Switching for real also means restoring the
+SignPath's token and variables instead of Azure's. Switching for real also means restoring the
 SignPath attribution its terms require (README "Code signing policy", `website/src/pages/
 code-signing.astro`, the Windows note in `DownloadBox.astro`; all three as they were before
 fbbdae10).
@@ -1144,10 +1158,28 @@ these failed or would have failed a run before it was fixed:
   </artifact-configuration>
   ```
 
-- **Repository settings:** `SIGNPATH_API_TOKEN` as a *repository* secret (`sign-windows.yml` has no
-  environment, so it cannot read an environment's), and `SIGNPATH_ORGANIZATION_ID`,
-  `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` as variables. The desktop release's
-  preflight reads the same four, which is why a release stops early while any is absent.
+- **The token has an environment of its own**, `signpath-signing`: only `main` may deploy to it, and
+  each use waits for a person. Not `windows-signing`: Azure hands a signing token to any job there,
+  and this one runs SignPath's action. `reviewers` is your user id (`gh api user --jq .id`):
+
+  ```sh
+  gh api -X PUT repos/bramble-sh/bramble/environments/signpath-signing --input - <<'JSON'
+  {
+    "reviewers": [{ "type": "User", "id": 2448254 }],
+    "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+  }
+  JSON
+  gh api -X POST repos/bramble-sh/bramble/environments/signpath-signing/deployment-branch-policies \
+    -f name=main -f type=branch
+  gh secret set SIGNPATH_API_TOKEN --repo bramble-sh/bramble --env signpath-signing   # asks for it
+  gh secret delete SIGNPATH_API_TOKEN --repo bramble-sh/bramble   # if the repository has one too
+  ```
+
+- **Repository variables:** `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and
+  `SIGNPATH_SIGNING_POLICY_SLUG`. While SignPath is the signer, `pnpm run release desktop` stops
+  early if any is absent, if the environment has no token, or if the repository still has one.
+  The bump job can't see an environment's secrets, so a release dispatched from the Actions tab
+  finds a missing token only when its sign job starts.
 
 The policy variable starts on `test-signing`, whose certificate is issued at once; the Foundation
 orders the production certificate for `release-signing` only after a test-signed build has come
@@ -1343,8 +1375,9 @@ pnpm run build:linux      # container: .deb, .rpm, AppImage -> dist-linux/ (upda
 pnpm run publish:apt      # host: aptly add + sign Release (a touch) + rclone sync to R2
 ```
 
-`build:linux --unsigned` uses a throwaway updater key for iterating; the result installs fine and
-can never update, so it is not publishable.
+The container never holds the updater key: `build:linux` signs the AppImages on the host once it is
+done. `build:linux --unsigned` leaves them on a throwaway key for iterating; the result installs
+fine and can never update, so it is not publishable.
 
 `publish:apt` needs three things in `.env.local`: `BRAMBLE_APT_GPG_KEY` (the fingerprint of the
 repository key), and `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` from the R2 API

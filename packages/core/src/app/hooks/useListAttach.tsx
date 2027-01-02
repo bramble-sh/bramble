@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
+import { errorMessage } from "../../util/error-message";
 import type { AttachInput } from "../../vault/file-mutations";
 import { useToast } from "../components/ui/toast";
 import { fileToAttach, useAttach } from "../entry-modes/attachments";
@@ -43,7 +44,7 @@ export function useListAttach(): ((entryId: string) => void) | undefined {
 			if (attach.canPickFiles) {
 				attach.pick().then(
 					(picked) => picked && run({ ...picked, entryId }),
-					(err: unknown) => toast.show({ message: (err as Error).message, variant: "error" }),
+					(err: unknown) => toast.show({ message: errorMessage(err), variant: "error" }),
 				);
 				return;
 			}

@@ -46,10 +46,13 @@ function renderDetail(passkeys: ReturnType<typeof passkey>[]) {
 }
 
 describe("login detail passkeys", () => {
-	it("marks a bramble.sh passkey as not used for sign-in", () => {
-		renderDetail([passkey("bramble.sh", "vault@local")]);
-		expect(screen.getByText("Unlocks Bramble, so it isn't used to sign in")).toBeTruthy();
-	});
+	it.each(["unlock.bramble.sh", "bramble.sh"])(
+		"marks a %s passkey as not used for sign-in",
+		(rpId) => {
+			renderDetail([passkey(rpId, "vault@local")]);
+			expect(screen.getByText("Unlocks Bramble, so it isn't used to sign in")).toBeTruthy();
+		},
+	);
 
 	it("says nothing for an ordinary passkey", () => {
 		renderDetail([passkey("example.com", "me")]);

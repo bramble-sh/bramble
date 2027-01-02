@@ -2,12 +2,14 @@
 // The extension's mailbox driver, wired to the background (docs/mailbox-service.md).
 
 import { can } from "@core/flags";
+import { SYNC_LAST_SYNCED_KEY } from "@core/sync";
 import {
 	createMailboxDriver,
 	MAILBOX_OFF_PREF_KEY,
 	mailboxStatusKey,
 	readMailboxSettings,
 } from "@core/sync/mailbox";
+import { syncKeyFor } from "@core/sync/sync-keys";
 import { api } from "../platform-api";
 import { OPENED_VAULT_KEY } from "../session-keys";
 import { resolveSyncVault } from "../sync/sync-config";
@@ -27,6 +29,8 @@ export const mailboxDriver = createMailboxDriver({
 		return (await api.storage.local.get(key))[key] === true;
 	},
 	writeStatus: (vaultId, record) => api.storage.local.set({ [mailboxStatusKey(vaultId)]: record }),
+	writeLastSynced: (vaultId, at) =>
+		api.storage.local.set({ [syncKeyFor(SYNC_LAST_SYNCED_KEY, vaultId)]: at }),
 	alarms: {
 		create: (name, periodInMinutes) => void api.alarms.create(name, { periodInMinutes }),
 		clear: (name) => void api.alarms.clear(name),

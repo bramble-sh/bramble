@@ -4,6 +4,7 @@ import {
 	defaultOffscreen,
 	loadBackground,
 	type OffscreenResponse,
+	TEST_ACTIVE_VAULT,
 	TEST_VEK_KEY,
 } from "../test/test-harness";
 
@@ -77,7 +78,9 @@ async function withConflict(decrypted: Record<string, unknown> = LOGIN_DATA) {
 	const { savePlacement } = await import("./passkey-store");
 	const last = () => JSON.parse(written[written.length - 1] as string);
 	const lastSealed = () => JSON.parse(sealed[sealed.length - 1] as string);
-	return { savePlacement, last, lastSealed };
+	const save = (plan: Parameters<typeof savePlacement>[0]) =>
+		savePlacement(plan, TEST_ACTIVE_VAULT);
+	return { savePlacement: save, last, lastSealed };
 }
 
 describe("savePlacement records history", () => {
@@ -111,7 +114,9 @@ describe("savePlacement records history", () => {
 		await savePlacement({ kind: "attach", entryId: "login1", passkey });
 		const env = last().entries.find((e: { id: string }) => e.id === "login1");
 		const plaintext = lastSealed();
-		expect(effectivePartStamps(plaintext, env).items.passkeys).toEqual({ "cred-1": env.hlc });
+		expect(effectivePartStamps(plaintext, env).items.passkeys).toEqual(
+			new Map([["cred-1", [env.hlc]]]),
+		);
 		expect(effectivePartStamps(plaintext, env).parts.name).toEqual(seed);
 		expect(plaintext.partStampsAt).toEqual(env.hlc);
 	});

@@ -24,7 +24,7 @@ export const desktopPairing: PairingAdapter = {
 	beginLinkWindow: () => invoke<void>("link_window_begin"),
 	setVaultSummary: (summary) => invoke<void>("link_set_vault_summary", { summary }),
 	cancelLinkWindow: () => invoke<void>("link_window_cancel"),
-	answerLink: (approved) => invoke<void>("link_pair_answer", { approved }),
+	answerLink: (approved, sasHashB64) => invoke<void>("link_pair_answer", { approved, sasHashB64 }),
 	onLinkPending: (cb) => subscribe<{ sasHashB64: string; label: string }>("link-pair-pending", cb),
 	onLinkDone: (cb) => subscribe<{ paired: boolean }>("link-pair-done", (e) => cb(e.paired)),
 };

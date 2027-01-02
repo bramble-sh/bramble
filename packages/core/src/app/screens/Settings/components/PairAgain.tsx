@@ -7,6 +7,7 @@ import { useVault } from "../../../../hooks/useVault";
 import { SasDisplay } from "../../../components/SasDisplay";
 import { Button } from "../../../components/ui/button";
 import { Modal } from "../../../components/ui/modal";
+import { useErrorPastLock } from "../../../hooks/useErrorPastLock";
 import { JoinCard } from "../../VaultSetup/components/JoinCard";
 
 /** Opens Pair again. Only a rotation makes a code it takes, and rotating is behind the same flag. */
@@ -35,6 +36,7 @@ export function PairAgainDialog({
 }) {
 	const { shell } = usePlatform();
 	const { pairAgain } = useVault();
+	const showPastLock = useErrorPastLock();
 	const [busy, setBusy] = useState(false);
 	const [sas, setSas] = useState<{ digits: string; emoji?: number[] } | null>(null);
 
@@ -77,6 +79,9 @@ export function PairAgainDialog({
 						try {
 							await pairAgain(code, unlock.password);
 							onPaired();
+						} catch (e) {
+							await showPastLock(e);
+							throw e;
 						} finally {
 							setBusy(false);
 							setSas(null);

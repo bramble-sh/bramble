@@ -29,6 +29,7 @@ keywords:
   - 16-digit code
   - type the code
   - Show full code
+  - Copy full code
 updatedDate: 2026-12-12
 ---
 
@@ -37,13 +38,13 @@ Add the second computer the same way you'd add a phone: with a pairing code from
 ## Check these first
 
 - You make the code on a device that has your vault, and enter it on the computer you're adding. Not the other way round.
-- The computer you're adding shows the **Join a device** tab. If it already has a vault, choose **Create another vault** on its unlock screen first.
-- A computer can't scan the QR code. Type the 16-digit code under it instead. On a phone, only **Scan QR code** inside Bramble reads it, not the camera app.
+- <Since commit="b9251372">On the computer you're adding, choose **Add a vault**, then **Join a device**. If a vault is open there, choose its name at the top to find **Add a vault**.</Since><Until commit="b9251372">The computer you're adding shows the **Join a device** tab. If it already has a vault, choose **Create another vault** on its unlock screen first.</Until>
+- A computer can't scan the QR code. Type the 16-digit code <Since commit="b9251372">on the **Computer** tab</Since><Until commit="b9251372">under it</Until> instead. On a phone, only **Scan QR code** inside Bramble reads it, not the camera app.
 
 ## Add the second computer
 
-1. On a device that has your vault, open **Settings → Sync → Devices** and choose **Add a device**. Enter your master password and choose **Continue**.
-2. On the new computer, open the **Join a device** tab and type the 16-digit code into **Pairing code**. If it ends in **@** and an address, type that too.
+1. On a device that has your vault, open **Settings → Sync → Devices** and choose **Add a device**. Enter your master password and choose **Continue**<Since commit="b9251372">, then **Computer**</Since>.
+2. On the new computer, <Since commit="b9251372">choose **Add a vault**, then **Join a device**, and type</Since><Until commit="b9251372">open the **Join a device** tab and type</Until> the 16-digit code into **Pairing code**. If it ends in **@** and an address, type that too.
 3. Enter your master password and choose **Join vault** within 3 minutes of making the code.
 4. Check that both screens show the same symbols, and approve on the first device.
 
@@ -51,7 +52,7 @@ The full steps are in [Add a device](/docs/add-a-device).
 
 ## Getting the code across
 
-Typing the 16-digit code is the simplest way. A computer on an older version of Bramble needs the full code instead: choose **Show full code (for older versions)**, then **Copy**, and carry it across like this:
+Typing the 16-digit code is the simplest way. A computer on an older version of Bramble needs the full code instead: choose <Since commit="b9251372">**Need help?**, then **Copy full code**</Since><Until commit="b9251372">**Show full code (for older versions)**, then **Copy**</Until>, and carry it across like this:
 
 - **Apple devices on the same Apple Account**: copy the code on your other Mac or your iPhone, and paste it on the new Mac. Universal Clipboard carries it.
 - **Anything else**: send it to yourself in a way only you can open, like a note to yourself in an end-to-end encrypted messenger. Don't send it to anyone else.

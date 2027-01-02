@@ -38,7 +38,7 @@ pub(crate) struct Agent {
     root: PathBuf,
     home: Option<PathBuf>,
     store: Arc<Store>,
-    hooks: Arc<AppHooks>,
+    hooks: Arc<dyn Hooks>,
     state: Mutex<AgentState>,
 }
 
@@ -64,10 +64,26 @@ impl Agent {
         ops::set_meta(&self.root, key.to_string(), Value::Bool(on))
     }
 
+    /// The unlock screen has this request's line up, or none.
+    fn shown(&self, id: Option<String>) {
+        self.store.set_shown(id, self.hooks.locked());
+    }
+
+    /// AutoFill opened the vault, not the unlock screen: no yes to the request whose line is up
+    /// there.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fn unlocked_elsewhere(&self) {
+        self.store.set_shown(None, true);
+    }
+
     /// Listen, and record the address or why not.
     fn start_listening(&self) {
-        let hooks: Arc<dyn Hooks> = self.hooks.clone();
-        let result = listener::listen(&self.root, self.home.clone(), self.store.clone(), hooks);
+        let result = listener::listen(
+            &self.root,
+            self.home.clone(),
+            self.store.clone(),
+            self.hooks.clone(),
+        );
         let mut state = self.state();
         match result {
             Ok(address) => {
@@ -141,10 +157,17 @@ pub fn start(app: AppHandle, root: &Path) {
     }
 }
 
-/// Lock: the keys leave memory. Called wherever the vault locks in this process.
+/// Every vault locked: the keys leave memory. Called by `open_vaults`.
 pub fn forget_keys() {
     if let Some(agent) = AGENT.get() {
         agent.store.forget_keys();
+    }
+}
+
+/// One vault locked, and others may be open.
+pub fn forget_keys_of(vault_id: &str) {
+    if let Some(agent) = AGENT.get() {
+        agent.store.forget_keys_of(vault_id);
     }
 }
 
@@ -155,6 +178,14 @@ pub fn cancel_waiting() {
     }
 }
 
+/// AutoFill opened a vault.
+#[cfg(target_os = "macos")]
+pub fn unlocked_elsewhere() {
+    if let Some(agent) = AGENT.get() {
+        agent.unlocked_elsewhere();
+    }
+}
+
 struct AppHooks {
     app: AppHandle,
     raised: Arc<Mutex<Raised>>,
@@ -162,7 +193,7 @@ struct AppHooks {
 
 impl Hooks for AppHooks {
     fn locked(&self) -> bool {
-        vault_crypto::is_locked()
+        crate::open_vaults::none()
     }
 
     fn ask(&self, ask: &Ask) {

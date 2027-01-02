@@ -81,7 +81,6 @@ test("'Unlock on open' raises the gate by itself, once, and only when it should"
 	const openSecuritySettings = async () => {
 		await page.getByRole("button", { name: "Settings" }).click({ force: true });
 		await page.getByRole("button", { name: "Security", exact: true }).click({ force: true });
-		// The section's heading and its row both read "Biometric unlock": wait for the switch.
 		await expect(page.getByRole("button", { name: "Biometric unlock", exact: true })).toBeVisible();
 	};
 
@@ -90,10 +89,8 @@ test("'Unlock on open' raises the gate by itself, once, and only when it should"
 		if (await lockButton.isVisible().catch(() => false)) await lockButton.click({ force: true });
 		const switchLink = page.getByRole("button", { name: /Choose a different vault/i });
 		if (await switchLink.isVisible().catch(() => false)) await switchLink.click({ force: true });
-		await page
-			.getByRole("button", { name: /Create (new|another) vault/i })
-			.first()
-			.click({ force: true });
+		await page.getByRole("button", { name: "Add a vault", exact: true }).click({ force: true });
+		await page.getByRole("button", { name: /^Create a new vault/ }).click({ force: true });
 		await page.getByLabel("Vault name").fill(label);
 		await page.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
 		// Enter, not the button: with the keyboard up, a forced tap can land beside it.

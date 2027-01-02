@@ -86,7 +86,12 @@ export interface UnwrapPasswordSlotInput extends WrapPasswordSlotInput {
 	/** The key it opens takes the place of the one loaded now (pairing again), so the unwrap is
 	 * refused if the vault got locked meanwhile. The extension's sync keys move between the two. */
 	replacesKey?: boolean;
+	sameTry?: SameTry;
 }
+
+/** Another slot for the password just tried, whoever's it is: the two count as one try where the
+ * device counts them (Android, UnlockAttempts.kt). Only after a try that was let through. */
+export type SameTry = boolean;
 
 export interface VerifyPasswordSlotInput extends WrapPasswordSlotInput {
 	verifierB64: string;
@@ -107,6 +112,34 @@ export interface UnwrapWebauthnSlotInput extends WrapWebauthnSlotInput {
 
 export interface VerifyWebauthnSlotInput extends WrapWebauthnSlotInput {
 	verifierB64: string;
+}
+
+/** A slot that takes the password and a second factor. The core reads the payload itself, and
+ * normalizes the password, so that goes to it as typed. */
+export interface UnwrapTwoFactorSlotInput {
+	password: string;
+	/** The slot's whole payload. */
+	payloadB64: string;
+	/** The factor's 32 bytes: a security key's, this device's or a key file's. */
+	secretB64: string;
+	sameTry?: SameTry;
+}
+
+/** A second factor to make a slot for: a slot's `params` and the factor's 32 bytes, base64. */
+export interface NewFactor {
+	/** As the slot numbers them: 1 a security key, 3 a key file. */
+	factor: 1 | 3;
+	paramsB64: string;
+	secretB64: string;
+}
+
+/** What a key file, its QR code or its code as typed turned out to be. */
+export interface KeyFile {
+	/** `not-a-key-file` is a mistyped code too; `newer` needs a newer Bramble. */
+	found: "ok" | "newer" | "not-a-key-file";
+	/** Which key file it is, and the factor's secret, base64. Empty unless `ok`. */
+	keyId: string;
+	secret: string;
 }
 
 /** One entry from a foreign KeePass database: raw String key/value pairs, protected values already decrypted in WASM. */
@@ -189,8 +222,8 @@ export type ExternalLockCause = "away" | "idle";
 /** Vault crypto operations (VEK lifecycle, slot wrap/unwrap, entry encryption, KeePass import). */
 export interface CryptoAdapter {
 	// Return an adapter bound to a specific vault id, so every VEK-scoped op it sends targets
-	// that vault's key (the extension holds a per-vault VEK map in the background). Optional so
-	// the mobile native adapter, which is single-active-vault, need not implement it. See
+	// that vault's key: the extension's background and the Rust core each hold one per open vault.
+	// Optional for a host that opens one vault and names none (the command-line app). See
 	// docs/multiple-vaults.md "Per-vault VEK".
 	withVault?(vaultId: string): CryptoAdapter;
 
@@ -199,7 +232,12 @@ export interface CryptoAdapter {
 	// Replaces the in-memory VEK. Caller must re-wrap every slot and re-encrypt
 	// every entry before persisting.
 	rotateVek(): Promise<void>;
+	// Locks every vault that is open.
 	lock(): Promise<void>;
+	// On a `withVault` adapter: closes that vault and leaves the others open. Absent where one key is
+	// held at a time, so having it also says that a vault can stay open behind the one on screen. See
+	// docs/multiple-vaults.md "Keeping several vaults open".
+	closeVault?(): Promise<void>;
 	isLocked(): Promise<boolean>;
 	// Fires on a session lock from outside this UI context (background auto-lock).
 	// Does NOT fire on unlock/resume. Returns an unsubscribe function.
@@ -226,6 +264,18 @@ export interface CryptoAdapter {
 	wrapVekWebauthn(input: WrapWebauthnSlotInput): Promise<PasswordSlotBlob>;
 	unwrapVekWebauthn(input: UnwrapWebauthnSlotInput): Promise<boolean>;
 	verifyWebauthnSlot(input: VerifyWebauthnSlotInput): Promise<boolean>;
+
+	// False for a wrong password or a wrong factor, which can't be told apart. A damaged slot throws.
+	unwrapVekTwoFactor(input: UnwrapTwoFactorSlotInput): Promise<boolean>;
+	// With the vault open: whether this is the slot's password, without its factor. Null when the
+	// loaded key didn't seal the slot, or this build can't use it.
+	verifyTwoFactorPassword(password: string, payloadB64: string): Promise<boolean | null>;
+	// With the vault open: the same slots for a new master password, in order. Null for one that
+	// can't be made again.
+	rewrapTwoFactorSlots(password: string, payloadsB64: string[]): Promise<(string | null)[]>;
+	// With the vault open: a slot for each factor beside this password, in order. All or an error.
+	makeTwoFactorSlots(password: string, factors: NewFactor[]): Promise<string[]>;
+	readKeyFile(text: string): Promise<KeyFile>;
 
 	encryptEntry(plaintextJson: string): Promise<EncryptedPayload>;
 	// Encrypt many entries in one call, in the same order. Every save re-encrypts the whole vault,

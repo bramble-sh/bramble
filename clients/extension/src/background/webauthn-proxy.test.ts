@@ -131,18 +131,21 @@ describe("handleCreate", () => {
 		expect(d.crypto.passkeyMakeCredential).not.toHaveBeenCalled();
 	});
 
-	it("refuses a create for bramble.sh before any ceremony", async () => {
-		const d = deps();
-		const res = await handleCreate(
-			d,
-			1,
-			createJson({ origin: "https://bramble.sh", rp: { id: "bramble.sh", name: "Vault" } }),
-			caller("https://bramble.sh"),
-		);
-		expect(res.error?.name).toBe("NotAllowedError");
-		expect(d.ceremony).not.toHaveBeenCalled();
-		expect(d.crypto.passkeyMakeCredential).not.toHaveBeenCalled();
-	});
+	it.each(["bramble.sh", "unlock.bramble.sh"])(
+		"refuses a create for %s before any ceremony",
+		async (site) => {
+			const d = deps();
+			const res = await handleCreate(
+				d,
+				1,
+				createJson({ origin: `https://${site}`, rp: { id: site, name: "Vault" } }),
+				caller(`https://${site}`),
+			);
+			expect(res.error?.name).toBe("NotAllowedError");
+			expect(d.ceremony).not.toHaveBeenCalled();
+			expect(d.crypto.passkeyMakeCredential).not.toHaveBeenCalled();
+		},
+	);
 
 	it("rejects when ES256 is not offered", async () => {
 		const res = await handleCreate(
@@ -185,6 +188,33 @@ describe("handleCreate", () => {
 		// Only the new passkey: the write adds it to the login's list as it is then.
 		expect(plan.passkey.rpId).toBe("github.com");
 		expect(plan).not.toHaveProperty("passkeys");
+	});
+
+	it("puts it nowhere else when the chosen login has gone since", async () => {
+		const d = deps({
+			loadEntries: vi.fn(async () => githubEntries),
+			ceremony: vi.fn(async () => ({
+				approved: true,
+				userVerified: true,
+				placement: { entryId: "gone" },
+			})) as unknown as CeremonyFn,
+		});
+		const res = await handleCreate(d, 1, createJson(), caller("https://github.com"));
+		expect(res.error?.name).toBe("NotAllowedError");
+		expect(d.savePlacement).not.toHaveBeenCalled();
+	});
+
+	it("saves a new login in the vault that was picked", async () => {
+		const d = deps({
+			ceremony: vi.fn(async () => ({
+				approved: true,
+				userVerified: true,
+				placement: "new",
+				vaultId: "v2",
+			})) as unknown as CeremonyFn,
+		});
+		await handleCreate(d, 1, createJson(), caller("https://github.com"));
+		expect(d.savePlacement).toHaveBeenCalledWith(expect.objectContaining({ kind: "create" }), "v2");
 	});
 
 	it("creates a new login when the ceremony picks 'new'", async () => {
@@ -276,17 +306,20 @@ describe("handleGet", () => {
 		expect(res.error?.name).toBe("NotAllowedError");
 	});
 
-	it("refuses a get for bramble.sh before any ceremony", async () => {
-		const d = deps();
-		const res = await handleGet(
-			d,
-			1,
-			getJson({ origin: "https://bramble.sh", rpId: "bramble.sh" }),
-			caller("https://bramble.sh"),
-		);
-		expect(res.error?.name).toBe("NotAllowedError");
-		expect(d.ceremony).not.toHaveBeenCalled();
-	});
+	it.each(["bramble.sh", "unlock.bramble.sh"])(
+		"refuses a get for %s before any ceremony",
+		async (site) => {
+			const d = deps();
+			const res = await handleGet(
+				d,
+				1,
+				getJson({ origin: `https://${site}`, rpId: site }),
+				caller(`https://${site}`),
+			);
+			expect(res.error?.name).toBe("NotAllowedError");
+			expect(d.ceremony).not.toHaveBeenCalled();
+		},
+	);
 
 	it("rejects a cross-origin rpId with SecurityError", async () => {
 		const res = await handleGet(deps(), 1, getJson(), caller("https://evil.com"));
@@ -521,12 +554,14 @@ describe("runCreateCeremony", () => {
 		entries?: Entry[];
 		replies?: CardReply[];
 	}) {
-		const cards: { existingLoginName?: string; candidates?: { id: string }[] }[] = [];
+		const cards: { existingLogin?: { name: string }; candidates?: { id: string }[] }[] = [];
 		let i = 0;
 		const h: CeremonyHost = {
 			isLocked: () => opts.locked ?? false,
+			isOpen: () => true,
+			severalOpen: () => false,
 			ensureUnlocked: async () => opts.unlockOk ?? true,
-			unlockVerifies: opts.unlockVerifies ?? false,
+			unlockVerifies: async () => opts.unlockVerifies ?? false,
 			verifyUser: vi.fn(async () => opts.verifyOk ?? true),
 			loadEntries: async () => opts.entries ?? [],
 			showCard: async (o) => {
@@ -542,14 +577,72 @@ describe("runCreateCeremony", () => {
 		const d = await runCreateCeremony(req, h);
 		expect(d).toMatchObject({ approved: true, placement: "new" });
 		expect(cards).toHaveLength(1);
-		expect(cards[0]).toEqual({}); // generic confirm, no candidates/existingLoginName
+		expect(cards[0]).toEqual({}); // generic confirm, no candidates/existingLogin
 	});
 
 	it("unlocked + single domain login -> 'Add to X' card, attach", async () => {
 		const { h, cards } = host({ entries: [ghLogin("login-1", "octocat")] });
 		const d = await runCreateCeremony({ ...req, userName: "anything" }, h);
 		expect(d).toMatchObject({ approved: true, placement: { entryId: "login-1" } });
-		expect(cards[0]?.existingLoginName).toBe("GitHub octocat");
+		expect(cards[0]?.existingLogin?.name).toBe("GitHub octocat");
+	});
+
+	describe("with several vaults open", () => {
+		const several = (opts: Parameters<typeof host>[0]) => {
+			const made = host(opts);
+			made.h.severalOpen = () => true;
+			return made;
+		};
+
+		it("asks before adding to an only login that goes by another name", async () => {
+			const { h, cards } = several({
+				entries: [ghLogin("v2/home", "family")],
+				replies: [{ approved: true, choice: "new", vaultId: "v1" }],
+			});
+			const d = await runCreateCeremony({ ...req, userName: "octocat" }, h);
+			expect(cards[0]?.candidates?.map((c) => c.id)).toEqual(["v2/home"]);
+			expect(d).toMatchObject({ placement: "new", vaultId: "v1" });
+		});
+
+		it("adds to the login of that name, whichever vault it is in", async () => {
+			const { h } = several({
+				entries: [ghLogin("v1/a", "other"), ghLogin("v2/b", "Octocat")],
+			});
+			const d = await runCreateCeremony({ ...req, userName: "octocat" }, h);
+			expect(d).toMatchObject({ placement: { entryId: "v2/b" } });
+		});
+
+		it("unlocks a locked vault picked for it, and adds to the login found there", async () => {
+			const { h, cards } = several({ replies: [{ approved: true, vaultId: "v3" }] });
+			const ensureUnlocked = vi.fn(async () => true);
+			Object.assign(h, {
+				isOpen: () => false,
+				ensureUnlocked,
+				loadEntries: async (vaultId?: string) =>
+					vaultId === "v3" ? [ghLogin("v3/c", "someone")] : [],
+			});
+			const d = await runCreateCeremony({ ...req, userName: "octocat" }, h);
+			expect(ensureUnlocked).toHaveBeenCalledWith("v3");
+			expect(cards).toHaveLength(1);
+			expect(d).toEqual({
+				approved: true,
+				userVerified: true,
+				placement: { entryId: "v3/c" },
+			});
+		});
+
+		it("saves nothing when that vault isn't unlocked", async () => {
+			const { h } = several({ unlockOk: false, replies: [{ approved: true, vaultId: "v3" }] });
+			h.isOpen = () => false;
+			expect(await runCreateCeremony(req, h)).toEqual({ approved: false });
+		});
+
+		it("confirms it's them in the vault it goes in", async () => {
+			const strict = { ...req, needsVerification: true };
+			const { h } = several({ replies: [{ approved: true, vaultId: "v2" }] });
+			await runCreateCeremony(strict, h);
+			expect(h.verifyUser).toHaveBeenCalledWith({ vaultId: "v2" });
+		});
 	});
 
 	it("unlocked + ambiguous -> picker card; chosen id becomes the target", async () => {
@@ -671,8 +764,10 @@ describe("runGetCeremony", () => {
 		let i = 0;
 		const h: CeremonyHost = {
 			isLocked: () => opts.locked ?? false,
+			isOpen: () => true,
+			severalOpen: () => false,
 			ensureUnlocked: async () => opts.unlockOk ?? true,
-			unlockVerifies: opts.unlockVerifies ?? false,
+			unlockVerifies: async () => opts.unlockVerifies ?? false,
 			verifyUser: vi.fn(async () => opts.verifyOk ?? true),
 			loadEntries: async () => opts.entries ?? [],
 			showCard: async (o) => {
@@ -702,6 +797,13 @@ describe("runGetCeremony", () => {
 		const d = await runGetCeremony(req, h);
 		expect(cards[0]?.passkeyChoices?.map((c) => c.label)).toEqual(["octocat", "octocat2"]);
 		expect(d).toMatchObject({ approved: true, credentialId: "BBB" });
+	});
+
+	it("a passkey held in two vaults is offered once", async () => {
+		const { h, cards } = host({ entries: [pk("AAA", "octocat"), pk("AAA", "octocat")] });
+		await runGetCeremony({ ...req, needsVerification: true }, h);
+		expect(cards[0]?.passkeyChoices).toHaveLength(1);
+		expect(h.verifyUser).toHaveBeenCalledWith({ entryId: pk("AAA", "octocat").id });
 	});
 
 	it("declining the picker aborts", async () => {

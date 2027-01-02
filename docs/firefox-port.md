@@ -98,10 +98,9 @@ below for what it needs.
 - **On-device checks not yet crossed live.** Idle sync catch-up (~30-60s), the epoch rollover (fires
   only at an hour boundary; logic is unit-tested), and autofill on a real page. Passkey provider and
   initial + ongoing sync are already device-verified.
-- **Clipboard auto-clear from the FF background** (flagged, unverified). `navigator.clipboard.
-  writeText("")` may be rejected from an unfocused background page, and the usual `<textarea>` +
-  `execCommand` fallback also needs a focused document the background lacks. May need a rethink
-  (clear from the popup, or on next popup open). See "Risks / open items".
+- **Clipboard auto-clear from the FF background: works** (checked on Firefox 162 with
+  `e2e/firefox/clipboard-clear.mjs`). `clipboardWrite` lets the background page write with no focus.
+  Chrome refuses that in its offscreen document, which clears through a `copy` event instead.
 - AMO listed submission: **done, publicly released**. The gecko id (`firefox@bramble.app`) is
   therefore fixed: AMO has registered it, so changing it now would mean a new listing and
   abandoning existing users. It is an opaque identifier no user sees, so the fact that it names a
@@ -125,7 +124,7 @@ work on Firefox MV3 as-is **except** `chrome.offscreen` and `chrome.webAuthentic
 | `offscreen.*` | offscreen-client.ts | **Absent on Firefox** (the core change); also now hosts the WebRTC sync transport |
 | `webAuthenticationProxy.*` | webauthn-proxy-init.ts | **Absent on Firefox** (passkey provider); Firefox uses a MAIN-world content-script transport instead, see "Passkey provider" |
 | `OffscreenCanvas` + `createImageBitmap` | qr.ts | OK (available in the FF event page) |
-| `navigator.clipboard.writeText` | clipboard.ts (popup), offscreen.ts (clear) | OK with `clipboardWrite`; clear-from-background has a caveat (see Risks) |
+| `navigator.clipboard.writeText` | clipboard.ts (popup), offscreen.ts (clear) | OK with `clipboardWrite`, from the background too |
 
 Note: the code references the `browser`-incompatible `chrome.*` namespace throughout. See
 "Namespace".
@@ -428,6 +427,9 @@ Plan, now confirmed by measurement: enable on FF 150+ as **platform-authenticato
 Chrome-only until [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md) is built. The explicit rpID depends on `bramble.sh` being covered by
 `host_permissions`; the manifest ships `<all_urls>`, so narrowing that would break this path.
 
+The rpID is `unlock.bramble.sh` since 2026-12-29 ([security-keys.md](security-keys.md), "One rpID for
+every key").
+
 ## Namespace: `chrome.*` vs `browser.*`
 
 The code is promise-style (`await chrome.storage.local.get(...)`). Chrome MV3 returns promises
@@ -588,9 +590,6 @@ Sources: [`storage.local` (MDN)](https://developer.mozilla.org/en-US/docs/Mozill
 
 ## Risks / open items
 
-- **Clipboard clear from the Firefox background**: `navigator.clipboard.writeText("")` from an
-  unfocused background page may be rejected. Fallback: a hidden `<textarea>` + `document.execCommand("copy")`
-  (enabled by `clipboardWrite`). Verify during smoke testing.
 - **`use_dynamic_url`** may be ignored on Firefox (see Manifest deltas). Low impact.
 - **Revocable host permissions**: Firefox users can revoke `<all_urls>` in `about:addons`. v1 relies
   on the FF 127+ install-time grant; an optional fast-follow is a `permissions.contains` check with

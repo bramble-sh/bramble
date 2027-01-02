@@ -5,6 +5,8 @@ import type { Page } from "@playwright/test";
 import { popupUrl } from "../extension/helpers";
 import { agentSocket, CLI, type Cli, cliRunner, inviteOverAgent, sasDigits } from "./cli-helpers";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	test as base,
 	createVault,
@@ -80,10 +82,10 @@ test("the CLI joins the extension's vault by its short code, and edits cross bot
 	const joined = cli.runAside(["pair", short, "--device-name", "Build server"], (text) => {
 		said = text;
 	});
-	await expect(ext.page.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
+	await expect(ext.page.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
 	const digits = await shownDigits(ext.page);
 	await expect.poll(() => sasDigits(said)).toBe(digits);
-	await ext.page.getByRole("button", { name: /They match, approve/i }).click();
+	await ext.page.getByRole("button", { name: APPROVE }).click();
 	const result = await joined;
 	expect(result.json.success, JSON.stringify(result.json)).toBe(true);
 	await expectPaired(ext.page, 2);

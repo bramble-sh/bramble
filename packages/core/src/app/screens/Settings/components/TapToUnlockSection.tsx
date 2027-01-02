@@ -9,7 +9,8 @@ import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
 import { givenDeviceName } from "../../../../sync/device-names";
-import { browserName } from "../../../../util/device-label";
+import { browserName, isMac, isWindows } from "../../../../util/device-label";
+import type { WebauthnKeyMeta } from "../../../../vault/slot-policy";
 import { displayLabel } from "../../../../vault/vault-registry";
 import type { WebauthnKeyKind } from "../../../../vault/webauthn-ceremony";
 import { ReauthField } from "../../../components/ReauthField";
@@ -56,25 +57,36 @@ export function TapToUnlockSection() {
 	const [error, setError] = useState<string | null>(null);
 	// The key being asked about: its "where it lives" note makes way for the buttons.
 	const [removingId, setRemovingId] = useState<string | null>(null);
-	// A key being added again (Chrome's older keys, a key read without its PIN): the old one goes once
-	// the new one is in.
-	const [replacing, setReplacing] = useState<string | null>(null);
+	// A key being added again (an older key, a key read without its PIN): the old one goes once the new
+	// one is in.
+	const [replacing, setReplacing] = useState<WebauthnKeyMeta | null>(null);
+
+	const handleRevoke = useCallback(
+		async (slotIdB64: string) => {
+			setError(null);
+			try {
+				await revokeWebauthnKey(slotIdB64);
+			} catch (err) {
+				setError(String(err instanceof Error ? err.message : err));
+			}
+		},
+		[revokeWebauthnKey],
+	);
 
 	const runRegister = useCallback(
 		async (kind: WebauthnKeyKind, named: string) => {
 			setError(null);
 			setBusy(kind);
 			try {
-				const replaces = kind === "securityKey" ? replacing : null;
+				// The other kind of key is one more way in, not that key again.
+				const replaces = replacing?.kind === kind ? replacing.slotIdB64 : null;
 				if (replaces) await registerWebauthnKey(named, kind, reauth.auth(), { replaces });
 				else await registerWebauthnKey(named, kind, reauth.auth());
 				setLabel("");
 				reauth.reset();
 				setAdding(false);
-				if (replaces) {
-					setReplacing(null);
-					await revokeWebauthnKey(replaces);
-				}
+				setReplacing(null);
+				if (replaces) await handleRevoke(replaces);
 			} catch (err) {
 				if (reauth.takeError(err)) return;
 				// A key this vault already has is the one refusal with words of its own here.
@@ -87,7 +99,7 @@ export function TapToUnlockSection() {
 				setBusy(null);
 			}
 		},
-		[registerWebauthnKey, revokeWebauthnKey, reauth, replacing],
+		[registerWebauthnKey, handleRevoke, reauth, replacing],
 	);
 
 	// Resume a registration the popup could not host (Firefox); no-op everywhere else. The name
@@ -133,157 +145,170 @@ export function TapToUnlockSection() {
 		return name ? t`Added on ${name}` : t`Added on another device`;
 	};
 
-	const addAgain = (slotIdB64: string, keyLabel: string) => {
+	const addAgain = (key: WebauthnKeyMeta) => {
 		setError(null);
-		setReplacing(slotIdB64);
-		setLabel(keyLabel);
+		setReplacing(key);
+		setLabel(key.label);
 		setAdding(true);
 	};
 
-	const handleRevoke = async (slotIdB64: string) => {
-		setError(null);
-		try {
-			await revokeWebauthnKey(slotIdB64);
-		} catch (err) {
-			setError(String(err instanceof Error ? err.message : err));
-		}
+	/** The security-key form is done, with the key in or not. */
+	const closeForm = (added: boolean) => {
+		setAdding(false);
+		setReplacing(null);
+		if (added && replacing) void handleRevoke(replacing.slotIdB64);
 	};
 
 	return (
 		<>
-			<Row
-				icon={<Fingerprint className="w-4 h-4 text-primary" />}
-				// The desktop app: its own Touch ID / Windows Hello row sits right below, so "Tap to
-				// unlock" would read as that. Security keys are all this section holds there.
-				title={canPlatformKeys ? t`Tap to unlock` : t`Security keys`}
-				subtitle={
-					!canPlatformKeys
-						? t`Use a security key, like a YubiKey`
-						: canSecurityKeys
-							? t`Use Touch ID, Windows Hello or a security key, like a YubiKey`
-							: t`Use Touch ID or Windows Hello`
-				}
-			>
-				<Button
-					variant="secondary"
-					size="sm"
-					onClick={() => {
-						setError(null);
-						setAdding(true);
-					}}
+			<div>
+				<Row
+					icon={<Fingerprint className="w-4 h-4 text-primary" />}
+					// The apps have a Touch ID / Windows Hello row of their own right below this one.
+					title={
+						canPlatformKeys && isMac()
+							? t`Security keys and Touch ID`
+							: canPlatformKeys && isWindows()
+								? t`Security keys and Windows Hello`
+								: t`Security keys`
+					}
+					subtitle={
+						!canPlatformKeys
+							? t`Use a security key, like a YubiKey`
+							: canSecurityKeys
+								? t`Use Touch ID, Windows Hello or a security key, like a YubiKey`
+								: t`Use Touch ID or Windows Hello`
+					}
 				>
-					<Trans>Add</Trans>
-				</Button>
-			</Row>
+					<Button
+						variant="secondary"
+						size="sm"
+						onClick={() => {
+							setError(null);
+							setAdding(true);
+						}}
+					>
+						<Trans>Add</Trans>
+					</Button>
+				</Row>
 
-			{webauthnKeys.length > 0 && (
-				<ul className="mt-2 space-y-1.5">
-					{webauthnKeys.map((k) => (
-						<li
-							key={k.slotIdB64}
-							className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs rounded-lg bg-muted px-3 py-2"
-						>
-							<span className="flex items-center gap-2 min-w-0">
-								{k.kind === "platform" ? (
-									<Fingerprint className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+				{webauthnKeys.length > 0 && (
+					<ul className="mt-2 space-y-1.5">
+						{webauthnKeys.map((k) => (
+							<li
+								key={k.slotIdB64}
+								className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs rounded-lg bg-muted px-3 py-2"
+							>
+								<span className="flex items-center gap-2 min-w-0">
+									{k.kind === "platform" ? (
+										<Fingerprint className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+									) : (
+										<KeyRound className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+									)}
+									<span className="truncate">{k.label}</span>
+									{/* Where this key actually works. Apple Passwords syncs across the account, so
+									    one registration covers every Mac; Windows Hello is bound to the machine. A
+									    security key travels with the vault, except Chrome's older ones. */}
+									{removingId !== k.slotIdB64 && (k.kind === "platform" || keySync) && (
+										<span className="text-muted-foreground shrink-0">
+											{k.heldByBramble
+												? t`in Bramble Desktop`
+												: k.synced || k.travels
+													? t`all your devices`
+													: k.browserOnly
+														? t`this browser only`
+														: t`this device only`}
+										</span>
+									)}
+								</span>
+								<InlineConfirm
+									className="shrink-0"
+									armed={removingId === k.slotIdB64}
+									onArmedChange={(armed) => setRemovingId(armed ? k.slotIdB64 : null)}
+									confirmLabel={
+										k.travels ? <Trans>Remove from all devices</Trans> : <Trans>Remove</Trans>
+									}
+									busyLabel={<Trans>Removing…</Trans>}
+									onConfirm={() => handleRevoke(k.slotIdB64)}
+									trigger={(arm) => (
+										<Button
+											variant="link"
+											size="none"
+											onClick={arm}
+											className="hover:text-destructive transition-colors"
+											aria-label={t`Remove ${k.label}`}
+											title={t`Remove ${k.label}`}
+										>
+											×
+										</Button>
+									)}
+								/>
+								{/* Under the rpID from before the unlock keys had their own (markOldKeys). Or added
+								    before keys had to use their PIN, and read without it since: a thief holding the
+								    key needs no PIN. Adding it again settles both. */}
+								{k.olderKey ? (
+									<p className="basis-full text-muted-foreground">
+										<Trans>Older key. Add it again for better protection.</Trans>
+									</p>
 								) : (
-									<KeyRound className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+									k.kind === "securityKey" &&
+									k.uv === false && (
+										<p className="basis-full text-muted-foreground">
+											<Trans>PIN not used. Add this key again to use its PIN.</Trans>
+										</p>
+									)
 								)}
-								<span className="truncate">{k.label}</span>
-								{/* Where this key actually works. Apple Passwords syncs across the account, so
-								    one registration covers every Mac; Windows Hello is bound to the machine. A
-								    security key travels with the vault, except Chrome's older ones. */}
-								{removingId !== k.slotIdB64 && (k.kind === "platform" || keySync) && (
-									<span className="text-muted-foreground shrink-0">
-										{k.heldByBramble
-											? t`in Bramble Desktop`
-											: k.synced || k.travels
-												? t`all your devices`
-												: k.browserOnly
-													? t`this browser only`
-													: t`this device only`}
-									</span>
+								{k.addedBy && (
+									<p className="basis-full text-muted-foreground">
+										{addedOn(k.addedBy, k.addedOn)}
+									</p>
 								)}
-							</span>
-							<InlineConfirm
-								className="shrink-0"
-								armed={removingId === k.slotIdB64}
-								onArmedChange={(armed) => setRemovingId(armed ? k.slotIdB64 : null)}
-								confirmLabel={
-									k.travels ? <Trans>Remove from all devices</Trans> : <Trans>Remove</Trans>
-								}
-								busyLabel={<Trans>Removing…</Trans>}
-								onConfirm={() => handleRevoke(k.slotIdB64)}
-								trigger={(arm) => (
-									<Button
-										variant="link"
-										size="none"
-										onClick={arm}
-										className="hover:text-destructive transition-colors"
-										aria-label={t`Remove ${k.label}`}
-										title={t`Remove ${k.label}`}
-									>
-										×
-									</Button>
+								{k.keptHere && (
+									<p className="basis-full text-muted-foreground">
+										<Trans>
+											Removed on another device, but kept here as your only way in. Turn on a master
+											password to remove it.
+										</Trans>
+									</p>
 								)}
-							/>
-							{/* Added before keys had to use their PIN, and read without it since: a thief
-							    holding the key needs no PIN. Adding it again asks for one. */}
-							{k.kind === "securityKey" && k.uv === false && (
-								<p className="basis-full text-muted-foreground">
-									<Trans>PIN not used. Add this key again to use its PIN.</Trans>
-								</p>
-							)}
-							{k.addedBy && (
-								<p className="basis-full text-muted-foreground">{addedOn(k.addedBy, k.addedOn)}</p>
-							)}
-							{k.keptHere && (
-								<p className="basis-full text-muted-foreground">
-									<Trans>
-										Removed on another device, but kept here as your only way in. Turn on a master
-										password to remove it.
-									</Trans>
-								</p>
-							)}
-							{/* Adding it again puts it under the shared rpID, so it travels; the old one goes. */}
-							{canPlatformKeys &&
-								!mustHandOff &&
-								k.kind === "securityKey" &&
-								(k.browserOnly || k.uv === false) && (
-									<Button
-										variant="link"
-										size="none"
-										className="basis-full justify-start text-xs"
-										onClick={() => addAgain(k.slotIdB64, k.label)}
-									>
-										{k.browserOnly ? (
-											<Trans>Add again to use it on all your devices</Trans>
-										) : (
-											<Trans>Add again</Trans>
-										)}
-									</Button>
-								)}
-						</li>
-					))}
-				</ul>
-			)}
+								{/* Adding it again puts it under the shared rpID, so a security key travels; the old
+								    one goes. */}
+								{!mustHandOff &&
+									(k.kind === "platform" ? canPlatformKeys : canSecurityKeys) &&
+									(k.olderKey || k.browserOnly || (k.kind === "securityKey" && k.uv === false)) && (
+										<Button
+											variant="link"
+											size="none"
+											className="basis-full justify-start text-xs"
+											onClick={() => addAgain(k)}
+										>
+											{k.browserOnly ? (
+												<Trans>Add again to use it on all your devices</Trans>
+											) : (
+												<Trans>Add again</Trans>
+											)}
+										</Button>
+									)}
+							</li>
+						))}
+					</ul>
+				)}
+			</div>
 
 			{/* The unlock screen's auto-prompt (#180), which only ever asks a key of this device's,
 			    and never where the ceremony needs its own window. */}
 			{!mustHandOff && webauthnKeys.some((k) => k.kind === "platform") && (
-				<div className="mt-4">
-					<Row
-						icon={<Zap className="w-4 h-4 text-primary" />}
-						title={t`Unlock on open`}
-						subtitle={t`Ask for Touch ID or Windows Hello as soon as Bramble opens.`}
-					>
-						<Toggle
-							checked={prefs.biometricAutoPrompt}
-							onChange={(next) => void update("biometricAutoPrompt", next)}
-							label={t`Toggle unlock on open`}
-						/>
-					</Row>
-				</div>
+				<Row
+					icon={<Zap className="w-4 h-4 text-primary" />}
+					title={t`Unlock on open`}
+					subtitle={t`Ask for Touch ID or Windows Hello as soon as Bramble opens.`}
+				>
+					<Toggle
+						checked={prefs.biometricAutoPrompt}
+						onChange={(next) => void update("biometricAutoPrompt", next)}
+						label={t`Toggle unlock on open`}
+					/>
+				</Row>
 			)}
 
 			{/* The form in a dialog: a Esc or a click outside would leave a key mid-touch, so only its
@@ -295,17 +320,17 @@ export function TapToUnlockSection() {
 				className="max-w-sm"
 			>
 				<div className="px-4.5 pt-4 pb-4.5">
-					<SecurityKeyAddForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
+					<SecurityKeyAddForm
+						onDone={() => closeForm(true)}
+						onCancel={() => closeForm(false)}
+						replaces={replacing}
+					/>
 				</div>
 			</Modal>
 
 			<Modal open={adding && canPlatformKeys} onClose={closeAdd} className="max-w-sm">
 				<div className="px-4.5 pt-4 pb-4.5 space-y-3">
-					<ModalHeader
-						title={<Trans>Tap to unlock</Trans>}
-						onClose={closeAdd}
-						disabled={busy !== null}
-					/>
+					<ModalHeader title={<Trans>Add key</Trans>} onClose={closeAdd} disabled={busy !== null} />
 					<TextField
 						label={t`Name this key (optional)`}
 						autoFocus

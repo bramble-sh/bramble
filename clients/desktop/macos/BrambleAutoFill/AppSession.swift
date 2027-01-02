@@ -19,12 +19,14 @@ struct SessionLogin: Decodable {
 	let name: String
 	let username: String
 	let hostnames: [String]
+	let hostRules: [String?]?
 	let subdomainMatch: String?
 	let hasPassword: Bool
 	let hasTotp: Bool
 }
 
-struct SessionList: Decodable {
+/// The logins of a vault open in the app.
+struct SessionVault: Decodable {
 	let vaultId: String
 	let logins: [SessionLogin]
 }
@@ -34,14 +36,15 @@ enum AppSession {
 	/// The desktop app, and only the app, signed by us.
 	static let appRequirement =
 		#"anchor apple generic and identifier "app.bramble.desktop" and certificate leaf[subject.OU] = "BHGR3PP64J""#
-	static let maxReply = 1 << 20
+	static let maxReply = 4 << 20
 
 	static func fetch(vaultId: String, id: String, in container: URL) -> SessionSecret? {
 		ask(["op": "fetch", "vaultId": vaultId, "id": id], at: socketPath(container)).flatMap(decodeSecret)
 	}
 
-	/// The open vault's logins; nil when the app is locked, not running, or has another vault open.
-	static func list(vaultId: String?, in container: URL) -> SessionList? {
+	/// The logins of every vault open in the app, the one used last first, or only `vaultId`'s. Nil
+	/// when none is open or the app isn't running.
+	static func list(vaultId: String?, in container: URL) -> [SessionVault]? {
 		var request = ["op": "list"]
 		if let vaultId { request["vaultId"] = vaultId }
 		return ask(request, at: socketPath(container)).flatMap(decodeList)
@@ -63,9 +66,11 @@ enum AppSession {
 		return try? JSONDecoder().decode(SessionSecret.self, from: data)
 	}
 
-	static func decodeList(_ data: Data) -> SessionList? {
-		guard ok(data) else { return nil }
-		return try? JSONDecoder().decode(SessionList.self, from: data)
+	static func decodeList(_ data: Data) -> [SessionVault]? {
+		struct Reply: Decodable { let vaults: [SessionVault] }
+		guard ok(data), let vaults = try? JSONDecoder().decode(Reply.self, from: data).vaults, !vaults.isEmpty
+		else { return nil }
+		return vaults
 	}
 
 	private static func ok(_ data: Data) -> Bool {

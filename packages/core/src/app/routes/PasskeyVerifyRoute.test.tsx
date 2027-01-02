@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
 	canTap: true,
 	keyOk: false,
 	signInAgain: false,
-	answers: [] as [string, boolean][],
+	answers: [] as [string, boolean, string | null][],
 }));
 
 vi.mock("../hooks/useWebauthnUnlock", () => ({ useWebauthnUnlock: () => h.canTap }));
@@ -28,11 +28,13 @@ vi.mock("../../hooks/useVault", () => ({
 	}),
 }));
 
+vi.mock("../../hooks/useVaultRegistry", () => ({ useVaultRegistry: () => ({ activeId: "v1" }) }));
+
 vi.mock("../../context/PlatformContext", () => ({
 	usePlatform: () => ({
 		shell: {
-			reportPasskeyVerification: async (id: string, verified: boolean) => {
-				h.answers.push([id, verified]);
+			reportPasskeyVerification: async (id: string, verified: boolean, vaultId: string | null) => {
+				h.answers.push([id, verified, vaultId]);
 				return { signInAgain: h.signInAgain };
 			},
 		},
@@ -81,14 +83,14 @@ describe("who is asking", () => {
 });
 
 describe("PasskeyVerify", () => {
-	it("names the site and answers yes for the right master password", async () => {
+	it("names the site and answers yes, for this vault, given the right master password", async () => {
 		mount();
 		expect(screen.getByText(/example\.com/)).toBeTruthy();
 		fireEvent.change(screen.getByLabelText("Master password"), {
 			target: { value: "right-password" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-		await waitFor(() => expect(h.answers).toEqual([["req-1", true]]));
+		await waitFor(() => expect(h.answers).toEqual([["req-1", true, "v1"]]));
 	});
 
 	it("says nothing to the site for a wrong password, and shows why", async () => {
@@ -106,7 +108,7 @@ describe("PasskeyVerify", () => {
 		mount();
 		expect(screen.queryByLabelText("Master password")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Tap to confirm" }));
-		await waitFor(() => expect(h.answers).toEqual([["req-1", true]]));
+		await waitFor(() => expect(h.answers).toEqual([["req-1", true, "v1"]]));
 	});
 
 	it("offers a key next to the master password", async () => {
@@ -115,7 +117,7 @@ describe("PasskeyVerify", () => {
 		mount();
 		expect(screen.getByLabelText("Master password")).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Tap to confirm" }));
-		await waitFor(() => expect(h.answers).toEqual([["req-1", true]]));
+		await waitFor(() => expect(h.answers).toEqual([["req-1", true, "v1"]]));
 	});
 
 	it("doesn't offer a tap without a registered key", () => {
@@ -155,6 +157,6 @@ describe("PasskeyVerify", () => {
 	it("answers no when the user cancels", async () => {
 		mount();
 		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-		await waitFor(() => expect(h.answers).toEqual([["req-1", false]]));
+		await waitFor(() => expect(h.answers).toEqual([["req-1", false, "v1"]]));
 	});
 });

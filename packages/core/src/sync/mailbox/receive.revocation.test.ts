@@ -235,4 +235,23 @@ describe("a revoked device over the mailbox", () => {
 		expect(out.result.merged).toBe(1);
 		expect(out.stored.entries.map((e) => e.id)).toEqual(["posted"]);
 	});
+
+	it("is gone once a member's roster removes it, however many were removed before", async () => {
+		const me = await ed25519Signer();
+		const member = await ed25519Signer();
+		const lost = await ed25519Signer();
+		const now = Date.now();
+		const start: RosterPayload = {
+			devices: [
+				await entry("laptop", me, 1),
+				await entry("desktop", member, 1),
+				await entry("phone", lost, 1),
+			],
+			revoked: Array.from({ length: 4096 }, (_, i) => ({ id: `gone${i}`, hlc: hlc(i, "laptop") })),
+		};
+		const theirs = revokeDevice(start, "phone", hlc(now - 1000, "desktop"));
+		const out = await drainFrom(start, me, member, theirs);
+		expect(out.result.merged).toBe(1);
+		expect(activeSigKeys(out.roster).sort()).toEqual([me.sigKey, member.sigKey].sort());
+	});
 });

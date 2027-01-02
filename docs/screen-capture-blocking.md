@@ -2,10 +2,10 @@
 
 Bramble keeps its windows out of screenshots, screen recording, screen sharing and assistants that
 read the screen (Gemini, Circle to Search, Apple Intelligence, Windows Recall). It is on by default
-wherever the OS offers a way to do it. Settings → General → "Block screenshots" turns it off, or
-"Allow for 10 minutes" lets one screenshot through, such as of a recovery code. Code:
-`packages/core/src/app/screen-capture.ts`, `Settings/components/ScreenCaptureRow.tsx`, and one
-native piece per platform, listed below.
+wherever the OS offers a way to do it. Settings → Security → "Block screenshots" turns it off, or
+"Allow for 10 minutes" lets one screenshot through, such as of a recovery code. On Windows and macOS
+the tray menu offers that pause too. Code: `packages/core/src/app/screen-capture.ts`,
+`Settings/components/ScreenCaptureRow.tsx`, and one native piece per platform, listed below.
 
 ## Why on by default
 
@@ -30,7 +30,19 @@ lives only in memory: quitting Bramble blocks again.
   has passed, so a sleeping device or a throttled webview timer cannot stretch the pause.
 - `screenCapture.pausedUntil()` reads that deadline back, so the row still shows a pause after a
   reload of the page has emptied the webview's copy.
+- On desktop `screenCapture.onPauseChange` tells the row about a pause started or ended from a menu.
 - The row renders itself away where `screenCapture` is absent or `available()` says no.
+
+## The tray menu
+
+Screen sharing leaves a protected window out, so someone who reaches their computer only that way
+sees Bramble running with no window, and can't get to the switch that brings it back (#338).
+Settings also needs an unlocked vault. Menus aren't part of the window, so on Windows and macOS the
+tray menu has "Allow Screenshots for 10 Minutes", and so does the app menu on macOS
+(`capture_menu.rs`). It starts the same pause as Settings and brings the window up. During a pause
+the menus say when it ends and offer "Block Screenshots Now"; with the setting off they show
+neither. No unlock is asked for: the pause shows only what the window already shows to whoever is at
+the computer.
 
 ## Platforms
 
@@ -39,7 +51,7 @@ lives only in memory: quitting Bramble blocks again.
 | Android   | `FLAG_SECURE` on `MainActivity` and the AutoFill unlock and passkey activities (`ScreenCapture.kt`) | Screenshots, recording, casting, the Recents card, and the assistant's screenshot and view structure |
 | iOS       | The capture-redaction flag on the app window's layer (`ScreenCapture.swift`) | Screenshots, recording, mirroring and the app switcher snapshot |
 | Windows   | Tauri `contentProtected` (`WDA_EXCLUDEFROMCAPTURE`) on both windows    | Screenshots, screen sharing, Recall |
-| macOS     | Tauri `contentProtected` (`NSWindowSharingNone`) on both windows       | Older capture paths only, see below |
+| macOS     | Tauri `contentProtected` (`NSWindowSharingNone`) on both windows       | Screenshots and Screen Sharing on macOS 27; perhaps not every app, see below |
 | Linux     | Nothing exists                                                         | Nothing; the row is hidden |
 | Extension | A browser extension can't control OS capture                           | Nothing; the row is hidden |
 
@@ -80,12 +92,11 @@ its layer tree, and from then on sets or clears just those bits on the app windo
 
 ### macOS
 
-`NSWindowSharingNone` keeps the window out of `CGWindowListCreateImage` and older capture paths, but
-developers report ScreenCaptureKit ignores it from macOS 15.4, and most current screenshot,
-recording and sharing tools use ScreenCaptureKit. Bramble still sets it, since it costs nothing and
-stops what still honors it, and says so in the row's subtitle. On macOS 27 the user can also keep
-Apple Intelligence from reading Bramble in System Settings → Siri → Excluded Apps, which the help
-article covers.
+`NSWindowSharingNone` keeps the window out of `CGWindowListCreateImage` and older capture paths.
+Developers report ScreenCaptureKit ignores it from macOS 15.4, so some apps may still capture
+Bramble, and the row's subtitle says so. On macOS 27.3 a user's Screen Sharing and screenshots both
+left the window out (#338). On macOS 27 the user can also keep Apple Intelligence from reading
+Bramble in System Settings → Siri → Excluded Apps, which the help article covers.
 
 ### Windows
 

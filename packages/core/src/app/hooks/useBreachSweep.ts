@@ -6,14 +6,17 @@ import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import { checkPasswordBreach } from "../../util/pwned";
 import {
 	type BreachSweep,
+	backgroundWait,
 	dueForBreachCheck,
 	newBreachSweep,
 	sweepBreaches,
+	takeBreachChecksAsked,
 } from "../breach-sweep";
 
 /**
- * While breach checks are on, checks the open vault's logins that are due: on unlock, and again
- * when new ones arrive (an import, a save from a page, a sync).
+ * While breach checks are on, checks the open vault's logins that are due, spread out over time
+ * (see backgroundWait), and new ones as they arrive (an import, a save from a page, a sync).
+ * Turning checks on checks everything at once.
  */
 export function useBreachSweep(): void {
 	const { entries, setEntriesBreach } = useVault();
@@ -29,20 +32,23 @@ export function useBreachSweep(): void {
 	const [sweep, setSweep] = useState<BreachSweep | null>(null);
 
 	useEffect(() => {
+		// Taken even with no session to start, so it can't wait for the next time the vault opens.
+		const asked = takeBreachChecksAsked() && vaultOpen;
 		if (sessionKey === null) return;
-		const session = newBreachSweep();
+		const session = newBreachSweep(asked);
 		setSweep(session);
 		return () => {
 			session.cancelled = true;
 			setSweep(null);
 		};
-	}, [sessionKey]);
+	}, [sessionKey, vaultOpen]);
 
 	useEffect(() => {
 		if (!sweep || sweep.running || sweep.halted) return;
 		if (!dueForBreachCheck(entries, Date.now()).some((e) => !sweep.tried.has(e.id))) return;
 		void sweepBreaches(sweep, {
 			due: () => dueForBreachCheck(latest.current.entries, Date.now()),
+			wait: backgroundWait,
 			check: checkPasswordBreach,
 			save: (results) => latest.current.save(results),
 		});

@@ -1,33 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+	loadedPasswordScorer,
+	loadPasswordScorer,
 	passwordIsWeak,
-	passwordStrength,
-	preloadPasswordStrength,
 	type StrengthScore,
 } from "../util/password-strength";
 
-/** zxcvbn score for `password`, or null until the estimator has scored it. */
+/** zxcvbn score for `password`, or null until the estimator has loaded. */
 export function usePasswordStrength(password: string): StrengthScore | null {
-	const [score, setScore] = useState<StrengthScore | null>(null);
+	const [scorer, setScorer] = useState(loadedPasswordScorer);
 
-	// Warm the dictionary fetch on mount, so the first keystroke already has a score.
-	useEffect(preloadPasswordStrength, []);
-
+	// Fetched on mount, so the first keystroke already has a score.
 	useEffect(() => {
-		if (!password) {
-			setScore(null);
-			return;
-		}
+		if (scorer) return;
 		let live = true;
-		void passwordStrength(password).then((s) => {
-			if (live) setScore(s);
+		void loadPasswordScorer().then((s) => {
+			if (live) setScorer(() => s);
 		});
 		return () => {
 			live = false;
 		};
-	}, [password]);
+	}, [scorer]);
 
-	return score;
+	return useMemo(() => (scorer && password ? scorer(password) : null), [scorer, password]);
 }
 
 /** Whether `password` clears the floor but is weak, once the estimator has scored it. */

@@ -27,6 +27,7 @@ vi.mock("./lifecycle", () => ({
 	isExtensionAlive: () => true,
 	markExtensionDead: vi.fn(),
 	onTeardown: vi.fn(),
+	safeRequest: async () => undefined,
 	safeSendMessage: (m: unknown) => h.sent.push(m),
 }));
 vi.mock("./content-api", () => ({
@@ -648,6 +649,172 @@ describe("save card with the site's other logins", () => {
 		click("toggle-menu");
 		expect(root.querySelector('[data-tp-action="update-existing"]')).toBeNull();
 		expect(root.querySelector('[data-tp-action="never"]')).not.toBeNull();
+	});
+});
+
+// Several vaults: a new login's card says where it goes and can change it.
+describe("the vault a new login goes in", () => {
+	const PERSONAL = { id: "v1", name: "Personal", color: "leaf", locked: false } as const;
+	const FAMILY = { id: "v2", name: "Family", color: "sky", locked: false } as const;
+	const WORK = { id: "v3", name: "Work", locked: true };
+	const save = {
+		kind: "save-login" as const,
+		promptId: "p6",
+		hostname: "example.com",
+		locked: false,
+		username: "bob",
+		password: "pw",
+		vaults: [PERSONAL, FAMILY, WORK],
+		vaultId: "v1",
+	};
+
+	function card(payload: CornerPromptPayload = save) {
+		const root = mount(payload);
+		vi.advanceTimersByTime(600);
+		const $ = (selector: string) => root.querySelector<HTMLElement>(selector);
+		const click = (action: string) => $(`[data-tp-action="${action}"]`)?.click();
+		const pick = (id: string) => {
+			click("toggle-vaults");
+			$(`[data-tp-action="pick-vault"][data-tp-value="${id}"]`)?.click();
+		};
+		const names = () =>
+			[...root.querySelectorAll<HTMLElement>(".tp-vault-option")].map((e) => e.dataset.tpText);
+		const shown = () => $(".tp-vault-pick [data-tp-text]")?.dataset.tpText;
+		return { root, $, click, pick, names, shown };
+	}
+	const settle = () => vi.advanceTimersByTimeAsync(0);
+	const replies = () => (h.sent as { payload: object }[]).map((m) => m.payload);
+
+	it("starts on the one suggested, and saves there", async () => {
+		const { $, click, shown } = card();
+		expect(shown()).toBe("Personal");
+		expect($(".tp-vault-pick")?.className).toBe("tp-vault-pick tp-tinted tp-tint-leaf");
+		click("save");
+		await settle();
+		expect(replies()).toEqual([{ promptId: "p6", action: "save", vaultId: "v1" }]);
+	});
+
+	it("lists them all, says which are locked, and marks the one it has", () => {
+		const { root, $, click, names } = card();
+		expect(names()).toEqual([]);
+		click("toggle-vaults");
+		expect($(".tp-vault-pick")?.getAttribute("aria-expanded")).toBe("true");
+		expect(names()).toEqual(["Personal", "Family", "Work"]);
+		const rows = [...root.querySelectorAll('[data-tp-action="pick-vault"]')];
+		expect(rows.map((r) => r.getAttribute("aria-current"))).toEqual(["true", "false", "false"]);
+		expect(rows.map((r) => !!r.querySelector('[aria-label="vaultLocked"]'))).toEqual([
+			false,
+			false,
+			true,
+		]);
+		click("toggle-vaults");
+		expect(names()).toEqual([]);
+		expect($(".tp-vault-pick")?.getAttribute("aria-expanded")).toBe("false");
+	});
+
+	it("saves in the one picked, keeping focus on the choice", async () => {
+		const { root, $, click, pick, names, shown } = card();
+		pick("v2");
+		expect(shown()).toBe("Family");
+		expect($(".tp-vault-pick")?.className).toContain("tp-tint-sky");
+		expect(names()).toEqual([]);
+		expect(root.activeElement).toBe($(".tp-vault-pick"));
+		click("save");
+		await settle();
+		expect(replies()).toEqual([{ promptId: "p6", action: "save", vaultId: "v2" }]);
+	});
+
+	it("says a locked one is unlocked first, and takes that back for an open one", async () => {
+		const { $, click, pick } = card();
+		const button = () => $(".tp-btn-primary");
+		pick("v3");
+		expect(button()?.textContent).toBe("actionUnlockAndSave");
+		pick("v2");
+		expect(button()?.textContent).toBe("actionSave");
+		expect(button()?.dataset.tpAction).toBe("save");
+		pick("v3");
+		click("save-unlock-first");
+		await settle();
+		expect(replies()).toEqual([{ promptId: "p6", action: "save-unlock-first", vaultId: "v3" }]);
+	});
+
+	// A page that has the click land where it likes could have a login saved where others see it.
+	it("takes a pick only from a click that counts", () => {
+		const { $, click, shown } = card();
+		click("toggle-vaults");
+		const family = $('[data-tp-value="v2"]');
+		h.legible = false;
+		family?.click();
+		expect(shown()).toBe("Personal");
+		h.legible = true;
+		h.vouched = false;
+		family?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+		expect(shown()).toBe("Personal");
+		h.vouched = true;
+		family?.click();
+		expect(shown()).toBe("Family");
+	});
+
+	it("doesn't take its own menu for the page moving the card", async () => {
+		const { click, pick } = card();
+		pick("v2");
+		vi.advanceTimersByTime(20);
+		click("save");
+		await settle();
+		expect(replies()).toEqual([{ promptId: "p6", action: "save", vaultId: "v2" }]);
+	});
+
+	it("has one menu open at a time", () => {
+		const { root, click, names } = card();
+		click("toggle-vaults");
+		click("toggle-menu");
+		expect(names()).toEqual([]);
+		expect(root.querySelectorAll(".tp-menu")).toHaveLength(1);
+		expect(root.querySelector('[data-tp-action="never"]')).not.toBeNull();
+		click("toggle-vaults");
+		expect(root.querySelectorAll(".tp-menu")).toHaveLength(1);
+		expect(names()).toHaveLength(3);
+		document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+		expect(root.querySelectorAll(".tp-menu")).toHaveLength(0);
+	});
+
+	it("goes with the login to Save as new on the update card", async () => {
+		const others = [{ id: "v1/a", name: "Example", username: "ama", vault: PERSONAL }];
+		const { click, pick } = card({ ...save, others });
+		pick("v2");
+		click("toggle-menu");
+		click("update-existing");
+		await settle();
+		const update = document.getElementById("bramble-corner-prompt")?.shadowRoot;
+		expect(update?.querySelector<HTMLElement>(".tp-vault-tag")?.dataset.tpText).toBe("Personal");
+		vi.advanceTimersByTime(600);
+		update?.querySelector<HTMLElement>('[data-tp-action="save-new"]')?.click();
+		expect(replies()).toEqual([
+			{
+				promptId: "p6",
+				action: "save-new",
+				chosenEntryId: "v1/a",
+				editedUsername: "bob",
+				vaultId: "v2",
+			},
+		]);
+	});
+
+	it("is on a new passkey's card too", () => {
+		const { $, click, pick } = card({ ...prompt, vaults: save.vaults, vaultId: "v1" });
+		expect($(".tp-btn-primary")?.textContent).toBe("passkeySave");
+		pick("v3");
+		expect($(".tp-btn-primary")?.textContent).toBe("actionUnlockAndSave");
+		click("passkey-approve");
+		expect(replies()).toEqual([{ promptId: "p1", approved: true, vaultId: "v3" }]);
+	});
+
+	it("is not asked with one vault", async () => {
+		const { $, click } = card({ ...save, vaults: undefined, vaultId: undefined });
+		expect($(".tp-vault-row")).toBeNull();
+		click("save");
+		await settle();
+		expect(replies()).toEqual([{ promptId: "p6", action: "save" }]);
 	});
 });
 

@@ -106,21 +106,37 @@ exactly like an authenticator that does not support PRF.
 
 ### One rpID for every key
 
-The rpID is `bramble.sh` because that is the domain we own. WebAuthn does not verify ownership
-(no DNS or `.well-known` lookup happens for a plain `rp.id`), so an unowned domain works fine
-and this was briefly `bramble.app`, which we do not own. It would still have been wrong:
-password managers display the rpID to the user as the site a passkey belongs to, so every key
-would have shown a stranger's domain. The apex is used rather than a subdomain because an rpID
-can be narrowed later but never widened.
+The rpID is `unlock.bramble.sh` (`UNLOCK_RP_ID`, `packages/core/src/vault/reserved-rp.ts`), a name
+with no pages. An rpID is shared by every page on that name and under it, so the unlock keys have one
+of their own, apart from the website's (the apex, which they used until 2026-12). So:
 
-Platform keys register under a **shared explicit rpID** (`bramble.sh`) on BOTH browsers, so a
-key registered in Chrome unlocks in Firefox: Apple Passwords syncs the credential and Windows
+- **Never serve a page on `unlock.bramble.sh`, or on any name under it.** Its one file is
+  `/.well-known/apple-app-site-association`, which iOS needs before the app may use the rpID
+  ([security-keys-mobile.md](security-keys-mobile.md)). `/.well-known/webauthn` must stay a 404: it
+  would let other sites use the rpID.
+- It is ours because password managers show the rpID as the site a passkey belongs to. WebAuthn
+  checks no ownership (no DNS or `.well-known` lookup for a plain `rp.id`), so browsers and the
+  desktop app work whether or not the name resolves.
+
+**Keys from before keep unlocking.** They are under `OLD_UNLOCK_RP_ID` (`bramble.sh`): a credential
+can't be moved to another rpID, so each has to be added again, and Settings marks them "Older key"
+with **Add again** (`markOldKeys`), which removes the old slot once the new key is in. The old
+passkey stays in Apple Passwords or Windows Hello until it is deleted there. No new key is made under
+the old rpID, and no page is answered for either (`isReservedRpId`, here and in the desktop, iOS and
+Android apps). Dropping the old one is a later decision: a key nobody added again would stop working.
+
+Until then a vault can ask twice, so the desktop and phone apps call `stopAskingForKeys` when they end
+a request themselves: the key answers a cancel as it does "nothing matched", and unlock would go on to
+the second rpID.
+
+Platform keys register under a **shared explicit rpID** on BOTH browsers, so a key registered in
+Chrome unlocks in Firefox: Apple Passwords syncs the credential and Windows
 Hello is an OS store both browsers reach, so a matching rpID was the only thing missing.
 Measured accepted on Chromium from a `chrome-extension://` origin, with PRF, 2026-08-31. This
 is supported behaviour on both engines, not a trick: Chrome M122+ and Firefox 150+ both let an
 extension claim an rpID that a domain in its `host_permissions` could claim.
 
-**Security keys move too, with the `securityKeySync` flag (built 2026-12, off until measured)**, so
+**Security keys move too, with the `securityKeySync` flag (on since 2026-12-29)**, so
 a key added once can unlock every device of a sync group
 ([security-key-sync.md](security-key-sync.md)). Chromium's security keys added before then stay
 under its implicit extension-id rpID and keep unlocking there; their row offers to add the key again
@@ -130,16 +146,17 @@ the right one; a label from before says only the kind, which is enough to tell.
 Firefox 135+ has it on Linux and Windows, and Firefox 152+ on macOS 26.4+. Measured on a YubiKey
 2026-12-05; see [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md).)
 
-The cost is that a Chromium vault can hold slots under two rpIDs until its older keys are added
-again, and the vault file does not record which is which. Unlock therefore asks under the rpIDs the
-slots' labels name (`unlockRpIdOrder`), so a vault that has only new keys or only older ones costs
-one prompt and only a mixed one pays for a second. `minimum_chrome_version` stays at 116 so existing security-key users on older
+The cost is that a vault can hold slots under two rpIDs, three in Chromium, until its older keys are
+added again, and the vault file does not record which is which. Unlock therefore asks under the
+rpIDs the slots' labels name (`unlockRpIdOrder`), so a vault that has only new keys or only older
+ones costs one prompt and only a mixed one pays for more. A slot with no label (a restored vault) is
+tried under each, and where it answered is kept (`pref.securityKeyRpIds`), so that is paid once. `minimum_chrome_version` stays at 116 so existing security-key users on older
 Chrome keep working; a platform registration there fails with a version message instead.
 
 **Firefox is never offered the implicit rpID.** It rejects its own `moz-extension://` origin as
 an RP with `SecurityError: The operation is insecure` - a hard refusal, not a miss - so trying it
 is not a cheap wrong guess. It has no security keys registered under an implicit rpID to lose
-either (`securityKeys` is false there), so the shared rpID is its only candidate. The shell
+either, so the shared rpID and the one before it are its only candidates. The shell
 declares this via `setWebauthnRpId(rpId, { implicitUsable })`.
 
 Registration was never affected, which is why it worked while unlock did not: `createPrfCredential`
@@ -150,9 +167,9 @@ mounted state. The state loads asynchronously, so a window that unlocks the inst
 exactly what the Firefox pop-out handoff does - would otherwise see an empty map, conclude there
 is no platform key, and try the wrong rpID first.
 
-### When neither rpID matches, unlock says so
+### When no rpID matches, unlock says so
 
-After both rpIDs have been tried, a slot may still not match: a security key registered in
+After each rpID has been tried, a slot may still not match: a security key registered in
 Chrome cannot be used from Firefox at all. Nothing in the vault file records which slot belongs
 to which rpID, and local labels do not help - they live in per-browser extension storage, so a
 foreign slot is simply absent rather than marked. A filter would never fire.
@@ -194,6 +211,11 @@ records the active vault before unwrapping, and the vault registry loads asynchr
 resume on a bare mount sets the active vault to `null` and the unwrap is refused with
 `vault locked` (`background/session.ts`). The symptom is a working Touch ID prompt followed by a
 failed unlock that succeeds on a second press, because by then the registry has loaded.
+
+The resume also uses up the unlock screen's one automatic prompt. With "Unlock on open" on, the
+detached window would otherwise start a second request of its own: Firefox aborts the first
+(`The operation was aborted.`), macOS refuses the second, and no prompt shows until the button is
+pressed again (#443).
 
 The handoff also carries which vault was selected. A locked selection lives only in React state
 (`useVaultRegistry`); `shell.setActiveVault` records it only once a vault UNLOCKS. So a new window
@@ -245,7 +267,7 @@ test. Anything touching popup lifetime, or a real OS dialog, needs a device.
 
 ### How it is surfaced
 
-One Settings section, **Tap to unlock** (`TapToUnlockSection`), holds platform
+One row under Settings → Security → **Additional unlock methods** (`TapToUnlockSection`) holds platform
 authenticators and security keys together, because they are one mechanism: same slot,
 same list, same revoke path. Add asks which one, and that is forced rather than a UX
 preference, since the two need incompatible `residentKey` values and the ceremony is
@@ -287,6 +309,24 @@ the PRF extension's `evalByCredential` (keyed by base64url credential id), so
 whichever key the user taps answers with the right secret on the first prompt.
 The tapped slot is identified by matching the response `rawId` against the
 stored `credentialId` (`matchSlotByCredentialId`).
+
+**Apple's code picks the wrong salt.** On iOS (#387) and in Firefox on a Mac, a security key gets the
+`evalByCredential` entry of the first credential in the list, whichever one it holds
+(`continueGetAssertionAfterCheckAllowCredentials` in WebKit's `CtapAuthenticator.cpp`). Its secret
+then doesn't open the vault, and unlock asks that key once more, alone. Measured 2026-12-29 on macOS
+27.3.1 and Firefox 162 with a Touch ID key and a YubiKey: two prompts at every unlock. So:
+
+- A new key is added with the salt the vault's other keys use (`registerWebauthnKey`), one under
+  today's rpID first. The salt isn't secret, and each credential still gives its own secret for it.
+- Keys are named in the order they are likely to answer (`askOrder`): those added under the rpID
+  being asked for, then those nothing describes, a security key before this machine's own.
+
+Two security keys with different salts (added on two devices before they synced, or before this) can
+still cost the second prompt until one is added again.
+
+**Transports.** `allowKey` tells the browser that a security key is one (`usb`, `nfc`, `ble`), so it
+doesn't offer a QR code for it. Firefox on a Mac asks macOS for passkeys and security keys at once
+whatever is given, so its sheet can still list both.
 
 This used to pass only slot[0]'s salt and re-prompt, narrowed to the tapped key,
 whenever another key answered. A mixed vault can still cost two prompts, but only

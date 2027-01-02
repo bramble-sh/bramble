@@ -52,6 +52,24 @@ describe("vaultSyncSummary", () => {
 		});
 	});
 
+	it("still syncs through the mailbox when direct sync didn't start", () => {
+		const g = group("me", "phone");
+		const round = (status: string, at: number) => ({ status, at });
+		expect(vaultSyncSummary(g, 1_000, "relay", round("synced", 1_000))).toEqual({
+			kind: "synced",
+			devices: 2,
+			at: 1_000,
+			directStopped: true,
+		});
+		// A failed round, one that left it behind, and a mailbox that was never used.
+		for (const mailbox of [round("retry", 1_000), round("synced", 2_000), undefined, "junk"]) {
+			expect(vaultSyncSummary(g, 1_000, "relay", mailbox)).toEqual({ kind: "stopped" });
+		}
+		expect(vaultSyncSummary(g, undefined, "relay", round("synced", 1_000))).toEqual({
+			kind: "stopped",
+		});
+	});
+
 	it("ignores anything else stored as why, and a group no one else is in", () => {
 		expect(vaultSyncSummary(group("me", "phone"), 1_000, "nope")).toEqual({
 			kind: "synced",

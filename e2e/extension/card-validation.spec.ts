@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, openPopup } from "./helpers";
+import { createVault, openPopup, savedToList } from "./helpers";
 
 // Card number validation in the entry form. The rules live in a zod schema
 // (util/card.ts) and are unit-tested there; this covers that a bad number actually
@@ -96,6 +96,7 @@ test("still allows a card saved without a number", async ({ context, extensionId
 	await openCardForm(popup);
 
 	await popup.getByRole("button", { name: /^Save/i }).click();
+	await savedToList(popup);
 
 	await expect(popup.getByText("Test card")).toBeVisible();
 });
@@ -147,6 +148,7 @@ test("saves a fully filled, valid card", async ({ context, extensionId }) => {
 	await popup.getByLabel("Year (YY)", { exact: true }).fill("2030");
 	await popup.getByLabel("CVV", { exact: true }).fill("123");
 	await popup.getByRole("button", { name: /^Save/i }).click();
+	await savedToList(popup);
 
 	await expect(popup.getByText("Test card")).toBeVisible();
 });

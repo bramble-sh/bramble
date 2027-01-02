@@ -69,10 +69,12 @@ function parseSave(id: string, text: string, now: number): PendingSave | null {
 		if (typeof d?.password !== "string" || d.password.length === 0) return null;
 		if (typeof d.at === "number" && now - d.at > CAPTURE_TTL_MS) return null;
 		const url = str(d.url);
+		const website = str(d.website);
 		return {
 			id,
 			name: str(d.name) || str(d.host),
-			url: /^(https|androidapp):\/\/./.test(url) ? url : "",
+			url: /^(https|android|androidapp):\/\/./.test(url) ? url : "",
+			...(website.startsWith("https://") ? { website } : {}),
 			username: str(d.username),
 			password: d.password,
 		};

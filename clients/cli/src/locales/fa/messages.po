@@ -115,6 +115,10 @@ msgid "{min} to {max}"
 msgstr "{min} تا {max}"
 
 #: clients/cli/src/commands/config.ts
+msgid "{min} to {max} characters, or {off}"
+msgstr "{min} تا {max} نویسه، یا {off}"
+
+#: clients/cli/src/commands/config.ts
 msgid "{min} to {max}, or {off}"
 msgstr "{min} تا {max}، یا {off}"
 
@@ -318,6 +322,10 @@ msgstr "لنگر"
 msgid "Apple"
 msgstr "سیب"
 
+#: clients/cli/src/commands/export.ts
+msgid "Backups of {vaultName} need a second factor, and it has none yet. Add one in the desktop app, in Settings under Backups. Nothing was exported."
+msgstr "نسخه‌های پشتیبان {vaultName} به یک عامل دوم نیاز دارند و هنوز عامل دومی اضافه نشده است. یکی را در برنامهٔ دسکتاپ، در تنظیمات، زیر «نسخه‌های پشتیبان» اضافه کنید. هیچ‌چیز برون‌بری نشد."
+
 #: clients/cli/src/commands/index.ts
 msgid "Bad arguments for {commandName}: {issues}"
 msgstr "آرگومان‌های نادرست برای {commandName}: {issues}"
@@ -457,6 +465,10 @@ msgstr "فیل"
 msgid "Email"
 msgstr "ایمیل"
 
+#: clients/cli/src/commands/context.ts
+msgid "Emergency code:"
+msgstr "کد اضطراری:"
+
 #: clients/cli/src/commands/mailbox.ts
 msgid "Ended {date}"
 msgstr "پایان‌یافته در {date}"
@@ -564,8 +576,16 @@ msgid "idle-lock takes whole minutes from {min} to {max}."
 msgstr "idle-lock دقیقه‌های کامل از {min} تا {max} می‌پذیرد."
 
 #: clients/cli/src/session/session.ts
+msgid "Incorrect emergency code"
+msgstr "کد اضطراری نادرست"
+
+#: clients/cli/src/session/session.ts
 msgid "Incorrect master password"
 msgstr "رمز عبور اصلی نادرست است"
+
+#: clients/cli/src/session/session.ts
+msgid "Incorrect master password, or it also needs a second factor: pass --key-file <file>, or --emergency-code."
+msgstr "رمز عبور اصلی نادرست است، یا به عامل دوم هم نیاز دارد: --key-file <file> را بدهید، یا --emergency-code."
 
 #: clients/cli/src/commands/context.ts
 msgid "Incorrect master password. Try again."
@@ -831,6 +851,22 @@ msgstr "روشن"
 msgid "On your other device, choose to join a vault you have, and enter:"
 msgstr "در دستگاه دیگرتان، پیوستن به گاوصندوقی را که دارید انتخاب کنید و این را وارد کنید:"
 
+#: clients/cli/src/commands/context.ts
+msgid "Only its emergency code opens this backup here: pass --emergency-code."
+msgstr "فقط کد اضطراری آن این نسخهٔ پشتیبان را اینجا باز می‌کند: --emergency-code را بدهید."
+
+#: clients/cli/src/commands/context.ts
+msgid "Only its emergency code opens this vault here: `bramble unlock --emergency-code`."
+msgstr "فقط کد اضطراری آن این گاوصندوق را اینجا باز می‌کند: `bramble unlock --emergency-code`."
+
+#: clients/cli/src/commands/context.ts
+#~ msgid "Only this backup's emergency code opens it here: pass --emergency-code."
+#~ msgstr "فقط کد اضطراری همین نسخهٔ پشتیبان آن را اینجا باز می‌کند: --emergency-code را بدهید."
+
+#: clients/cli/src/commands/context.ts
+#~ msgid "Only this vault's emergency code opens it here: `bramble unlock --emergency-code`."
+#~ msgstr "فقط کد اضطراری همین گاوصندوق آن را اینجا باز می‌کند: `bramble unlock --emergency-code`."
+
 #: clients/cli/src/adapters/crypto.ts
 msgid "Opening a KeePass file this way isn't available in the command-line app."
 msgstr "باز کردن فایل KeePass به این روش در برنامه خط فرمان در دسترس نیست."
@@ -879,6 +915,10 @@ msgstr "رمز عبور فایل .bramble:"
 #: clients/cli/src/commands/import.ts
 msgid "Password for the KeePass file:"
 msgstr "رمز عبور فایل KeePass:"
+
+#: clients/cli/src/commands/config.ts
+msgid "password-echo takes {min} to {max} characters, or {off}."
+msgstr "password-echo {min} تا {max} نویسه می‌پذیرد، یا {off}."
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Pencil"
@@ -954,6 +994,10 @@ msgid "Santa"
 msgstr "بابانوئل"
 
 #: clients/cli/src/commands/export.ts
+msgid "Saved a backup of {vaultName} to {file}. It opens with the master password of {vaultName} and its security key or key file, in any Bramble app."
+msgstr "نسخهٔ پشتیبان {vaultName} در {file} ذخیره شد. این نسخه با رمز عبور اصلی {vaultName} و کلید امنیتی یا فایل کلید آن باز می‌شود، در هر برنامهٔ Bramble."
+
+#: clients/cli/src/commands/export.ts
 msgid "Saved a backup of {vaultName} to {file}. It opens with the master password of {vaultName}, in any Bramble app or with `bramble vault create --backup-file`."
 msgstr "نسخه پشتیبان {vaultName} در {file} ذخیره شد. این نسخه با رمز عبور اصلی {vaultName}، در هر برنامه Bramble یا با `bramble vault create --backup-file` باز می‌شود."
 
@@ -976,6 +1020,10 @@ msgstr "یادداشت امن"
 #: clients/cli/src/adapters/crypto.ts
 msgid "Security keys aren't available in the command-line app."
 msgstr "کلیدهای امنیتی در برنامه خط فرمان در دسترس نیستند."
+
+#: clients/cli/src/session/session.ts
+msgid "Security keys don't work in the terminal. Pass --key-file or --emergency-code."
+msgstr "کلیدهای امنیتی در ترمینال کار نمی‌کنند. --key-file یا --emergency-code را بدهید."
 
 #: clients/cli/src/commands/entries.ts
 msgid "Select a field"
@@ -1061,8 +1109,12 @@ msgid "That backup file is damaged and can't be read."
 msgstr "آن فایل پشتیبان آسیب دیده است و خوانده نمی‌شود."
 
 #: clients/cli/src/session/session.ts
-msgid "That backup has no master password to open it with."
-msgstr "آن نسخه پشتیبان رمز عبور اصلی‌ای برای باز کردن ندارد."
+msgid "That backup has no master password or emergency code to open it with."
+msgstr "آن نسخهٔ پشتیبان رمز عبور اصلی یا کد اضطراری ندارد که با آن باز شود."
+
+#: clients/cli/src/session/session.ts
+#~ msgid "That backup has no master password to open it with."
+#~ msgstr "آن نسخه پشتیبان رمز عبور اصلی‌ای برای باز کردن ندارد."
 
 #: clients/cli/src/commands/import.ts
 msgid "That doesn't look like a Bramble export (.bramble) file."
@@ -1071,6 +1123,18 @@ msgstr "این به نظر فایل برون‌بری Bramble (.bramble) نیس�
 #: clients/cli/src/session/session.ts
 msgid "That file isn't a Bramble backup."
 msgstr "آن فایل نسخه پشتیبان Bramble نیست."
+
+#: clients/cli/src/session/session.ts
+msgid "That isn't a Bramble key file."
+msgstr "آن یک فایل کلید Bramble نیست."
+
+#: clients/cli/src/session/session.ts
+msgid "That key file doesn't open this vault."
+msgstr "آن فایل کلید این گاوصندوق را باز نمی‌کند."
+
+#: clients/cli/src/session/session.ts
+msgid "That key file needs a newer version of Bramble. Run `bramble update`, then try again."
+msgstr "آن فایل کلید به نسخهٔ جدیدتری از Bramble نیاز دارد. `bramble update` را اجرا کنید، سپس دوباره تلاش کنید."
 
 #: clients/cli/src/commands/import.ts
 msgid "That password didn't open the file."
@@ -1192,9 +1256,25 @@ msgstr "این‌ها گاوصندوق‌های برنامه دسکتاپ هست
 msgid "These are the desktop app's vaults: remove one in the app, which also clears what it keeps for the vault outside this folder (its Touch ID key, saved backup credentials, browser link). Nothing was removed."
 msgstr "این‌ها گاوصندوق‌های برنامه دسکتاپ هستند: گاوصندوق را در خود برنامه حذف کنید تا آنچه برنامه برای آن بیرون از این پوشه نگه می‌دارد (کلید Touch ID آن، اطلاعات ذخیره‌شده پشتیبان‌گیری، پیوند مرورگر) نیز پاک شود. چیزی حذف نشد."
 
+#: clients/cli/src/commands/context.ts
+msgid "This backup also needs its key file: pass --key-file <file>."
+msgstr "این نسخهٔ پشتیبان به فایل کلیدش هم نیاز دارد: --key-file <file> را بدهید."
+
+#: clients/cli/src/commands/context.ts
+msgid "This backup has no emergency code."
+msgstr "این نسخهٔ پشتیبان کد اضطراری ندارد."
+
 #: clients/cli/src/commands/import.ts
-msgid "This backup has no master password, so it can't be opened."
-msgstr "این نسخه پشتیبان رمز عبور اصلی ندارد؛ بنابراین باز نمی‌شود."
+msgid "This backup has no master password or emergency code, so it can't be opened."
+msgstr "این نسخهٔ پشتیبان رمز عبور اصلی یا کد اضطراری ندارد، بنابراین نمی‌توان آن را باز کرد."
+
+#: clients/cli/src/commands/import.ts
+#~ msgid "This backup has no master password, so it can't be opened."
+#~ msgstr "این نسخه پشتیبان رمز عبور اصلی ندارد؛ بنابراین باز نمی‌شود."
+
+#: clients/cli/src/commands/context.ts
+msgid "This backup's second factor doesn't work in the terminal. Its emergency code does: pass --emergency-code."
+msgstr "عامل دوم این نسخهٔ پشتیبان در ترمینال کار نمی‌کند. کد اضطراری‌اش کار می‌کند: --emergency-code را بدهید."
 
 #. Marks the device you're on in the device list
 #: clients/cli/src/commands/sync.ts
@@ -1256,8 +1336,47 @@ msgid "This removes {vaultName} from this device. Other devices in its sync grou
 msgstr "این کار {vaultName} را از این دستگاه حذف می‌کند. دستگاه‌های دیگر در گروه همگام‌سازی آن، آن را نگه می‌دارند."
 
 #: clients/cli/src/session/session.ts
+msgid "This unlock method is damaged. Use another one, or --emergency-code."
+msgstr "این روش باز کردن آسیب دیده است. از روش دیگری استفاده کنید، یا --emergency-code را بدهید."
+
+#: clients/cli/src/session/session.ts
+msgid "This unlock method is out of date. Use another one, or --emergency-code."
+msgstr "این روش باز کردن قدیمی شده است. از روش دیگری استفاده کنید، یا --emergency-code را بدهید."
+
+#: clients/cli/src/commands/context.ts
+#: clients/cli/src/session/session.ts
+msgid "This vault also needs its key file: `bramble unlock --key-file <file>`."
+msgstr "این گاوصندوق به فایل کلیدش هم نیاز دارد: `bramble unlock --key-file <file>`."
+
+#: clients/cli/src/session/session.ts
+#~ msgid "This vault also needs its key file: pass --key-file."
+#~ msgstr ""
+
+#: clients/cli/src/commands/context.ts
+#: clients/cli/src/session/session.ts
+msgid "This vault has no emergency code."
+msgstr "این گاوصندوق کد اضطراری ندارد."
+
+#: clients/cli/src/commands/context.ts
+#: clients/cli/src/session/session.ts
 msgid "This vault has no master password set."
 msgstr "برای این گاوصندوق رمز عبور اصلی تعیین نشده است."
+
+#: clients/cli/src/commands/context.ts
+msgid "This vault's second factor doesn't work in the terminal. Its emergency code does: `bramble unlock --emergency-code`."
+msgstr "عامل دوم این گاوصندوق در ترمینال کار نمی‌کند. کد اضطراری‌اش کار می‌کند: `bramble unlock --emergency-code`."
+
+#: clients/cli/src/session/session.ts
+msgid "This version of Bramble can't check this vault's master password. Run `bramble update`, then try again."
+msgstr "این نسخه از Bramble نمی‌تواند رمز عبور اصلی این گاوصندوق را بررسی کند. `bramble update` را اجرا کنید، سپس دوباره تلاش کنید."
+
+#: clients/cli/src/session/session.ts
+msgid "This version of Bramble can't do that for a vault that opens with more than one master password. Run `bramble update`, then try again."
+msgstr "این نسخه از Bramble نمی‌تواند این کار را برای گاوصندوقی که با بیش از یک رمز عبور اصلی باز می‌شود انجام دهد. `bramble update` را اجرا کنید، سپس دوباره تلاش کنید."
+
+#: clients/cli/src/session/session.ts
+msgid "This version of Bramble can't do that for a vault with two-factor on. Run `bramble update`, then try again."
+msgstr "این نسخه از Bramble نمی‌تواند این کار را برای گاوصندوقی که عامل دومش فعال است انجام دهد. `bramble update` را اجرا کنید، سپس دوباره تلاش کنید."
 
 #: packages/core/src/app/components/sas-emoji-names.tsx
 msgid "Thumbs up"
@@ -1373,6 +1492,11 @@ msgstr "وب‌سایت (اختیاری):"
 #: clients/cli/src/entries.ts
 msgid "Websites"
 msgstr "وب‌سایت‌ها"
+
+#. Describes a setting in a list; a label, not a question
+#: clients/cli/src/commands/config.ts
+msgid "What shows for each character of a password as you type it"
+msgstr "آنچه برای هر نویسه از رمز عبور هنگام تایپ آن نمایش داده می‌شود"
 
 #: clients/cli/src/commands/import.ts
 msgid "Which app is it from?"

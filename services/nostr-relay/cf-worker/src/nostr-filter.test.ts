@@ -8,6 +8,7 @@ import {
 	validEventFields,
 	validFilter,
 	validReq,
+	withSub,
 } from "./nostr-filter.ts";
 
 const ROOM_FILTER = { kinds: [20000], "#d": ["room"] };
@@ -39,6 +40,24 @@ describe("validReq", () => {
 		assert.equal(validReq("s".repeat(65), [ROOM_FILTER]), false);
 		assert.equal(validReq(7, [ROOM_FILTER]), false);
 		assert.equal(validReq("s0", []), false);
+	});
+});
+
+describe("withSub", () => {
+	const filters = [ROOM_FILTER] as NostrFilter[];
+
+	it("adds a subscription, and replaces one of the same name when full", () => {
+		assert.deepEqual(withSub({}, "s0", filters, 1), { s0: filters });
+		const other = [{ kinds: [20001] }];
+		assert.deepEqual(withSub({ s0: filters }, "s0", other, 1), { s0: other });
+		assert.equal(withSub({ s0: filters }, "s1", filters, 1), null);
+	});
+
+	it("counts a name every object has like any other, and keeps it", () => {
+		for (const name of ["constructor", "toString", "__proto__"]) {
+			assert.equal(withSub({ s0: filters }, name, filters, 1), null, name);
+			assert.deepEqual(Object.entries(withSub({}, name, filters, 1) ?? {}), [[name, filters]]);
+		}
 	});
 });
 

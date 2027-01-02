@@ -3,12 +3,10 @@ import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
 import { groupFingerprint } from "../sync/former-groups";
-import { compareHlc } from "../sync/hlc";
 import { mountVaultActions } from "../test/vault-harness";
 import { bytesToBase64 } from "../util/bytes";
-import { recordFor, unlockKeySetting } from "../vault/unlock-keys";
+import { REMOVED, unlockKeySetting } from "../vault/unlock-keys";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
-import { SLOT_KIND_WEBAUTHN, type WebauthnSlot } from "../vault-format";
 
 afterEach(cleanup);
 
@@ -24,6 +22,8 @@ const b64 = (n: number) => btoa(String.fromCharCode(...new Uint8Array(n).fill(7)
 let blobForRead: unknown = null;
 /** Every blob written, before encoding, so a test can see which entries a write carried. */
 const encoded: { entriesCiphertext: Uint8Array }[] = [];
+/** What seals the file before the key changes: the old key alone opens it. */
+const OLD_IV = new Uint8Array(12).fill(6);
 
 vi.mock("../vault-format", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../vault-format")>()),
@@ -93,9 +93,11 @@ function makePlatform(
 				wrappedVek: new Uint8Array(48).fill(5),
 			},
 		],
-		entriesIv: new Uint8Array(12).fill(6),
+		entriesIv: OLD_IV,
 		entriesCiphertext: new Uint8Array(32).fill(7),
 	};
+	let bytes = new Uint8Array([1]);
+	let before: unknown = null;
 	const storage = {
 		hasVaultHandle: vi.fn(async () => true),
 		getMeta: vi.fn(async (k: string) => (k === VAULT_REGISTRY_KEY ? registry : meta[k])),
@@ -107,16 +109,20 @@ function makePlatform(
 			delete meta[k];
 			h.steps.push(`remove:${k}`);
 		}),
-		readVaultBlob: vi.fn(async () => new Uint8Array([1])),
-		writeVaultBlob: vi.fn(async () => {
+		readVaultBlob: vi.fn(async () => bytes),
+		writeVaultBlob: vi.fn(async (written: Uint8Array<ArrayBuffer>) => {
 			h.writes++;
 			h.steps.push("write");
+			before = blobForRead;
 			if (over.failWrite) throw new Error("disk full");
+			bytes = written;
+			blobForRead = encoded.at(-1);
 		}),
 		restoreVaultFromBackup: vi.fn(async () => {
 			h.restores++;
 			h.steps.push("restore");
 			if (over.restoreFails) throw new Error("disk full");
+			blobForRead = before;
 			return true;
 		}),
 	};
@@ -161,7 +167,8 @@ function makePlatform(
 			h.steps.push("seal");
 			return { iv: b64(12), ciphertext: b64(32) };
 		}),
-		decryptWithVek: vi.fn(async () => {
+		decryptWithVek: vi.fn(async (iv: string) => {
+			if (h.rotated && iv === bytesToBase64(OLD_IV)) throw new Error("aes decrypt: aead::Error");
 			// After a verified write, the reload that follows fails once: a display problem, not a
 			// rollback. Only once, since a save reads the disk to merge into it, and a vault that can
 			// never be read again is a different failure (a save then refuses to write blind).
@@ -253,6 +260,30 @@ describe("rotateSecret", () => {
 		expect(h.writes).toBe(1);
 		expect(h.steps.indexOf("rotate")).toBeLessThan(h.steps.indexOf("seal"));
 		expect(h.steps.indexOf("seal")).toBeLessThan(h.steps.indexOf("write"));
+	});
+
+	// Any other slot wraps the key that is gone: a security key's, or a kind from a newer build.
+	it("keeps only the two slots it made", async () => {
+		const h = makePlatform();
+		const file = blobForRead as { slots: unknown[] };
+		blobForRead = {
+			...file,
+			slots: [
+				...file.slots,
+				{ kind: 2, slotId: new Uint8Array(16).fill(8), credentialId: new Uint8Array(4) },
+				{ kind: 0x7f, payload: new Uint8Array([1, 2, 3]) },
+			],
+		};
+		const get = await actions(h);
+
+		await act(async () => {
+			await get()
+				.rotateSecret("hunter2")
+				.catch(() => {});
+		});
+
+		const written = encoded.at(-1) as unknown as { slots: { kind: number }[] };
+		expect(written.slots.map((slot) => slot.kind)).toEqual([1, 3]);
 	});
 
 	// Sibling versions are sealed under DEKs the old key wraps; once it is gone they can't be
@@ -412,7 +443,7 @@ describe("rotateSecret", () => {
 		const h = makePlatform({ group: "Z3JvdXAtYQ==", failVerify: true, restoreFails: true });
 		const get = await actions(h);
 		await act(async () => {
-			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/may already be in place/);
 		});
 		expect(h.steps).not.toContain("set:sync.group:v1");
 	});
@@ -440,41 +471,25 @@ describe("rotateSecret", () => {
 		expect(sealed.settings).toBeUndefined();
 	});
 
-	// The keys that travel wrap the old key. Their records ride the settings into the new key's
-	// payload, so without a removal for each the next reconcile would put their slots back, and
-	// a device pairing again would get them (docs/security-key-sync.md).
-	it("removes every security key that travels, each above the add it replaces", async () => {
-		const add = { wall: Date.now() + 60_000, counter: 0, node: "zz-other" };
-		const slot: WebauthnSlot = {
-			kind: SLOT_KIND_WEBAUTHN,
-			slotId: new Uint8Array(16).fill(8),
-			credentialId: new Uint8Array(20).fill(9),
-			salt: new Uint8Array(32).fill(1),
-			verifier: new Uint8Array(32).fill(2),
-			wrapIv: new Uint8Array(12).fill(3),
-			wrappedVek: new Uint8Array(48).fill(4),
-		};
-		const k1 = unlockKeySetting(bytesToBase64(slot.slotId));
+	// A security key's slot opens the old key, and so does its record, which is how every device knows.
+	// A removal says that the user removed one, so none is written here (docs/security-key-sync.md).
+	it("carries over what the user removed of the security keys, and no key", async () => {
+		const hlc = { wall: 1, counter: 0, node: "dev-a" };
+		const removal = { [unlockKeySetting("gone")]: { hlc, value: REMOVED } };
+		const value = { v: 1, iv: bytesToBase64(OLD_IV), ciphertext: b64(32) };
 		const h = makePlatform({
 			payload: {
 				entries: [],
 				tombstones: [],
-				settings: { [k1]: { hlc: add, value: recordFor(slot, { label: "YubiKey", addedAt: 1 }) } },
+				settings: { ...removal, [unlockKeySetting("key")]: { hlc, value } },
 			},
 		});
 		const get = await actions(h);
 		await act(async () => {
 			await get().rotateSecret("hunter2");
 		});
-		const sealed = JSON.parse(h.sealed.at(-1) as string) as {
-			settings?: Record<
-				string,
-				{ hlc: { wall: number; counter: number; node: string }; value: unknown }
-			>;
-		};
-		const removal = sealed.settings?.[k1];
-		expect(removal?.value).toEqual({ removed: true });
-		expect(compareHlc(removal!.hlc, add)).toBeGreaterThan(0);
+		const sealed = JSON.parse(h.sealed.at(-1) as string) as { settings?: object };
+		expect(sealed.settings).toEqual(removal);
 	});
 
 	// A failed rotation keeps the group: the vault on disk is the old one, still the group's.
@@ -495,12 +510,6 @@ describe("rotateSecret", () => {
 			if (keyChanged) h.rotated++;
 			h.steps.push("rotate");
 			throw new Error(error);
-		});
-		const decrypt = crypto.decryptWithVek;
-		// The old file opens only under the old key.
-		crypto.decryptWithVek = vi.fn(async (iv: string, ct: string) => {
-			if (h.rotated > 0) throw new Error("aead::Error");
-			return decrypt(iv, ct);
 		});
 	}
 

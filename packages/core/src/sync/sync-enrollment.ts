@@ -6,6 +6,8 @@ import type { JoinUnlock, UseVault } from "../hooks/useVault";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 import { defaultDeviceLabel } from "../util/device-label";
 import { withTimeout } from "../util/with-timeout";
+import { masterPasswordId, SecondFactorError, secondFactorsOf } from "../vault/two-factor";
+import { isShared } from "../vault/two-factor-slot";
 import { withVaultWriteLock } from "../vault/write-lock";
 import {
 	findPasswordSlot,
@@ -37,6 +39,7 @@ import {
 	revokeDevice,
 	signRosterEntry,
 	staleSelves,
+	withinCaps,
 } from ".";
 import {
 	ADMISSION_STATE_KEY,
@@ -429,10 +432,10 @@ export function createSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 		const where = async () => {
 			const group = await readGroup();
 			if (!group?.groupKey) return null;
-			const slot = findPasswordSlot((await readDecodedBlob()).blob);
-			if (!slot) return null;
+			const slotId = masterPasswordId((await readDecodedBlob()).blob);
+			if (!slotId) return null;
 			const own = activeDevices(group.roster).find((d) => d.publicKey === ownPub);
-			return own ? { group, slotId: bytesToBase64(slot.slotId), own } : null;
+			return own ? { group, slotId, own } : null;
 		};
 		/** Whether `held` is this slot's key, and a record under it already names this device. */
 		const settled = (
@@ -590,6 +593,9 @@ export function createSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 	): Promise<{ code: string; shortCode: string | null }> => {
 		// Before any sync state is touched: a vault without a master password may not pair.
 		const { blob } = await readDecodedBlob();
+		if (isShared(blob)) throw new SecondFactorError("several-people");
+		// The device that joins would make a vault its password opens alone.
+		if (secondFactorsOf(blob)) throw new SecondFactorError("needs-update");
 		const pwSlot = findPasswordSlot(blob);
 		if (!pwSlot || !password) throw new MasterPasswordRequiredError();
 		// Persist + propagate (via the pairing code) both relays so a joiner adopts them.
@@ -800,7 +806,7 @@ export function createSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 		await oneGroupWriteAtATime(async () => {
 			await storage.setMeta(syncKey("sync.group"), {
 				groupKey: code.groupKey,
-				roster: mergeRosters(roster, {
+				roster: mergeRosters(withinCaps(emptyRoster(), roster), {
 					devices: [ownEntry],
 					revoked: [],
 					...(ownRecord ? { records: [ownRecord] } : {}),

@@ -8,12 +8,17 @@ import Foundation
 import Security
 
 /// A saved login as the decision reads it: the extension's Cred, or a test's own.
-protocol SaveCandidate {
+protocol SaveCandidate: HostCandidate {
 	var recordId: String { get }
 	var username: String { get }
 	var password: String { get }
-	var services: [String] { get }
-	var subdomainMatch: String? { get }
+	/// The open vault it is in.
+	var vaultId: String? { get }
+}
+
+extension SaveCandidate {
+	var hostRules: [String?]? { nil }
+	var vaultId: String? { nil }
 }
 
 enum SaveEvent {
@@ -34,18 +39,13 @@ enum SaveDecision<C: SaveCandidate> {
 }
 
 enum AutofillSave {
-	/// The table in docs/ios-generate-save-insert.md, against the logins for the requested hosts.
+	/// The table in docs/ios-generate-save-insert.md, against every open vault's logins for the
+	/// requested hosts.
 	static func decide<C: SaveCandidate>(
 		username: String, password: String, hosts: [String], event: SaveEvent, logins: [C]
 	) -> SaveDecision<C> {
-		let here = logins.enumerated()
-			.compactMap { item -> (rank: Int, index: Int, login: C)? in
-				let services = item.element.services.map(AutofillMatch.normalizeHost).filter { !$0.isEmpty }
-				let fits = services.contains { s in hosts.contains { AutofillMatch.hostMatches(s, $0, item.element.subdomainMatch) } }
-				return fits ? (AutofillMatch.hostRank(services, hosts), item.offset, item.element) : nil
-			}
-			.sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }
-			.map(\.login)
+		let fitting = AutofillMatch.closest(logins, hosts)
+		let here = fitting.map(\.login)
 		let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
 		// An app with no website (no host to match by): saved already if the login is anywhere.
 		let known = hosts.isEmpty ? logins : here
@@ -55,10 +55,24 @@ enum AutofillSave {
 		// Filled into a form not sent yet: keep it, decide nothing.
 		if event == .generatedPasswordFilled { return .add }
 		if !user.isEmpty {
-			guard let mine = here.first(where: { sameUser($0.username, user) }) else { return .add }
-			return event == .userInitiated ? .update(mine) : .ask([mine])
+			let same = fitting.filter { sameUser($0.login.username, user) }
+			guard let mine = same.first else { return .add }
+			// In more than one vault: which to change is the person's choice.
+			if Set(same.map(\.login.vaultId)).count > 1 { return .ask(same.map(\.login)) }
+			return event == .userInitiated && !mine.sibling ? .update(mine.login) : .ask([mine.login])
 		}
 		return here.isEmpty ? .add : .ask(here)
+	}
+
+	/// Which vault a new login goes to: the one that took an earlier telling of it, else the first of
+	/// the `open` ones, the one used last first, with a login for the site, else `last`, the vault
+	/// unlocked last, open or not.
+	static func vaultForNew<C: SaveCandidate>(
+		hosts: [String], logins: [C], told: [String?] = [], open: [String?], last: String?
+	) -> String? {
+		if let earlier = told.last { return earlier }
+		let holding = Set(AutofillMatch.closest(logins, hosts).map(\.login.vaultId))
+		return open.first { holding.contains($0) } ?? last
 	}
 
 	static func sameUser(_ a: String, _ b: String) -> Bool {
@@ -90,8 +104,8 @@ enum AutofillSave {
 	/// Whether `saved` holds `login`'s site, or any site for a login with none, as the app counts a
 	/// pending login already saved (pending-login.ts, savedFor).
 	private static func savedFor<C: SaveCandidate>(_ saved: C, _ login: PendingLogin) -> Bool {
-		let host = AutofillMatch.normalizeHost(login.url)
-		return host.isEmpty || saved.services.contains { AutofillMatch.normalizeHost($0) == host }
+		let host = hostOf(address: login.url)
+		return host.isEmpty || saved.services.contains { hostOf(address: $0) == host }
 	}
 }
 

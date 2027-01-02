@@ -14,7 +14,7 @@ name: Publish release notes
 # Secrets, each in its own environment so the writing key is only reachable after the approval:
 # - release-notes-draft (no reviewer): BUTTONDOWN_API_KEY with read-only email access,
 #   DEEPSEEK_API_KEY
-# - release-notes (required reviewer): BUTTONDOWN_API_KEY with email write access
+# - release-notes (approved after reading the draft): BUTTONDOWN_API_KEY with email write access
 # The blog post is committed to bramble-sh/website, the marketing pages' repository, by the release
 # app (RELEASE_APP_ID, RELEASE_APP_PRIVATE_KEY); that push deploys the blog (docs/website-split.md).
 
@@ -93,7 +93,7 @@ jobs:
       # contents:write and nothing else. docs/ci-releases.md.
       - name: Token that may commit to the blog's repository
         id: commit-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

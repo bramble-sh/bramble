@@ -1,0 +1,22 @@
+[
+	{ "name": "all fit", "counts": [2, 3], "room": 8, "shown": [2, 3] },
+	{ "name": "a full list is split evenly", "counts": [9, 9], "room": 8, "shown": [4, 4] },
+	{ "name": "an odd row goes to the first vault", "counts": [9, 9], "room": 7, "shown": [4, 3] },
+	{
+		"name": "a long one doesn't push out a short one",
+		"counts": [50, 1],
+		"room": 8,
+		"shown": [7, 1]
+	},
+	{
+		"name": "what the short ones leave is shared",
+		"counts": [1, 9, 9],
+		"room": 8,
+		"shown": [1, 4, 3]
+	},
+	{ "name": "one with no match takes no room", "counts": [0, 9, 0], "room": 8, "shown": [0, 8, 0] },
+	{ "name": "more vaults than rows", "counts": [3, 3, 3], "room": 2, "shown": [1, 1, 0] },
+	{ "name": "one vault", "counts": [9], "room": 8, "shown": [8] },
+	{ "name": "no vault", "counts": [], "room": 8, "shown": [] },
+	{ "name": "no room", "counts": [3], "room": 0, "shown": [0] }
+]

@@ -3,13 +3,16 @@
 //
 // Usage:
 //   pnpm run publish:apt                          add dist-linux/deb/*.deb, sign, upload
-//   pnpm run publish:apt --release 0.9.0-desktop  the same, with that GitHub release's .debs
-//   pnpm run publish:apt --release 0.1.0-cli      the command-line app's (bramble-cli)
+//   pnpm run publish:apt --release 0.9.0-desktop --debs "<sha256> <sha256>"
+//                                                 the same, with that GitHub release's .debs
+//   pnpm run publish:apt --release 0.1.0-cli ...  the command-line app's (bramble-cli)
 //   pnpm run publish:apt --dry-run                do everything except the upload
 //
 // --release is for a release cut from GitHub (docs/ci-releases.md), the desktop app's or the
 // command-line app's, which builds the packages on runners: this machine then has none, and the
-// release is where they are. Each adds its packages beside everything already published.
+// release is where they are. Each adds its packages beside everything already published. --debs is
+// the checksum of each .deb as it was built, which the release's run hands over and shows in its
+// summary: only those files are taken.
 //
 // This runs on the HOST, not in the Linux build container, and that split is not arbitrary: the
 // repository's GPG key lives on a YubiKey, and Docker Desktop on macOS cannot pass a USB device
@@ -62,11 +65,14 @@ const sources = join(ROOT, "clients/desktop/apt/bramble.sources");
 const argv = process.argv.slice(2);
 const dryRun = argv.includes("--dry-run");
 const release = argv.includes("--release") ? argv[argv.indexOf("--release") + 1] : undefined;
+const built = argv.includes("--debs") ? argv[argv.indexOf("--debs") + 1] : undefined;
 
 const fail = (message: string): never => {
 	console.error(message);
 	process.exit(1);
 };
+
+const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
 const has = (bin: string): boolean => {
 	try {
@@ -118,6 +124,7 @@ const passphraseFile = importEnvGpgKey(gpgKey);
 if (release) {
 	if (!REPOSITORY_RELEASE.test(release))
 		fail("--release takes a desktop or cli tag, e.g. 0.9.0-desktop or 0.1.0-cli");
+	if (!built) fail("--release needs --debs, the checksums in the summary of the release's run");
 	rmSync(DEBS, { recursive: true, force: true });
 	mkdirSync(DEBS, { recursive: true });
 	execFileSync(
@@ -140,6 +147,14 @@ if (release) {
 if (!existsSync(DEBS)) fail(`no packages at ${DEBS}. Run \`pnpm run build:linux\` first.`);
 const packages = readdirSync(DEBS).filter((f) => f.endsWith(".deb"));
 if (packages.length === 0) fail(`no .deb in ${DEBS}. Run \`pnpm run build:linux\` first.`);
+if (release) {
+	const wanted = new Set(built?.split(/\s+/).filter(Boolean));
+	for (const deb of packages)
+		if (!wanted.delete(sha256(readFileSync(join(DEBS, deb)))))
+			fail(`${deb} on ${release} isn't a file its build made. Nothing was signed.`);
+	if (wanted.size > 0)
+		fail(`${release} lacks a .deb its build made (${[...wanted].join(", ")}). Nothing was signed.`);
+}
 
 // Created on first use rather than by a separate setup step, so a fresh clone (or a new machine)
 // needs nothing typed beyond the key.
@@ -165,7 +180,6 @@ async function seedFromLive(): Promise<void> {
 		if (!res.ok) fail(`${url}: ${res.status}`);
 		return Buffer.from(await res.arrayBuffer());
 	};
-	const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 	const inRelease = await fetchBytes(`${LIVE}/dists/${SUITE}/InRelease`);
 	if (!inRelease) {
 		console.log("nothing published yet, so nothing to carry over");

@@ -417,6 +417,36 @@ ${iconTones()}
 			.tp-item-compact + .tp-item-compact {
 				margin-top: 2px;
 			}
+			/* One vault's rows once several are open: its name over them, and a wash of its colour. */
+			.tp-vault {
+				padding: 4px;
+				border-radius: 14px;
+				background: var(--tp-wash);
+			}
+			.tp-vault + * {
+				margin-top: 6px;
+			}
+			.tp-vault + .tp-new-login {
+				margin-top: 13px;
+			}
+			.tp-vault-name {
+				padding: 5px 8px 4px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
+				font-weight: 600;
+				line-height: 1.3;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				unicode-bidi: plaintext;
+				color: var(--tp-ink);
+			}
+			.tp-vault .tp-item {
+				border-radius: 11px;
+			}
+			/* The quiet text is made for the menu's own background: a step darker, it reads on the wash. */
+			.tp-vault :is(.tp-user, .tp-badge, .tp-open) {
+				color: color-mix(in oklab, var(--tp-foreground) 40%, var(--tp-muted));
+			}
 			@keyframes tp-unfold {
 				from {
 					opacity: 0;
@@ -449,6 +479,7 @@ ${iconTones()}
 					box-shadow: none;
 				}
 				.tp-item { color: CanvasText; }
+				.tp-vault { background: Canvas; border: 1px solid CanvasText; }
 				.tp-item.tp-active { outline: 2px solid Highlight; outline-offset: -2px; }
 				.tp-avatar { border: 1px solid CanvasText; }
 				.tp-badge {

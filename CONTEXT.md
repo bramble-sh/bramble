@@ -122,10 +122,11 @@ Every persisted value is one of two things, and which one is a decision, never a
 default:
 
 - **Device-scoped** — describes the app or the machine, and is deliberately the
-  same in every vault: auto-lock timeout, theme, locale, the sync relay endpoint.
+  same in every vault: theme, locale, the sync relay endpoint.
 - **Vault-scoped** — describes ONE vault: its unlock gate, its sync identity, its
   backup targets. Stored at `<key>:<vaultId>` (`syncKeyFor`), listed in
-  docs/multiple-vaults.md.
+  docs/multiple-vaults.md. One of these may fall back to the device's: the
+  auto-lock timeout, for a vault that was never given its own.
 
 Anything that grants a capability against a vault's data is vault-scoped. When the
 two readings are arguable, it is vault-scoped: a setting wrongly shared hands one
@@ -153,7 +154,7 @@ Two consequences worth stating, because both have been got wrong:
 - **PendingAssociation** — the mobile "fill and save" handoff: a confirmed pick of a
   non-matching login, recorded VEK-encrypted and vault-scoped for the main app to
   drain on unlock and apply through the ordinary `update` mutation (the provider
-  never writes the vault, like PendingSave). `androidapp://<package>` for a native
+  never writes the vault, like PendingSave). `android://<cert hash>@<package>` for a native
   caller, `https://<host>` for a browser; docs/mobile-port.md.
 - **PageFieldModel** — the parsed, in-memory description of a web page's fillable
   fields: the login fields (username/password/new-password), the card fields, and

@@ -1,5 +1,7 @@
 import { type Browser, chromium, type Page } from "@playwright/test";
 import {
+	APPROVE,
+	APPROVE_QUESTION,
 	addLogin,
 	createVault,
 	enterCode,
@@ -32,19 +34,17 @@ for (const inviterRtc of [true, false]) {
 		const browser = await chromium.launch();
 		try {
 			const inviter = await openApp(browser, inviterRtc);
-			// createVault clicks this only if it is already showing, which it isn't straight after a load.
-			await inviter.getByRole("button", { name: /Create your vault/i }).click();
 			await createVault(inviter);
 			await gotoSync(inviter);
 			await useLocalRelay(inviter);
 			const code = await invite(inviter);
 
 			const joiner = await openApp(browser, true);
-			await joiner.getByRole("button", { name: /Create your vault/i }).click();
+			await joiner.getByRole("button", { name: "Add a vault", exact: true }).click();
 			await joiner.getByRole("button", { name: /Join a device/i }).click();
 			await enterCode(joiner, code);
-			await expect(inviter.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-			await inviter.getByRole("button", { name: /They match, approve/i }).click();
+			await expect(inviter.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+			await inviter.getByRole("button", { name: APPROVE }).click();
 			await expect(joiner.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible({
 				timeout: 90_000,
 			});

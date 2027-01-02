@@ -9,13 +9,20 @@ function gate() {
 	return { opened, open };
 }
 
-/** A stand-in for the browser's Web Locks: one holder per name, in request order. */
+/** A stand-in for the browser's Web Locks: one holder per name, in request order, and a request
+ * aborted before its turn never gets one. */
 function stubLocks(): string[] {
 	const names: string[] = [];
 	const chains = new Map<string, Promise<unknown>>();
-	const request = (name: string, run: () => Promise<unknown>) => {
+	type Run = () => Promise<unknown>;
+	const request = (name: string, ...rest: [Run] | [{ signal?: AbortSignal }, Run]) => {
 		names.push(name);
-		const next = (chains.get(name) ?? Promise.resolve()).then(run);
+		const run = rest.at(-1) as Run;
+		const signal = rest.length === 2 ? rest[0].signal : undefined;
+		const next = (chains.get(name) ?? Promise.resolve()).then(() => {
+			signal?.throwIfAborted();
+			return run();
+		});
 		chains.set(
 			name,
 			next.catch(() => {}),
@@ -64,6 +71,34 @@ describe.each([
 			}),
 		).rejects.toThrow("boom");
 		expect(vaultWriteLockHeldHere()).toBe(false);
+	});
+
+	it("gives up on a writer that never lets go, without ever running", async () => {
+		install();
+		const g = gate();
+		const stuck = withVaultWriteLock(() => g.opened);
+		let ran = false;
+		const wait = { ms: 20, refused: () => new Error("busy") };
+		await expect(
+			withVaultWriteLock(async () => {
+				ran = true;
+			}, wait),
+		).rejects.toThrow("busy");
+		g.open();
+		await stuck;
+		await expect(withVaultWriteLock(async () => "next", wait)).resolves.toBe("next");
+		expect(ran).toBe(false);
+		expect(vaultWriteLockHeldHere()).toBe(false);
+	});
+
+	it("doesn't time a writer that has its turn", async () => {
+		install();
+		const wait = { ms: 20, refused: () => new Error("busy") };
+		const slow = withVaultWriteLock(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 60));
+			return "written";
+		}, wait);
+		await expect(slow).resolves.toBe("written");
 	});
 
 	it("lets go after a writer throws", async () => {

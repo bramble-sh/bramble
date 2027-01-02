@@ -101,7 +101,8 @@ describe("sending", () => {
 		expect(a.state.toAnswer).toEqual({});
 		a.state.toAnswer[b.sigKey] = null;
 		await answerRequests(a.ctx, a.state, await a.ctx.vault.readLocal());
-		expect(a.state.toAnswer).toEqual({});
+		// Kept, not dropped: b may have lost the first answer.
+		expect(a.state.toAnswer).toEqual({ [b.sigKey]: null });
 		expect((await b.ctx.api.inbox()).messages).toHaveLength(1);
 		await drainInbox(b.ctx, b.state);
 		expect(await names(b)).toEqual(["Passport"]);

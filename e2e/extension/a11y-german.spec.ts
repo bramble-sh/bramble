@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { axeViolations, OPEN_NEW_MENU } from "./a11y";
 import { expect, test } from "./fixtures";
-import { createVault, entryRow, optionsUrl, popupUrl } from "./helpers";
+import { createVault, entryRow, optionsUrl, popupUrl, savedToList } from "./helpers";
 import { layoutProblems } from "./text-size-walk";
 
 // WCAG 2.2 A and AA (axe) over the main screens, in German: its long words ("Wiederverwendet",
@@ -74,6 +74,7 @@ async function addLogins(page: Page) {
 			.first()
 			.fill(password);
 		await page.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(page);
 		await expect(page.getByText(name, { exact: true })).toBeVisible();
 	}
 }
@@ -87,7 +88,17 @@ test("the popup's screens pass axe in German", async ({ context, extensionId }) 
 	const setup = await context.newPage();
 	await setup.goto(optionsUrl(extensionId));
 	await setLanguage(setup, "de");
-	await audit(setup, "vault setup");
+	await audit(setup, "add a vault");
+	for (const choice of [
+		"Neuen Tresor erstellen",
+		"Einem Gerät beitreten",
+		"Wiederherstellen oder importieren",
+	]) {
+		await setup.getByRole("button", { name: new RegExp(`^${choice}`) }).click();
+		await expect(setup.getByRole("heading", { name: choice })).toBeVisible();
+		await audit(setup, choice);
+		await setup.getByRole("button", { name: "Zurück", exact: true }).click();
+	}
 	await setLanguage(setup, null);
 	await createVault(setup, extensionId);
 

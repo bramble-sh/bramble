@@ -124,6 +124,21 @@ describe("binding the UI", () => {
 		expect(relayedPickerIsLive()).toBe(true);
 	});
 
+	it("sends the vaults the rows are grouped under", async () => {
+		const ui = fakeUiWindow();
+		const vaults = [{ name: "Home", color: "leaf" }, { name: "Work" }];
+		const matches = MATCHES.map((m) => ({ ...m, vault: 1 }));
+		showRelayed(RECT, { kind: "matches", matches, vaults, otpOnly: false });
+		deliver({ __tp: "tp-ui-here", relayId: openedRelayId(relay) }, ui, EXT_ORIGIN);
+		const { port, received } = takePort(ui);
+		port.postMessage({ type: "UI_CONNECTED" });
+		await vi.waitFor(() =>
+			expect(received).toEqual([
+				expect.objectContaining({ type: "RENDER_MATCHES", matches, vaults }),
+			]),
+		);
+	});
+
 	it("never trusts a UI that took someone else's port", async () => {
 		// Page script heard the announcement too and won the race for the UI's port, so the UI
 		// never answers on ours: the picker stays dead and the page gets nothing.

@@ -48,7 +48,7 @@ async function importBramble(page: Page, extensionId: string, file: string) {
 		.first();
 	await card.locator('input[type="file"]').setInputFiles(file);
 	await page.locator('input[type="password"]').first().fill(FILE_PW);
-	await page.getByRole("button", { name: /Open database/i }).click();
+	await page.getByRole("button", { name: /Open file/i }).click();
 }
 
 test("a .bramble can't plant an unlock key, and a date out of range still exports", async ({
@@ -86,8 +86,8 @@ test("a .bramble can't plant an unlock key, and a date out of range still export
 	await openSettings(popup);
 	await popup.getByRole("button", { name: "Security", exact: true }).click();
 	await expect(popup.getByText("Emergency code").first()).toBeVisible();
-	// The section hides itself, heading and all, when this device holds no unlock key.
-	await expect(popup.getByRole("heading", { name: "Touch ID for your browser" })).toBeHidden();
+	// The row hides itself when this device holds no unlock key.
+	await expect(popup.getByText("Touch ID for your browser")).toHaveCount(0);
 	await expect(popup.getByText("planted")).toHaveCount(0);
 
 	await popup.getByRole("button", { name: "Backups", exact: true }).click();

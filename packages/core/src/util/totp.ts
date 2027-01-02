@@ -43,9 +43,9 @@ function decodeLoosely(s: string): string {
 }
 
 /**
- * Read an `otpauth://` URI the way Android and iOS autofill do (Totp.kt, Totp.swift) rather than
- * by the strict key-URI grammar, which refuses URIs other apps export: an empty label, a spaced
- * secret, `period=30.0`, a `?` inside a value. #204.
+ * Read an `otpauth://` URI the way autofill does (core-rust's totp.rs) rather than by the strict
+ * key-URI grammar, which refuses URIs other apps export: an empty label, a spaced secret,
+ * `period=30.0`, a `?` inside a value. #204.
  */
 function parseOtpauth(raw: string): ParsedTotp | null {
 	const url = new URL(raw);

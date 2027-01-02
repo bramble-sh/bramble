@@ -86,6 +86,45 @@ describe("edgeCached", () => {
 		assert.equal(logged.mock.callCount(), 1);
 	});
 
+	// Hourly checks read "Not checked recently" past 4 hours, and the first visitor after a quiet
+	// night got the copy the last visitor left.
+	it("waits for the refresh when the copy is older than the caller will answer with", {
+		timeout: 1000,
+	}, async () => {
+		const kv = memoryKv({ checks: { stored: Date.now() - 5 * HOUR, value: "old" } });
+		const ctx = context(kv);
+
+		assert.equal(await edgeCached(ctx, "checks", async () => "new", HOUR / 4, HOUR), "new");
+		assert.equal(ctx.pending.length, 0);
+		assert.equal(JSON.parse(kv.values.get("checks") ?? "null").value, "new");
+	});
+
+	it("answers with that copy when the refresh fails", { timeout: 1000 }, async (t) => {
+		t.mock.method(console, "error", () => {});
+		const kv = memoryKv({ checks: { stored: Date.now() - 5 * HOUR, value: "old" } });
+		const ctx = context(kv);
+
+		const answer = await edgeCached(
+			ctx,
+			"checks",
+			() => Promise.reject(new Error("github 403")),
+			HOUR / 4,
+			HOUR,
+		);
+		assert.equal(answer, "old");
+	});
+
+	it("still answers at once with a copy younger than that", { timeout: 1000 }, async () => {
+		const kv = memoryKv({ checks: { stored: Date.now() - HOUR / 2, value: "old" } });
+		const ctx = context(kv);
+		const github = deferred<string>();
+
+		assert.equal(await edgeCached(ctx, "checks", () => github.promise, HOUR / 4, HOUR), "old");
+		assert.equal(ctx.pending.length, 1);
+		github.resolve("new");
+		await Promise.all(ctx.pending);
+	});
+
 	it("waits for the first read when nothing is stored", async () => {
 		const kv = memoryKv();
 		const ctx = context(kv);

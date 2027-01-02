@@ -6,6 +6,7 @@ import { PrefsProvider, usePrefs } from "../hooks/usePrefs";
 import { SshAgentRequestsProvider } from "../hooks/useSshAgentRequests";
 import { useVault, VaultProvider } from "../hooks/useVault";
 import { useVaultRegistry, VaultRegistryProvider } from "../hooks/useVaultRegistry";
+import { capturedUrls } from "../vault/pending-login";
 import { setAppBackHandler } from "./android-back";
 import { CornerSavedToast } from "./components/CornerSavedToast";
 import { DevFlagsModal, useHydrateDevFlags } from "./components/DevFlagsModal";
@@ -16,13 +17,14 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { useBreachSweep } from "./hooks/useBreachSweep";
 import { DisplayProvider } from "./hooks/useDisplay";
 import { useIconFetch } from "./hooks/useIconFetch";
+import { useNavigateRequests } from "./hooks/useNavigateRequests";
 import { isEntryForm, type PendingLogin, usePendingLoginRoute } from "./hooks/usePendingLoginRoute";
 import { PopOutProvider } from "./hooks/usePopOut";
 import { concealSecrets } from "./hooks/useRevealState";
 import { ThemeProvider } from "./hooks/useTheme";
 import { type TotpHandoff, useTotpHandoffRoute } from "./hooks/useTotpHandoffRoute";
 import { useShowVaultInProvider, useShowVaultPalette } from "./hooks/useVaultName";
-import { VaultTransferProvider } from "./hooks/useVaultTransfer";
+import { handedTransfer, VaultTransferProvider } from "./hooks/useVaultTransfer";
 import { LocaleGate } from "./LocaleGate";
 import { setPendingCreateEntry } from "./pending-create-entry";
 import { type AppRouter, createAppRouter, persistableHref } from "./router";
@@ -124,14 +126,7 @@ function InnerApp({
 		return router.subscribe("onResolved", persist);
 	}, [router, shell]);
 
-	// Navigation the host asks for while this window is already open, e.g. the desktop panel
-	// opening a highlighted entry. Goes through the router, so the route's own guards still run
-	// and a request made while locked lands on the unlock screen.
-	useEffect(() => {
-		return shell.onNavigateRequest?.((href) => {
-			void router.navigate({ href });
-		});
-	}, [router, shell]);
+	useNavigateRequests((href) => void router.navigate({ href }));
 
 	// The window reopens on this route with its state intact, but not with a password showing.
 	useEffect(() => shell.onHide?.(concealSecrets), [shell]);
@@ -170,7 +165,7 @@ function InnerApp({
 			setPendingCreateEntry({
 				type: "login",
 				name: login.name || login.username,
-				urls: login.url ? [login.url] : [],
+				urls: capturedUrls(login),
 				username: login.username,
 				password: login.password,
 			});
@@ -178,6 +173,9 @@ function InnerApp({
 			prefill,
 			go: (login: PendingLogin) => {
 				prefill(login);
+				// Straight from the unlock screen: put the list behind the form, not that screen, whose
+				// redirect to where the lock left would open an empty form on the way back.
+				if (router.history.location.pathname === "/") router.history.replace("/vault");
 				void router.navigate({ to: "/vault/new/$type", params: { type: "login" } });
 			},
 			taken: onPendingLoginTaken,
@@ -209,6 +207,7 @@ export default function App({
 }: AppProps = {}) {
 	// One router per tree, seeded once with the handed-over path.
 	const [router] = useState(() => createAppRouter(initialPath));
+	const transfer = handedTransfer(initialDraft);
 	return (
 		<ErrorBoundary>
 			<DisplayProvider>
@@ -227,8 +226,11 @@ export default function App({
 							<VaultRegistryProvider initialActiveId={initialVaultId}>
 								<VaultProvider>
 									<PrefsProvider>
-										<VaultTransferProvider>
-											<PopOutProvider router={router} initialDraft={initialDraft}>
+										<VaultTransferProvider handed={transfer}>
+											<PopOutProvider
+												router={router}
+												initialDraft={transfer ? undefined : initialDraft}
+											>
 												{/* The desktop SSH agent's questions; nothing elsewhere. */}
 												<SshAgentRequestsProvider>
 													<InnerApp

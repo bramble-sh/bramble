@@ -17,6 +17,7 @@ import type {
 import { fullName } from "@core/identity/names";
 import { parseTotp, totpAt } from "@core/util/totp";
 import { tagKey } from "@core/vault/tags";
+import { pruneUrlMatches } from "@core/vault/uri-match";
 import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { columns, padEnd } from "./columns";
@@ -321,8 +322,23 @@ export function withField(entry: Entry, field: string, value: string): EntryData
 		case "login":
 			if (f === "username") return { ...data, username: value };
 			if (f === "password") return { ...data, password: value };
-			if (f === "url") return { ...data, urls: [value, ...data.urls.slice(1)].filter(Boolean) };
-			if (f === "urls") return { ...data, urls: splitList(value) };
+			if (f === "url") {
+				const prev = data.urls[0];
+				const nextUrls = [value, ...data.urls.slice(1)].filter(Boolean);
+				const nextMatches = data.urlMatches ? { ...data.urlMatches } : undefined;
+				if (prev && value && nextMatches && Object.hasOwn(nextMatches, prev)) {
+					nextMatches[value] = nextMatches[prev]!;
+				}
+				return {
+					...data,
+					urls: nextUrls,
+					urlMatches: pruneUrlMatches(nextMatches, nextUrls),
+				};
+			}
+			if (f === "urls") {
+				const nextUrls = splitList(value);
+				return { ...data, urls: nextUrls, urlMatches: pruneUrlMatches(data.urlMatches, nextUrls) };
+			}
 			if (f === "totp" || f === "totp-secret") return { ...data, totp: value };
 			break;
 		case "card":

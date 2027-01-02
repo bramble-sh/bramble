@@ -2,10 +2,10 @@
 
 Status: design, not built (2026-11-30). The admission part needs a security review before any code.
 Roles (admin, can't delete) are designed in [family-permissions.md](family-permissions.md)
-(2026-12-18).
+(2026-12-18). Since 2026-12-27 a password opens the devices its person uses, not every device.
 
 A vault that more than one password opens. Each person who shares a vault types their own
-password, on any device that holds it. This is how Bramble does families: no accounts and no
+password, on the devices they use. This is how Bramble does families: no accounts and no
 invitations by email. A shared vault is just a vault with a password per person.
 
 It also fixes a gap for people who share nothing. Today a vault's master password is a slot each
@@ -15,7 +15,7 @@ sync, a change reaches every device.
 
 ## What people see
 
-The unlock screen does not change: any of the vault's passwords opens it.
+The unlock screen does not change: the password of anyone who can unlock this device opens it.
 
 Settings, where the master password section is today, lists the passwords once there is more
 than one:
@@ -33,18 +33,51 @@ With one password the section looks as it does now, plus the "Add a password" ro
 
 1. The new person types a name and a password (twice). The first time, the existing password is
    given a name too ("Your name").
-2. The next screen is the pairing code for their device. On their phone: Add a vault, Join, and
-   their own password.
-
-A shared family tablet stops after step 1: everyone unlocks the same vault with their own password.
+2. "Where will Robin use it?"
+   - **On their own device** (the default): the next screen is the pairing code. On their phone: Add a
+     vault, Join, and their own password. The device used to add them doesn't open for them.
+   - **On this device,** for a shared tablet. Done.
 
 **Forgot a password:** anyone else removes it and adds a new one. The emergency code still works
 as it does now.
 
-**Remove:** takes that password off every device, and the devices that joined with it leave the
+**Who can unlock this device** is its own list in Settings, on each device:
+
+```
+ Who can unlock this device
+   Sam
+   Robin                    Remove
+   Alex                     Allow
+```
+
+**Allow** asks that person to type their password there. **Remove** takes them off this device only, and
+the last person can't be removed. The device list in Settings, Sync says whose each device is.
+
+**Remove a password** takes it off every device, and the devices that joined with it leave the
 group (see [Removing](#removing)).
 
 ## How it works
+
+### A device belongs to whoever's password it joined with
+
+A vault file can be attacked through any password that opens it, so a device's file holds only the
+passwords of the people who use it. A lost laptop then says nothing about the rest of the family's
+passwords, and one person's weak password doesn't weaken another's devices.
+
+Pairing decides the first one, with no new step. Both sides already type the same password, and the
+joining device signs its own `admit` record with the key that password derives ([Group admission
+key](p2p-sync-revocation-hardening.md#group-admission-key-2026-11-27)). That record says whose device it
+is, and every device in the group can check it.
+
+- **Pairing:** the new device's file gets one password slot, for the password typed on it. The rest of
+  the family's stay sealed inside the vault.
+- **Allow:** the vault is open and the person types their password. It's checked against their admission
+  key, their slot goes into this file, and the device signs a second `admit` record under their key. So a
+  shared tablet stays in the group when the person who paired it is removed.
+- **Restoring a backup:** the new device opens for the person whose password restored it, and no one
+  else in the file.
+- Each device keeps its own list of who can unlock it. The list isn't synced, and nothing that arrives by
+  sync adds anyone to it.
 
 ### Password slots sync
 
@@ -78,8 +111,9 @@ plain slot would let a recording, broken later, be used to guess that password o
 
 The vault file's header stays the source unlock reads, because it must be readable while locked.
 After any change to the synced passwords (a local write or a merge), the device rewrites its
-header's password slots to match: add the ones it lacks, drop the ones set to `null`. Security-key
-slots and the recovery slot stay device-local, as now.
+header's password slots to match, for the people who can unlock it: replace the ones that changed, drop
+the ones set to `null`. It never adds a person. Security-key slots and the recovery slot stay
+device-local, as now.
 
 `MAX_SLOTS` is 16 and covers every kind, so passwords are capped at 8. That leaves room for
 security keys and the recovery slot.
@@ -95,8 +129,8 @@ own slot. Nobody is asked anything.
 
 Each slot has its own salt, so checking a password costs one Argon2id run per slot. Unlock tries
 the slot this device last opened first (`vault.lastPasswordSlot:<vaultId>`, a slot id, device-local),
-then the rest. A right password costs one run, as now. A wrong one costs one run per password, so
-a family of four waits about four times as long to see "wrong password".
+then the rest. A right password costs one run, as now. A wrong one costs one run per person who
+can unlock the device, so on a tablet four people share, "wrong password" takes about four times as long.
 
 Rejected: one salt shared by every password slot. One run would check every password, for the user
 and for an attacker alike, which hands an attacker an N-fold speedup across the family's passwords.
@@ -114,8 +148,11 @@ inviter's side types:
 
 - **Add a password** keeps the new password in memory for the invite it starts, so the code it
   shows pairs with that password. Nothing derived from it is stored for later.
-- **Add a device** (an existing person adding their own laptop) asks for "your password" and
-  accepts any of the vault's passwords. The joiner types the same one.
+- **Add a device** (an existing person adding their own laptop) asks for "the password for the new
+  device" and accepts any of the vault's passwords, also of someone who can't unlock this device: Robin,
+  with a new phone and no other device, types theirs on Sam's open laptop. That doesn't let them unlock the
+  laptop. One Argon2id run says whose it is, since every admission key shares the group's salt, and the
+  approval screen says "Adding a device for Robin". The joiner types the same one.
 
 The joiner's guard against an older inviter (the inviter's password slot must open with the typed
 password, `enroll-host.ts`) checks every password slot in the bundle, not just the first.
@@ -147,6 +184,10 @@ The questions for the review:
   ([family-permissions.md](family-permissions.md)). Before roles were designed, any password could
   drop any other.
 - **The last password.** Can't be dropped. Pairing needs a password.
+- **Shared devices.** `admit` records only add up, so taking a person off a tablet leaves its record
+  under their key. Harmless for joining, but a device takes the highest role of its records
+  ([family-permissions.md](family-permissions.md)): on a tablet an admin paired, only the app stops a
+  person who can't delete.
 - **The four-record cap.** A device with no key yet keeps at most four records per device and four
   links. A family adds `add` and `drop` records on top, so the caps need checking against a family
   of eight.
@@ -182,14 +223,15 @@ the Android fingerprint cache the VEK per device and per vault, so they work wit
 
 ## Trade-offs
 
-- **The vault is as strong as its weakest password.** Someone holding a stolen device can attack
-  whichever password is easiest. "Add a password" holds new passwords to the same strength check
+- **A device is as strong as the weakest password that opens it.** Someone holding a stolen shared
+  tablet can attack whichever is easiest; on a laptop one person uses, only theirs. "Add a password" holds new passwords to the same strength check
   as creating a vault.
-- **Every device holds every password's slot,** so one member can guess another's password offline
+- **Every open vault holds every password's slot,** so one member can guess another's password offline
   (Argon2id, 64 MiB). That matters if the password is used somewhere else, and for an admin's
   password, which a member who guesses it can act as. The add screen says "Use a password only for
   this vault."
 - **A wrong password is slower** by one Argon2id run per password.
+- **You can't pick up someone else's device and unlock it** unless they allowed you there.
 - **Everyone sees everything** in a shared vault. What one person should not see goes in a vault
   that only that person's password opens.
 

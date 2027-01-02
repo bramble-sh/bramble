@@ -14,6 +14,7 @@ import {
 	openSettings,
 	optionsUrl,
 	STRONG_PW,
+	turnOffMasterPassword,
 } from "./helpers";
 
 // KDBX export, end to end through the real extension: seed a vault, export it as a .kdbx under a
@@ -330,9 +331,7 @@ test("a key-only vault exports after a tap of one of its keys", async ({
 	await openPopup(page, extensionId, { detached: true });
 	await addTapToUnlockKey(page, "This device", "Only key");
 	await expect(page.getByText("Only key")).toBeVisible();
-	await page.getByRole("button", { name: /Require master password to unlock/i }).click();
-	await page.getByRole("button", { name: "Disable master password" }).click();
-	await expect(page.getByText(/Off\. You unlock by tapping a key/i)).toBeVisible();
+	await turnOffMasterPassword(page);
 
 	await page.getByRole("button", { name: "Backups", exact: true }).click();
 	await page.getByRole("button", { name: "Export as KeePass" }).click();

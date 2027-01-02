@@ -9,6 +9,8 @@
 #
 # Subcommands:
 #   bindings   Generate Swift + Kotlin sources only (host build; no device toolchain).
+#   kotlin     The Kotlin sources alone, installed: what the Android unit tests compile against.
+#   swift      The AutoFill extensions' Swift sources, with a host library: what test:appex links.
 #   ios        + cross-compile the iOS XCFramework (needs Xcode + rustup iOS targets).
 #   android    + cross-compile the Android jniLibs (needs the NDK + cargo-ndk).
 #   macos      slim Swift glue + a universal staticlib for the macOS AutoFill extension.
@@ -30,7 +32,8 @@ lib_name="vault_crypto"            # cdylib/staticlib stem (libvault_crypto.*)
 ffi="--no-default-features --features ffi"
 # The apps that attach files also scrub their metadata (docs/attachment-metadata-scrubbing.md). The
 # AutoFill extensions' slim glue stays on plain `ffi`, so their binaries leave the scrubber out.
-ffi_android="--no-default-features --features ffi,scrub"
+# Android's autofill service also opens the vault file itself (src/vault_file.rs).
+ffi_android="--no-default-features --features ffi,scrub,vault-file,vault-rows"
 # iOS additionally builds the native WebRTC data channel (its WKWebView on capacitor://
 # has no RTCPeerConnection). Android's WebView has WebRTC, so its build stays lean and
 # pays no webrtc-rs size. So: Swift bindings + the iOS staticlib carry `webrtc`; Kotlin
@@ -146,6 +149,11 @@ build_macos() {
   echo "==> installed universal staticlib + Swift glue to $mac_ffi"
 }
 
+install_kotlin() {
+  mkdir -p "$and_kt"
+  cp "$out/kotlin/uniffi/vault_crypto/vault_crypto.kt" "$and_kt/vault_crypto.kt"
+}
+
 # --- android: jniLibs per ABI via cargo-ndk ---
 build_android() {
   command -v cargo-ndk >/dev/null || { echo "error: cargo-ndk not found (cargo install cargo-ndk)"; exit 1; }
@@ -168,17 +176,19 @@ build_android() {
       build --locked --release $ffi_android --lib )
   # Install into the committed Android project: jniLibs (AGP auto-bundles) + the
   # uniffi Kotlin glue into its package source dir.
-  mkdir -p "$and_jni" "$and_kt"
+  mkdir -p "$and_jni"
   rm -rf "$and_jni"; cp -R "$out/android/jniLibs" "$and_jni"
-  cp "$out/kotlin/uniffi/vault_crypto/vault_crypto.kt" "$and_kt/vault_crypto.kt"
+  install_kotlin
   echo "==> installed jniLibs to $and_jni + Kotlin glue to $and_kt"
 }
 
 case "$cmd" in
   bindings) gen_bindings ;;
+  kotlin)   gen_lang kotlin "$ffi_android"; install_kotlin ;;
+  swift)    gen_lang swift "$ffi" "$out/swift-autofill" ;;
   ios)      gen_bindings; build_ios ;;
   android)  gen_bindings; build_android ;;
   macos)    gen_lang swift "$ffi" "$out/swift-autofill"; build_macos ;;
   all)      gen_bindings; build_ios; build_android; build_macos ;;
-  *) echo "usage: $0 {bindings|ios|android|macos|all}"; exit 1 ;;
+  *) echo "usage: $0 {bindings|kotlin|swift|ios|android|macos|all}"; exit 1 ;;
 esac

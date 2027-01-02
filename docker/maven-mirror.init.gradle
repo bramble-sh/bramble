@@ -1,0 +1,26 @@
+// Maven Central answers GitHub's shared runners with 429 at times. So Google's mirror goes first, and
+// Maven Central takes what it lacks or refuses (Gradle moves on after a 404 or a 429, not a 503).
+def central = 'https://repo.maven.apache.org/maven2'
+def fallback = 'MavenCentralAfterMirror'
+
+def mirrorFirst = { repos ->
+	repos.all { repo ->
+		// Gradle numbers a name it has already: a build may list Maven Central twice.
+		if (!(repo instanceof MavenArtifactRepository) || repo.name.startsWith(fallback)) return
+		if (!repo.url.toString().startsWith(central)) return
+		repo.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+		repos.maven {
+			name = fallback
+			url = central
+		}
+	}
+}
+
+settingsEvaluated { settings ->
+	mirrorFirst(settings.pluginManagement.repositories)
+	mirrorFirst(settings.dependencyResolutionManagement.repositories)
+}
+allprojects {
+	mirrorFirst(buildscript.repositories)
+	mirrorFirst(repositories)
+}

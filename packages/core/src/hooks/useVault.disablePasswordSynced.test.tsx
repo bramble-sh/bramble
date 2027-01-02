@@ -39,6 +39,8 @@ vi.mock("../vault-format", async (importOriginal) => ({
 	encodeVaultBlob: () => new Uint8Array([1, 2, 3]),
 }));
 
+const AUTH = { password: "master-pw" };
+
 function makePlatform(group: unknown) {
 	const storage = {
 		hasVaultHandle: vi.fn(async () => true),
@@ -56,6 +58,7 @@ function makePlatform(group: unknown) {
 		storage,
 		crypto: {
 			isLocked: vi.fn(async () => false),
+			verifyPasswordSlot: vi.fn(async (a: { password: string }) => a.password === AUTH.password),
 			onExternalLock: vi.fn(() => () => {}),
 			onExternalChange: vi.fn(() => () => {}),
 			decryptEntries: vi.fn(async () => []),
@@ -83,7 +86,25 @@ describe("turning the master password off", () => {
 		const { platform, writeVaultBlob } = makePlatform({ groupKey: "Z2s=", roster: {} });
 		const actions = await mount(platform);
 		await act(async () => {
-			await expect(actions().disableMasterPassword()).rejects.toThrow(/Disconnect .* from sync/);
+			await expect(actions().disableMasterPassword(AUTH)).rejects.toThrow(
+				/Disconnect .* from sync/,
+			);
+		});
+		expect(writeVaultBlob).not.toHaveBeenCalled();
+	});
+
+	// Anyone at a vault left open could take its password away.
+	it("needs the master password, and a wrong one leaves the vault as it was", async () => {
+		const { platform, writeVaultBlob } = makePlatform(undefined);
+		const actions = await mount(platform);
+		await act(async () => {
+			await expect(actions().disableMasterPassword({ password: "guess" })).rejects.toThrow(
+				"Incorrect master password",
+			);
+			// Nor will one of its keys do, for as long as it has a password.
+			await expect(actions().disableMasterPassword({ webauthnKey: true })).rejects.toThrow(
+				"Incorrect master password",
+			);
 		});
 		expect(writeVaultBlob).not.toHaveBeenCalled();
 	});
@@ -92,7 +113,7 @@ describe("turning the master password off", () => {
 		const { platform, writeVaultBlob } = makePlatform(undefined);
 		const actions = await mount(platform);
 		await act(async () => {
-			await actions().disableMasterPassword();
+			await actions().disableMasterPassword(AUTH);
 		});
 		expect(writeVaultBlob).toHaveBeenCalledTimes(1);
 	});

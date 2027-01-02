@@ -2,12 +2,12 @@
 // the desktop app's vaults"). Two things follow:
 //  - core's write lock also takes the shell's lock across processes, for the whole
 //    read-merge-write, so neither app writes over a change the other just made;
-//  - when this window comes forward, the open vault is reloaded if the command-line app changed
+//  - when this window comes forward, the vault it shows is reloaded if the command-line app changed
 //    it meanwhile, as it is after a sync merge.
 
 import { setProcessWriteLock } from "@core/vault/write-lock";
 import { invoke } from "@tauri-apps/api/core";
-import { notifyExternalChange } from "./adapters/vault-session";
+import { changed } from "./adapters/vault-session";
 
 export function shareVaultWrites(): void {
 	setProcessWriteLock({
@@ -26,8 +26,8 @@ export function reloadOnOtherWrites(
 ): () => void {
 	const check = () => {
 		void invoke<boolean>("storage_changed_elsewhere")
-			.then((changed) => {
-				if (changed) notifyExternalChange();
+			.then((elsewhere) => {
+				if (elsewhere) changed();
 			})
 			.catch((e: unknown) => console.warn("[vault] couldn't check for other writes:", e));
 	};

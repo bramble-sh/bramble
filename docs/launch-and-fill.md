@@ -14,8 +14,12 @@ hand the URL to the system browser, which Bramble can't fill this way.
 
 ## The rules
 
-A launch creates a **grant**: the tab id, the login id, the unlocked session it was made in, and
-an expiry. It lives in the background's memory and holds no secret.
+An address with a user name or password in it (`https://bank.example@evil.test`) only opens: what
+it reads as isn't the site it opens. The login's view shows such an address without that part, and
+never cuts a long address inside its host (`websiteParts`).
+
+Any other launch creates a **grant**: the tab id, the login id, the unlocked session it was made in, the
+scheme and host it opened, and an expiry. It lives in the background's memory and holds no secret.
 
 The tab is filled when all of these hold:
 
@@ -23,6 +27,10 @@ The tab is filled when all of these hold:
   or from a frame that passes "Same-site frames" below;
 - the page's host matches the login, by `authorizeFill`'s rule (subdomain policy and port
   included). For a frame, that is the frame's own host;
+- that host is the one opened, one under it, or one the login has saved (`grantCovers`), and for a
+  `www.` address the bare domain too. The login's own rule takes every subdomain of the site, which
+  is right for a pick, but nobody picks here and a sibling can belong to someone else. A site whose
+  sign-in page is on a sibling shows the dropdown until that host is saved in the login;
 - the page isn't `http:`, unless the launch itself was. Host matching ignores the scheme, and a
   password must not go out over a downgrade;
 - the grant is under 60 seconds old (`LAUNCH_FILL_TTL_MS`);
@@ -58,7 +66,7 @@ shows the dropdown, per the rule above.
 A login form in an iframe on the site's own domain fills too, like `accounts.example.com` inside
 `www.example.com`. On top of the rules above, a frame needs all of these:
 
-- the tab's top page matches the login, by the same host rule;
+- the tab's top page matches the login and the host opened, by the same two rules;
 - the frame is same-site as the top page (`sameSiteAsTop`, from the browser's account of the
   sender);
 - the frame is visible on the page;
@@ -108,8 +116,11 @@ A page slower than that finds the vault locked and shows the locked dropdown, as
 
 - **No page can start it.** Only an extension page can send `AUTOFILL_LAUNCH`; a content
   script's request is refused.
-- **The wrong site.** The host check runs on the browser-verified sender, so a redirect, an open
-  redirect or an ad landing in the tab gets nothing.
+- **The wrong site.** The host checks run on the browser-verified sender, so a redirect, an open
+  redirect or an ad landing in the tab gets nothing, on another site or on a sibling subdomain.
+- **An address dressed as another site.** Someone who can write to the vault, or a shared one, can
+  save a login whose address only looks right. A user name in front of the host is never filled at
+  launch, and the login's view names the real host in full.
 - **Cross-site frames.** Never filled. The grant survives navigation, so an open redirect could
   land the tab on a page that embeds the real login in an iframe. The frame's host would pass the
   host check, and the fill would happen with no pick, inside a page the attacker controls. The
@@ -140,8 +151,8 @@ A page slower than that finds the vault locked and shows the locked dropdown, as
 ## Tests
 
 - `clients/extension/src/background/launch-fill.test.ts`: opening the tab, arming only for a
-  qualifying login, the query flag, the claim's checks, one fill per grant, expiry, tab close,
-  lock, the frame rules (top page match, same-site, the top frame's answer), the scheme rule, the
+  qualifying login, the query flag, the claim's checks, one fill per grant, the host opened, expiry, tab
+  close, lock, the frame rules (top page match, same-site, the top frame's answer), the scheme rule, the
   user taking over, and a manual fill spending the grant.
 - `clients/extension/src/background/view-lock.test.ts`: the Immediate-mode hold.
 - `clients/extension/src/content/content.dom.test.ts`: when the page claims, when it doesn't, the

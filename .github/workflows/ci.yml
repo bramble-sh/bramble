@@ -17,9 +17,26 @@ permissions:
 jobs:
   build:
     name: CI
+    # Every job here skips the commit a release makes to raise its version number (made through
+    # GitHub's API, alone in its push). A release goes by CI on the commit under it
+    # (scripts/release-evidence.ts).
+    if: &not-a-version-bump >-
+      github.event.head_commit.committer.name != 'GitHub' ||
+      !startsWith(github.event.head_commit.message, 'chore(release): ') ||
+      github.event.commits[1] != null
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      # Before a merge only: on main it would be too late to take out, and red CI stops releases.
+      - name: No commit credits Claude
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMITS: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/commits
+        run: |
+          gh api --paginate "$COMMITS" --jq '.[].commit.message' > "$RUNNER_TEMP/messages"
+          sh scripts/no-ai-credit.sh --message "$RUNNER_TEMP/messages"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -37,7 +54,7 @@ jobs:
       # honouring the toolchain file → broke CI reproducibility on any local
       # change that depended on a toolchain-specific behaviour.
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
 
       # Caches ~/.cargo/registry, ~/.cargo/git, and the named workspaces'
       # target/ directories keyed off Cargo.lock + rustc version. Cold cache
@@ -49,6 +66,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: packages/core-rust
+          shared-key: core-rust
 
       # Downloads a precompiled wasm-pack binary (taiki-e/install-action, Node 24
       # runtime) instead of `cargo install`-ing from source (the latter recompiled
@@ -93,6 +111,48 @@ jobs:
       - name: Build extension
         run: pnpm run build
 
+  # What the browser tests run, in a job of its own so they start without waiting for the unit tests.
+  bundle:
+    name: Build for the browser tests
+    if: *not-a-version-bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
+
+      # The CI job's cache, which only that job saves: it holds what the unit tests compile too.
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/core-rust
+          shared-key: core-rust
+          save-if: false
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack@0.13.1
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build WASM
+        run: pnpm run wasm:build
+
+      - name: Build extension
+        run: pnpm run build
+
       # The sync suite runs the mobile SPA, which loads its crypto from public/wasm - a
       # gitignored directory built by a DIFFERENT wasm-pack target than the extension's. Without
       # this the mobile peer dies on "Failed to fetch dynamically imported module" and simply
@@ -118,10 +178,12 @@ jobs:
   # RustSec advisories in the Rust lockfiles (scripts/cargo-audit.ts). It also runs daily.
   cargo-audit:
     name: Cargo audit
+    if: *not-a-version-bump
     uses: ./.github/workflows/cargo-audit.yml
 
   transport-contract-chromium:
     name: Security (document-bound transport, Chromium)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -141,6 +203,7 @@ jobs:
 
   transport-contract-firefox:
     name: Security (document-bound transport, Firefox ${{ matrix.firefox-version }})
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -177,8 +240,15 @@ jobs:
   # Caveat worth knowing: once a PR is labelled, later pushes to it re-run this. Remove the label
   # to stop that.
   e2e:
-    name: E2E (extension)
-    needs: build
+    name: E2E (extension, ${{ matrix.part }} of 4)
+    needs: bundle
+    # Split by file across machines: the tests share fixed ports or a profile, so each machine runs
+    # its part one at a time. Every part runs whatever the others do, so a re-run repeats only the
+    # part that failed.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     if: >-
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
@@ -212,14 +282,19 @@ jobs:
 
       # Only the extension suite here; `sync` has its own job below and `android` needs a
       # physical device.
+      #
+      # The weights are tests per part, set so that every part takes about as long: files differ a
+      # lot in how slow they are. They only move where the parts are cut, so each file still runs once.
       - name: E2E
-        run: pnpm run test:e2e
+        env:
+          PWTEST_SHARD_WEIGHTS: "88:116:129:130"
+        run: pnpm run test:e2e --shard=${{ matrix.part }}/4
 
       - name: Upload the report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             playwright-report
             test-results
@@ -228,11 +303,16 @@ jobs:
   # Two peers pairing over a real relay: the only automated coverage of an actual join, and the
   # only place a bad enrollment change shows up. It was excluded from CI as "not for a shared
   # runner", which was wrong twice over - its playwright config starts the relay and the mobile
-  # server itself, and the whole suite takes under a minute. The cost of leaving it out was two
-  # months red on a one-word selector bug that nobody could see (2026-07-09 to 2026-09-01).
+  # server itself. The cost of leaving it out was two months red on a one-word selector bug that
+  # nobody could see (2026-07-09 to 2026-09-01).
   e2e-sync:
-    name: E2E (sync, two peers)
-    needs: [build, cli]
+    name: E2E (sync, two peers, ${{ matrix.part }} of 4)
+    needs: [bundle, cli-build]
+    # Split as the extension suite is, each machine with its own relay and mobile server.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     if: >-
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
@@ -259,14 +339,14 @@ jobs:
           name: dist-chromium
           path: clients/extension/dist-chromium
 
-      # The mobile peer is a real SPA and loads its crypto from here; see the build job.
+      # The mobile peer is a real SPA and loads its crypto from here; see the bundle job.
       - name: Download the mobile WASM
         uses: actions/download-artifact@v8
         with:
           name: mobile-wasm
           path: clients/mobile/public/wasm
 
-      # The command-line app pairs with the extension (e2e/sync/cli-pair.spec.ts); see the cli job.
+      # The command-line app pairs with the extension (e2e/sync/cli-pair.spec.ts); see the cli-build job.
       - name: Download the CLI
         uses: actions/download-artifact@v8
         with:
@@ -276,35 +356,27 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      # The relay and the mobile dev server are started by playwright.sync.config.ts.
+      # The relay and the mobile dev server are started by playwright.sync.config.ts. Weights as above.
       - name: E2E sync
+        env:
+          PWTEST_SHARD_WEIGHTS: "16:18:19:26"
         run: |
           chmod +x clients/cli/release/bramble
-          BRAMBLE_CLI_BIN="$PWD/clients/cli/release/bramble" pnpm run test:e2e:sync
+          BRAMBLE_CLI_BIN="$PWD/clients/cli/release/bramble" pnpm run test:e2e:sync --shard=${{ matrix.part }}/4
 
       - name: Upload the report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-sync
+          name: playwright-report-sync-${{ matrix.part }}
           path: |
             playwright-report
             test-results
           retention-days: 7
 
-  # The desktop shell, compiled on Linux to prove it still compiles on Linux. Nothing else in CI
-  # touches this crate: the extension and mobile builds do not, and the macOS release is produced on
-  # a maintainer's machine, so without this job a Linux-only break (a keyring backend that does not
-  # exist there, a system dep that was never declared) is invisible until someone tries to build a
-  # .deb. It also runs the crate's own tests, which cover the credential store and the backup
-  # signing that the desktop alone uses.
-  #
-  # NOTHING HERE IS RELEASED. The artifacts a user installs are built in a Debian container on the
-  # maintainer's machine (scripts/build-linux.ts), which is what sets the glibc floor and which
-  # webkit2gtk the AppImage carries. This runner is Ubuntu and its bundles are thrown away, so
-  # treat a green job as "it builds", never as "this is what ships".
   cli:
     name: CLI (engine and conformance)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -319,7 +391,7 @@ jobs:
           cache: pnpm
 
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
 
       - name: Cache Rust deps
         uses: Swatinem/rust-cache@v2
@@ -351,22 +423,10 @@ jobs:
           cd clients/cli/src-rust
           dbus-run-session -- bash -c 'echo -n ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && BRAMBLE_TEST_KEYRING=1 cargo test --test desktop_folder'
 
-      - name: Selftest a release build
-        run: |
-          cd clients/cli/src-rust
-          cargo build --release
-          ./target/release/bramble selftest
-
-      # For the sync e2e job, which pairs it with the extension.
-      - name: Upload the release build
-        uses: actions/upload-artifact@v7
-        with:
-          name: cli-linux
-          path: clients/cli/src-rust/target/release/bramble
-          retention-days: 1
-
-  desktop-linux:
-    name: Desktop (Linux .deb)
+  # Apart from the tests above, so the sync e2e job doesn't wait for them.
+  cli-build:
+    name: CLI (release build)
+    if: *not-a-version-bump
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -381,7 +441,60 @@ jobs:
           cache: pnpm
 
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
+
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clients/cli/src-rust
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Bundle
+        run: pnpm --filter @vault/platform-cli run build
+
+      - name: Selftest a release build
+        run: |
+          cd clients/cli/src-rust
+          cargo build --release
+          ./target/release/bramble selftest
+
+      # For the sync e2e job, which pairs it with the extension.
+      - name: Upload the release build
+        uses: actions/upload-artifact@v7
+        with:
+          name: cli-linux
+          path: clients/cli/src-rust/target/release/bramble
+          retention-days: 1
+
+  # The desktop shell, compiled on Linux to prove it still compiles on Linux. Without this job a
+  # Linux-only break (a keyring backend that does not exist there, a system dep that was never
+  # declared) is invisible until a release builds the .deb. It also runs the crate's own tests, which
+  # cover the credential store and the backup signing that the desktop alone uses.
+  #
+  # NOTHING HERE IS RELEASED. The artifacts a user installs are built in a Debian container
+  # (scripts/build-linux.ts), which is what sets the glibc floor and which webkit2gtk the AppImage
+  # carries. This runner is Ubuntu and its bundles are thrown away, so treat a green job as "it
+  # builds", never as "this is what ships".
+  desktop-linux:
+    name: Desktop (Linux .deb)
+    if: *not-a-version-bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
 
       - name: Cache Rust deps
         uses: Swatinem/rust-cache@v2
@@ -396,13 +509,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
-            libdbus-1-dev libxdo-dev libssl-dev libudev-dev xdg-utils fonts-noto-color-emoji
+            libdbus-1-dev libxdo-dev libssl-dev libudev-dev xdg-utils fonts-noto-color-emoji \
+            xvfb xauth
 
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
+      # Under an X server, for tests/linux_clipboard.rs.
       - name: Test the shell
-        run: cd clients/desktop/src-tauri && cargo test
+        run: cd clients/desktop/src-tauri && xvfb-run -a cargo test
 
       # The vault files layer the shell and the CLI share; its tests live with it, not in either app.
       - name: Test the shared vault files
@@ -481,8 +596,77 @@ jobs:
           [ ! -e "$keyring" ] || { echo "::error::apt purge left $keyring"; exit 1; }
           echo "ok: install writes the committed keyring, remove keeps it, purge deletes it"
 
+  # The Kotlin the autofill service and the passkey provider run, which nothing else here compiles.
+  android:
+    name: Android (unit tests)
+    if: *not-a-version-bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
+
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/core-rust
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      # Gradle reads files Capacitor writes from the web bundle, and the app compiles against the
+      # Rust core's Kotlin bindings. Neither is in git. The tests load no native library, so the
+      # core isn't built for Android here.
+      - name: Generate what the app compiles against
+        run: |
+          pnpm --filter @vault/platform-mobile run build
+          pnpm --filter @vault/platform-mobile exec cap sync android
+          bash scripts/build-crypto-ffi.sh kotlin
+
+      - name: Test
+        working-directory: clients/mobile/android
+        run: |
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew -I "$GITHUB_WORKSPACE/docker/maven-mirror.init.gradle" \
+            :app:testDebugUnitTest --console=plain
+
+  # The Swift the iOS and macOS AutoFill extensions run, some of it against the Rust core.
+  autofill-swift:
+    name: AutoFill (Swift tests)
+    if: *not-a-version-bump
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
+
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/core-rust
+
+      - name: Test
+        run: node clients/desktop/scripts/test-appex.mjs
+
   desktop-windows:
     name: Desktop (Windows installer)
+    if: *not-a-version-bump
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -497,7 +681,7 @@ jobs:
           cache: pnpm
 
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
 
       - name: Cache Rust deps
         uses: Swatinem/rust-cache@v2

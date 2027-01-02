@@ -11,7 +11,7 @@
 //! contained and a lookup cannot touch the disk. English is the source; the rest are translated by
 //! `scripts/i18n/tauri-menus.mjs` alongside every other native surface (Android XML, the iOS string
 //! catalog, the extension's `_locales`) and gated by `scripts/i18n-check.mjs`. `{app}` and
-//! `{author}` are the only placeholders, so word order stays the translator's to choose: German
+//! `{author}` are filled in here and `{time}` by `capture_menu`, so word order stays the translator's to choose: German
 //! wants "Bramble beenden" where Spanish wants "Salir de Bramble".
 
 use std::collections::HashMap;
@@ -155,7 +155,7 @@ mod tests {
         for (code, raw) in CATALOGS {
             for (key, translated) in parse(raw) {
                 let source = en.get(&key).expect("checked by the test above");
-                for placeholder in ["{app}", "{author}"] {
+                for placeholder in ["{app}", "{author}", "{time}"] {
                     assert_eq!(
                         source.contains(placeholder),
                         translated.contains(placeholder),

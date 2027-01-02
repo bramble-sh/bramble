@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { createVault, openPopup } from "./helpers";
+import { createVault, openPopup, savedToList } from "./helpers";
 
 // A revealed hidden custom field used to spill past its row's border: `truncate` on an inline
 // <span> is a no-op (overflow doesn't apply to inline boxes), so a long value ran off the card.
@@ -19,6 +19,7 @@ test("a revealed hidden custom field stays inside its row", async ({ context, ex
 	await popup.getByLabel("Type", { exact: true }).selectOption("password");
 	await popup.getByLabel("Value", { exact: true }).fill(LONG_SECRET);
 	await popup.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(popup);
 
 	await popup.getByText("Recovery holder").click();
 	await popup.getByRole("button", { name: "Show value" }).click();

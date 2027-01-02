@@ -14,7 +14,7 @@ const BADGES: Record<ReleasePlatform, { namedLogo?: string; logoSvg?: string }> 
 
 export const onRequest = async (context: PagesContext): Promise<Response> => {
 	const platform = String(context.params.platform ?? "").toLowerCase() as ReleasePlatform;
-	if (!(platform in BADGES)) return json({ error: "unknown platform" }, 404, "no-store");
+	if (!Object.hasOwn(BADGES, platform)) return json({ error: "unknown platform" }, 404, "no-store");
 
 	const latest = (await snapshot(context))?.latest[platform];
 	if (!latest) return badge({ label: platform, message: "unavailable", isError: true }, 300);

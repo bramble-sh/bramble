@@ -294,18 +294,25 @@ test("a position still restores after a sort change with no scroll since", async
 	await expect.poll(() => topRow(popup)).toBe(rows[0]);
 });
 
-test("saving a new item starts the list at the top", async ({ context, extensionId }) => {
+test("a new item opens once saved, and going back returns to the same place in the list", async ({
+	context,
+	extensionId,
+}) => {
 	test.setTimeout(120_000);
 	const popup = await popupWithLongList(context, extensionId);
 	await scrollDeep(popup);
+	const top = await topRow(popup);
 
 	await openNewLoginForm(popup);
-	await popup.getByLabel("Name", { exact: true }).fill("Brand New");
+	await popup.getByLabel("Name", { exact: true }).fill("Zz Brand New");
 	await popup.getByLabel("Password", { exact: true }).fill("s3cr3t-pw-01");
 	await popup.getByRole("button", { name: /Save Login/i }).click();
 
-	await expect(popup.locator("[data-entry-row]").first()).toBeVisible();
-	await expect.poll(() => list(popup).evaluate((el) => el.scrollTop)).toBe(0);
+	await expect(popup.getByRole("heading", { name: "Zz Brand New", exact: true })).toBeVisible();
+	await expect(popup.getByRole("button", { name: "Edit entry" })).toBeVisible();
+	await popup.getByRole("button", { name: "Go back" }).click();
+
+	await expect.poll(() => topRow(popup)).toBe(top);
 });
 
 test("the Generator opened after a scrolled Settings starts at the top", async ({

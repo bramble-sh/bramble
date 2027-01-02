@@ -5,9 +5,11 @@ import {
 	hasTurn,
 	ICE_FETCH_TIMEOUT_MS,
 	type IceAnswer,
+	iceOrDefault,
 	iceUrlForRelay,
 	sameHost,
 } from "./ice";
+import { DEFAULT_RELAY, LEGACY_HOSTED_RELAY } from "./relay-url";
 
 const stubFetch = (body: unknown, ok = true) =>
 	vi.stubGlobal(
@@ -53,6 +55,24 @@ describe("iceUrlForRelay", () => {
 			prev = next;
 		}
 		expect(ice).toBe("http://[200::1]:7400/ice-servers");
+	});
+});
+
+describe("iceOrDefault", () => {
+	it("is the relay's own endpoint when none is saved", () => {
+		expect(iceOrDefault(undefined, "wss://r.example")).toBe("https://r.example/ice-servers");
+		expect(iceOrDefault("", "wss://r.example")).toBe("https://r.example/ice-servers");
+	});
+	// Pairing saved it; it still works, through a forwarder on Cloudflare the new one skips.
+	it("moves the hosted relay's old endpoint, saved by an earlier version, to its new one", () => {
+		expect(iceOrDefault(deriveIceUrl(LEGACY_HOSTED_RELAY), DEFAULT_RELAY)).toBe(
+			"https://relay.bramble.sh/ice-servers",
+		);
+	});
+	it("keeps an endpoint set by hand", () => {
+		expect(iceOrDefault("https://ice.other.example/ice-servers", DEFAULT_RELAY)).toBe(
+			"https://ice.other.example/ice-servers",
+		);
 	});
 });
 

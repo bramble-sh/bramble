@@ -119,11 +119,11 @@ exists, so `NativeSession`'s constructor
 `undefined` and throws a `TypeError` straight into `openDesktopLink`'s catch. A silently dead link,
 with the permission granted and nothing saying why.
 
-Waiting for the worker to recycle does not rescue it either. Every open view holds a runtime port for
-its lifetime (`clients/extension/src/view-port.ts`), which is what "Immediate" auto-lock is
-built on, and that port keeps the worker alive. Its own comment acknowledges recycles happen under a
-still-open view, but not on a timescale an interactive pairing flow can wait for. The pairing window
-being open is precisely what stops the worker restarting.
+Waiting for the worker to recycle does not rescue it either. An open view's runtime port
+(`clients/extension/src/view-port.ts`, which "Immediate" auto-lock is built on) doesn't keep the
+worker alive: Chrome stops an idle one after 30 seconds and the view connects to the next. But a
+pairing in progress is not idle, since each message starts those 30 seconds again, so the restart
+comes at no moment an interactive flow can wait for.
 
 `chrome.runtime.reload()` would force the restart, and is rejected: it clears `storage.session`, so
 it relocks the vault in the middle of a flow the user deliberately started.

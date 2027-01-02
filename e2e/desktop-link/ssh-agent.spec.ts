@@ -9,7 +9,7 @@ import { DESKTOP_PW, desk, expect, test } from "./fixtures";
 // the agent switched on in Settings, "Add it for me" writing the scratch home's ~/.ssh/config, a
 // signature while unlocked with no UI, one after an unlock the request brought up, and Cancel.
 // The app runs with a scratch HOME; the real ~/.ssh/config is checked untouched at the end.
-test.use({ ownApp: true });
+test.use({ ownApp: "ssh-agent" });
 
 interface Ran {
 	code: number;
@@ -90,7 +90,9 @@ test("the SSH agent signs for ssh after an unlock, and Cancel refuses", async ({
 
 		// Locked: the unlock screen says who asked; unlocking lets the signature through.
 		fresh();
-		await desk(`await click(/^Settings$/).catch(() => {}); await click(/^Lock vault$/);`);
+		await desk(
+			`await click(/^Settings$/).catch(() => {}); await click(/^Lock (vault|all vaults)$/);`,
+		);
 		const waiting = sign();
 		await desk(`
 			await front();
@@ -114,7 +116,7 @@ test("the SSH agent signs for ssh after an unlock, and Cancel refuses", async ({
 
 		// Locked again: Cancel answers no, and ssh-keygen fails.
 		fresh();
-		await desk(`await front(); await click(/^Lock vault$/);`);
+		await desk(`await front(); await click(/^Lock (vault|all vaults)$/);`);
 		const refused = sign();
 		await desk(`
 			await front();

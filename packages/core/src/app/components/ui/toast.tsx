@@ -99,7 +99,7 @@ function ToastViewport({
 }) {
 	if (toasts.length === 0) return null;
 	return (
-		<div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2">
+		<div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] flex-col items-center gap-2">
 			{toasts.map((toast) => (
 				<ToastRow key={toast.id} toast={toast} onDismiss={() => onDismiss(toast.id)} />
 			))}

@@ -140,6 +140,9 @@ async function installVek(
 const USE_VEK = new Set([
 	"CRYPTO_WRAP_PASSWORD_SLOT",
 	"CRYPTO_WRAP_WEBAUTHN_SLOT",
+	"CRYPTO_VERIFY_TWO_FACTOR_PASSWORD",
+	"CRYPTO_REWRAP_TWO_FACTOR_SLOTS",
+	"CRYPTO_MAKE_TWO_FACTOR_SLOTS",
 	"CRYPTO_ENCRYPT",
 	"CRYPTO_ENCRYPT_BATCH",
 	"CRYPTO_DECRYPT",
@@ -226,7 +229,7 @@ export async function sendToOffscreen(
 		}
 		return { ok: true, data: null };
 	}
-	if (type === "CRYPTO_UNWRAP_PASSWORD_SLOT" || type === "CRYPTO_UNWRAP_WEBAUTHN_SLOT") {
+	if (vekStore.unwrapsSlot(type)) {
 		const res = await deliver(message);
 		if (!res.ok) return res;
 		const data = res.data as { ok: boolean; vekB64?: string };

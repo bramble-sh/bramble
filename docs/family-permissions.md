@@ -128,7 +128,7 @@ it ([security-keys.md](security-keys.md)), under a salt of its own:
     adminKey  = Ed25519(HKDF(PRF(credential, adminSalt), "bramble/admin-key/v1"))
 
 - **The same on every device.** Only keys that travel ([security-key-sync.md](security-key-sync.md))
-  can be admins: under `bramble.sh`, a roaming key, its secret read with the PIN. One credential
+  can be admins: under the unlock keys' rpID, a roaming key, its secret read with the PIN. One credential
   answers on every device, and the salt comes from the pinned founding key, so every device derives
   the same admin key and the salt never changes.
 - **One salt for every admin key.** PRF output differs per credential, so one salt still gives each
@@ -200,14 +200,18 @@ with nothing, so Earlier versions keeps what every edit replaced (below), and no
 
 ## Recently deleted and Earlier versions
 
-On every vault, family or not.
+On every vault, family or not. They ship apart: nothing covers a deleted entry today, while the
+[password changelog](password-changelog.md) already covers the commonest bad edit, a login's password
+written over. It keeps a login's last five passwords inside the entry, so they sync with it. Earlier
+versions adds what it leaves out: every other field and every other type of entry, and an entry whose
+changelog was blanked along with it, which is why Can't delete needs it.
 
 - When a delete removes an entry from this device, whether made here or merged in, the device
   keeps the last sealed version it held: **Recently deleted**.
 - When an edit or a conflict choice ([sync-conflicts.md](sync-conflicts.md)) replaces the version
   this device held, it keeps the replaced one: **Earlier versions**, shown on the entry.
 - Both live on this device only, in a per-vault store beside the quarantine store
-  ([sync-vault-pinning-and-quarantine.md](sync-vault-pinning-and-quarantine.md), Task 3), with the
+  ([sync-vault-pinning-and-quarantine.md](sync-vault-pinning-and-quarantine.md)), with the
   time the change reached this device. The time is this device's, so a change stamped in the past
   can't make anything expire sooner.
 - Kept 30 days, sealed as it arrived; nothing is decrypted to keep it. A key rotation re-seals it
@@ -232,11 +236,14 @@ size ([mailbox-service.md](mailbox-service.md), "Sizes").
 
 ## Rollout
 
-1. **Recently deleted and Earlier versions,** on their own. Nothing changes on the wire.
-2. **Read side,** with multiple-passwords.md's read side: every build signs its deletes, keeps
+1. **Read side,** with multiple-passwords.md's read side: every build signs its deletes, keeps
    signed deletes apart, learns the role records and pins the founding key. Nothing is refused yet.
-3. **Write side:** roles appear, and devices start refusing in vaults with a second password.
-   Admin security keys appear where `securityKeySync` is on.
+2. **Write side:** Admin and Member appear, and devices start refusing in vaults with a second
+   password. Admin security keys appear where `securityKeySync` is on.
+3. **Recently deleted,** on its own. Nothing changes on the wire except `purge`, which the read side
+   already knows.
+4. **Can't delete, with Earlier versions.** Not one without the other: its holder can still edit, and
+   Earlier versions is what undoes an edit that blanks an entry.
 
 ## Not doing
 

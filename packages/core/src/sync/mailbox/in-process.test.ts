@@ -56,6 +56,7 @@ vi.mock("./sync", () => ({
 				if (h.gate) await h.gate;
 				return "synced";
 			},
+			caughtUp: () => true,
 			switchOff: async () => {
 				h.switchedOff++;
 			},
@@ -75,6 +76,7 @@ function fakePlatform(isLocked: () => Promise<boolean>) {
 		written: null as ((vaultId: string) => void) | null,
 		tick: null as (() => void) | null,
 		wake: null as (() => void) | null,
+		closed: null as ((vaultId: string) => void) | null,
 	};
 	const queued: string[] = [];
 	const platform: InProcessMailboxPlatform & { active: string | undefined } = {
@@ -193,6 +195,8 @@ describe("the in-process mailbox", () => {
 		t.cues.state?.(false);
 		await vi.waitFor(() => expect(t.status(A)).toBe("synced"));
 		expect(h.rounds).toEqual([A]);
+		const { at } = t.meta.get(mailboxStatusKey(A)) as { at: number };
+		expect(t.meta.get(`sync.lastSyncedAt:${A}`)).toBe(at);
 
 		t.cues.state?.(true);
 		expect(t.driver.current(A)).toBe(false);
@@ -459,5 +463,79 @@ describe("a device with the mailbox in two vaults", () => {
 		t.cues.state?.(false);
 		await vi.waitFor(() => expect(t.status(B)).toBe("synced"));
 		expect(h.rounds).toEqual([B]);
+	});
+});
+
+describe("a device that keeps several vaults open", () => {
+	/** Each vault with its own key, and the ones in `open` unlocked. */
+	function severalOpen(...open: string[]) {
+		const fake = fakePlatform(async () => false);
+		const unlocked = new Set(open);
+		const ids: string[] = [];
+		fake.platform.crypto = {
+			...fake.platform.crypto,
+			isLocked: async () => unlocked.size === 0,
+			withVault: (id: string) =>
+				({
+					mailboxId: async () => {
+						ids.push(id);
+						return "M".repeat(43);
+					},
+					mailboxSeal: async () => "",
+					mailboxOpen: async () => "",
+					isLocked: async () => !unlocked.has(id),
+				}) as never,
+		};
+		fake.platform.onVaultClosed = (cb) => {
+			fake.cues.closed = cb;
+			return () => {};
+		};
+		fake.ready(A);
+		fake.ready(B);
+		const mailbox = createInProcessMailbox(fake.platform);
+		mailbox.init();
+		return { ...fake, mailbox, driver: mailbox.driver, unlocked, ids };
+	}
+
+	it("syncs the active vault with that vault's own key", async () => {
+		const t = severalOpen(A, B);
+		t.platform.active = B;
+		t.cues.state?.(false);
+		await vi.waitFor(() => expect(t.status(B)).toBe("synced"));
+		expect(h.rounds).toEqual([B]);
+		expect(new Set(t.ids)).toEqual(new Set([B]));
+	});
+
+	it("runs nothing for an active vault that is locked while another is open", async () => {
+		const t = severalOpen(B);
+		t.cues.state?.(false);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([]);
+		t.unlocked.add(A);
+		t.cues.state?.(false);
+		await vi.waitFor(() => expect(h.rounds).toEqual([A]));
+	});
+
+	it("stops when its vault closes, and runs on when another does", async () => {
+		const t = severalOpen(A, B);
+		t.cues.state?.(false);
+		await vi.waitFor(() => expect(t.status(A)).toBe("synced"));
+		t.cues.closed?.(B);
+		expect(t.driver.current(A)).toBe(true);
+		t.unlocked.delete(A);
+		t.cues.closed?.(A);
+		expect(t.driver.current(A)).toBe(false);
+	});
+
+	it("another vault opening adds no round for the one it already follows", async () => {
+		const t = severalOpen(A);
+		t.cues.state?.(false);
+		await vi.waitFor(() => expect(t.status(A)).toBe("synced"));
+		await vi.advanceTimersByTimeAsync(60_000);
+		const before = h.rounds.length;
+		t.unlocked.add(B);
+		t.cues.state?.(false);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(h.rounds.length).toBe(before);
 	});
 });

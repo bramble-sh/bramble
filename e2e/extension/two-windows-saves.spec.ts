@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { createVault, expectUnlocked, openPopup } from "./helpers";
+import { createVault, expectUnlocked, openPopup, savedToList } from "./helpers";
 
 // Each open extension window holds the vault in its own memory, and writes the whole vault from it.
 // The toolbar popup and a Settings window are two such windows, which these pages stand in for: same
@@ -14,6 +14,7 @@ async function addLogin(page: Page, name: string) {
 	await page.getByLabel(/Username or email/i).fill("me@example.com");
 	await page.locator('input[type="password"]').first().fill("Some-pw-123456");
 	await page.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(page);
 	await expect(page.getByText(name).first()).toBeVisible();
 }
 
@@ -182,4 +183,40 @@ test("control: the same saves from one window both stay", async ({ context, exte
 	const fresh = await stored(context, extensionId);
 	await expect(fresh.getByText("Saved second").first()).toBeVisible();
 	await expect(fresh.getByText("Saved first").first()).toBeVisible();
+});
+
+test("a save that can't get its turn says so, keeps what was typed, and works once it can", async ({
+	context,
+	extensionId,
+}) => {
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+	const saving = await openWindow(context, extensionId);
+	const other = await openWindow(context, extensionId);
+	// The other window is in the middle of a write that doesn't end.
+	await other.evaluate(
+		() =>
+			new Promise<void>((held) => {
+				const w = window as unknown as { __letGo: () => void };
+				void navigator.locks.request("bramble:vault-write", () => {
+					held();
+					return new Promise<void>((resolve) => (w.__letGo = resolve));
+				});
+			}),
+	);
+
+	await saving.getByRole("button", { name: /Add New/i }).click();
+	await saving.getByRole("button", { name: /^Login Add a new login/ }).click();
+	await saving.getByLabel(/^Name$/).fill("Saved at the second try");
+	await saving.getByRole("button", { name: /Save Login/i }).click();
+	await expect(saving.getByText(/^Not saved\. Bramble is still writing/)).toBeVisible({
+		timeout: 20_000,
+	});
+	await expect(saving.getByLabel(/^Name$/)).toHaveValue("Saved at the second try");
+
+	await other.evaluate(() => (window as unknown as { __letGo: () => void }).__letGo());
+	await saving.getByRole("button", { name: /Save Login/i }).click();
+	await savedToList(saving);
+	const fresh = await stored(context, extensionId);
+	await expect(fresh.getByText("Saved at the second try")).toHaveCount(1);
 });

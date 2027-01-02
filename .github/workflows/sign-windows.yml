@@ -1,4 +1,5 @@
 name: Sign Windows installer
+run-name: Windows installer ${{ inputs.version }}${{ inputs.desktop_run && format(', for desktop run {0}', inputs.desktop_run) || '' }}
 
 # Builds the Windows installer on a GitHub runner and Authenticode-signs it, with Azure Artifact
 # Signing or SignPath Foundation: the repository variable WINDOWS_SIGNER picks (`azure`, the default,
@@ -12,13 +13,16 @@ name: Sign Windows installer
 # bundles, but signing stays out of the build, so builds and signing take turns
 # (windows-build-round.yml, windows-sign-round.yml): a build collects what Tauri would sign, the
 # next swaps the signed copies in. The uninstaller packs signed plugins, so it takes a round of its
-# own, and the installer, packing all of them, comes last. Through SignPath only the installer is
-# signed, since every round there waits on a person.
+# own, and the installer, packing all of them, comes last. Only the first build compiles, and the
+# others pack that; that anyone else compiles the same is checked daily, on the newest release
+# (verify-releases.yml). Through SignPath only the installer is signed, since every round there waits
+# on a person.
 #
 # Build, then sign: no build job holds a credential. The sign jobs can obtain an Azure token, in the
-# `windows-signing` environment, which only main may deploy to. So a branch or a fork can build,
-# never sign, and the third-party code a build runs (every crate's build script, every npm install
-# hook) never runs beside that token.
+# `windows-signing` environment, which only main may deploy to, once a person approves each. So a
+# branch or a fork can build, never sign, and the third-party code a build runs (every crate's build
+# script, every npm install hook) never runs beside that token. SignPath's token has an environment
+# of its own, `signpath-signing`: its job runs SignPath's action, which has no business near Azure's.
 #
 # What this workflow deliberately does NOT do is produce the updater signature. That key is the
 # root of trust for every update the app will ever accept and it never leaves the release's publish
@@ -36,6 +40,11 @@ on:
       version:
         description: The version this run is expected to build, as a guard against a stale ref
         required: true
+        type: string
+      desktop_run:
+        description: The desktop release's run that started this one, named in its title (blank = started by hand)
+        required: false
+        default: ""
         type: string
       # Off unless asked for, so it is the TEST run that has to say so and not the release: a release
       # path that forgot a flag would otherwise ship whatever certificate the policy variable points
@@ -58,6 +67,7 @@ jobs:
       contents: read
     with:
       version: ${{ inputs.version }}
+      compiled: bramble-windows-compiled
       collect: bramble-windows-to-sign-1
       installer: bramble-windows-unsigned-plain
 
@@ -72,20 +82,21 @@ jobs:
       files: bramble-windows-to-sign-1
       signed: bramble-windows-signed-1
 
-  rebuild:
-    name: Rebuild with them, and collect the uninstaller
+  pack:
+    name: Pack them, and collect the uninstaller
     needs: sign-files
     uses: ./.github/workflows/windows-build-round.yml
     permissions:
       contents: read
     with:
       version: ${{ inputs.version }}
+      compiled-from: bramble-windows-compiled
       sign-from: bramble-windows-signed-1
       collect: bramble-windows-to-sign-2
 
   sign-uninstaller:
     name: Sign the uninstaller
-    needs: rebuild
+    needs: pack
     uses: ./.github/workflows/windows-sign-round.yml
     permissions:
       id-token: write
@@ -95,13 +106,14 @@ jobs:
 
   # Fails if Tauri asks to sign a file with no signed copy: the build differs from the one signed.
   bundle:
-    name: Build the installer around the signed files
+    name: Pack the installer around the signed files
     needs: sign-uninstaller
     uses: ./.github/workflows/windows-build-round.yml
     permissions:
       contents: read
     with:
       version: ${{ inputs.version }}
+      compiled-from: bramble-windows-compiled
       sign-from: bramble-windows-signed-[12]
       installer: bramble-windows-unsigned
 
@@ -126,6 +138,7 @@ jobs:
     needs: build
     if: ${{ vars.WINDOWS_SIGNER == 'signpath' }}
     runs-on: windows-latest
+    environment: signpath-signing
     # `id-token` is what SignPath's origin verification reads.
     permissions:
       contents: read
@@ -133,11 +146,21 @@ jobs:
     # Five hours for a person to approve, plus the download and the checks.
     timeout-minutes: 320
     steps:
+      - name: Check the token is in this environment
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::no SIGNPATH_API_TOKEN in the signpath-signing environment; docs/release-signing.md has the setup"
+            exit 1
+          fi
+
       # Submitted without waiting, so the link exists before the wait starts. The approval is manual
       # by design: SignPath Foundation requires a person to decide each release may be signed.
       - name: Submit the signing request
         id: submit
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -237,7 +260,7 @@ jobs:
           Get-ChildItem signed
 
       - name: Upload the signed installer
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bramble-windows-signed
           path: signed/

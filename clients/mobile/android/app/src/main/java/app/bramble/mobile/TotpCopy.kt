@@ -7,10 +7,9 @@ import android.content.Context
 object TotpCopy {
     private const val LABEL = "Bramble 2FA code"
 
-    /** Off unless the user turned it on: it puts a secret on the clipboard. */
-    fun enabled(context: Context): Boolean =
-        BrambleAutofill.appPrefs(context, BrambleAutofill.CAPACITOR_PREFS)
-            .getString(BrambleAutofill.PREF_COPY_TOTP_ON_FILL, null)?.trim() == "true"
+    /** Off unless the user turned it on for `vaultId`: it puts a secret on the clipboard. */
+    fun enabled(context: Context, vaultId: String?): Boolean =
+        BrambleAutofill.vaultSwitch(context, BrambleAutofill.PREF_COPY_TOTP_ON_FILL, vaultId)
 
     fun copy(context: Context, code: String) {
         SensitiveClipboard.copy(context, LABEL, code)

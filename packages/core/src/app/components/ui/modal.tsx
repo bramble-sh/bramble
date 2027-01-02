@@ -20,6 +20,21 @@ interface ModalProps {
 const FOCUSABLE =
 	'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+let scrollLocks = 0;
+let unlockedOverflow = "";
+
+/** Counted, as dialogs stack and can close in any order: the last one to close unlocks. */
+function lockPageScroll(): () => void {
+	const { style } = document.body;
+	if (scrollLocks++ === 0) {
+		unlockedOverflow = style.overflow;
+		style.overflow = "hidden";
+	}
+	return () => {
+		if (--scrollLocks === 0) style.overflow = unlockedOverflow;
+	};
+}
+
 /**
  * A modal over a dimmed, blurred screen: centred, or a sheet from the bottom on a phone. Focus
  * moves into it as it opens (to a field marked autoFocus, else the first control), Tab and
@@ -92,14 +107,7 @@ export function Modal({
 	}, [open, dismissable, titleId]);
 
 	// Lock page scroll while open so the dimmed page behind can't move.
-	useEffect(() => {
-		if (!open) return;
-		const previous = document.body.style.overflow;
-		document.body.style.overflow = "hidden";
-		return () => {
-			document.body.style.overflow = previous;
-		};
-	}, [open]);
+	useEffect(() => (open ? lockPageScroll() : undefined), [open]);
 
 	if (!open) return null;
 	// Portal to <body> so the fixed overlay is viewport-relative (not trapped by an

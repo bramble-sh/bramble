@@ -1,6 +1,7 @@
 import type { VaultColor } from "../../../vault/vault-colors";
 
-export type VaultSetupMode = "create" | "join" | "restore" | "desktop";
+/** "choose" is the first screen: which of the others to open. */
+export type VaultSetupMode = "choose" | "create" | "join" | "restore" | "desktop";
 
 export interface VaultSetupFormValues {
 	masterPassword: string;
@@ -14,5 +15,5 @@ export interface VaultSetupFormValues {
 /** The setup screen's first mode. `?setup=desktop` survives the reload that granting the
  * browser permission forces, so the user lands back on the link card. */
 export function initialSetupMode(search: string): VaultSetupMode {
-	return new URLSearchParams(search).get("setup") === "desktop" ? "desktop" : "create";
+	return new URLSearchParams(search).get("setup") === "desktop" ? "desktop" : "choose";
 }

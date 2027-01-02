@@ -1,11 +1,12 @@
 name: Safari App Store
+run-name: Safari ${{ github.ref_name }}${{ inputs.check_only && ', credentials check only' || inputs.metadata_only && (inputs.submit && ', submit to the App Store' || ', listing only') || ', TestFlight' }}
 
 # Builds Bramble for Safari, the Mac App Store app that carries the Safari extension
 # (clients/safari, docs/safari-port.md), uploads it to TestFlight, and submits it for review.
 #
 # Built the way ios-testflight.yml is, and for the same reasons, which that file spells out: manual
 # trigger only, every action pinned by commit, and the whole job behind the `ios-release`
-# environment, whose reviewer approves before any secret is injected. The same environment because
+# environment, approved before any secret is injected. The same environment because
 # it holds the same credentials: the App Store Connect key and the match certificates repo, where
 # `fastlane mac certs` keeps this app's Mac App Store profiles and installer certificate beside the
 # iOS ones. Approving a run here is approving what this file says at the ref being built.
@@ -69,7 +70,9 @@ jobs:
     name: Build and upload
     needs: tested
     if: ${{ !cancelled() && (needs.tested.result == 'success' || needs.tested.result == 'skipped') }}
-    runs-on: xcode-27
+    # MACOS_RELEASE_RUNNER moves it to our own macOS VMs while GitHub's are unavailable
+    # (docs/ci-releases.md, "Our own macOS runners").
+    runs-on: ${{ vars.MACOS_RELEASE_RUNNER || 'xcode-27' }}
     environment: ios-release
     timeout-minutes: 90
     steps:
@@ -95,7 +98,7 @@ jobs:
       # The extension's crypto is WASM, built from packages/core-rust as for the other browsers.
       - name: Setup Rust
         if: ${{ !inputs.check_only && !inputs.metadata_only }}
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
 

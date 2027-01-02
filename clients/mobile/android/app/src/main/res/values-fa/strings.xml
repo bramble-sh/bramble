@@ -2,6 +2,7 @@
 <resources>
     <string name="af_unlock_subtitle">برای ادامه، گاوصندوق خود را باز کنید</string>
     <string name="af_vault_switch">%1$s، گاوصندوق دیگری انتخاب کنید</string>
+    <string name="af_unlock_named">باز کردن قفل %1$s</string>
     <string name="af_vault_label">گاوصندوق: %1$s</string>
     <string name="af_unlock_biometrics">باز کردن با بیومتریک</string>
     <string name="af_master_password">رمز عبور اصلی</string>
@@ -9,7 +10,7 @@
     <string name="af_biometric_prompt_title">باز کردن Bramble</string>
     <string name="af_err_enter_password">رمز عبور اصلی خود را وارد کنید.</string>
     <string name="af_err_biometrics_changed">بیومتریک تغییر کرده است. از رمز عبور اصلی خود استفاده کنید.</string>
-    <string name="af_err_no_password">این گاوصندوق رمز عبور اصلی ندارد.</string>
+    <string name="af_err_no_password">این گاوصندوق را نمی‌توان اینجا تنها با رمز عبور اصلی باز کرد. از باز کردن با زیست‌سنجی استفاده کنید، که می‌توانید آن را در Bramble فعال کنید.</string>
     <string name="af_err_incorrect_password">رمز عبور اصلی نادرست است</string>
     <string name="af_err_unlock_failed">باز کردن قفل ناموفق بود</string>
     <string name="af_err_wait">تلاش‌های بیش از حد مجاز. %s دیگر دوباره تلاش کنید.</string>

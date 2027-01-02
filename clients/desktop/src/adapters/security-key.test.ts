@@ -1,5 +1,6 @@
 import { SecurityKeyError } from "@core/adapters/security-key";
-import { webauthnUnlockPossible } from "@core/vault/webauthn-ceremony";
+import { OLD_UNLOCK_RP_ID, UNLOCK_RP_ID } from "@core/vault/reserved-rp";
+import { getPrfSecretAcrossRpIds, webauthnUnlockPossible } from "@core/vault/webauthn-ceremony";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The desktop app reaches a security key through Rust (src-tauri/src/security_key), so core's
@@ -13,6 +14,7 @@ const h = vi.hoisted(() => ({
 	replies: {} as Record<string, unknown>,
 	rejects: {} as Record<string, unknown>,
 	onState: null as ((locked: boolean) => void) | null,
+	onClosed: null as ((vaultId: string) => void) | null,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -28,6 +30,11 @@ vi.mock("./vault-session", () => ({
 		h.onState = cb;
 		return () => {};
 	},
+	onVaultClosed: (cb: (vaultId: string) => void) => {
+		h.onClosed = cb;
+		return () => {};
+	},
+	vaultOnScreen: () => "shown",
 }));
 
 const { desktopWebauthnBackend, installSecurityKeys } = await import("./security-key");
@@ -36,7 +43,7 @@ const b64 = (bytes: number[]) => btoa(String.fromCharCode(...bytes));
 const KEY_SELECTION = { residentKey: "discouraged", userVerification: "required" } as const;
 const addKey = (extra: { pin?: string; newPin?: string; exclude?: Uint8Array[] } = {}) =>
 	desktopWebauthnBackend.create({
-		rpId: "bramble.sh",
+		rpId: UNLOCK_RP_ID,
 		userName: "YubiKey",
 		userId: new Uint8Array([1, 2]),
 		salt: new Uint8Array([3, 4]),
@@ -45,7 +52,7 @@ const addKey = (extra: { pin?: string; newPin?: string; exclude?: Uint8Array[] }
 	});
 const readKey = (pin?: string) =>
 	desktopWebauthnBackend.get({
-		rpId: "bramble.sh",
+		rpId: UNLOCK_RP_ID,
 		allow: [{ credentialId: new Uint8Array([1]) }],
 		salt: new Uint8Array([2]),
 		userVerification: "required",
@@ -73,7 +80,7 @@ describe("desktopWebauthnBackend", () => {
 			{
 				cmd: "security_key_create",
 				args: {
-					rpId: "bramble.sh",
+					rpId: UNLOCK_RP_ID,
 					userName: "YubiKey",
 					userIdB64: b64([1, 2]),
 					saltB64: b64([3, 4]),
@@ -153,7 +160,7 @@ describe("desktopWebauthnBackend", () => {
 	it("sends each key with its own salt, the way to ask, and the PIN", async () => {
 		h.replies.security_key_get = { rawIdB64: b64([7]), prfFirstB64: b64([5, 5]), uv: true };
 		const got = await desktopWebauthnBackend.get({
-			rpId: "bramble.sh",
+			rpId: UNLOCK_RP_ID,
 			allow: [
 				{ credentialId: new Uint8Array([7]), salt: new Uint8Array([8]) },
 				{ credentialId: new Uint8Array([6]) },
@@ -166,7 +173,7 @@ describe("desktopWebauthnBackend", () => {
 		expect(h.calls[0]).toEqual({
 			cmd: "security_key_get",
 			args: {
-				rpId: "bramble.sh",
+				rpId: UNLOCK_RP_ID,
 				allow: [
 					{ credentialIdB64: b64([7]), saltB64: b64([8]) },
 					{ credentialIdB64: b64([6]), saltB64: b64([2]) },
@@ -187,7 +194,7 @@ describe("desktopWebauthnBackend", () => {
 	it("adds security keys only, never Touch ID as a slot", async () => {
 		await expect(
 			desktopWebauthnBackend.create({
-				rpId: "bramble.sh",
+				rpId: UNLOCK_RP_ID,
 				userName: "Touch ID",
 				userId: new Uint8Array([1]),
 				salt: new Uint8Array([2]),
@@ -210,6 +217,8 @@ describe("installSecurityKeys", () => {
 		expect(pin).toBeDefined();
 		expect(await pin?.keyPresent()).toBe(true);
 		expect(h.calls.map((c) => c.cmd)).toContain("security_key_present");
+		// A key with a fingerprint reader is asked without one.
+		expect(pin?.pinOptional).toBe(true);
 		expect(securityKeyAddPrompts).toBeUndefined();
 	});
 
@@ -229,6 +238,37 @@ describe("installSecurityKeys", () => {
 		h.onState?.(true);
 		expect(h.calls.map((c) => c.cmd)).toContain("security_key_cancel");
 	});
+
+	it("cancels one when the vault on the screen closes, and not for another", async () => {
+		h.replies.security_key_support = "inline";
+		await installSecurityKeys();
+		const cancels = () => h.calls.filter((c) => c.cmd === "security_key_cancel").length;
+		h.onClosed?.("behind");
+		expect(cancels()).toBe(0);
+		h.onClosed?.("shown");
+		expect(cancels()).toBe(1);
+	});
+
+	it.each(["a lock", "the vault closing", "the screen's Cancel"])(
+		"%s ends an unlock that would ask again for an older key",
+		async (how) => {
+			h.replies.security_key_support = "inline";
+			const { securityKeyPin } = await installSecurityKeys();
+			h.rejects.security_key_get = { code: "NotAllowedError", message: "cancelled" };
+
+			const unlock = getPrfSecretAcrossRpIds(
+				[{ credentialId: new Uint8Array([1]) }],
+				new Uint8Array([2]),
+				[UNLOCK_RP_ID, OLD_UNLOCK_RP_ID],
+			);
+			if (how === "a lock") h.onState?.(true);
+			else if (how === "the vault closing") h.onClosed?.("shown");
+			else await securityKeyPin?.cancel();
+
+			await expect(unlock).rejects.toThrow();
+			expect(h.calls.filter((c) => c.cmd === "security_key_get")).toHaveLength(1);
+		},
+	);
 
 	it("installs nothing where this build cannot reach a key", async () => {
 		h.replies.security_key_support = "none";

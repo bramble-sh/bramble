@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
 	calls: [] as { cmd: string; args: unknown }[],
 	replies: {} as Record<string, unknown>,
 	rejects: {} as Record<string, unknown>,
-	unlocked: 0,
+	unlocked: [] as (string | undefined)[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -19,8 +19,8 @@ vi.mock("@tauri-apps/api/core", () => ({
 	},
 }));
 vi.mock("./vault-session", () => ({
-	markUnlocked: () => {
-		h.unlocked++;
+	opened: (vaultId?: string) => {
+		h.unlocked.push(vaultId);
 	},
 }));
 
@@ -30,7 +30,7 @@ beforeEach(() => {
 	h.calls = [];
 	h.replies = {};
 	h.rejects = {};
-	h.unlocked = 0;
+	h.unlocked = [];
 });
 
 describe("desktopBiometric", () => {
@@ -52,14 +52,14 @@ describe("desktopBiometric", () => {
 		expect(h.calls).toEqual([
 			{ cmd: "biometric_unlock", args: { vaultId: "v1", allowPasscode: false } },
 		]);
-		expect(h.unlocked).toBe(1);
+		expect(h.unlocked).toEqual(["v1"]);
 	});
 
 	it("passes a dismissed prompt through as a cancel, and reports nothing open", async () => {
 		h.rejects.biometric_unlock = { code: "cancelled", message: "Cancelled" };
 		const err = await desktopBiometric.unlock("v1", false).catch((e: unknown) => e);
 		expect(isBiometricCancel(err)).toBe(true);
-		expect(h.unlocked).toBe(0);
+		expect(h.unlocked).toEqual([]);
 		// Tauri rejects with the plain object; the unlock screen prints an Error's message and
 		// anything else as "[object Object]".
 		expect(err).toBeInstanceOf(Error);

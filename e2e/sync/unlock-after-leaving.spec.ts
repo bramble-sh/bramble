@@ -25,7 +25,6 @@ async function unlock(page: Page): Promise<void> {
 /** A fresh mobile vault. The welcome screen renders after the page loads, and createVault only
  * clicks through it if it is already there. */
 async function freshVault(page: Page): Promise<void> {
-	await page.getByRole("button", { name: /Create your vault/i }).click();
 	await createVault(page);
 	await expect(page.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
 }
@@ -42,7 +41,7 @@ test("coming back to the app returns to the screen it left", async ({ mobile }) 
 	await unlock(page);
 
 	// Back on Settings > Sync > Devices, whose back leads to the Sync tab's list.
-	await expect(page.getByRole("heading", { name: "Devices" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Devices", exact: true })).toBeVisible();
 	await page
 		.getByRole("button", { name: /^(Back|Go back)/i })
 		.first()

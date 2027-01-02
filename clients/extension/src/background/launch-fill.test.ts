@@ -106,6 +106,8 @@ describe("AUTOFILL_LAUNCH", () => {
 	it.each([
 		["the login's autofill is off", [{ ...LOGIN, autofillEnabled: false }], "login1", URL_],
 		["the url isn't the login's site", [LOGIN], "login1", "https://other.test/"],
+		["the url names a user", [LOGIN], "login1", "https://www.bank.test@example.com/"],
+		["the url carries a password", [LOGIN], "login1", "https://:www.bank.test@example.com/"],
 		["the login doesn't exist", [LOGIN], "nope", URL_],
 		["it has no password", [{ ...LOGIN, password: "" }], "login1", URL_],
 	])("opens the tab but arms nothing when %s", async (_why, entries, id, url) => {
@@ -298,6 +300,50 @@ describe("AUTOFILL_LAUNCH_CLAIM from a frame", () => {
 		expect(
 			bg.state.tabMessages.filter((m) => m.message.type === "AUTOFILL_LAUNCH_TOP_CHECK"),
 		).toEqual([]);
+	});
+});
+
+// The login's own rule covers the whole site by default, which is right for a pick. Nobody picked
+// here, and a site can hand a subdomain to someone else.
+describe("a launch's host", () => {
+	const WWW = { ...LOGIN, hostnames: ["www.example.com"] };
+	const at = (host: string) => pageSender(host, TAB);
+
+	it("gives a sibling the site redirected to nothing, and keeps the grant", async () => {
+		const bg = await unlocked({}, [WWW]);
+		await launch(bg, "login1", "https://www.example.com/");
+		expect((await query(bg, at("pages.example.com"))).data.launch).toBeUndefined();
+		expect((await claim(bg, at("pages.example.com"))).ok).toBe(false);
+		expect((await claim(bg, at("www.example.com"))).ok).toBe(true);
+	});
+
+	it.each([
+		["a host under the one opened", WWW, "https://www.example.com/", "login.www.example.com"],
+		["the bare domain of a www address", WWW, "https://www.example.com/", "example.com"],
+		[
+			"another host the login has saved",
+			{ ...LOGIN, hostnames: ["www.example.com", "accounts.example.com"] },
+			"https://www.example.com/",
+			"accounts.example.com",
+		],
+	])("fills %s", async (_what, login, url, host) => {
+		const bg = await unlocked({}, [login]);
+		await launch(bg, "login1", url);
+		expect((await claim(bg, at(host))).ok).toBe(true);
+	});
+
+	it("doesn't take a host that only ends like the one opened", async () => {
+		const bg = await unlocked({}, [{ ...LOGIN, hostnames: ["my.example.com"] }]);
+		await launch(bg, "login1", "https://my.example.com/");
+		expect((await claim(bg, at("notmy.example.com"))).ok).toBe(false);
+	});
+
+	it("holds the page around a frame to it too", async () => {
+		const bg = await unlocked({ tabReply: () => TOP_YIELDS }, [WWW]);
+		await launch(bg, "login1", "https://www.example.com/");
+		const frame = (top: string) => claim(bg, frameSender("www.example.com", top), SIZE);
+		expect((await frame("pages.example.com")).ok).toBe(false);
+		expect((await frame("www.example.com")).ok).toBe(true);
 	});
 });
 

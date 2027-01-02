@@ -2,6 +2,7 @@ import type { HttpTransport } from "../adapters/http";
 import { type AddyFormat, createAddyClient } from "./addy";
 import { type CatchAllStyle, createCatchAllClient } from "./catchall";
 import type { AliasConfig } from "./config";
+import { serverOf } from "./descriptors";
 import { createDuckDuckGoClient } from "./duckduckgo";
 import { createFastmailClient, type FastmailDescription } from "./fastmail";
 import { createRelayClient } from "./relay";
@@ -37,6 +38,7 @@ export {
 	type AliasProviderDescriptor,
 	describeProvider,
 	missingRequiredFields,
+	serverOf,
 } from "./descriptors";
 export {
 	createDuckDuckGoClient,
@@ -79,10 +81,11 @@ export {
 export function createAliasClient(
 	provider: AliasProviderId,
 	options: Record<string, string>,
-	baseUrl: string | undefined,
+	server: string | undefined,
 	apiKey: string,
 	transport?: HttpTransport,
 ): AliasClient {
+	const baseUrl = serverOf(provider, server);
 	switch (provider) {
 		case "addy":
 			return createAddyClient(

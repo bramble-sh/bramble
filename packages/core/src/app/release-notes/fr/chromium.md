@@ -1,12 +1,15 @@
 ---
-version: 1.52.0
+version: 1.53.0
 ---
 
-Les sauvegardes dans le cloud peuvent désormais s'effectuer d'elles-mêmes après un enregistrement.
+Ajouter un appareil est plus simple, et une seule clé de sécurité fonctionne sur tous.
 
-- Activez « Sauvegarder après chaque enregistrement » pour une sauvegarde dans le cloud, et les modifications sont envoyées au plus toutes les 15 minutes.
-- Import depuis NordPass, et import de fichiers jusqu'à 200 Mo.
-- Une connexion enregistrée depuis une page dont l'adresse comporte un port, comme localhost:3000, conserve l'adresse complète.
-- Fastmail peut nommer chaque e-mail masqué d'après sa connexion.
-- La ligne de synchronisation du coffre-fort ouvre le journal de synchronisation.
+- Ajouter un appareil est plus simple : choisissez Téléphone ou Ordinateur, puis suivez trois étapes.
+- Une clé de sécurité que vous ajoutez sur un appareil déverrouille désormais votre coffre-fort sur tous vos appareils synchronisés. Pour les clés que vous avez ajoutées auparavant, choisissez « Ajouter à nouveau » dans Paramètres → Sécurité.
+- Choisissez où Bramble propose un identifiant, pour chacun de ses sites web.
+- Quand vous retirez l'appareil d'une autre personne, Bramble aide désormais à changer la clé du coffre-fort et le mot de passe principal.
+- Les sauvegardes ne s'interrompent plus quand vous changez la clé d'un coffre-fort avec « Renouveler le secret » ou « Associer à nouveau ». Si les vôtres se sont interrompues, « Paramètres » → « Sauvegardes » redemande désormais les identifiants de la sauvegarde.
+- Appuyez sur Ctrl+S (Cmd+S sur un Mac) pour enregistrer un élément, et sur Ctrl+L (Cmd+L sur un Mac) pour verrouiller le coffre-fort.
+- La liste des identifiants, l'icône dans les champs et la carte d'enregistrement s'affichent désormais au-dessus des boîtes de connexion contextuelles qui les masquaient, comme sur amctheatres.com.
+- Les clés qui déverrouillent Bramble (Touch ID, Windows Hello ou une clé de sécurité) sont mieux protégées. Les plus anciennes fonctionnent toujours. Pour en remplacer une, choisissez « Ajouter à nouveau » dans Paramètres → Sécurité.
 - Diverses corrections et améliorations de l'interface.

@@ -16,6 +16,7 @@ env:
 - runFlow: common/create-vault.yaml
 - tapOn: "Vault 1, switch vault"
 - tapOn: "Add a vault"
+- tapOn: "Create a new vault Starts empty"
 - tapOn: "Vault name, such as Work"
 - inputText: "Work"
 - tapOn: "Teal"

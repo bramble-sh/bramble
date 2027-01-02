@@ -1,5 +1,3 @@
-import type { ZXCVBNResult } from "zxcvbn";
-
 // The policy for a password that seals a vault or a file: a hard length floor (rejected
 // outright), then inform rather than forbid: weak-but-usable needs the user's say-so. The
 // words are the screens' own, so they can be translated.
@@ -17,29 +15,25 @@ export type StrengthScore = 0 | 1 | 2 | 3 | 4;
 // input. Anything past this only ever adds strength, so the truncated score is safe.
 const MAX_SCORED_LENGTH = 100;
 
+type PasswordScorer = (password: string) => StrengthScore;
+
 // The frequency lists are ~800 kB, so the estimator is fetched on demand and cached
 // rather than sitting in the popup's startup bundle.
-let estimator: Promise<(password: string) => ZXCVBNResult> | undefined;
+let loading: Promise<PasswordScorer> | undefined;
+let loaded: PasswordScorer | null = null;
 
-function loadEstimator() {
-	estimator ??= import("zxcvbn").then((m) => m.default);
-	return estimator;
+/** The synchronous scorer, fetching the estimator the first time. */
+export function loadPasswordScorer(): Promise<PasswordScorer> {
+	loading ??= import("zxcvbn").then(({ default: zxcvbn }) => {
+		loaded = (password) => zxcvbn(password.slice(0, MAX_SCORED_LENGTH)).score as StrengthScore;
+		return loaded;
+	});
+	return loading;
 }
 
-/** Starts the dictionary fetch so a score is ready by the time someone stops typing. */
-export function preloadPasswordStrength(): void {
-	void loadEstimator();
-}
-
-/** A synchronous scorer, once the estimator has loaded, for scoring many passwords in a row. */
-export async function loadPasswordScorer(): Promise<(password: string) => StrengthScore> {
-	const zxcvbn = await loadEstimator();
-	return (password) => zxcvbn(password.slice(0, MAX_SCORED_LENGTH)).score as StrengthScore;
-}
-
-/** Strength score for a candidate password. Async because the estimator loads on demand. */
-export async function passwordStrength(password: string): Promise<StrengthScore> {
-	return (await loadPasswordScorer())(password);
+/** The scorer if it's here already, for a score with the first render. */
+export function loadedPasswordScorer(): PasswordScorer | null {
+	return loaded;
 }
 
 /** Below zxcvbn's "safely unguessable" tier: what the list calls Weak. */

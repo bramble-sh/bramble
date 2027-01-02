@@ -8,6 +8,7 @@ import {
 	createVault,
 	lockToPicker,
 	openPopup,
+	openSetup,
 	optionsUrl,
 	pickBackup,
 	STRONG_PW,
@@ -17,7 +18,7 @@ import {
 
 // Restoring a .bramble backup when a vault already exists must ADD a new vault, never overwrite the
 // vault on this device (the old code did an id-less write straight over the primary - a data-loss
-// footgun reachable from Settings -> Data -> Restore from backup, now the "Restore or import" tab).
+// footgun reachable from Settings -> Data -> Restore from backup, now setup's "Restore or import").
 test("restoring a backup when a vault exists adds a new vault, never overwrites", async ({
 	context,
 	extensionId,
@@ -40,7 +41,7 @@ test("restoring a backup when a vault exists adds a new vault, never overwrites"
 	writeFileSync(file, Buffer.from(b64, "base64"));
 
 	const page = await context.newPage();
-	await page.goto(`${optionsUrl(extensionId)}?screen=restore`);
+	await openSetup(page, extensionId, "Restore or import");
 	await pickBackup(page, file);
 	// The "add as a new vault" copy only shows once the existing-vault check resolved (hasVault).
 	await expect(page.getByText(/as a new vault/i)).toBeVisible();
@@ -87,7 +88,7 @@ test("restoring a backup with no vault on the device fills the first vault and u
 	await sw.evaluate(() => chrome.storage.local.clear());
 
 	const page = await context.newPage();
-	await page.goto(`${optionsUrl(extensionId)}?screen=restore`);
+	await openSetup(page, extensionId, "Restore or import");
 	await pickBackup(page, file);
 	// The first-vault copy, not the "as a new vault" copy: this is the branch under test.
 	await expect(page.getByText(/as the vault on this device/i)).toBeVisible();
@@ -112,7 +113,7 @@ test("restoring a backup with no vault on the device fills the first vault and u
 });
 
 // The "Add a vault" screen (shown once a vault exists) offers restoring a .bramble backup as a
-// new vault, from the first row of its "Restore or import" tab.
+// new vault, from the first row of its "Restore or import".
 test("the Add-a-vault screen offers restoring a backup", async ({ context, extensionId }) => {
 	const setup = await context.newPage();
 	await createVault(setup, extensionId);
@@ -120,7 +121,7 @@ test("the Add-a-vault screen offers restoring a backup", async ({ context, exten
 	const page = await context.newPage();
 	await page.goto(optionsUrl(extensionId));
 	await expect(page.getByRole("heading", { name: /Add a vault/i })).toBeVisible();
-	await page.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await page.getByRole("button", { name: /^Restore or import/ }).click();
 	await expect(
 		page.locator("label").filter({ hasText: "Bramble backup" }).locator('input[type="file"]'),
 	).toBeAttached();
@@ -188,9 +189,9 @@ test("a vault that won't decrypt can be replaced from its lock screen", async ({
 	await popup.getByRole("button", { name: /Choose a different vault/i }).click();
 	const [restoreTab] = await Promise.all([
 		context.waitForEvent("page"),
-		popup.getByRole("button", { name: /Create new vault/i }).click(),
+		popup.getByRole("button", { name: "Add a vault", exact: true }).click(),
 	]);
-	await restoreTab.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await restoreTab.getByRole("button", { name: /^Restore or import/ }).click();
 	await pickBackup(restoreTab, file);
 	await restoreTab.getByLabel("Vault name").fill("Recovered");
 	await restoreTab.locator('input[type="password"]').first().fill(STRONG_PW);

@@ -48,6 +48,24 @@ describe("the picker's shadow rows", () => {
 		expectDrawnOnly(el, ["GitHub", "GI", "octocat"]);
 	});
 
+	it("draw the name of the vault they are in", async () => {
+		const { rowsByVault } = await import("./dropdown-vault");
+		const vaults = [{ name: "Personal", color: "leaf" }, { name: "Family" }];
+		const rows = [
+			{ id: "v1/a", name: "One", secondary: "", vault: 0 },
+			{ id: "v2/a", name: "Two", secondary: "", vault: 1 },
+		];
+		const el = render(rowsByVault(rows, vaults, (m) => `<i data-entry-id="${m.id}"></i>`).join(""));
+		expectDrawnOnly(el, ["Personal", "Family"]);
+		const groups = [...el.querySelectorAll('[role="group"]')];
+		expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Personal", "Family"]);
+		expect(groups.map((g) => g.querySelectorAll("[data-entry-id]").length)).toEqual([1, 1]);
+		expect(groups.map((g) => g.className)).toEqual([
+			"tp-vault tp-tinted tp-tint-leaf",
+			"tp-vault tp-tinted",
+		]);
+	});
+
 	it("draw a suggested password", async () => {
 		const { dropdownSuggest } = await import("./dropdown-suggest");
 		expectDrawnOnly(render(dropdownSuggest("Xk9-pLm2-vQ7")), ["Xk9-pLm2-vQ7"]);
@@ -142,6 +160,64 @@ describe("the passkey card", () => {
 			}),
 		);
 		expectDrawnOnly(el, ["Example Login"]);
+	});
+});
+
+describe("the vaults on a card", () => {
+	const family = { id: "v2", name: "Family", color: "sky", locked: false } as const;
+	const work = { id: "v3", name: "Work", locked: true };
+
+	it("are drawn where a new login goes, and in the menu that picks one", async () => {
+		const { vaultField, vaultMenu } = await import("./card-vault");
+		expectDrawnOnly(render(vaultField(family)), ["Family"]);
+		expect(vaultField(undefined)).toBe("");
+		expectDrawnOnly(render(vaultMenu([family, work], "v2")), ["Family", "Work"]);
+	});
+
+	it("are drawn by each login it could update", async () => {
+		const { updateLoginBody } = await import("./update-login-body");
+		const card = (candidates: Parameters<typeof updateLoginBody>[0]["candidates"]) =>
+			render(
+				updateLoginBody({
+					title: "t",
+					hostname: "github.com",
+					primaryAction: "update",
+					primaryLabel: "Update",
+					candidates,
+				}),
+			);
+		const one = { id: "v2/a", name: "GitHub", username: "octocat", vault: family };
+		const two = { ...one, id: "v3/a", vault: work };
+		expectDrawnOnly(card([one]), ["Family"]);
+		expectDrawnOnly(card([one, two]), ["Family", "Work"]);
+		expect(card([{ ...one, vault: undefined }]).querySelector(".tp-vault-tag")).toBeNull();
+	});
+
+	it("are drawn by each passkey, and by the login one is added to", async () => {
+		const { savePasskeyBody } = await import("./save-passkey-body");
+		const base = { rpId: "example.com", primaryLabel: "Use" };
+		const passkeyChoices = [
+			{ credentialId: "c1", label: "ama", vault: family },
+			{ credentialId: "c2", label: "ama", vault: work },
+		];
+		expectDrawnOnly(render(savePasskeyBody({ ...base, intent: "get", passkeyChoices })), [
+			"Family",
+			"Work",
+		]);
+		const added = { existingLoginName: "Example Login", existingLoginVault: family };
+		expectDrawnOnly(render(savePasskeyBody({ ...base, intent: "create", ...added })), ["Family"]);
+	});
+
+	it("keep a hostile name or colour inert", async () => {
+		const { vaultField, vaultMenu } = await import("./card-vault");
+		const text = '"><img src=x>';
+		const color = 'x" onclick="y' as "sky";
+		const bad = { id: text, name: text, color, locked: true };
+		for (const markup of [vaultField(bad), vaultMenu([bad], "v2")]) {
+			const el = render(markup);
+			expect(el.querySelector('img, [onclick], [class*="onclick"]')).toBeNull();
+			expect(drawn(el)).toContain(text);
+		}
 	});
 });
 

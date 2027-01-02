@@ -16,7 +16,7 @@ const PASSKEY_FIXTURE = path.resolve(
 	"../../clients/extension/src/fixtures/imports/bitwarden-passkeys.json",
 );
 // Two more vaults on the relay are not what link.spec.ts expects to find.
-test.use({ ownApp: true });
+test.use({ ownApp: "bramble-file" });
 
 /** Not DESKTOP_PW, so a file sealed under the master password can't pass. */
 const FILE_PW = "Br8-dsk-p0rt-Qk3-vT9";
@@ -106,10 +106,10 @@ test("Export selection writes a .bramble that another vault opens, passkeys incl
 	// The file has its own password, and a wrong one is an answer, not an error.
 	await desk(`
 		await fillPasswords(${JSON.stringify(DESKTOP_PW)});
-		await click(/^Open database$/);
+		await click(/^Open file$/);
 		await waitFor(() => /didn't open the file/.test(text()), 20000);
 		await fillPasswords(${JSON.stringify(FILE_PW)});
-		await click(/^Open database$/);
+		await click(/^Open file$/);
 		await waitFor(() => find(/Import 7 items/), 20000);
 	`);
 	expect(await desktopFinishImport(7)).toEqual(passkeys);

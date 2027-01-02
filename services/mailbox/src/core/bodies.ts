@@ -19,6 +19,9 @@ export interface BodyStore {
 	deleteMany(keys: string[]): Promise<void>;
 	/** Every key, in key order, starting after `startAfter` when given. */
 	keys(startAfter?: string): AsyncIterable<{ key: string; modifiedAt: number }>;
+	/** Delete what a write the process never finished left, last touched at `before` or earlier;
+	 * returns how many. Absent where a store keeps nothing half-written (R2). */
+	dropPartial?(before: number): Promise<number>;
 }
 
 export class HashMismatchError extends Error {

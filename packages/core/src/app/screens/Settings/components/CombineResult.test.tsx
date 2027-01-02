@@ -14,6 +14,7 @@ const link = ({
 	held = 0,
 	alias = false,
 	backupTargets = false,
+	mailbox = false,
 	unreadableTargets = 0,
 	conflicted = 0,
 	uncarried = 0,
@@ -32,7 +33,7 @@ const link = ({
 			conflicted,
 			hidden,
 			copyFailed,
-			leftBehind: { alias, backupTargets, unreadableTargets },
+			leftBehind: { alias, backupTargets, mailbox, unreadableTargets },
 		},
 		error,
 		finishingCombine: finishing,
@@ -158,6 +159,13 @@ describe("when the old vault stays listed", () => {
 		show(link({ ...stays, held: 2 }));
 		expect(screen.getByText(/2 entries looked like ones .* stayed in the old vault/)).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Copy them anyway" })).toBeTruthy();
+	});
+
+	it("says it still has its mailbox, and not as a failed copy", () => {
+		show(link({ hidden: false, mailbox: true }));
+		expect(screen.getByRole("heading", { name: "The old vault stays" })).toBeTruthy();
+		expect(screen.getByText(/Its mailbox wasn't brought over/)).toBeTruthy();
+		expect(screen.queryByText(/Some of it didn't copy/)).toBeNull();
 	});
 
 	it("explains an unfinished link with the error it came with, and not as a failed copy", () => {

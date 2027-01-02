@@ -82,12 +82,13 @@ vi.mock("@capacitor/core", async (importOriginal) => {
 vi.mock("../auto-lock", () => ({
 	armFilePickGrace: () => h.calls.push("grace"),
 	keepUnlockedOnce: () => {},
+	showVaultOnScreen: () => {},
 }));
 
 const { mobileShell } = await import("./shell");
 const { sweepExportFolders } = await import("./export-folder");
 const { startOpenedCopySweeps } = await import("./file-presenter");
-const { markLocked } = await import("./vault-session");
+const { closed } = await import("./vault-session");
 const { activateLocale } = await import("@core/i18n");
 // The shell asks on every export, as the bridge only says which platform it is once injected.
 vi.spyOn(Capacitor, "getPlatform").mockImplementation(() => h.platform);
@@ -362,7 +363,7 @@ describe("a lock while the save dialog is open", () => {
 		try {
 			const exporting = save(new Uint8Array([1]));
 			await vi.waitFor(() => expect(h.held).toHaveLength(1));
-			markLocked("auto");
+			closed({ cause: "auto" });
 			await vi.waitFor(() => expect(calls().filter((c) => c === "rmdir:open")).toHaveLength(2));
 			expect(calls().filter((c) => c.startsWith("rmdir:exports"))).toEqual([]);
 

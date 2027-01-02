@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sha256Hex } from "@vault/core/src/sync/mailbox/protocol.ts";
@@ -53,6 +53,24 @@ describe("diskBodies", () => {
 		for await (const k of store.keys()) keys.push(k);
 		expect(keys.map((k) => k.key).sort()).toEqual(["b/mbx/c", "m/mbx/a"]);
 		expect(keys.every((k) => k.modifiedAt > 0)).toBe(true);
+	});
+
+	it("drops what a crash left half-written, once it's old, and nothing else", async () => {
+		await store.put("b/mbx/kept", new Uint8Array([1]));
+		const dir = (await readdir(root, { recursive: true, withFileTypes: true })).find((f) =>
+			f.isFile(),
+		)!.parentPath;
+		const old = new Date(Date.now() - 7_200_000);
+		await writeFile(join(dir, "6b65.tmp-old"), "half");
+		await utimes(join(dir, "6b65.tmp-old"), old, old);
+		await writeFile(join(dir, "6b65.tmp-new"), "half");
+		await utimes(join(dir, Buffer.from("kept").toString("hex")), old, old);
+		expect(await store.dropPartial?.(Date.now() - 3_600_000)).toBe(1);
+		expect((await readdir(dir)).sort()).toEqual(["6b657074", "6b65.tmp-new"].sort());
+	});
+
+	it("has nothing half-written before its first body", async () => {
+		expect(await diskBodies(join(root, "none")).dropPartial?.(Date.now())).toBe(0);
 	});
 
 	it("refuses a key that would leave the root", async () => {

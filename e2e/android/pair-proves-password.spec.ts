@@ -2,8 +2,8 @@ import { rmSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { launchPeerBrowser } from "../extension/fixtures";
 import { optionsUrl, popupUrl, STRONG_PW } from "../extension/helpers";
-import { fullCode } from "../sync/fixtures";
-import { adbReverse, deleteActiveVault, expect, test, toCreateNew } from "./fixtures";
+import { APPROVE, APPROVE_QUESTION, createVault, fullCode } from "../sync/fixtures";
+import { adbReverse, deleteActiveVault, expect, test, toAddVault, toCreateForm } from "./fixtures";
 
 // Pairing proves the master password (docs/p2p-sync-revocation-hardening.md, "Pairing proves the
 // password") with the app on a real device, so the exchange runs in the Android native core: a
@@ -64,15 +64,11 @@ test("a wrong password typed on the device is refused on both screens", async ({
 	const stopReverse = adbReverse(7400);
 	const inviter = await launchExtension();
 	try {
-		const pw = inviter.page.locator('input[type="password"]');
-		await pw.nth(0).fill(STRONG_PW);
-		await pw.nth(1).fill(STRONG_PW);
-		await inviter.page.getByRole("button", { name: "Create vault" }).click();
-		await inviter.page.getByRole("button", { name: /I've saved it/i }).click();
+		await createVault(inviter.page, STRONG_PW);
 		await inviter.page.goto(popupUrl(inviter.extensionId));
 		const code = await inviteFrom(inviter.page);
 
-		await toCreateNew(device);
+		await toAddVault(device);
 		await joinWith(device, code, WRONG_PW);
 
 		await expect(
@@ -80,7 +76,7 @@ test("a wrong password typed on the device is refused on both screens", async ({
 				"That device's master password doesn't match this one. Nothing was sent.",
 			),
 		).toBeVisible({ timeout: 90_000 });
-		await expect(inviter.page.getByText(/Is this your device\?/i)).toHaveCount(0);
+		await expect(inviter.page.getByText(APPROVE_QUESTION)).toHaveCount(0);
 		await expect(
 			device.getByText("That doesn't match your other device's master password."),
 		).toBeVisible({ timeout: 30_000 });
@@ -98,7 +94,7 @@ test("the device invites and the extension joins", async ({ page: device }) => {
 	const label = `e2e-invite-${Date.now().toString(36)}`;
 	let created = false;
 	try {
-		await toCreateNew(device);
+		await toCreateForm(device);
 		await device.getByLabel("Vault name").fill(label);
 		await device.getByLabel("Master password", { exact: true }).fill(STRONG_PW);
 		await device.getByLabel("Confirm master password").fill(STRONG_PW);
@@ -113,8 +109,8 @@ test("the device invites and the extension joins", async ({ page: device }) => {
 		await joinWith(joiner.page, code, STRONG_PW);
 		// The device answers the exchange in its native core, checks the confirmation, and only
 		// then asks.
-		await expect(device.getByText(/Is this your device\?/i)).toBeVisible({ timeout: 90_000 });
-		await device.getByRole("button", { name: /They match, approve/i }).click();
+		await expect(device.getByText(APPROVE_QUESTION)).toBeVisible({ timeout: 90_000 });
+		await device.getByRole("button", { name: APPROVE }).click();
 
 		const popup = await joiner.context.newPage();
 		await popup.goto(popupUrl(joiner.extensionId));

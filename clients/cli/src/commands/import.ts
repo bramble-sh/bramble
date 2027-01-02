@@ -5,6 +5,8 @@
 // docs/cli.md, "Import and export".
 
 import { kdbxErrorMessage } from "@core/app/screens/Import/util/kdbx-error";
+import type { BackupKey } from "@core/backup/open-with";
+import { type PickFailure, readPickedBackup } from "@core/backup/restore";
 import type { EntryData } from "@core/hooks/useVault";
 import { IMPORT_PROVIDERS, kdbxEntriesToResult, parseImport, tallyByType } from "@core/import";
 import { BrambleFileError } from "@core/import/bramble";
@@ -17,9 +19,10 @@ import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { invoke } from "../host";
 import { CliError } from "../i18n";
+import { WrongEmergencyCodeError } from "../session/session";
 import { shellWord } from "../shell";
 import type { Context, Result } from "./context";
-import { openVault } from "./context";
+import { askEmergencyCode, emergencyCodeArg, openVault, secondFactorFor } from "./context";
 import { openFile, readWhole } from "./files";
 import { tip } from "./pick";
 
@@ -63,11 +66,12 @@ export const importArgs = z.object({
 	from: z.enum(FROM).optional(),
 	keyFile: z.string().optional(),
 	filePassword: z.string().optional(),
+	emergencyCode: emergencyCodeArg,
 	similar: z.boolean().optional(),
 });
 type Args = z.infer<typeof importArgs>;
 /** What reading an export takes, for `import` and for `vault create --import`. */
-export type ExportFile = Pick<Args, "file" | "from" | "keyFile" | "filePassword">;
+export type ExportFile = Pick<Args, "file" | "from" | "keyFile" | "filePassword" | "emergencyCode">;
 export { FROM };
 
 /** `line` starts the command that names the file, as `bramble import <file>`; `except` is an app
@@ -115,25 +119,34 @@ async function filePassword(
 	return args.filePassword ?? (await ctx.ui.secret(ctx.i18n._(prompt), "--file-password"));
 }
 
+const BRAMBLE_FAILURES: Record<PickFailure, MessageDescriptor> = {
+	damaged: msg`This file can't be read. It may be damaged, or not a Bramble file.`,
+	"no-way-in": msg`This backup has no master password or emergency code, so it can't be opened.`,
+	"not-a-backup": msg`That doesn't look like a Bramble export (.bramble) file.`,
+};
+
 export async function parse(ctx: Context, args: ExportFile, from: From): Promise<ImportResult> {
 	const source = await openFile(args.file);
 	if (from === "bramble") {
-		const password = await filePassword(ctx, args, msg`Password for the .bramble file:`);
+		const read = await readPickedBackup(source);
+		if (!read.ok) throw new CliError(BRAMBLE_FAILURES[read.reason]);
+		let key: BackupKey;
+		if (args.emergencyCode !== undefined)
+			key = await askEmergencyCode(ctx, args.emergencyCode, read.picked.asks, "backup");
+		else {
+			const factor = await secondFactorFor(read.picked.asks, args.keyFile, "backup");
+			const password = await filePassword(ctx, args, msg`Password for the .bramble file:`);
+			key = { password, factor };
+		}
 		let opened: ImportResult | null;
 		try {
-			opened = await ctx.session.openBramble(source, password);
+			opened = await ctx.session.openBramble(source, key);
 		} catch (e) {
-			if (!(e instanceof BrambleFileError)) throw e;
-			throw new CliError(
-				e.reason === "damaged"
-					? msg`This file can't be read. It may be damaged, or not a Bramble file.`
-					: e.reason === "no-password"
-						? msg`This backup has no master password, so it can't be opened.`
-						: msg`That doesn't look like a Bramble export (.bramble) file.`,
-			);
+			throw e instanceof BrambleFileError ? new CliError(BRAMBLE_FAILURES[e.reason]) : e;
 		}
-		if (opened === null) throw new CliError(msg`That password didn't open the file.`);
-		return opened;
+		if (opened !== null) return opened;
+		if (args.emergencyCode !== undefined) throw new WrongEmergencyCodeError();
+		throw new CliError(msg`That password didn't open the file.`);
 	}
 	if (source.size > MAX_FILE_MB * 1024 * 1024) {
 		throw new CliError(msg`This file is too large to import (over ${MAX_FILE_MB} MB).`);

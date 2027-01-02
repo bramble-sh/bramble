@@ -55,6 +55,7 @@ const platform = () =>
 	({
 		files: { forVault: () => (h.canStage ? { stage: async () => ({}) } : {}) },
 		storage: { getMeta: async () => undefined },
+		crypto: {},
 	}) as unknown as Platform;
 
 function mount(entries: Entry[], onDone = vi.fn()) {

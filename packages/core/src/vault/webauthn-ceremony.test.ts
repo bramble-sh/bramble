@@ -1,7 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SecurityKeyError } from "../adapters/security-key";
 import { clearOverrides, setOverride } from "../dev-flags";
+import { OLD_UNLOCK_RP_ID, UNLOCK_RP_ID } from "./reserved-rp";
 import {
+	allowKey,
+	askableRpId,
 	browserBackend,
 	createPrfCredential,
 	getPrfSecret,
@@ -11,6 +14,7 @@ import {
 	setWebauthnInterceptionPauser,
 	setWebauthnRpId,
 	slotRpId,
+	stopAskingForKeys,
 	unlockRpIdOrder,
 	type WebauthnBackend,
 	webauthnUnlockPossible,
@@ -170,6 +174,7 @@ describe("explicit rpID (Firefox)", () => {
 	});
 
 	it("keeps Chromium's security keys on the implicit rpID while keys don't travel", async () => {
+		setOverride("securityKeySync", false);
 		const api = stubCredentials();
 		setWebauthnRpId("bramble.sh");
 		await createPrfCredential("YubiKey", { kind: "securityKey" });
@@ -260,6 +265,132 @@ describe("several keys, one prompt", () => {
 		await getPrfSecret([{ credentialId: new Uint8Array([9]) }], new Uint8Array(32));
 
 		expect(publicKeyArg(api.get).extensions.prf.evalByCredential).toBeUndefined();
+	});
+
+	// Apple's code gives whichever security key answers the salt of the first key named, on iOS and
+	// for Firefox on a Mac, so the order decides whether one prompt is enough.
+	describe("names first the key most likely to answer", () => {
+		const slot = (n: number) => ({
+			credentialId: new Uint8Array([n]),
+			salt: new Uint8Array(32).fill(n),
+		});
+		const key = (label: { kind: "platform" | "securityKey"; rpId?: string }) => ({
+			label: "",
+			addedAt: 1,
+			...label,
+		});
+		const asked = (get: ReturnType<typeof vi.fn>, call = 0) => {
+			const { allowCredentials, extensions } = publicKeyArg(get, call);
+			return {
+				ids: allowCredentials.map((c: { id: Uint8Array }) => c.id[0]),
+				salt: extensions.prf.eval.first[0],
+			};
+		};
+
+		it("puts security keys before this machine's own", async () => {
+			const api = stubCredentials();
+			setWebauthnRpId(UNLOCK_RP_ID);
+			const allow = [
+				allowKey(slot(1), key({ kind: "platform", rpId: UNLOCK_RP_ID })),
+				allowKey(slot(2), key({ kind: "securityKey", rpId: UNLOCK_RP_ID })),
+			];
+			await getPrfSecretAcrossRpIds(allow, allow[0]!.salt!, [UNLOCK_RP_ID]);
+
+			expect(asked(api.get)).toEqual({ ids: [2, 1], salt: 2 });
+		});
+
+		it("puts the keys added under the rpID being asked for before the rest", async () => {
+			const get = vi
+				.fn(async () => credential({ prf: { results: { first: SECRET } } }))
+				.mockRejectedValueOnce(Object.assign(new Error(""), { name: "NotAllowedError" }));
+			stubCredentials({ get });
+			setWebauthnRpId(UNLOCK_RP_ID);
+			const allow = [
+				allowKey(slot(1), key({ kind: "securityKey", rpId: OLD_UNLOCK_RP_ID })),
+				allowKey(slot(2), undefined),
+				allowKey(slot(3), key({ kind: "platform", rpId: UNLOCK_RP_ID })),
+			];
+			await getPrfSecretAcrossRpIds(allow, allow[0]!.salt!, [UNLOCK_RP_ID, OLD_UNLOCK_RP_ID]);
+
+			expect(asked(get, 0)).toEqual({ ids: [3, 2, 1], salt: 3 });
+			expect(asked(get, 1)).toEqual({ ids: [1, 2, 3], salt: 1 });
+		});
+
+		it("keeps the order of keys nothing tells apart", async () => {
+			const api = stubCredentials();
+			await getPrfSecretAcrossRpIds([slot(3), slot(1), slot(2)], slot(3).salt, [undefined]);
+
+			expect(asked(api.get)).toEqual({ ids: [3, 1, 2], salt: 3 });
+		});
+	});
+});
+
+describe("how a key is reached", () => {
+	const FIREFOX_ON_MAC =
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0";
+	const CHROME_ON_MAC =
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
+	const slot = { credentialId: new Uint8Array([1]), salt: new Uint8Array(32) };
+	const held = { ...slot, credentialId: new Uint8Array([0x42, 0x52, 0x4d, 0x55, 1]) };
+	const label = (over: object) => ({ label: "", addedAt: 1, ...over });
+	const SECURITY_KEY = label({ kind: "securityKey", roaming: true });
+
+	async function transportsAsked(userAgent: string, ...keys: Parameters<typeof allowKey>[]) {
+		const api = stubCredentials();
+		vi.stubGlobal("navigator", { credentials: api, userAgent });
+		await getPrfSecret(
+			keys.map((k) => allowKey(...k)),
+			slot.salt,
+		);
+		return publicKeyArg(api.get).allowCredentials.map(
+			(c: { transports?: string[] }) => c.transports,
+		);
+	}
+
+	it("says a security key is one, so the browser doesn't offer a QR code for it", async () => {
+		for (const browser of [FIREFOX_ON_MAC, CHROME_ON_MAC]) {
+			expect(await transportsAsked(browser, [slot, SECURITY_KEY])).toEqual([["usb", "nfc", "ble"]]);
+		}
+	});
+
+	it("says nothing of a key that something else may have answered for, or that nothing describes", async () => {
+		expect(
+			await transportsAsked(
+				FIREFOX_ON_MAC,
+				[slot, label({ kind: "securityKey", roaming: false })],
+				[slot, label({ kind: "securityKey" })],
+				[slot, undefined],
+			),
+		).toEqual([undefined, undefined, undefined]);
+	});
+
+	it("says this machine's own key is one only to Firefox on a Mac, which would offer the QR code", async () => {
+		const own = label({ kind: "platform", synced: false });
+		const inBramble = label({ kind: "platform", synced: true });
+		expect(await transportsAsked(FIREFOX_ON_MAC, [slot, own], [held, inBramble])).toEqual([
+			["internal"],
+			["internal"],
+		]);
+		expect(await transportsAsked(CHROME_ON_MAC, [slot, own], [held, inBramble])).toEqual([
+			undefined,
+			undefined,
+		]);
+	});
+
+	it("leaves the QR code for a passkey Apple syncs, which an iPhone can answer for", async () => {
+		expect(
+			await transportsAsked(FIREFOX_ON_MAC, [slot, label({ kind: "platform", synced: true })]),
+		).toEqual([undefined]);
+	});
+
+	it("asks a new security key for its secret as one", async () => {
+		const create = vi.fn(async () =>
+			credential({ prf: { enabled: true } }, UP_UV, "cross-platform"),
+		);
+		const api = stubCredentials({ create });
+		await createPrfCredential("K");
+
+		expect(publicKeyArg(api.get).allowCredentials[0].transports).toEqual(["usb", "nfc", "ble"]);
 	});
 });
 
@@ -395,8 +526,94 @@ describe("passkey-provider interception", () => {
 	});
 });
 
+describe("a second request right after the first", () => {
+	/** A page that loses focus to the system's key dialog, and a browser that refuses it until the
+	 * dialog has gone, as Firefox does. */
+	function pageBehindADialog() {
+		const page = { focused: true, refocus: () => {} };
+		vi.stubGlobal("document", { hasFocus: () => page.focused });
+		const target = new EventTarget();
+		vi.stubGlobal("window", target);
+		page.refocus = () => {
+			page.focused = true;
+			target.dispatchEvent(new Event("focus"));
+		};
+		const refused = new DOMException(
+			"CredentialsContainer request is not allowed.",
+			"NotAllowedError",
+		);
+		const request = (answer: () => unknown) =>
+			vi.fn(async () => {
+				if (!page.focused) throw refused;
+				page.focused = false;
+				return answer();
+			});
+		return { page, request };
+	}
+
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	const read = () => credential({ prf: { results: { first: SECRET } } });
+
+	it("waits for the page to have focus again before a new key's second tap", async () => {
+		const { page, request } = pageBehindADialog();
+		const api = stubCredentials({
+			create: request(() => credential({ prf: { enabled: true } })),
+			get: request(read),
+		});
+		const added = createPrfCredential("YubiKey", { kind: "securityKey" });
+		await vi.advanceTimersByTimeAsync(300);
+		expect(api.get).not.toHaveBeenCalled();
+
+		page.refocus();
+		await expect(added).resolves.toMatchObject({ uv: true });
+		expect(api.get).toHaveBeenCalledOnce();
+	});
+
+	it("waits before asking under the next rpID too", async () => {
+		const { page, request } = pageBehindADialog();
+		const miss = new DOMException("nothing matched", "NotAllowedError");
+		const answers = [() => Promise.reject(miss), read];
+		const api = stubCredentials({ get: request(() => answers.shift()?.()) });
+		const unlocked = getPrfSecretAcrossRpIds(
+			[{ credentialId: new Uint8Array(RAW_ID) }],
+			new Uint8Array(32),
+			[UNLOCK_RP_ID, OLD_UNLOCK_RP_ID],
+		);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(api.get).toHaveBeenCalledOnce();
+
+		page.refocus();
+		await expect(unlocked).resolves.toMatchObject({ rpId: OLD_UNLOCK_RP_ID });
+	});
+
+	it("asks anyway when focus never comes back, so the browser has the last word", async () => {
+		const { request } = pageBehindADialog();
+		stubCredentials({
+			create: request(() => credential({ prf: { enabled: true } })),
+			get: request(read),
+		});
+		const added = expect(createPrfCredential("YubiKey", { kind: "securityKey" })).rejects.toThrow(
+			/cancelled or timed out/,
+		);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await added;
+	});
+
+	it("doesn't hold up a request that follows no other", async () => {
+		const { page } = pageBehindADialog();
+		await vi.advanceTimersByTimeAsync(60_000);
+		page.focused = false;
+		const api = stubCredentials();
+		await getPrfSecret([{ credentialId: new Uint8Array(RAW_ID) }], new Uint8Array(32));
+		expect(api.get).toHaveBeenCalledOnce();
+	});
+});
+
 describe("unlock failures across browsers", () => {
-	it("explains that keys are per browser when nothing matched", async () => {
+	it("explains that keys are per browser when nothing matched, while keys don't travel", async () => {
+		setOverride("securityKeySync", false);
 		// A vault synced between Chrome and Firefox holds slots under two different rpIDs, so
 		// the local authenticator can match none of them. WebAuthn reports that identically to
 		// a dismissed prompt, so the message has to cover both.
@@ -460,7 +677,7 @@ describe("unlock failures across browsers", () => {
 			getPrfSecret([{ credentialId: new Uint8Array([9]) }], new Uint8Array(32), {
 				forUnlock: true,
 			}),
-		).rejects.toThrow(/registered per browser/);
+		).rejects.toThrow(/No key was used to unlock/);
 	});
 });
 
@@ -495,55 +712,95 @@ describe("a browser that refuses passkeys in this window", () => {
 
 describe("rpID selection", () => {
 	it("routes platform keys to the shared rpID and security keys to the implicit one, keys not travelling", () => {
-		setWebauthnRpId("bramble.sh");
-		expect(rpIdFor("platform")).toBe("bramble.sh");
+		setOverride("securityKeySync", false);
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(rpIdFor("platform")).toBe(UNLOCK_RP_ID);
 		expect(rpIdFor("securityKey")).toBeUndefined();
 	});
 
 	it("routes every new key to the shared rpID, Chrome's security keys included", () => {
 		setOverride("securityKeySync", true);
-		setWebauthnRpId("bramble.sh");
-		expect(rpIdFor("platform")).toBe("bramble.sh");
-		expect(rpIdFor("securityKey")).toBe("bramble.sh");
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(rpIdFor("platform")).toBe(UNLOCK_RP_ID);
+		expect(rpIdFor("securityKey")).toBe(UNLOCK_RP_ID);
 	});
 
 	it("reads a slot's rpID off its label, and Chrome's older security keys as the implicit one", () => {
-		setWebauthnRpId("bramble.sh");
-		expect(slotRpId({ kind: "securityKey", rpId: "bramble.sh" })).toBe("bramble.sh");
-		expect(slotRpId({ kind: "platform" })).toBe("bramble.sh");
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(slotRpId({ kind: "securityKey", rpId: UNLOCK_RP_ID })).toBe(UNLOCK_RP_ID);
+		expect(slotRpId({ kind: "platform", rpId: OLD_UNLOCK_RP_ID })).toBe(OLD_UNLOCK_RP_ID);
 		expect(slotRpId({ kind: "securityKey" })).toBeUndefined();
 		expect(slotRpId({})).toBeUndefined();
 		expect(slotRpId(undefined)).toBeNull();
 	});
 
-	it("reads older security keys as the shared rpID where the implicit one never worked", () => {
-		setWebauthnRpId("bramble.sh", { implicitUsable: false });
-		expect(slotRpId({ kind: "securityKey" })).toBe("bramble.sh");
+	it("reads a label from before rpIDs were recorded as the rpID of that time", () => {
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(slotRpId({ kind: "platform" })).toBe(OLD_UNLOCK_RP_ID);
+		setWebauthnRpId(UNLOCK_RP_ID, { implicitUsable: false });
+		expect(slotRpId({ kind: "securityKey" })).toBe(OLD_UNLOCK_RP_ID);
+	});
+
+	it("claims no rpID for such a label where the browser can claim none", () => {
+		setWebauthnRpId(undefined);
+		expect(slotRpId({ kind: "platform" })).toBeUndefined();
+	});
+
+	it("asks for an older key under its own rpID alone", () => {
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(unlockRpIdOrder([OLD_UNLOCK_RP_ID])).toEqual([OLD_UNLOCK_RP_ID]);
+	});
+
+	it("asks for the newest first in a vault with keys of every age", () => {
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(unlockRpIdOrder([undefined, OLD_UNLOCK_RP_ID, UNLOCK_RP_ID])).toEqual([
+			UNLOCK_RP_ID,
+			OLD_UNLOCK_RP_ID,
+			undefined,
+		]);
 	});
 
 	it("asks once when every slot says where it lives", () => {
-		setWebauthnRpId("bramble.sh");
-		expect(unlockRpIdOrder(["bramble.sh", "bramble.sh"])).toEqual(["bramble.sh"]);
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(unlockRpIdOrder([UNLOCK_RP_ID, UNLOCK_RP_ID])).toEqual([UNLOCK_RP_ID]);
 		expect(unlockRpIdOrder([undefined])).toEqual([undefined]);
 	});
 
 	it("tries the shared rpID first in a vault holding both, then Chrome's older keys", () => {
-		setWebauthnRpId("bramble.sh");
-		expect(unlockRpIdOrder([undefined, "bramble.sh"])).toEqual(["bramble.sh", undefined]);
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(unlockRpIdOrder([undefined, UNLOCK_RP_ID])).toEqual([UNLOCK_RP_ID, undefined]);
 	});
 
-	it("tries both for a slot nothing describes", () => {
-		setWebauthnRpId("bramble.sh");
-		expect(unlockRpIdOrder([null])).toEqual(["bramble.sh", undefined]);
+	it("tries each for a slot nothing describes, the older one first: most such keys have it", () => {
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(unlockRpIdOrder([null])).toEqual([OLD_UNLOCK_RP_ID, UNLOCK_RP_ID, undefined]);
+	});
+
+	it("tries what a label names before guessing for a slot without one", () => {
+		setWebauthnRpId(UNLOCK_RP_ID);
+		expect(unlockRpIdOrder([null, UNLOCK_RP_ID])).toEqual([
+			UNLOCK_RP_ID,
+			OLD_UNLOCK_RP_ID,
+			undefined,
+		]);
+	});
+
+	it("asks for a key a file names under either rpID, and no other", () => {
+		setWebauthnRpId(UNLOCK_RP_ID, { implicitUsable: false });
+		expect(askableRpId(UNLOCK_RP_ID)).toEqual({ rpId: UNLOCK_RP_ID });
+		expect(askableRpId(OLD_UNLOCK_RP_ID)).toEqual({ rpId: OLD_UNLOCK_RP_ID });
+		expect(askableRpId("www.bramble.sh")).toBeUndefined();
+		setWebauthnRpId(undefined);
+		expect(askableRpId(OLD_UNLOCK_RP_ID)).toBeUndefined();
 	});
 
 	it("never offers Firefox an rpID it is refused outright", () => {
 		// Firefox rejects its own moz-extension:// origin as an RP with SecurityError - a hard
 		// refusal, not a miss - so offering it is not a cheap wrong guess. It has no security keys
 		// registered under an implicit rpID either, so there is nothing to lose by dropping it.
-		setWebauthnRpId("bramble.sh", { implicitUsable: false });
-		expect(unlockRpIdOrder([null])).toEqual(["bramble.sh"]);
-		expect(unlockRpIdOrder(["bramble.sh"])).toEqual(["bramble.sh"]);
+		setWebauthnRpId(UNLOCK_RP_ID, { implicitUsable: false });
+		expect(unlockRpIdOrder([null])).toEqual([OLD_UNLOCK_RP_ID, UNLOCK_RP_ID]);
+		expect(unlockRpIdOrder([UNLOCK_RP_ID])).toEqual([UNLOCK_RP_ID]);
 	});
 
 	it("falls back to the implicit rpID when no explicit one is installed", () => {
@@ -602,14 +859,14 @@ describe("unlocking across both rpIDs", () => {
 		expect(firstCall.publicKey.rpId).toBeUndefined();
 	});
 
-	it("reports the cross-browser message only once every rpID has been tried", async () => {
+	it("says no key was used only once every rpID has been tried", async () => {
 		const get = vi.fn(async () => {
 			throw notAllowed();
 		});
 		stubCredentials({ get });
 
 		await expect(getPrfSecretAcrossRpIds(ALLOW, SALT, [undefined, "bramble.sh"])).rejects.toThrow(
-			/registered per browser/,
+			/No key was used to unlock/,
 		);
 		expect(get).toHaveBeenCalledTimes(2);
 	});
@@ -628,7 +885,20 @@ describe("unlocking across both rpIDs", () => {
 		expect(get).toHaveBeenCalledOnce();
 	});
 
-	it("handles a single candidate, which is every non-extension platform", async () => {
+	it("asks nothing more once the app calls the request off, and asks as before the next time", async () => {
+		const get = getForRpId("bramble.sh");
+		stubCredentials({ get });
+
+		const calledOff = getPrfSecretAcrossRpIds(ALLOW, SALT, [undefined, "bramble.sh"]);
+		stopAskingForKeys();
+		await expect(calledOff).rejects.toMatchObject({ name: "NotAllowedError" });
+		expect(get).toHaveBeenCalledOnce();
+
+		const next = await getPrfSecretAcrossRpIds(ALLOW, SALT, [undefined, "bramble.sh"]);
+		expect(next.rpId).toBe("bramble.sh");
+	});
+
+	it("handles a single candidate", async () => {
 		const get = getForRpId(undefined);
 		stubCredentials({ get });
 

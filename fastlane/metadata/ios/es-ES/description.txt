@@ -18,3 +18,9 @@ FUNCIONES
 
 PRIVACIDAD
 Bramble es gratuito y de código abierto (GPLv3) y no incluye telemetría. No necesita una cuenta, todo el cifrado se realiza en su dispositivo y solo sus dispositivos pueden leer su caja fuerte. La única solicitud que Bramble realiza por su cuenta es una comprobación diaria de actualizaciones, que puede desactivar en Ajustes.
+
+SUSCRIPCIÓN
+El buzón es una suscripción opcional de 6 meses o 1 año que se renueva automáticamente hasta que se cancele. Todo lo demás en la app es gratuito.
+
+Términos de uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Política de privacidad: https://bramble.sh/privacy

@@ -8,7 +8,7 @@ import {
 	gotoBackups,
 	lock,
 	openExampleLogin,
-	optionsUrl,
+	openSetup,
 	pickBackup,
 	STRONG_PW,
 	selectVault,
@@ -138,7 +138,7 @@ test.describe("scheduled backup with attachments", () => {
 
 			// And it restores: a new vault whose attachments open as the originals.
 			const restore = await context.newPage();
-			await restore.goto(`${optionsUrl(extensionId)}?screen=restore`);
+			await openSetup(restore, extensionId, "Restore or import");
 			await pickBackup(restore, file);
 			await expect(restore.getByText(/as a new vault/i)).toBeVisible();
 			await restore.locator('input[type="password"]').first().fill(STRONG_PW);

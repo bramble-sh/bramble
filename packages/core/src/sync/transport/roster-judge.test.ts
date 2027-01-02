@@ -1,7 +1,14 @@
 // What a device the roster doesn't hold can make this one keep, from the roster it sends when heard
 // out (docs/p2p-sync-revocation-hardening.md, "A device the roster doesn't hold").
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canonicalRosterEntry, encodeRoster, keyBoundId, type RosterEntry } from "..";
+import {
+	canonicalRosterEntry,
+	decodeRoster,
+	encodeRoster,
+	keyBoundId,
+	mergeRemoteRoster,
+	type RosterEntry,
+} from "..";
 import { type AdmissionRecord, admittedDevice, canonicalAdmit } from "../admission";
 import {
 	admissionStore,
@@ -9,7 +16,7 @@ import {
 	type WaitingDevice,
 	waitingReason,
 } from "../admission-store";
-import type { RosterPayload } from "../roster";
+import { activeDevices, carriesRevokedKey, type RosterPayload, revokeDevice } from "../roster";
 import { judgeIntroduction, judgeRosterEnvelope, type RosterVerifyWasm } from "./roster-judge";
 
 const DEC_1 = Date.UTC(2026, 11, 1);
@@ -236,48 +243,135 @@ describe("what hearings make a device keep", () => {
 });
 
 describe("a member's roster", () => {
-	const local = { devices: [laptop], revoked: [], records: [admit("K", laptop)] };
-	const judge = (remote: RosterPayload) =>
+	const local: RosterPayload = { devices: [laptop], revoked: [], records: [admit("K", laptop)] };
+	const phone = entry("phone", "PHONE001");
+	const judge = (remote: RosterPayload, held: RosterPayload) =>
 		judgeRosterEnvelope(
-			{ roster: local, wasm, fetchAdmission: async () => keyed },
-			JSON.stringify(remote),
-			local,
-			{ signatures: true, admission: true },
-		);
-	const removals = (n: number, from = 0) =>
-		Array.from({ length: n }, (_, i) => ({
-			id: `gone${from + i}`,
-			hlc: { wall: DEC_1 - 1000, counter: 0, node: "laptop" },
-		}));
-
-	it("is merged up to far more devices, removals and records than any group has", async () => {
-		const devices = Array.from({ length: 255 }, (_, i) => entry(`d${i}`, `DEVICE${i}`));
-		const roster = await judge({
-			devices: [laptop, ...devices],
-			revoked: removals(4096),
-			records: [admit("K", laptop), ...devices.map((d) => admit("K", d))],
-		});
-		expect(roster).not.toBeNull();
-	});
-
-	it("is refused whole past those caps, so ours stays as it was", async () => {
-		const devices = Array.from({ length: 256 }, (_, i) => entry(`d${i}`, `DEVICE${i}`));
-		expect(await judge({ devices: [laptop, ...devices], revoked: [] })).toBeNull();
-		expect(await judge({ devices: [laptop], revoked: removals(4097) })).toBeNull();
-		const keys = Array.from({ length: 4097 }, (_, i) => `KEY${i}`);
-		expect(await judge({ devices: [laptop], revoked: [], revokedKeys: keys })).toBeNull();
-		const records = Array.from({ length: 1025 }, (_, i) => admit(`J${i}`, laptop));
-		expect(await judge({ devices: [laptop], revoked: [], records })).toBeNull();
-	});
-
-	it("is refused when it would take ours past them", async () => {
-		const held = { ...local, revoked: removals(4000) };
-		const judged = await judgeRosterEnvelope(
 			{ roster: held, wasm, fetchAdmission: async () => keyed },
-			JSON.stringify({ devices: [laptop], revoked: removals(100, 4000) }),
+			JSON.stringify(remote),
 			held,
 			{ signatures: true, admission: true },
 		);
-		expect(judged).toBeNull();
+	/** What `held` becomes: judged, then merged, as every host does. */
+	const take = async (remote: RosterPayload, held: RosterPayload = local) => {
+		const judged = await judge(remote, held);
+		return judged ? mergeRemoteRoster(held, decodeRoster(judged.roster), DEC_1) : held;
+	};
+	const removals = (n: number, from = 0) =>
+		Array.from({ length: n }, (_, i) => ({
+			id: `gone${from + i}`,
+			hlc: { wall: DEC_1 - 100_000 + from + i, counter: 0, node: "laptop" },
+		}));
+	const keys = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `KEY${from + i}`);
+	const devices = (n: number) => Array.from({ length: n }, (_, i) => entry(`d${i}`, `DEVICE${i}`));
+	const stamp = { wall: DEC_1 - 1000, counter: 0, node: "laptop" };
+	const ids = (roster: RosterPayload) => activeDevices(roster).map((d) => d.id);
+
+	it("is merged up to far more devices, removals and records than any group has", async () => {
+		const others = devices(255);
+		const merged = await take({
+			devices: [laptop, ...others],
+			revoked: removals(4096),
+			revokedKeys: keys(4096),
+			records: [admit("K", laptop), ...others.map((d) => admit("K", d))],
+		});
+		expect(merged.devices).toHaveLength(256);
+		expect(merged.revoked).toHaveLength(4096);
+		expect(merged.revokedKeys).toHaveLength(4096);
+		expect(merged.records).toHaveLength(256);
+	});
+
+	it("brings what fits past those caps and no more, so ours can't grow without end", async () => {
+		const others = devices(300);
+		const remote: RosterPayload = {
+			devices: [laptop, ...others],
+			revoked: removals(5000),
+			revokedKeys: keys(5000),
+			records: [
+				...Array.from({ length: 5 }, (_, i) => admit("K", ...others.slice(i * 60, (i + 1) * 60))),
+				...others.flatMap((d) => [1, 2, 3, 4].map((n) => admit("K", d, entry(`x${n}`, `X${n}`)))),
+			],
+		};
+		let held = local;
+		// A roster's records are checked 256 at a time.
+		for (let i = 0; i < 6; i++) held = await take(remote, held);
+		expect(held.devices).toHaveLength(256);
+		expect(held.revoked).toHaveLength(4096);
+		expect(held.revokedKeys).toHaveLength(4096);
+		expect(held.records).toHaveLength(1024);
+		expect(ids(held)).toContain("laptop");
+	});
+
+	it("removes a device ours lists, however many removals there are already", async () => {
+		for (const count of [4095, 4096, 5000]) {
+			const held = {
+				...local,
+				devices: [laptop, phone],
+				revoked: removals(count),
+				revokedKeys: keys(count),
+			};
+			const merged = await take(revokeDevice(held, "phone", stamp), held);
+			expect(ids(merged)).toEqual(["laptop"]);
+			expect(merged.revoked).toHaveLength(count + 1);
+			expect(merged.revokedKeys).toHaveLength(count + 2);
+			expect(carriesRevokedKey(merged, phone)).toBe(true);
+		}
+	});
+
+	it("removes it too when it goes by key alone", async () => {
+		const held = { ...local, devices: [laptop, phone], revokedKeys: keys(4096) };
+		const merged = await take(
+			{ devices: [laptop], revoked: [], revokedKeys: [...keys(4096), "PHONE001"] },
+			held,
+		);
+		expect(ids(merged)).toEqual(["laptop"]);
+	});
+
+	it("removes it whatever else there is too much of", async () => {
+		const held = { ...local, devices: [laptop, phone] };
+		const merged = await take(
+			{
+				devices: [laptop, ...devices(300)],
+				revoked: [...removals(5000), { id: "phone", hlc: stamp }, ...removals(100, 5000)],
+				revokedKeys: [...keys(5000), "PHONE001"],
+				records: Array.from({ length: 1100 }, (_, i) => admit(`J${i}`, laptop)),
+			},
+			held,
+		);
+		expect(ids(merged)).toEqual(["laptop"]);
+		expect(merged.revoked.length).toBeLessThanOrEqual(4097);
+		expect(merged.revokedKeys?.length).toBeLessThanOrEqual(4097);
+	});
+
+	it("takes the newest removals first where there isn't room for all", async () => {
+		const held = { ...local, revoked: removals(4094) };
+		const merged = await take({ devices: [laptop], revoked: removals(10, 4094) }, held);
+		const taken = merged.revoked.map((t) => t.id).filter((id) => Number(id.slice(4)) >= 4094);
+		expect(taken.sort()).toEqual(["gone4102", "gone4103"]);
+	});
+
+	it("still brings changes to one past a cap already, only no more of what it has too many of", async () => {
+		const held = { ...local, revoked: removals(5000) };
+		const renamed = entry("laptop", "LAPTOP01", {
+			label: "Renamed",
+			hlc: { wall: DEC_1 - 1000, counter: 0, node: "laptop" },
+		});
+		const merged = await take({ devices: [renamed], revoked: removals(5010) }, held);
+		expect(merged.devices[0]?.label).toBe("Renamed");
+		expect(merged.revoked).toHaveLength(5000);
+	});
+
+	it("a removal there was no room for lands once ours lists the device", async () => {
+		const held = { ...local, revoked: removals(4096) };
+		const theirs = revokeDevice({ ...held, devices: [laptop, phone] }, "phone", stamp);
+		const without = await take(theirs, held);
+		expect(without.revoked).toHaveLength(4096);
+		// A member that missed the removal still names the phone.
+		const listed = await take(
+			{ devices: [laptop, phone], revoked: [], records: [admit("K", phone)] },
+			without,
+		);
+		expect(ids(listed)).toEqual(["laptop", "phone"]);
+		expect(ids(await take(theirs, listed))).toEqual(["laptop"]);
 	});
 });

@@ -16,7 +16,7 @@ FROM debian:13@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b2
 ENV DEBIAN_FRONTEND=noninteractive
 
 # A dated snapshot, as in linux-build.Dockerfile.
-ARG DEBIAN_SNAPSHOT=20261219T201429Z
+ARG DEBIAN_SNAPSHOT=20261230T231541Z
 RUN sed -i \
       -e "s|^URIs: http://deb.debian.org/debian-security\$|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
       -e "s|^URIs: http://deb.debian.org/debian\$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
@@ -25,11 +25,9 @@ RUN sed -i \
     && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99snapshot
 
 # clang-cl compiles the C in ring and friends, lld-link links, llvm-lib archives; makensis packs.
-# 7zip unpacks a published installer, whose signed files a rebuild of that release puts back in.
 # libayatana-appindicator3-dev and pkg-config only because the Tauri CLI looks the library up on any
 # Linux host, whatever the target, and aborts without it. Nothing of it reaches the Windows build.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      7zip \
       ca-certificates \
       libayatana-appindicator3-dev \
       clang \

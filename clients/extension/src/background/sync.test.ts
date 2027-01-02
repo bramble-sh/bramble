@@ -7,6 +7,8 @@ import {
 	type Hlc,
 	nextCausal,
 } from "@core/sync";
+import { testVaultBytes } from "@core/test/vault-fixtures";
+import { bytesToBase64 } from "@core/util/bytes";
 import { withPartStamps } from "@core/vault/parts";
 import {
 	addVault,
@@ -65,6 +67,7 @@ function stubChrome(
 ) {
 	const local = { ...localSeed };
 	const session = { ...sessionSeed };
+	const sendMessage = vi.fn(async (_message: unknown) => {});
 	vi.stubGlobal("chrome", {
 		storage: { local: memoryStorageArea(local), session: memoryStorageArea(session) },
 		alarms: { create: vi.fn(), clear: vi.fn(async () => {}) },
@@ -73,9 +76,10 @@ function stubChrome(
 			onConnect: { addListener: vi.fn() },
 			id: "bramble-test",
 			getURL: (p: string) => `https://bramble-test.example/${p}`,
+			sendMessage,
 		},
 	});
-	return { local, session };
+	return { local, session, sendMessage };
 }
 
 async function loadSync() {
@@ -301,6 +305,21 @@ describe("sync is pinned to one vault", () => {
 		expect(decodeRoster(await sync.syncLocalRoster("a")).devices).toEqual([]);
 	});
 
+	it.each([
+		["its vault's seal", "a", { "vault.vek:a": "VEK" }, "01".repeat(16)],
+		["none while that is locked", "a", {}, null],
+		["none once another is open", "b", { "vault.vek:a": "VEK" }, null],
+	])("gives a session %s", async (_what, active, keys, seal) => {
+		const blob = { "vault-blob-b64:a": btoa("\x01".repeat(32)) };
+		stubChrome({ ...seedTwoVaults(), ...blob }, { [ACTIVE_VAULT_SESSION_KEY]: active, ...keys });
+		const asked = await handler("SYNC_LOCAL_SEAL");
+		await (await import("./vek-store")).vekStoreHydration;
+		expect(await asked({ payload: { vaultId: "a" } })).toEqual({ ok: true, data: seal });
+		const { setInProcessSyncBridge } = await import("./offscreen-client");
+		const [inProcess] = vi.mocked(setInProcessSyncBridge).mock.calls.at(-1)!;
+		expect(await inProcess.fetchLocalSeal?.("a")).toBe(seal);
+	});
+
 	it("restarts for the new vault when running for another", async () => {
 		stubChrome(seedTwoVaults(), { [ACTIVE_VAULT_SESSION_KEY]: "a", "sync.openedVault": "a" });
 		const sync = await loadSync();
@@ -383,11 +402,13 @@ describe("sync is pinned to one vault", () => {
 		releaseFirst();
 		await Promise.all([first, second]);
 		const outer = types().filter((t) => t?.endsWith("_OUTER"));
-		// The first merge reads, re-reads just before writing, and writes; only then the second reads.
-		expect(outer.slice(0, 4)).toEqual([
+		// The first merge reads, re-reads just before writing, seals and looks at the key again; only
+		// then the second reads.
+		expect(outer.slice(0, 5)).toEqual([
 			"CRYPTO_DECRYPT_OUTER",
 			"CRYPTO_DECRYPT_OUTER",
 			"CRYPTO_ENCRYPT_OUTER",
+			"CRYPTO_DECRYPT_OUTER",
 			"CRYPTO_DECRYPT_OUTER",
 		]);
 	});
@@ -408,7 +429,7 @@ describe("sync is pinned to one vault", () => {
 			entriesIv: new Uint8Array(12),
 			entriesCiphertext: new Uint8Array([1]),
 		});
-		stubChrome(
+		const { sendMessage } = stubChrome(
 			{ ...seedTwoVaults(), "vault-blob-b64:a": btoa(String.fromCharCode(...blob)) },
 			{ [ACTIVE_VAULT_SESSION_KEY]: "a" },
 		);
@@ -459,6 +480,64 @@ describe("sync is pinned to one vault", () => {
 				.entries.map((e) => e.id)
 				.sort(),
 		).toEqual(["bg", "n"]);
+		// Only windows on this vault have anything to read again.
+		expect(sendMessage).toHaveBeenCalledWith({ type: "VAULT_CHANGED_EXTERNAL", vaultId: "a" });
+	});
+
+	it("a merge writes nothing when another key is loaded before it seals", async () => {
+		const blob = encodeVaultBlob({
+			slots: [
+				{
+					kind: SLOT_KIND_PASSWORD,
+					slotId: new Uint8Array(16),
+					salt: new Uint8Array(16),
+					verifier: new Uint8Array(32),
+					wrapIv: new Uint8Array(12),
+					wrappedVek: new Uint8Array(48),
+				},
+			],
+			entriesIv: new Uint8Array(12),
+			entriesCiphertext: new Uint8Array([1]),
+		});
+		const before = btoa(String.fromCharCode(...blob));
+		const { local } = stubChrome(
+			{ ...seedTwoVaults(), "vault-blob-b64:a": before },
+			{ [ACTIVE_VAULT_SESSION_KEY]: "a" },
+		);
+		sendToOffscreen.mockImplementation(async (m) => {
+			if (m.type === "CRYPTO_DECRYPT_OUTER") {
+				if (types().includes("CRYPTO_ENCRYPT_OUTER")) {
+					return { ok: false, error: "aes decrypt: aead::Error" };
+				}
+				return { ok: true, data: JSON.stringify(emptyEntriesPayload()) } as never;
+			}
+			if (m.type === "CRYPTO_ENCRYPT_OUTER") {
+				return { ok: true, data: { iv: "AAAAAAAAAAAAAAAA", ciphertext: "AA==" } } as never;
+			}
+			if (m.type === "CRYPTO_CHECK_ENTRIES") {
+				return {
+					ok: true,
+					data: ((m.payload?.entries ?? []) as unknown[]).map(() => true),
+				} as never;
+			}
+			return { ok: true };
+		});
+		const sync = await loadSync();
+		const remote = JSON.stringify({
+			entries: [
+				{
+					id: "n",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 1, counter: 0, node: "p" },
+				},
+			],
+			tombstones: [],
+		});
+		await expect(sync.syncApplyRemote("a", remote)).rejects.toThrow(/^Refusing to write/);
+		expect(local["vault-blob-b64:a"]).toBe(before);
 	});
 
 	it("does not merge a peer's entry that doesn't decrypt in this vault", async () => {
@@ -508,6 +587,64 @@ describe("sync is pinned to one vault", () => {
 		});
 		expect(await sync.syncApplyRemote("a", stray)).toBe(false);
 		expect(types()).not.toContain("CRYPTO_ENCRYPT_OUTER");
+	});
+
+	// Refused while the vault's key was changing, it may open once the other device has the new key.
+	it("tries a refused entry again once sync has stopped", async () => {
+		const blob = encodeVaultBlob({
+			slots: [
+				{
+					kind: SLOT_KIND_PASSWORD,
+					slotId: new Uint8Array(16),
+					salt: new Uint8Array(16),
+					verifier: new Uint8Array(32),
+					wrapIv: new Uint8Array(12),
+					wrappedVek: new Uint8Array(48),
+				},
+			],
+			entriesIv: new Uint8Array(12),
+			entriesCiphertext: new Uint8Array([1]),
+		});
+		stubChrome(
+			{ ...seedTwoVaults(), "vault-blob-b64:a": btoa(String.fromCharCode(...blob)) },
+			{ [ACTIVE_VAULT_SESSION_KEY]: "a" },
+		);
+		let opens = false;
+		sendToOffscreen.mockImplementation(async (m) => {
+			if (m.type === "CRYPTO_DECRYPT_OUTER") {
+				return { ok: true, data: JSON.stringify(emptyEntriesPayload()) } as never;
+			}
+			if (m.type === "CRYPTO_CHECK_ENTRIES") {
+				return {
+					ok: true,
+					data: ((m.payload?.entries ?? []) as unknown[]).map(() => opens),
+				} as never;
+			}
+			if (m.type === "CRYPTO_ENCRYPT_OUTER") {
+				return { ok: true, data: { iv: "AAAAAAAAAAAAAAAA", ciphertext: "AA==" } } as never;
+			}
+			return { ok: true };
+		});
+		const sync = await loadSync();
+		const remote = JSON.stringify({
+			entries: [
+				{
+					id: "n",
+					wrappedDek: "w",
+					dekIv: "d",
+					ciphertext: "c",
+					iv: "i",
+					hlc: { wall: 1, counter: 0, node: "p" },
+				},
+			],
+			tombstones: [],
+		});
+		expect(await sync.syncApplyRemote("a", remote)).toBe(false);
+		opens = true;
+		// Still the same session: a peer's rebroadcast isn't checked again.
+		expect(await sync.syncApplyRemote("a", remote)).toBe(false);
+		await sync.stopSync();
+		expect(await sync.syncApplyRemote("a", remote)).toBe(true);
 	});
 
 	// The one cross-vault leak the merge's admission check can't stop: device lists.
@@ -704,6 +841,22 @@ describe("one merge at a time per vault", () => {
 		release();
 		await Promise.all([first, second]);
 		expect(order).toEqual(["first:start", "other", "first:end", "second"]);
+	});
+
+	// Rotate secret and Pair again stop sync before they change the vault's key.
+	it("a merge still waiting when sync stops never runs, and says so, to be asked for again", async () => {
+		stubChrome(
+			{ ...seedTwoVaults(), "vault-blob-b64:a": bytesToBase64(testVaultBytes()) },
+			{ [ACTIVE_VAULT_SESSION_KEY]: "a" },
+		);
+		const sync = await loadSync();
+		let release = () => {};
+		const first = sync.queueApply("a", () => new Promise<void>((r) => (release = r)));
+		const waiting = sync.syncApplyRemote("a", JSON.stringify(emptyEntriesPayload()));
+		const refused = expect(waiting).rejects.toThrow("sync stopped");
+		await sync.stopSync();
+		release();
+		await Promise.all([first, refused]);
 	});
 });
 

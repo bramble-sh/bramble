@@ -8,6 +8,7 @@ import {
 	cornerText,
 	createVault,
 	openPopup,
+	savedToList,
 } from "./helpers";
 
 // A site with a dozen saved logins (#334). Signing in to one of them listed all twelve, and the
@@ -51,6 +52,7 @@ async function manyAccounts(popup: Page, extensionId: string) {
 		await popup.getByLabel("Username or email", { exact: true }).fill(user(n));
 		await popup.getByLabel("Password", { exact: true }).fill(`Old-Pw-${n}-x9`);
 		await popup.getByRole("button", { name: /Save Login/i }).click();
+		await savedToList(popup);
 		await expect(popup.getByText(`Account ${n}`, { exact: true })).toBeVisible();
 	}
 }

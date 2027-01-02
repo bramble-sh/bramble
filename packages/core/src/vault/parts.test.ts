@@ -8,6 +8,8 @@ import {
 	partsEqual,
 	partsOf,
 	stampedPlaintext,
+	storeAdds,
+	URL_ORDER,
 	withPartStamps,
 } from "./parts";
 
@@ -156,7 +158,7 @@ describe("parts", () => {
 			expect(eff.stale).toBe(true);
 			expect(eff.parts.name).toEqual(at(9));
 			expect(eff.parts.credential).toEqual(at(9));
-			expect(eff.items.tags.work).toEqual(at(9));
+			expect(eff.items.tags.get("work")).toEqual([at(9)]);
 		}
 	});
 
@@ -215,8 +217,47 @@ describe("withPartStamps", () => {
 			{ data: base, version: { hlc: s1 } },
 			at(5),
 		);
-		expect(eff(next).items.tags).toEqual({ work: s1, travel: at(5) });
+		expect(eff(next).items.tags).toEqual(
+			new Map([
+				["work", [s1]],
+				["travel", [at(5)]],
+			]),
+		);
 		expect(eff(next).parts).toEqual(base.partStamps);
+	});
+
+	it("stamps a new website order, and keeps the stamp through later edits", () => {
+		const [a, b, c] = ["https://a.test", "https://b.test", "https://c.test"];
+		const write = (prev: Entry, urls: string[], wall: number) =>
+			withPartStamps(
+				{ ...prev, urls } as Entry,
+				{ data: prev, version: { hlc: prev.partStampsAt! } },
+				at(wall),
+			);
+		const first = { ...base, urls: [a, b] } as Entry;
+		const added = write(first, [a, b, c], 5);
+		expect(added.partStamps?.[URL_ORDER]).toBeUndefined();
+		expect(write(added, [a, c], 6).partStamps?.[URL_ORDER]).toBeUndefined();
+		const moved = write(added, [c, a, b], 7);
+		expect(moved.partStamps?.[URL_ORDER]).toEqual(at(7));
+		expect(write(moved, [c, a], 8).partStamps?.[URL_ORDER]).toEqual(at(7));
+	});
+
+	it("keeps every add of an item until it goes", () => {
+		const { also, itemStamps } = storeAdds({ tags: new Map([["work", [at(3), at(2, "m")]]]) });
+		const data = {
+			...base,
+			tags: ["work"],
+			partStamps: { ...base.partStamps, ...also },
+			itemStamps,
+			partStampsAt: at(4),
+		} as Entry;
+		const prev = { data, version: { hlc: at(4) } };
+		const edited = withPartStamps({ ...data, notes: "b" } as Entry, prev, at(5));
+		expect(eff(edited).items.tags).toEqual(new Map([["work", [at(3), at(2, "m")]]]));
+		expect(eff(edited).parts).not.toHaveProperty(Object.keys(also)[0] as string);
+		const removed = withPartStamps({ ...data, tags: [] } as Entry, prev, at(6));
+		expect(removed.partStamps).not.toHaveProperty(Object.keys(also)[0] as string);
 	});
 
 	it("discards stamps the caller supplied", () => {
@@ -233,9 +274,9 @@ describe("withPartStamps", () => {
 		const next = withPartStamps(login({ tags: ["work"] }), undefined, at(7));
 		expect(eff(next).parts).toEqual({ name: at(7), credential: at(7) });
 		expect(eff(next).items).toEqual({
-			urls: { "https://github.com": at(7) },
-			tags: { work: at(7) },
-			passkeys: {},
+			urls: new Map([["https://github.com", [at(7)]]]),
+			tags: new Map([["work", [at(7)]]]),
+			passkeys: new Map(),
 		});
 		expect(next.partStampsAt).toEqual(at(7));
 	});
@@ -254,7 +295,12 @@ describe("withPartStamps", () => {
 		const sibling = { ...base, notes: "other", tags: ["work"] } as Entry;
 		const next = withPartStamps(base, { data: base, version: { hlc: s1 } }, at(7), [sibling]);
 		expect(eff(next).parts).toEqual({ name: s1, notes: at(7), credential: s1 });
-		expect(eff(next).items.tags).toEqual({ work: s1, home: at(7) });
+		expect(eff(next).items.tags).toEqual(
+			new Map([
+				["work", [s1]],
+				["home", [at(7)]],
+			]),
+		);
 	});
 
 	it("a part only a superseded version has is recorded as cleared", () => {
@@ -271,6 +317,17 @@ describe("withPartStamps", () => {
 			at(6),
 		);
 		expect(next.partStamps?.notes).toEqual(at(6));
+	});
+
+	it("a per-URI match map is stamped as its own part, beside the URL list's items", () => {
+		const withMatches = { ...base, urlMatches: { "https://github.com": "exact" } } as Entry;
+		const next = withPartStamps(
+			{ ...withMatches, urlMatches: { "https://github.com": "host" } } as Entry,
+			{ data: withMatches, version: { hlc: s1 } },
+			at(5),
+		);
+		expect(eff(next).parts.urlMatches).toEqual(at(5));
+		expect(eff(next).items.urls).toEqual(new Map([["https://github.com", [s1]]]));
 	});
 });
 

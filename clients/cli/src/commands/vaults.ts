@@ -3,9 +3,18 @@
 import { z } from "@core/zod";
 import { msg, plural } from "@lingui/core/macro";
 import { CliError } from "../i18n";
-import { WrongPasswordError } from "../session/session";
+import { WrongEmergencyCodeError, WrongPasswordError } from "../session/session";
 import { chooseVault, readVaults, selectVault, type VaultSummary } from "../session/vaults";
-import { type Context, masterPassword, newMasterPassword, type Result, vaultFor } from "./context";
+import {
+	askEmergencyCode,
+	type Context,
+	emergencyCodeArg,
+	masterPassword,
+	newMasterPassword,
+	type Result,
+	secondFactorFor,
+	vaultFor,
+} from "./context";
 import { createFromExport } from "./create-from-export";
 import { openFile } from "./files";
 import { FROM } from "./import";
@@ -14,6 +23,7 @@ import { pickVault } from "./pick";
 export const createArgs = z.object({
 	name: z.string().optional(),
 	backupFile: z.string().optional(),
+	emergencyCode: emergencyCodeArg,
 	/** Absolute, as `import`'s file: another app's export to make the vault (or vaults) from. */
 	importFile: z.string().optional(),
 	from: z.enum(FROM).optional(),
@@ -31,12 +41,19 @@ export async function create(ctx: Context, args: z.infer<typeof createArgs>): Pr
 			? (await ctx.ui.text(ctx.i18n._(msg`Vault name (optional):`), "--name")).trim()
 			: "");
 	if (args.backupFile) {
-		const source = await openFile(args.backupFile);
-		const password = await masterPassword(
-			ctx,
-			ctx.i18n._(msg`Master password the backup was made with:`),
-		);
-		const { vault, report } = await ctx.session.restore(source, name, password);
+		const picked = await ctx.session.readBackup(await openFile(args.backupFile));
+		const key =
+			args.emergencyCode !== undefined
+				? await askEmergencyCode(ctx, args.emergencyCode, picked.asks, "backup")
+				: await (async () => {
+						const factor = await secondFactorFor(picked.asks, ctx.keyFile, "backup");
+						const password = await masterPassword(
+							ctx,
+							ctx.i18n._(msg`Master password the backup was made with:`),
+						);
+						return { password, factor };
+					})();
+		const { vault, report } = await ctx.session.restore(picked, name, key);
 		const vaultName = vault.name;
 		const notKept = report.attachmentsNotKept;
 		const lines = [
@@ -153,7 +170,10 @@ export async function select(ctx: Context, args: z.infer<typeof vaultArg>): Prom
 	return { data: { vault }, text: ctx.i18n._(msg`${vaultName} is selected.`) };
 }
 
-export const unlockArgs = z.object({ vault: z.string().optional() });
+export const unlockArgs = z.object({
+	vault: z.string().optional(),
+	emergencyCode: emergencyCodeArg,
+});
 
 export async function unlock(ctx: Context, args: z.infer<typeof unlockArgs>): Promise<Result> {
 	const vault = await vaultFor(ctx, args.vault ?? ctx.vault, "bramble unlock %");
@@ -163,8 +183,15 @@ export async function unlock(ctx: Context, args: z.infer<typeof unlockArgs>): Pr
 		await selectVault(ctx.storage, vault.id);
 		return { data: { vault }, text: ctx.i18n._(msg`${vaultName} is already unlocked.`) };
 	}
-	const password = await masterPassword(ctx, ctx.i18n._(msg`Master password for ${vaultName}:`));
-	if (!(await ctx.session.unlock(vault, password))) throw new WrongPasswordError();
+	const asks = await ctx.session.asks(vault);
+	if (args.emergencyCode !== undefined) {
+		const code = await askEmergencyCode(ctx, args.emergencyCode, asks, "vault");
+		if (!(await ctx.session.unlock(vault, code))) throw new WrongEmergencyCodeError();
+	} else {
+		const factor = await secondFactorFor(asks, ctx.keyFile, "vault");
+		const password = await masterPassword(ctx, ctx.i18n._(msg`Master password for ${vaultName}:`));
+		if (!(await ctx.session.unlock(vault, { password, factor }))) throw new WrongPasswordError();
+	}
 	return { data: { vault }, text: ctx.i18n._(msg`${vaultName} is unlocked.`) };
 }
 

@@ -18,6 +18,7 @@ import {
 	proxyCaller,
 	registrationResponseJSON,
 } from "./webauthn-json";
+import vectors from "./webauthn-json.vectors.json";
 
 describe("base64url", () => {
 	it("round-trips bytes through base64url with no +/= chars", () => {
@@ -335,5 +336,57 @@ describe("RP ID public-suffix regressions", () => {
 	it("accepts the PSL exception but rejects a wildcard public suffix", () => {
 		expect(isRegistrableSuffix("www.city.kobe.jp", "city.kobe.jp")).toBe(true);
 		expect(isRegistrableSuffix("x.foo.kobe.jp", "foo.kobe.jp")).toBe(false);
+	});
+});
+
+// Android's WebauthnJson.kt runs these too, so a site gets the same answer from either.
+describe("webauthn-json.vectors.json", () => {
+	const textToUrl = (s: string) => bytesToBase64Url(new TextEncoder().encode(s));
+	const values = (prf: { first?: string; second?: string }) =>
+		prf.first === undefined
+			? undefined
+			: {
+					first: base64ToBase64Url(prf.first),
+					...(prf.second === undefined ? {} : { second: base64ToBase64Url(prf.second) }),
+				};
+
+	it.each(vectors.clientData)(
+		"client data: $name",
+		({ type, challenge, origin, crossOrigin, json }) => {
+			const built = buildClientData(type as "webauthn.create" | "webauthn.get", challenge, {
+				origin,
+				crossOrigin,
+			});
+			expect(built.json).toBe(json);
+			expect(built.b64Url).toBe(textToUrl(json));
+		},
+	);
+
+	it.each(vectors.registrations)("registration: $name", ({ input, response }) => {
+		const { prf, credProps } = input as { prf?: { first?: string }; credProps?: boolean };
+		const json = registrationResponseJSON({
+			credentialIdStdB64: input.credentialId,
+			attestationObjectStdB64: input.attestationObject,
+			authenticatorDataStdB64: input.authenticatorData,
+			publicKeyStdB64: input.publicKey,
+			clientDataB64Url: textToUrl(input.clientDataJson),
+			prf: prf && { enabled: true, results: values(prf) },
+			credProps,
+		});
+		expect(JSON.parse(json)).toEqual(response);
+	});
+
+	it.each(vectors.authentications)("authentication: $name", ({ input, response }) => {
+		const { prf } = input as { prf?: { first?: string } };
+		const results = prf && values(prf);
+		const json = authenticationResponseJSON({
+			credentialIdStdB64: input.credentialId,
+			authenticatorDataStdB64: input.authenticatorData,
+			signatureStdB64: input.signature,
+			clientDataB64Url: textToUrl(input.clientDataJson),
+			userHandleStdB64: input.userHandle ?? undefined,
+			prf: results && { results },
+		});
+		expect(JSON.parse(json)).toEqual(response);
 	});
 });

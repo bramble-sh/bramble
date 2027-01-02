@@ -5,6 +5,12 @@ code at fill time. Parsing and code generation are in
 `packages/core/src/util/totp.ts`; the fill-time computation runs in the
 background service worker.
 
+Native code (iOS, macOS and Android autofill, the desktop's quick-access panel)
+makes its codes with `packages/core-rust/src/totp.rs` instead. Both run the cases
+in `packages/core/src/util/totp.vectors.json`. An `except` entry there is where
+the Rust differs: it has no SHA-3, and refuses a period in hex or binary, or too
+big for 64 bits.
+
 ## Only digits ever reach the page
 
 The stored authenticator key (an `otpauth://` URI or bare secret) is treated like
@@ -18,8 +24,7 @@ how the OTP field is detected and filled.
 `parseTotp` accepts the shapes a user can actually end up with:
 
 - A full **`otpauth://totp/...` URI**, which a scanned QR code yields. It carries
-  issuer, account, digits, period, and algorithm. It is read loosely, the way
-  Android and iOS autofill (`Totp.kt`, `Totp.swift`) always have, not by the
+  issuer, account, digits, period, and algorithm. It is read loosely, not by the
   strict key-URI grammar, which refuses URIs other apps export: an empty label,
   a spaced secret, `period=30.000000`, a `?` inside a value (#204).
 - A **Steam Guard key**: `steam://<secret>` (Bitwarden), `otpauth://steam/...`

@@ -12,6 +12,7 @@ import { type EntryData, useVault, useVaultActions } from "../../hooks/useVault"
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import type { PlacedAttachment } from "../../import/types";
 import { decodePairingCode } from "../../sync/enrollment";
+import type { SyncedSettings } from "../../sync/entries-payload";
 import { groupFingerprint } from "../../sync/former-groups";
 import {
 	type LinkFrom,
@@ -30,11 +31,17 @@ import {
 	readCarriedTargets,
 	sealCarriedTargets,
 } from "../../vault/combine-into";
-import { holdsQuarantine, isVaultEmpty, readVaultContents } from "../../vault/vault-empty";
+import { keptOpen } from "../../vault/open-vaults";
+import {
+	holdsQuarantine,
+	isVaultEmpty,
+	ownMailbox,
+	readVaultContents,
+} from "../../vault/vault-empty";
 
 /** What came across besides entries and files, and what stayed behind the desktop's own. */
 interface BroughtSettings {
-	leftBehind: { alias: boolean; backupTargets: boolean };
+	leftBehind: { alias: boolean; backupTargets: boolean; mailbox: boolean };
 	failed: boolean;
 }
 
@@ -45,10 +52,11 @@ const sameAlias = (a: unknown, b: unknown) =>
 
 /**
  * Bring the old vault's alias provider and backup targets into the vault that opened, each only
- * where that vault has none of its own. A failure leaves the old vault in place: see `accept`.
+ * where that vault has none of its own. A failure leaves the old vault in place: see `accept`. Its
+ * mailbox stays behind: turning one on is for every device in the desktop's group.
  */
 async function bringSettings(from: {
-	alias: unknown;
+	settings: SyncedSettings | undefined;
 	targets: readonly CarriedTarget[];
 	/** Targets never sync, so only the app can say. One that won't counts as having none: losing
 	 * the browser's targets is worse than a second destination. */
@@ -58,9 +66,19 @@ async function bringSettings(from: {
 	storage: Pick<Platform["storage"], "getMeta" | "setMeta">;
 	crypto: Platform["crypto"];
 }): Promise<BroughtSettings> {
-	const { alias, targets, desktopHasTargets, opened, actions, storage, crypto } = from;
+	const { settings, targets, desktopHasTargets, opened, actions, storage, crypto } = from;
+	const alias = settings?.[PREF_ALIAS_PROVIDER]?.value;
+	const mailbox = ownMailbox((key) => settings?.[key]?.value);
+	const theirs = ownMailbox(actions.readSetting);
 	const brought: BroughtSettings = {
-		leftBehind: { alias: false, backupTargets: false },
+		leftBehind: {
+			alias: false,
+			backupTargets: false,
+			mailbox:
+				(mailbox.account !== null && mailbox.account !== theirs.account) ||
+				(mailbox.server !== null &&
+					JSON.stringify(mailbox.server) !== JSON.stringify(theirs.server)),
+		},
 		failed: false,
 	};
 	// Apart, so one failing still brings the other.
@@ -202,6 +220,7 @@ export function useDesktopLink({
 					activeId,
 					disk ? disk.entries.length + disk.unreadable : entries.length,
 					disk ? disk.files.length : files.length,
+					disk?.settings,
 				);
 				browser = isVaultEmpty(contents) ? "empty" : "full";
 				const group = await storage.getMeta<{
@@ -394,7 +413,6 @@ export function useDesktopLink({
 								platformFiles?.forVault(oldId) ?? null,
 							)
 						: null;
-				const oldAlias = onDisk?.settings?.[PREF_ALIAS_PROVIDER]?.value;
 				// Read now, under the key about to go.
 				const oldTargets =
 					combining && oldId
@@ -440,7 +458,7 @@ export function useDesktopLink({
 					const brought: BroughtSettings =
 						afterCopy.registry.activeId === opened
 							? await bringSettings({
-									alias: oldAlias,
+									settings: onDisk.settings,
 									targets: oldTargets.targets,
 									desktopHasTargets: summary?.backupTargets === true,
 									opened,
@@ -448,7 +466,10 @@ export function useDesktopLink({
 									storage,
 									crypto,
 								})
-							: { leftBehind: { alias: false, backupTargets: false }, failed: true };
+							: {
+									leftBehind: { alias: false, backupTargets: false, mailbox: false },
+									failed: true,
+								};
 					// Off the list once all of it came across. With what failed to copy or can't be read,
 					// or a pairing that did not finish, it stays listed, since it may hold the only copy.
 					const copyAtRisk =
@@ -460,7 +481,8 @@ export function useDesktopLink({
 						// A save during the join isn't in the copy.
 						!sameBytes(await storage.readVaultBlob(oldId), oldBlob) ||
 						holdsQuarantine((await storage.readQuarantine?.(oldId)) ?? null);
-					const hidden = attached && !copyAtRisk;
+					// A hidden vault's account number could not be looked up any more.
+					const hidden = attached && !copyAtRisk && !brought.leftBehind.mailbox;
 					if (hidden) {
 						await afterCopy.registry.hide(oldId, {
 							blobHash: await sha256Hex(oldBlob),
@@ -497,6 +519,7 @@ export function useDesktopLink({
 						onDisk ? onDisk.entries.length + onDisk.unreadable : 1,
 						onDisk ? onDisk.files.length : 0,
 						oldBlob,
+						onDisk?.settings,
 					);
 				}
 				if (!attached) {
@@ -519,9 +542,8 @@ export function useDesktopLink({
 			} finally {
 				// Copied or not, nothing needs its key now, and it should not stay in memory.
 				if (oldKeyToDrop) {
-					await crypto
-						.withVault?.(oldKeyToDrop)
-						.lock()
+					await keptOpen(crypto, oldKeyToDrop)
+						?.closeVault()
 						.catch(() => {});
 				}
 				setJoining(false);

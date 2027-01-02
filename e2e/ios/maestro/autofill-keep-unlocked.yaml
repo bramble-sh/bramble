@@ -1,7 +1,8 @@
 # With Auto-lock timeout at "Until app closes", AutoFill asks once. Unlocked on one site's sign-in in
 # Safari, Bramble's sheet fills another site's without asking again: the unlock starts the sheet's
-# own keep-unlocked session, which only a lock in the app ends (docs/mobile-port.md). localhost and
-# 127.0.0.1 are the two sites, served by the same server.
+# own keep-unlocked session, which lasts while the vault is open in the app (docs/mobile-port.md).
+# autofill-app-closed.yaml has what ends it. localhost and 127.0.0.1 are the two sites, served by the
+# same server.
 #
 # Needs the pages in site/ served, Bramble turned on for AutoFill, and an app with no vault yet:
 # e2e/README.md says how. It deletes the vault it made at the end.
@@ -76,8 +77,5 @@ env:
     timeout: 10000
 - assertVisible: "•{20}"
 
-- launchApp
-- tapOn: "Master password"
-- inputText: ${PASSWORD}
-- pressKey: Enter
+- runFlow: common/unlock-app.yaml
 - runFlow: common/delete-vault.yaml

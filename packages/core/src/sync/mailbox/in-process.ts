@@ -9,6 +9,7 @@ import type { CryptoAdapter } from "../../adapters/crypto";
 import type { HttpTransport } from "../../adapters/http";
 import type { StorageAdapter } from "../../adapters/storage";
 import type { BlobStore } from "../../vault/blob-store";
+import { SYNC_LAST_SYNCED_KEY } from "..";
 import type { VaultSyncPort } from "../apply-remote";
 import type { EntriesPayload } from "../entries-payload";
 import type { RosterPayload } from "../roster";
@@ -54,6 +55,8 @@ export interface InProcessMailboxPlatform {
 	activeVaultId(): Promise<string | undefined>;
 	/** The lock state the mailbox follows: the vault's own, or a sync gate's (sync-gate.ts). */
 	onVaultStateChange(cb: (locked: boolean) => void): () => void;
+	/** One vault closed while others stay open, for an app that keeps several open. */
+	onVaultClosed?(cb: (vaultId: string) => void): () => void;
 	/** The lock state the mailbox follows now; the vault's own when left out. */
 	isLocked?(): Promise<boolean>;
 	onVaultWritten(cb: (vaultId: string) => void): () => void;
@@ -71,8 +74,8 @@ export interface InProcessMailbox {
 	driver: MailboxDriver;
 	/** Follow the unlocked active vault and its cues. Call once; returns the unsubscribe. */
 	init(): () => void;
-	/** The app is moving to `next` (or none): stop before the process-global key can move, as
-	 * P2P does. Re-reporting the vault already followed changes nothing. */
+	/** The app is moving to `next` (or none): stop first, as P2P does. Re-reporting the vault already
+	 * followed changes nothing. */
 	vaultSwitching(next: string | null): void;
 }
 
@@ -83,8 +86,11 @@ export function createInProcessMailbox(platform: InProcessMailboxPlatform): InPr
 		return group?.groupKey ? `${group.groupKey}|${await platform.sigKey()}` : null;
 	}
 
-	function cryptoPort(): MailboxCryptoPort {
-		const { mailboxId, mailboxSeal, mailboxOpen } = platform.crypto;
+	/** The vault's own crypto: another may be the one on screen. */
+	const cryptoFor = (vaultId: string) => platform.crypto.withVault?.(vaultId) ?? platform.crypto;
+
+	function cryptoPort(vaultId: string): MailboxCryptoPort {
+		const { mailboxId, mailboxSeal, mailboxOpen } = cryptoFor(vaultId);
 		if (!mailboxId || !mailboxSeal || !mailboxOpen) {
 			throw new Error("this build has no mailbox crypto");
 		}
@@ -105,7 +111,7 @@ export function createInProcessMailbox(platform: InProcessMailboxPlatform): InPr
 	): Promise<MailboxEngine | null> {
 		const group = await platform.group(vaultId);
 		if (!group?.groupKey) return null;
-		const crypto = cryptoPort();
+		const crypto = cryptoPort(vaultId);
 		const sigKey = await platform.sigKey();
 		const mailboxId = await crypto.mailboxId(group.groupKey);
 		const api = mailboxApi({
@@ -154,6 +160,8 @@ export function createInProcessMailbox(platform: InProcessMailboxPlatform): InPr
 		offHere: async (vaultId) =>
 			(await platform.storage.getMeta<boolean>(syncKeyFor(MAILBOX_OFF_PREF_KEY, vaultId))) === true,
 		writeStatus: (vaultId, record) => platform.storage.setMeta(mailboxStatusKey(vaultId), record),
+		writeLastSynced: (vaultId, at) =>
+			platform.storage.setMeta(syncKeyFor(SYNC_LAST_SYNCED_KEY, vaultId), at),
 		alarms: {
 			create: () => {
 				armed = true;
@@ -193,8 +201,12 @@ export function createInProcessMailbox(platform: InProcessMailboxPlatform): InPr
 			// Lock reports so far: an answer still on its way for an earlier one is dropped.
 			let reports = 0;
 			const followActive = (asOf: number) =>
-				void platform.activeVaultId().then((id) => {
-					if (asOf === reports) follow(id ?? null);
+				void platform.activeVaultId().then(async (id) => {
+					// Where several can be open, another may be the one that opened.
+					const locked = id !== undefined && (await platform.crypto.withVault?.(id).isLocked());
+					if (asOf !== reports) return;
+					if (!id || locked) follow(null);
+					else if (!driver.current(id)) follow(id);
 				});
 			// Cues landing together are one round: the others share the quiet window, and the tick's
 			// round takes in a change still waiting for it.
@@ -204,6 +216,10 @@ export function createInProcessMailbox(platform: InProcessMailboxPlatform): InPr
 					if (locked) follow(null);
 					else followActive(reports);
 				}),
+				platform.onVaultClosed?.((vaultId) => {
+					reports++;
+					if (driver.current(vaultId)) follow(null);
+				}) ?? (() => {}),
 				platform.onVaultWritten((vaultId) => {
 					if (driver.current(vaultId)) driver.changed();
 				}),

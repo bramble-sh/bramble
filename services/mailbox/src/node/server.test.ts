@@ -1,10 +1,17 @@
 import { randomBytes } from "node:crypto";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, rm } from "node:fs/promises";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MembersResponseSchema } from "@vault/core/src/sync/mailbox/protocol.ts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { makeRemoteDevice } from "../test/harness.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	activate,
+	createMailbox,
+	makeRemoteDevice,
+	newMessageId,
+	postMessage,
+} from "../test/harness.ts";
 import { startServer } from "./server.ts";
 
 describe("startServer", () => {
@@ -54,6 +61,48 @@ describe("startServer", () => {
 			});
 		} finally {
 			await plain.close();
+		}
+	});
+
+	it("a body held open counts against the quota until its connection goes", async () => {
+		const size = 100_000;
+		const server = await startServer({
+			PORT: "0",
+			DATA_DIR: dataDir,
+			QUOTA_BYTES: String(2 * size),
+		});
+		try {
+			const [a, b] = [await makeRemoteDevice(server.url), await makeRemoteDevice(server.url)];
+			const id = await createMailbox(a, [b]);
+			await activate(id, b);
+			const path = `/v1/mailboxes/${id}/messages?id=${newMessageId()}`;
+			const bytes = randomBytes(size);
+			const headers = await a.headers("POST", path, bytes);
+			const socket = connect(Number(new URL(server.url).port), "localhost");
+			socket.on("error", () => {});
+			socket.write(
+				`${[
+					`POST ${path} HTTP/1.1`,
+					"host: localhost",
+					`content-length: ${size}`,
+					...Object.entries(headers).map(([name, value]) => `${name}: ${value}`),
+				].join("\r\n")}\r\n\r\n`,
+			);
+			socket.write(bytes.subarray(0, 10));
+			const temps = async () =>
+				(await readdir(join(dataDir, "bodies"), { recursive: true }).catch(() => [])).filter(
+					(name) => name.includes(".tmp-"),
+				).length;
+			await vi.waitFor(async () => expect(await temps()).toBe(1));
+			const post = async () => (await postMessage(a, id, { bytes: randomBytes(size) })).res.status;
+			expect(await post()).toBe(507);
+			const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+			socket.destroy();
+			await vi.waitFor(async () => expect(await post()).toBe(200));
+			expect(await temps()).toBe(0);
+			quiet.mockRestore();
+		} finally {
+			await server.close();
 		}
 	});
 

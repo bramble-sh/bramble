@@ -6,15 +6,24 @@
 // knows the membership. See docs/p2p-sync.md.
 
 import { z } from "../zod";
-import { type AdmissionRecord, AdmissionRecordSchema, named, unionRecords } from "./admission";
+import {
+	type AdmissionRecord,
+	AdmissionRecordSchema,
+	named,
+	recordId,
+	unionRecords,
+} from "./admission";
 import { claimsKeyBinding, isKeyBoundId } from "./device-clock";
 import { type Tombstone, TombstoneSchema } from "./entries-payload";
-import { type Hlc, HlcSchema, isFutureStamp } from "./hlc";
+import { compareHlc, type Hlc, HlcSchema, isFutureStamp } from "./hlc";
 import { SIG_KEY_RE } from "./mailbox/protocol";
 import { mergeReplicas, type ReplicaState, replicaFrom } from "./merge";
 import {
 	eachValid,
 	LABEL_CHARS,
+	ROSTER_DEVICES,
+	ROSTER_RECORDS,
+	ROSTER_REMOVALS,
 	RosterDateSchema,
 	RosterIdSchema,
 	RosterKeySchema,
@@ -187,6 +196,54 @@ export function mergeRosters(a: RosterPayload, b: RosterPayload): RosterPayload 
 		withRecords(toPayload(mergeReplicas(toReplica(a), toReplica(b))), records),
 		[...(a.revokedKeys ?? []), ...(b.revokedKeys ?? [])],
 	);
+}
+
+/** The `items` a list holding `held` takes: those it holds already and as many more as its cap has
+ * room for, and `always` whatever the count. */
+function fitting<T>(
+	cap: number,
+	held: string[],
+	items: T[],
+	idOf: (item: T) => string,
+	always: string[] = [],
+): T[] {
+	const taken = new Set(held);
+	const due = new Set(always);
+	return items.filter((item) => {
+		const id = idOf(item);
+		if (!taken.has(id) && taken.size >= cap && !due.has(id)) return false;
+		taken.add(id);
+		return true;
+	});
+}
+
+/** What of another device's roster `local` takes, so that none can make it grow without end: each
+ * kind up to its cap, the newest removals first. The removal of a device `local` lists always gets
+ * in, by id and by key: one per device, and listing a device takes the master password. */
+export function withinCaps(local: RosterPayload, remote: RosterPayload): RosterPayload {
+	const idOf = (item: { id: string }) => item.id;
+	const listed = local.devices.map(idOf);
+	const revokedKeys = fitting(
+		ROSTER_REMOVALS,
+		local.revokedKeys ?? [],
+		remote.revokedKeys ?? [],
+		(key) => key,
+		local.devices.flatMap(keysOf),
+	);
+	const held = (local.records ?? []).map(recordId);
+	const records = fitting(ROSTER_RECORDS, held, remote.records ?? [], recordId);
+	return {
+		devices: fitting(ROSTER_DEVICES, listed, remote.devices, idOf),
+		revoked: fitting(
+			ROSTER_REMOVALS,
+			local.revoked.map(idOf),
+			[...remote.revoked].sort((a, b) => compareHlc(b.hlc, a.hlc)),
+			idOf,
+			listed,
+		),
+		...(remote.revokedKeys ? { revokedKeys } : {}),
+		...(remote.records ? { records } : {}),
+	};
 }
 
 /** Drop device entries and tombstones stamped implausibly far in the future before merging a

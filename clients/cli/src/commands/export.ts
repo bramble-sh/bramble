@@ -2,6 +2,7 @@
 // under a password chosen for it, as their KeePass export does. See docs/cli.md, "Import and
 // export".
 
+import { BackupIncompleteError } from "@core/backup/archive";
 import { toKdbxEntries, UnexportablePasskeyError } from "@core/export/kdbx";
 import { z } from "@core/zod";
 import { msg, plural } from "@lingui/core/macro";
@@ -65,9 +66,32 @@ export async function exportVault(ctx: Context, args: z.infer<typeof exportArgs>
 	const entries = ctx.session.entries();
 	const data = { vault, file: args.file, format, entries: entries.length };
 
+	const retypedMaster = async () => {
+		const master = await masterPassword(
+			ctx,
+			ctx.i18n._(msg`Master password for ${vaultName}, to export it:`),
+		);
+		if (!(await ctx.session.checkPassword(master))) throw new WrongPasswordError();
+		return master;
+	};
+
 	if (format === "bramble") {
 		const replace = await replaces(ctx, args.file, args.force ?? false);
-		await invoke("fs_write", { path: args.file, replace }, await ctx.session.backup());
+		const { bytes, twoFactor } = await ctx.session.backup(retypedMaster).catch((e: unknown) => {
+			if (!(e instanceof BackupIncompleteError) || e.blocked.reason !== "two-factor") throw e;
+			throw new CliError(
+				msg`Backups of ${vaultName} need a second factor, and it has none yet. Add one in the desktop app, in Settings under Backups. Nothing was exported.`,
+			);
+		});
+		await invoke("fs_write", { path: args.file, replace }, bytes);
+		if (twoFactor) {
+			return {
+				data,
+				text: ctx.i18n._(
+					msg`Saved a backup of ${vaultName} to ${file}. It opens with the master password of ${vaultName} and its security key or key file, in any Bramble app.`,
+				),
+			};
+		}
 		return {
 			data,
 			text: ctx.i18n._(
@@ -78,13 +102,7 @@ export async function exportVault(ctx: Context, args: z.infer<typeof exportArgs>
 
 	// The entries leave under a password of the holder's choosing, so the master password is asked
 	// again first, as the apps ask: unless this command has just unlocked the vault with it.
-	if (wasOpen === vault.id) {
-		const master = await masterPassword(
-			ctx,
-			ctx.i18n._(msg`Master password for ${vaultName}, to export it:`),
-		);
-		if (!(await ctx.session.checkPassword(master))) throw new WrongPasswordError();
-	}
+	if (wasOpen === vault.id) await retypedMaster();
 	let kdbx: ReturnType<typeof toKdbxEntries>;
 	try {
 		kdbx = toKdbxEntries(entries);

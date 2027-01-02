@@ -1,7 +1,5 @@
 package app.bramble.mobile
 
-import android.app.PendingIntent
-import android.content.Intent
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
@@ -43,14 +41,12 @@ class BrambleCredentialService : CredentialProviderService() {
             callback.onResult(BeginGetCredentialResponse())
             return
         }
-        // Locked: the vault is encrypted, so we can't enumerate passkeys here. Offer one unlock
-        // action; after unlock CredentialFulfillActivity returns the matching passkeys as entries
-        // (the system then renders the picker, and picking one signs).
-        val intent = Intent(this, CredentialFulfillActivity::class.java)
-            .putExtra(CredentialFulfillActivity.EXTRA_MODE, CredentialFulfillActivity.MODE_GET)
+        // Locked: the vaults are encrypted, so we can't enumerate passkeys here. Offer one unlock
+        // action; CredentialFulfillActivity then returns the matching passkeys as entries (the system
+        // then renders the picker, and picking one signs).
         callback.onResult(
             BeginGetCredentialResponse(
-                authenticationActions = listOf(AuthenticationAction(getString(R.string.app_name), fulfillPendingIntent(1, intent))),
+                authenticationActions = listOf(AuthenticationAction(getString(R.string.app_name), CredentialFulfillActivity.listPendingIntent(this, null))),
             ),
         )
     }
@@ -67,24 +63,15 @@ class BrambleCredentialService : CredentialProviderService() {
             return
         }
         // Offer "Save passkey in Bramble"; the PendingIntent unlocks, mints, and persists.
-        val intent = Intent(this, CredentialFulfillActivity::class.java)
-            .putExtra(CredentialFulfillActivity.EXTRA_MODE, CredentialFulfillActivity.MODE_CREATE)
         callback.onResult(
             BeginCreateCredentialResponse(
-                createEntries = listOf(CreateEntry(getString(R.string.app_name), fulfillPendingIntent(2, intent))),
+                createEntries = listOf(CreateEntry(getString(R.string.app_name), CredentialFulfillActivity.createPendingIntent(this))),
             ),
         )
     }
 
     private fun createRpId(requestJson: String): String =
         runCatching { JSONObject(requestJson).optJSONObject("rp")?.optString("id", "") }.getOrNull().orEmpty()
-
-    // Mutable PendingIntent into the fulfill Activity (the framework attaches the request extras).
-    private fun fulfillPendingIntent(requestCode: Int, intent: Intent): PendingIntent {
-        var flags = PendingIntent.FLAG_CANCEL_CURRENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
-        return PendingIntent.getActivity(this, requestCode, intent, flags)
-    }
 
     override fun onClearCredentialStateRequest(
         request: ProviderClearCredentialStateRequest,

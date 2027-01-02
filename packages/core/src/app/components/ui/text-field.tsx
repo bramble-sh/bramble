@@ -148,6 +148,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 					disabled={disabled}
 					placeholder=" "
 					aria-invalid={invalid || undefined}
+					aria-describedby={invalid ? `${id}-error` : undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent text-foreground",
 						adorned ? sized.adorned : sized.plain,
@@ -171,6 +172,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 						"pointer-events-none absolute top-1/2 -translate-y-1/2 origin-left rtl:origin-right",
 						"whitespace-nowrap truncate max-w-(--label-room)",
 						"text-muted-foreground transition-all duration-150",
+						// Out of the way at once when a value lands, or the two are drawn over each other.
+						"peer-[:not(:placeholder-shown)]:transition-none",
 						sized.label,
 						adorned
 							? [sized.labelStart, "peer-[:not(:placeholder-shown)]:opacity-0"]
@@ -192,7 +195,11 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 					</div>
 				)}
 			</div>
-			{error && <p className="text-xs text-destructive mt-1">{error}</p>}
+			{error && (
+				<p id={`${id}-error`} className="text-xs text-destructive mt-1">
+					{error}
+				</p>
+			)}
 		</div>
 	);
 });

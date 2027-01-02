@@ -20,9 +20,9 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) =>
 	path.join(dir, "../../clients/extension/src/fixtures/imports", name);
 
-/** The setup screen's "Restore or import" tab, with another app's export picked from it. */
+/** Setup's "Restore or import", with another app's export picked from it. */
 async function pickExport(page: Page, app: RegExp, file: string) {
-	await page.getByRole("button", { name: "Restore or import", exact: true }).click();
+	await page.getByRole("button", { name: /^Restore or import/ }).click();
 	const card = page.locator("label").filter({ hasText: app }).first();
 	await card.locator('input[type="file"]').setInputFiles(fixture(file));
 }

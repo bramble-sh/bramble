@@ -6,11 +6,13 @@
 
 import { translateFlatJson } from "./flat-json.mjs";
 import { TAURI_LOCALES_DIR } from "./locales.mjs";
+import { termsFor } from "./po.mjs";
 
-// `{app}` and `{author}` are substituted in Rust, so the model must carry them through untouched
-// while still being free to move them: German ends with the verb where Spanish needs a preposition.
+// `{app}`, `{author}` and `{time}` are substituted in Rust, so the model must carry them through
+// untouched while still being free to move them: German ends with the verb where Spanish needs a
+// preposition.
 const PLACEHOLDERS =
-	"These are application menu items. Keep any {app} or {author} placeholder exactly as written, " +
+	"These are application menu items. Keep any {app}, {author} or {time} placeholder exactly as written, " +
 	"including the braces, and place it where the target language wants it. Prefer the wording the " +
 	"platform itself uses for standard menu commands in this language.";
 
@@ -18,6 +20,6 @@ export async function run() {
 	await translateFlatJson({
 		title: "Tauri native chrome (tray + macOS menu)",
 		dir: TAURI_LOCALES_DIR,
-		guidance: PLACEHOLDERS,
+		guidance: (code) => `${PLACEHOLDERS} ${termsFor(code)}`,
 	});
 }

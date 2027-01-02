@@ -161,6 +161,12 @@ describe("what each row says", () => {
 		expect(await screen.findByText("Permission needed")).toBeTruthy();
 	});
 
+	it("says direct sync didn't start even while the mailbox keeps the vault in sync", () => {
+		h.summary = { kind: "synced", devices: 2, at: Date.now(), directStopped: true };
+		mount({ mailbox: { kind: "hosted" } });
+		expect(screen.getByText("Not syncing")).toBeTruthy();
+	});
+
 	it("names a mailbox that can't be reached", () => {
 		h.record = { status: "retry", at: 1 } as MailboxStatusRecord;
 		mount({ mailbox: { kind: "hosted" } });

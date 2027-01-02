@@ -56,11 +56,11 @@ describe("the short code on the extension's sync host", () => {
 		expect(captured.opts?.shortCode).toEqual(shortCode);
 		captured.opts?.onShortCodeWrongTry?.(3);
 		captured.opts?.onShortCodeWithdrawn?.();
-		captured.opts?.onShortCodeEnded?.();
+		captured.opts?.onShortCodeEnded?.(true);
 		expect(events()).toEqual([
 			{ kind: "short-code-wrong-try", triesLeft: 3 },
 			{ kind: "short-code-withdrawn" },
-			{ kind: "short-code-ended" },
+			{ kind: "short-code-ended", claimed: true },
 		]);
 	});
 
