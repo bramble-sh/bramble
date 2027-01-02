@@ -1048,11 +1048,13 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
     the token ("The server didn't accept the access token") rather than reading as unreachable
     (`retry`).
   - A request the device's OS refuses to send records `https_required` (plain http: iOS App
-    Transport Security for a host name, Android's cleartext policy for any host) or
+    Transport Security for a host name, Android for any host but a Yggdrasil address or the phone
+    itself) or
     `untrusted_certificate`, from the code the native transport rejects with
-    (`transportRefusal` in `@core/adapters/http`). Neither is relaxed for the mailbox: a phone
-    roams, and an http address on a foreign network would hand the token and this device's key to
-    whatever answers there (#296).
+    (`transportRefusal` in `@core/adapters/http`). Neither is relaxed for a mailbox on an ordinary
+    network: a phone roams, and an http address on a foreign network would hand the token and this
+    device's key to whatever answers there (#296). A Yggdrasil address doesn't roam, because Android
+    sends to it over Yggdrasil's own VPN or not at all; with that VPN off the round is a `retry`.
   - The hosted kind exists but is off (`mailboxHosted` capability) until the hosted service
     ships, so the card opens with its server field under Advanced.
 - **Verifying.** Signatures and roster entries are verified in the crypto host (`SYNC_SIG_VERIFY`,

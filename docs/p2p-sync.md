@@ -430,6 +430,32 @@ fails first, moves the pair to relay-forward for the rest of the session, and th
 see [firefox-port.md](firefox-port.md), "Firefox P2P transport". Connections the mesh closes itself
 (a newer offer, a skip, stopping) don't count. The blob session is WebRTC-only and keeps the 60 s.
 
+**A device can sync through the relay only.** On Android, Settings, Sync, Advanced has **Relay only**:
+this device never offers or answers WebRTC and relay-forwards every peer, the way a pairing on a
+short code does. It is a device setting, never synced, read at each session start
+(`setDeviceRelayOnly` in `peer-session.ts`), and **Sync now** applies it. It is for a phone whose
+only acceptable path is the relay's: a WebView may gather candidates on the default route alone, so
+a relay reached over an overlay such as Yggdrasil would otherwise be bypassed by a direct
+connection over the local network or the mobile one. The other devices need nothing: its hello says
+`rtc: false`, so they relay-forward it from the start.
+
+The switch covers entries and attachments alike, but attachments have no relay-forward path: the
+blob session is `webrtcOnly` ([file-attachments.md](file-attachments.md), "Enforced structurally").
+So with the switch on, the phone and its peers still find each other there, and no file moves either
+way between them; attachments sync only through a mailbox, if the vault has one. Nor does the switch
+touch anything but the mesh: the mailbox and backups are still reached at their own addresses, over
+whatever network leads there.
+
+**A relay at a Yggdrasil address opens natively on Android.** Some WebViews (CalyxOS, after Bromite)
+refuse `new WebSocket` to an IP literal from the app's page. The mesh opens its socket through
+`setRelaySocketOpener` (`mesh.ts`), and the Android app hands a relay in `200::/7` to an OkHttp
+socket instead (`clients/mobile/src/relay-socket.ts`). Such an address is derived from the node's
+key, so the overlay authenticates and encrypts the link and `ws://` is accepted there, but only while
+Yggdrasil is up: the socket is bound to the network of the VPN that has an address in `200::/7` and
+routes that range, and refused when there is none, or a hotspot could answer for the address.
+Cleartext to any other host but the phone itself is refused (`YggdrasilCleartext.kt`, the mailbox's
+`https_required`).
+
 **A device turned away is left alone, and told so.** A device that isn't in the roster and isn't
 heard now (declined, revoked, a full line, a wait after its last hearing, or a session that holds no
 hearings) used to be closed plainly, so its next hello set the connection up again, with new TURN

@@ -49,6 +49,7 @@ import { ROTATE_SECRET_SEARCH } from "../settings-search";
 import { AddDeviceSteps, ApproveDevice } from "./AddDevice";
 import { MailboxCheckIn, useMailboxCheckIns } from "./MailboxSection";
 import { PairAgainButton, PairAgainDialog } from "./PairAgain";
+import { RelayOnlyRow } from "./RelayOnlyRow";
 import { StopSyncing } from "./StopSyncing";
 import { deviceNamer, fingerprint, fullStamp, shortStamp } from "./sync-log";
 
@@ -131,7 +132,7 @@ function DeviceNameField({
  * `showLog` opens it with Advanced shown, where the sync log is (from a sync line, #385).
  */
 export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = {}) {
-	const { shell, storage } = usePlatform();
+	const { shell, storage, target } = usePlatform();
 	const {
 		inviteDevice,
 		removeDevice,
@@ -1209,6 +1210,7 @@ export function SyncConnectSection({ showLog = false }: { showLog?: boolean } = 
 							</Trans>
 						</p>
 					</div>
+					{target === "android" && <RelayOnlyRow />}
 					{inGroup && <PairAgainButton onOpen={() => setPairingAgain(true)} />}
 					{/* What another device shows of this one when it asks to be let in there. */}
 					{inGroup && myPub && (

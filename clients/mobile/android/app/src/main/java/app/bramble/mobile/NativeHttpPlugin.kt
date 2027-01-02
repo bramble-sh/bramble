@@ -179,6 +179,12 @@ class NativeHttpPlugin : Plugin() {
             reply(response, response.body?.bytes() ?: ByteArray(0))
         },
     ) {
+        // The network security config allows cleartext for Yggdrasil's sake; this decides who gets it.
+        val permitted = try {
+            YggdrasilCleartext.clientFor(context, client, url)
+        } catch (e: CleartextRefused) {
+            return call.reject(e.message, e.code)
+        }
         // Keeps the process running if Bramble is left mid-request. See TransferService.
         val transfer = if (keepAlive) Transfers.begin(context) else null
         val pending: Call
@@ -194,7 +200,7 @@ class NativeHttpPlugin : Plugin() {
             // moving. Scaled to the body at an 8 KiB/s floor, as on iOS; the call limit covers the
             // send and the wait after it.
             val idle = 60L + bodySize / 8_192L
-            pending = client.newBuilder()
+            pending = permitted.newBuilder()
                 .readTimeout(idle, TimeUnit.SECONDS)
                 .callTimeout(
                     timeoutMs ?: if (callLimit) maxOf(600L, 2 * idle) * 1000 else 0L,

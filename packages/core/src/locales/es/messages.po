@@ -5885,6 +5885,10 @@ msgstr "Expresión regular"
 #~ msgid "Reject"
 #~ msgstr "Rechazar"
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Relay only"
+msgstr "Solo por relay"
+
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "Recargar"
@@ -7188,6 +7192,14 @@ msgstr "Sincronizar esta caja fuerte con la aplicación Bramble de este ordenado
 msgid "Sync this vault with your phone, computer or another browser."
 msgstr "Sincronizar esta caja fuerte con su teléfono, ordenador u otro navegador."
 
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Sync through the relay and never connect to your devices directly. Slower, and attachments sync only through a mailbox."
+msgstr "Sincroniza a través del relay y nunca se conecta directamente a tus dispositivos. Más lento, y los archivos adjuntos solo se sincronizan a través de un buzón."
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+#~ msgid "Sync through the relay and never connect to your devices directly. Slower, but no other network path is used."
+#~ msgstr "Sincroniza a través del relay y nunca se conecta directamente a tus dispositivos. Más lento, pero no se usa ninguna otra ruta de red."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Sync with the desktop app"
 msgstr "Sincronizar con la aplicación de escritorio"
@@ -8289,6 +8301,10 @@ msgstr "Ofrecer guardar credenciales"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Toggle passcode fallback"
 msgstr "Alternar código de acceso de respaldo"
+
+#: packages/core/src/app/screens/Settings/components/RelayOnlyRow.tsx
+msgid "Toggle relay only"
+msgstr "Alternar solo por relay"
 
 #: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 msgid "Toggle scrub metadata"

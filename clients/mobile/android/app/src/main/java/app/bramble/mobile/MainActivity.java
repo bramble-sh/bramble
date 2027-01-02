@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LinkedAppsPlugin.class);
         registerPlugin(NativeCryptoPlugin.class);
         registerPlugin(NativeHttpPlugin.class);
+        registerPlugin(NativeWebSocketPlugin.class);
         registerPlugin(ScreenCapturePlugin.class);
         registerPlugin(SecurityKeyPlugin.class);
         registerPlugin(SensitiveClipboardPlugin.class);
