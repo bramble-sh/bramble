@@ -302,10 +302,14 @@ describe("the unlock pop-out closes itself once the vault opens", () => {
 		await bg.flush();
 	}
 
-	it("closes the window it opened for the unlock, and forgets it", async () => {
+	it("closes the window it opened for the unlock, refocuses the anchor window, and forgets it", async () => {
 		const bg = await loadBackground();
 		await unlockViaPopout(bg);
 		expect(bg.state.windowsRemoved).toEqual([999]);
+		expect(bg.chrome.windows.update).toHaveBeenCalledWith(
+			1,
+			expect.objectContaining({ focused: true }),
+		);
 		expect(bg.state.session[UNLOCK_WINDOW_KEY]).toBeUndefined();
 		// The tracked pop-out is gone too, so the next request opens a fresh window.
 		expect(bg.state.session["popout.windowId"]).toBeUndefined();
@@ -601,5 +605,54 @@ describe("POPOUT_CONSUME_HANDOFF", () => {
 		// A reload re-reads nothing.
 		const second = await bg.send({ type: "POPOUT_CONSUME_HANDOFF" });
 		expect(second.resp).toEqual({ ok: true, data: null });
+	});
+});
+
+describe("POPOUT_CLAIM_UNLOCK_POPUP", () => {
+	const UNLOCK_POPUP_KEY = "popout.unlockPopup";
+
+	const OPENING = { phase: "opening", token: "t1" };
+
+	it("claims an opening unlock popup once, and rejects a later manual popup open", async () => {
+		const bg = await loadBackground({ sessionSeed: { [UNLOCK_POPUP_KEY]: OPENING } });
+		const first = await bg.send({ type: "POPOUT_CLAIM_UNLOCK_POPUP" }, extensionSender);
+		expect(first.resp).toEqual({ ok: true, data: "t1" });
+		expect(bg.state.session[UNLOCK_POPUP_KEY]).toEqual({ phase: "open", token: "t1" });
+
+		// A later popup open means the earlier unlock popup was dismissed without unlocking.
+		const second = await bg.send({ type: "POPOUT_CLAIM_UNLOCK_POPUP" }, extensionSender);
+		expect(second.resp).toEqual({ ok: true, data: null });
+		expect(bg.state.session[UNLOCK_POPUP_KEY]).toBeUndefined();
+	});
+
+	it("ends only on a close from the popup holding the token", async () => {
+		const bg = await loadBackground({
+			sessionSeed: { [UNLOCK_POPUP_KEY]: { phase: "open", token: "t1" } },
+		});
+		await bg.send(
+			{ type: "POPOUT_UNLOCK_POPUP_CLOSED", payload: { token: "earlier" } },
+			extensionSender,
+		);
+		expect(bg.state.session[UNLOCK_POPUP_KEY]).toEqual({ phase: "open", token: "t1" });
+		await bg.send(
+			{ type: "POPOUT_UNLOCK_POPUP_CLOSED", payload: { token: "t1" } },
+			extensionSender,
+		);
+		expect(bg.state.session[UNLOCK_POPUP_KEY]).toBeUndefined();
+	});
+
+	it("rejects web pages", async () => {
+		const bg = await loadBackground({ sessionSeed: { [UNLOCK_POPUP_KEY]: OPENING } });
+		const claim = await bg.send(
+			{ type: "POPOUT_CLAIM_UNLOCK_POPUP" },
+			pageSender("example.com", 4),
+		);
+		expect(claim.resp).toEqual({ ok: false, error: "forbidden" });
+		const closed = await bg.send(
+			{ type: "POPOUT_UNLOCK_POPUP_CLOSED", payload: { token: "t1" } },
+			pageSender("example.com", 4),
+		);
+		expect(closed.resp).toEqual({ ok: false, error: "forbidden" });
+		expect(bg.state.session[UNLOCK_POPUP_KEY]).toEqual(OPENING);
 	});
 });

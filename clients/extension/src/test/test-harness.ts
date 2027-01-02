@@ -49,8 +49,10 @@ export interface ChromeMockOptions {
 	hasOpenPopup?: boolean;
 	/** What a content script answers chrome.tabs.sendMessage with. Throw for no receiver. */
 	tabReply?: (tabId: number, message: AnyMsg, options?: AnyMsg) => unknown;
-	/** Tabs chrome.tabs.query({}) resolves to (lock-state broadcast fan-out). */
-	openTabs?: Array<{ id?: number; url?: string }>;
+	/** What an extension view answers a runtime.sendMessage the background broadcasts. */
+	runtimeReply?: (message: AnyMsg) => unknown;
+	/** Tabs chrome.tabs.query({}) resolves to (lock-state broadcast fan-out and shortcut resume). */
+	openTabs?: Array<{ id?: number; url?: string; windowId?: number; active?: boolean }>;
 	/** Model Chrome delivering session onChanged after set/remove has already resolved. */
 	deferSessionStorageChanges?: boolean;
 	/** Session reads wait on this, so a test can send while hydration is still in flight. */
@@ -71,7 +73,10 @@ export interface BackgroundHarness {
 	send: (message: AnyMsg, sender?: any) => Promise<{ handled: boolean; resp: any }>;
 	fireAlarm: (name: string) => void;
 	/** Chrome passes the tab the shortcut was pressed in as the second argument. */
-	fireCommand: (command: string, tab?: { id?: number }) => void;
+	fireCommand: (
+		command: string,
+		tab?: { id?: number; url?: string; windowId?: number; active?: boolean },
+	) => void;
 	fireIdle: (state: string) => void;
 	fireStorageChanged: (changes: Record<string, unknown>, area: string) => void;
 	/** A tab navigating (`{ url }`) or closing: what ends a card carry. */
@@ -80,6 +85,7 @@ export interface BackgroundHarness {
 	fireInstalled: () => void;
 	fireStartup: () => void;
 	fireWindowCreated: (win: AnyMsg) => void;
+	fireWindowRemoved: (windowId: number) => void;
 	/** Simulate a view (popup/options/pop-out) opening a runtime port; returns a handle whose
 	 * disconnect() models the view closing, and post() a message from it. A view in a tab passes
 	 * `tabId`, its port's sender.tab. */
@@ -140,10 +146,14 @@ interface HarnessState {
 	tabStatus: Record<number, "loading" | "complete">;
 	listeners: Record<string, ((...args: any[]) => any) | undefined>;
 	/** commands.onCommand takes several listeners: the lock and fill shortcuts register apart. */
-	commandListeners: ((command: string, tab?: { id?: number }) => void)[];
+	commandListeners: ((
+		command: string,
+		tab?: { id?: number; url?: string; windowId?: number; active?: boolean },
+	) => void)[];
 	/** runtime.onStartup takes several too: the pop-out's bounds fix-up registers apart. */
 	startupListeners: (() => unknown)[];
 	windowCreatedListeners: ((win: AnyMsg) => unknown)[];
+	windowRemovedListeners: ((windowId: number) => unknown)[];
 	/** storage.onChanged also permits multiple listeners (vek/session plus background policy). */
 	storageChangedListeners: Array<(changes: Record<string, unknown>, area: string) => void>;
 	/** tabs.onUpdated / onRemoved take several listeners too: the desktop link watches the active
@@ -279,6 +289,7 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 		commandListeners: [],
 		startupListeners: [],
 		windowCreatedListeners: [],
+		windowRemovedListeners: [],
 		storageChangedListeners: [],
 		tabListeners: { updated: [], removed: [] },
 		messageListeners: [],
@@ -374,7 +385,7 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 					return offscreen(msg);
 				}
 				state.broadcasts.push(msg);
-				return undefined;
+				return opts.runtimeReply?.(msg);
 			}),
 		},
 		storage: {
@@ -412,8 +423,9 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 			query: vi.fn(async () => opts.openTabs ?? []),
 			get: vi.fn(async (id: number) => {
 				const status = state.tabStatus[id];
-				if (!status) throw new Error(`No tab with id: ${id}.`);
-				return { id, status };
+				const open = opts.openTabs?.find((t) => t.id === id);
+				if (!status && !open) throw new Error(`No tab with id: ${id}.`);
+				return { id, status: status ?? "complete", ...open };
 			}),
 			sendMessage: vi.fn(async (tabId: number, message: AnyMsg, options?: AnyMsg) => {
 				state.tabMessages.push({ tabId, message, options });
@@ -451,6 +463,11 @@ function makeChrome(opts: ChromeMockOptions): { chrome: any; state: HarnessState
 			onCreated: {
 				addListener: (fn: any) => {
 					state.windowCreatedListeners.push(fn);
+				},
+			},
+			onRemoved: {
+				addListener: (fn: any) => {
+					state.windowRemovedListeners.push(fn);
 				},
 			},
 		},
@@ -528,6 +545,9 @@ export async function loadBackground(opts: ChromeMockOptions = {}): Promise<Back
 		},
 		fireWindowCreated: (win) => {
 			for (const listener of state.windowCreatedListeners) listener(win);
+		},
+		fireWindowRemoved: (windowId) => {
+			for (const listener of state.windowRemovedListeners) listener(windowId);
 		},
 		fireConnect: (name = "tp-view", tabId) => {
 			const disconnectListeners: Array<() => void> = [];

@@ -10,6 +10,7 @@ import { followNormalWindowFocus } from "./normal-window";
 import { api } from "./platform-api";
 import { watchPopoutBounds } from "./popout-bounds";
 import { extensionHttp } from "./redirect-target";
+import { isExtensionSender } from "./sender";
 import { extensionShell } from "./shell";
 import { extensionStorage } from "./storage";
 import { extensionTarget } from "./target";
@@ -32,6 +33,63 @@ const platform: Platform = {
 	http: extensionHttp,
 };
 
+/** Claim this toolbar popup if the background opened it solely to unlock, so it echoes its token
+ * back and closes itself on unlock, or reports abandonment on pagehide. */
+async function wireUnlockPopup(): Promise<void> {
+	const res = (await api.runtime
+		.sendMessage({ type: "POPOUT_CLAIM_UNLOCK_POPUP" })
+		.catch(() => undefined)) as { ok?: boolean; data?: unknown } | undefined;
+	const token = res?.ok && typeof res.data === "string" ? res.data : null;
+	if (!token) return;
+	api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+		if (
+			msg?.type === "POPOUT_CLOSE_UNLOCK_POPUP" &&
+			msg.payload?.token === token &&
+			isExtensionSender(sender)
+		) {
+			sendResponse({ ok: true, data: token });
+			// Yield one tick so the browser flushes the token reply before tearing down the view.
+			window.setTimeout(() => window.close(), 0);
+			return false;
+		}
+	});
+	window.addEventListener("pagehide", () => {
+		void api.runtime
+			.sendMessage({ type: "POPOUT_UNLOCK_POPUP_CLOSED", payload: { token } })
+			.catch(() => {});
+	});
+}
+
+/** Safari's toolbar popover focuses the first button in the DOM ("Open in window") instead of
+ * honoring React's mount-time autoFocus; move initial focus onto the password input until the user
+ * interacts or focus moves elsewhere. */
+function focusSafariUnlockInput(): void {
+	let done = false;
+	const stop = () => {
+		done = true;
+		window.removeEventListener("focus", focusPassword);
+		document.removeEventListener("pointerdown", stop, true);
+		document.removeEventListener("keydown", stop, true);
+	};
+	const focusPassword = () => {
+		if (done) return;
+		const field = document.querySelector<HTMLInputElement>('input[type="password"]');
+		if (!field) return;
+		const active = document.activeElement;
+		if (active && active !== document.body && active.tagName !== "BUTTON") {
+			stop();
+			return;
+		}
+		window.focus();
+		field.focus();
+	};
+	window.addEventListener("focus", focusPassword);
+	document.addEventListener("pointerdown", stop, true);
+	document.addEventListener("keydown", stop, true);
+	window.setTimeout(focusPassword, 80);
+	window.setTimeout(focusPassword, 250);
+}
+
 async function boot() {
 	const root = document.getElementById("root");
 	if (!root) throw new Error("missing #root");
@@ -39,6 +97,8 @@ async function boot() {
 	let initialPath: string | undefined;
 	let initialDraft: unknown;
 	let initialVaultId: string | undefined;
+
+	let focusLockedSafari = false;
 
 	if (extensionShell.isDetached()) {
 		// In the popped-out window the popup.html's fixed 400px height would
@@ -80,10 +140,14 @@ async function boot() {
 	} else {
 		// Normal popup: resume the route from the last close, but only when the session is
 		// still unlocked. If locked, boot to "/" so the unlock screen shows (the route
-		// guards would bounce a restored deep route there anyway).
+		// guards would bounce a restored deep route there anyway), and close ourselves once
+		// unlocked if the background opened this popup solely to unlock.
 		if (!(await extensionCrypto.isLocked())) {
 			const stored = await extensionShell.restoreRoute?.();
 			if (stored) initialPath = stored;
+		} else {
+			focusLockedSafari = extensionTarget === "safari";
+			await wireUnlockPopup();
 		}
 	}
 
@@ -92,6 +156,8 @@ async function boot() {
 			<App initialPath={initialPath} initialDraft={initialDraft} initialVaultId={initialVaultId} />
 		</PlatformProvider>,
 	);
+
+	if (focusLockedSafari) focusSafariUnlockInput();
 }
 
 void boot();

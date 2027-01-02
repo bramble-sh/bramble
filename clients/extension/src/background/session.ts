@@ -17,6 +17,11 @@ import { clearIndex, forgetVault } from "./autofill-index";
 import { runDueBackups } from "./backup";
 import { CAPTURE_KEY_PREFIX } from "./corner-prompt";
 import { retargetLink } from "./desktop-link";
+import {
+	clearPendingShortcutFill,
+	resumePendingShortcutFill,
+	takePendingShortcutFill,
+} from "./fill-shortcut";
 import { flagsHydration } from "./flags";
 import { mailboxDriver, retargetMailboxToOpenVault } from "./mailbox";
 import { sendToOffscreen } from "./offscreen-client";
@@ -264,6 +269,9 @@ export async function rescheduleAutoLocks(keys: readonly string[]): Promise<void
 	}
 }
 
+// Cap how long unlock waits for tab lock-state delivery before resuming a pending shortcut fill.
+const LOCK_BROADCAST_WAIT_MS = 100;
+
 /** Tell every tab's content script that autofill changed: `locked` when no vault is open, else to
  * ask again. Content scripts aren't trusted contexts, so they can't watch storage.session for the
  * VEK; without this push a page's autofill dropdown keeps showing a stale "Vault locked" after an
@@ -276,11 +284,26 @@ async function broadcastLockState(
 	try {
 		const tabs = await api.tabs.query({});
 		if (generation !== autofillSessionGeneration) return;
+		const sends: Promise<unknown>[] = [];
 		for (const tab of tabs) {
 			if (tab.id === undefined) continue;
-			void api.tabs
-				.sendMessage(tab.id, { type: "VAULT_LOCK_STATE", payload: { locked } })
-				.catch(() => {});
+			sends.push(
+				api.tabs
+					.sendMessage(tab.id, { type: "VAULT_LOCK_STATE", payload: { locked } })
+					.catch(() => {}),
+			);
+		}
+		if (sends.length === 0) return;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			await Promise.race([
+				Promise.all(sends),
+				new Promise<void>((resolve) => {
+					timer = setTimeout(resolve, LOCK_BROADCAST_WAIT_MS);
+				}),
+			]);
+		} finally {
+			if (timer !== undefined) clearTimeout(timer);
 		}
 	} catch {}
 }
@@ -315,6 +338,7 @@ export async function clearSession(): Promise<void> {
 		// This remains best-effort, but initiating it here closes the timer race locally.
 		void broadcastLockState(true, autofillSessionGeneration);
 		clearIndex();
+		void clearPendingShortcutFill();
 		void stopSync();
 		mailboxDriver.retarget(null);
 		let durableCleanupError: unknown;
@@ -451,10 +475,14 @@ async function cryptoHandler(message: any): Promise<MessageEnvelope> {
 					}
 					const sessionCurrent = () => vekStore.vekMutationIsCurrent(vekEpoch!);
 					void runDueBackups(sessionCurrent); // back up any target that's due, now that the VEK is live
-					void broadcastLockState(false, autofillSessionGeneration);
-					// If this unlock was reached from a page's "Vault locked" row, the pop-out has
-					// done its job: get it off the form the user is going back to.
-					void closeUnlockPopout(sessionCurrent);
+					const lockBroadcast = broadcastLockState(false, autofillSessionGeneration);
+					// Take the waiting press before closing the unlock view so close listeners cannot
+					// race it, and let VAULT_LOCK_STATE land before resuming so it cannot cancel the fill.
+					void takePendingShortcutFill().then((pending) =>
+						Promise.all([lockBroadcast, closeUnlockPopout(sessionCurrent)]).then(([, closed]) => {
+							void resumePendingShortcutFill(pending, closed, sessionCurrent);
+						}),
+					);
 				}
 			}
 		}

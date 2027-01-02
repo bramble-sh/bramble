@@ -6,7 +6,9 @@ import {
 	backgroundWorker,
 	contentScriptCaughtUp,
 	createVault,
+	lock,
 	openPopup,
+	STRONG_PW,
 	savedToList,
 	seedExampleLogin,
 	waitOutPickerClickGuard,
@@ -303,4 +305,127 @@ test("on a 2FA field the shortcut fills the site's code", async ({ context, exte
 	await page.locator("#code").focus();
 	await pressShortcut(context);
 	await expect(page.locator("#code")).toHaveValue(/^\d{6}$/);
+});
+
+/** Locked vault with page autofill off, and a sign-in tab focused on its username field. */
+async function lockedSite(
+	context: BrowserContext,
+	extensionId: string,
+	openPopupMode: "popup" | "detached",
+) {
+	const popup = await vaultWithLogin(context, extensionId);
+	const sw = await backgroundWorker(context);
+	await sw.evaluate(() => chrome.storage.local.set({ "pref.autofillEnabled": false }));
+	if (openPopupMode === "popup") {
+		// Playwright cannot interact with Chrome's native toolbar popup directly; open a
+		// non-detached popup.html so the full POPOUT_CLAIM_UNLOCK_POPUP -> window.close() path runs.
+		await sw.evaluate(() => {
+			chrome.action.openPopup = async () => {
+				await chrome.windows.create({
+					url: chrome.runtime.getURL("popup.html"),
+					type: "popup",
+					focused: true,
+				});
+			};
+		});
+	} else if (process.platform !== "linux") {
+		await sw.evaluate(() => {
+			chrome.action.openPopup = () => Promise.reject(new Error("unavailable"));
+		});
+	}
+	await lock(popup);
+	await popup.close();
+
+	const page = await openSite(context);
+	await page.locator("#user").click();
+	return { page, sw };
+}
+
+async function waitForUnlockPage(
+	context: BrowserContext,
+	match: (url: string) => boolean,
+): Promise<Page> {
+	await expect
+		.poll(() => context.pages().filter((p) => match(p.url())).length, { timeout: 20_000 })
+		.toBe(1);
+	return context.pages().find((p) => match(p.url()))!;
+}
+
+async function unlockIn(view: Page): Promise<void> {
+	await expect(view.getByLabel("Master password", { exact: true })).toBeVisible({
+		timeout: 20_000,
+	});
+	await view.locator('input[type="password"]').first().fill(STRONG_PW);
+	await view.getByRole("button", { name: "Unlock Vault" }).click();
+	await expect.poll(() => view.isClosed(), { timeout: 15_000 }).toBe(true);
+}
+
+test("locked, the shortcut opens the unlock popup, closes it on unlock, and fills the page", async ({
+	context,
+	extensionId,
+}) => {
+	// Chromium on Linux unlocks in a detached window (#281), covered by the test below.
+	test.skip(process.platform === "linux", "Linux Chromium unlocks in a detached window");
+	const { page, sw } = await lockedSite(context, extensionId, "popup");
+
+	await pressShortcut(context);
+	const unlockPage = await waitForUnlockPage(context, (url) => url.endsWith("/popup.html"));
+	await expect
+		.poll(() =>
+			sw.evaluate(
+				async () =>
+					(
+						(await chrome.storage.session.get("popout.unlockPopup"))["popout.unlockPopup"] as
+							| { phase?: string }
+							| undefined
+					)?.phase,
+			),
+		)
+		.toBe("open");
+
+	await unlockIn(unlockPage);
+	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 15_000 });
+	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
+});
+
+test("locked, the shortcut unlocks in a detached window and fills the page on unlock", async ({
+	context,
+	extensionId,
+}) => {
+	const { page } = await lockedSite(context, extensionId, "detached");
+
+	await pressShortcut(context);
+	const unlockWin = await waitForUnlockPage(context, (url) => url.includes("detached=1"));
+	await unlockIn(unlockWin);
+	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 15_000 });
+	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
+});
+
+test("locked, a press does not fill a page reloaded before the unlock", async ({
+	context,
+	extensionId,
+}) => {
+	const { page, sw } = await lockedSite(context, extensionId, "detached");
+
+	await pressShortcut(context);
+	const unlockWin = await waitForUnlockPage(context, (url) => url.includes("detached=1"));
+	// The press belonged to the page as it was; the reloaded page is another document.
+	await page.reload();
+	await listening(page);
+	await page.locator("#user").click();
+
+	await unlockIn(unlockWin);
+	await expect
+		.poll(() =>
+			sw.evaluate(
+				async () =>
+					(await chrome.storage.session.get("shortcut.pendingFill"))["shortcut.pendingFill"],
+			),
+		)
+		.toBeUndefined();
+	await page.bringToFront();
+	await contentScriptCaughtUp(page);
+	await page.waitForTimeout(500);
+	await expect(page.locator("#user")).toHaveValue("");
+	await expect(page.locator("#pass")).toHaveValue("");
 });

@@ -721,8 +721,32 @@ else whose name does, else the site's first. It passes over a login whose own au
 only a pick fills: the content script skips it, and the background refuses it to a select marked
 `shortcut` or riding the grant below. The background issues a one-shot, in-memory grant for
 the tab, so this command also fills while **Autofill on web pages** is off; the grant is spent by
-the fill, expires after 30 seconds, and dies with the session. Locked, the command opens the
-unlock-only pop-out instead of asking the page for anything.
+the fill, expires after 30 seconds, and dies with the session. Locked, the command opens an unlock
+view (the detached unlock-only window on Firefox and Linux Chromium where the toolbar popup cannot
+host passkey prompts, else the toolbar popup) and leaves the press waiting on it, as described next.
+
+#### Pressed while locked
+
+The waiting press has no expiry. How long an unlock takes is not a signal (a password manager, a
+security key in another room), so instead of a timer the press is bound to two things that end on
+their own, and goes ahead only while both still stand:
+
+- **The page document.** The background sends the tab `AUTOFILL_SHORTCUT_PENDING` with a random
+  token, which the content script holds in memory. Any navigation, reload, or `pagehide` drops it,
+  and so does a later press. A resumed `AUTOFILL_SHORTCUT` carries the token, and a frame acts on it
+  only if it holds the same one, then forgets it. If no page takes the token (a browser page, a
+  store), the unlock view still opens but nothing waits.
+- **The unlock view it opened.** The record (`shortcut.pendingFill` in `storage.session`, so a
+  worker restart mid-unlock keeps it) names the view: the detached window's id, or the toolbar
+  popup's token, which the popup gets when it claims itself at boot. On unlock, `closeUnlockPopout`
+  reports only the views it could prove were still open: a window `windows.remove` found, a popup
+  that answered `POPOUT_CLOSE_UNLOCK_POPUP` with its token. A view that is already gone cannot
+  answer, so a missed close message never lets a later unlock fill.
+
+The unlock takes the record (reads and removes it) before anything else, so a press is tried at
+most once whatever happens next. It then grants one fill and resumes only if its own view was among
+those closed and its tab is still active (the page waits briefly for focus to return). Closing the
+unlock view, Immediate auto-lock keeping it open, closing the tab, or locking drops the press.
 
 #### Pressed again
 
